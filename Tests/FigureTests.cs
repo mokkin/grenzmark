@@ -12,7 +12,7 @@ static partial class Program
         Console.WriteLine("Gebäude"); var worst = new System.Collections.Generic.SortedDictionary<string, (float over, string where)>(); int count = 0, broken = 0; string bad = "";
         foreach (Kind k in Enum.GetValues(typeof(Kind)))
         {
-            if (k < Kind.Hall || k > Kind.Brazier) continue; var d = Defs.Get(k); bool fits = Models.Fits(k); int forms = !fits ? 1 : k == Kind.Bastion ? 256 : k == Kind.Wall || k == Kind.Moat ? 256 : k == Kind.Cauldron ? 4096 : k == Kind.Pitch || k == Kind.Palisade ? 48 : 16;
+            if (k < Kind.Hall || k > Kind.Brazier) continue; var d = Defs.Get(k); bool fits = Models.Fits(k); int forms = !fits ? 1 : k == Kind.Bastion ? 256 : k == Kind.Wall || k == Kind.Moat ? 256 : k == Kind.Cauldron ? 4096 : k == Kind.Pitch ? 128 : k == Kind.Palisade ? 48 : 16;
             for (int f = 0; f < 6; f++) for (int v = 0; v < forms; v += forms > 1000 ? 73 : f > 0 && forms > 16 ? 37 : 1)
                 {
                     var m = Models.Build(k, 0, (Faction)f, v); count++; float half = d.Size * .5f, over = 0;

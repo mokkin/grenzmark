@@ -92,7 +92,9 @@ namespace Grenzmark.Art
                         int outward = Home(a) > Home(b) ? b : a; return (0, new[] { 90f, 270, 0, 180 }[outward]);
                     }
                 case Kind.Pitch:
-                    for (int d = 0; d < 4; d++) { var o = At(w, x + DX[d], y + DY[d]); if (o != null && o.Kind == Kind.Pitch) f |= 1 << d; } return (f | e.Id % 3 << 4, 0);
+                    for (int d = 0; d < 4; d++) { var o = At(w, x + DX[d], y + DY[d]); if (o != null && o.Kind == Kind.Pitch) f |= 1 << d; }
+                    // Die Mitte zwischen vier Pechfeldern füllt das südwestliche
+                    if ((f & 5) == 5 && At(w, x + 1, y + 1) is { Kind: Kind.Pitch }) f |= 64; return (f | e.Id % 3 << 4, 0);
                 default: return (0, 0);
             }
         }
@@ -245,6 +247,7 @@ namespace Grenzmark.Art
                     {
                         int seed = v >> 4 & 3, f = v & 15; var tar = new Rgb(0x1B1613, Mat.Metal); float y = .012f; void Pool(float x, float z, float r, float q, int i) => b.At(x, y + .002f * (i % 5), z, i * 47).Lathe(12, tar * (1 + .5f * MeshData.Hash(seed, i)), 1, q, (r, -.05f), (r * .96f, .012f), (r * .7f, .02f), (0, .022f));
                         b.At(0, -.05f, 0).Lathe(14, new Rgb(0x4A3A2A, Mat.Dirt), 1, 1, (.5f, 0), (.44f, .055f), (0, .057f)); Pool(0, 0, .36f, .9f, 1); for (int i = 0; i < 6; i++) { float a = i * 1.05f + seed; Pool(MathF.Cos(a) * .3f, MathF.Sin(a) * .3f, .1f + .1f * MeshData.Hash(seed, i + 9), .8f, i + 2); } for (int d = 0; d < 4; d++) if ((f >> d & 1) != 0) { var p = Turn(d, .05f * (seed - 1), 0, .42f); Pool(p.X, p.Z, .24f, .95f, d + 11); p = Turn(d, -.18f, 0, .46f); Pool(p.X, p.Z, .13f, .9f, d + 17); }
+                        if ((v & 64) != 0) { Pool(.5f, .5f, .35f, .92f, 21); Pool(.44f, .57f, .19f, .85f, 23); }
                         for (int i = 0; i < 12; i++) { float a = i * 2.4f, r = .1f + .32f * MeshData.Hash(seed + 3, i); b.At(0, 0, 0).Limb(P(MathF.Cos(a) * r, .035f, MathF.Sin(a) * r), P(MathF.Cos(a) * r + .13f * MathF.Cos(a * 3), .05f, MathF.Sin(a) * r + .13f * MathF.Sin(a * 3)), .009f, .006f, i % 3 == 0 ? Straw * .8f : Wood * .6f, 4); } if (seed == 0) Barrel(b, .3f, 0, .32f, .08f, .19f); m.Height = .3f; break;
                     }
             }
