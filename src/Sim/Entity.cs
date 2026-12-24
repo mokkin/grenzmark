@@ -48,9 +48,10 @@ namespace Grenzmark.Sim
 
         public bool IsUnit => Def.IsUnit;
         public bool IsBuilding => Def.IsBuilding;
+        public bool IsAnimal => Def.IsAnimal;
         public bool IsMilitary => Def.IsUnit && (Def.Tags & Tag.Worker) == 0;
         public int Size => Def.Size;
-        public Res Yields => Kind == Kind.Tree ? Res.Wood : Kind == Kind.Berries || Kind == Kind.Field ? Res.Food
+        public Res Yields => Kind == Kind.Tree ? Res.Wood : Kind == Kind.Berries || Kind == Kind.Field || Def.IsAnimal ? Res.Food
             : Kind == Kind.StoneRock ? Res.Stone : Kind == Kind.SilverRock ? Res.Silver : Res.None;
     }
 
@@ -68,7 +69,7 @@ namespace Grenzmark.Sim
         public bool Active, IsAi, Defeated;
         public int AiLevel;
         public int[] Stock = new int[4];
-        public bool[] Techs = new bool[16];
+        public bool[] Techs = new bool[32];
         public int Era = 1;
         public int Pop, PopCap;
         public int Kills, Losses;

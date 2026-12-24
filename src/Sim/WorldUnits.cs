@@ -61,7 +61,7 @@ namespace Grenzmark.Sim
         }
         bool Approach(Entity e, Entity t)
         {
-            if (t.IsUnit) return Walk(e, t.X >> 10, t.Y >> 10, t.X >> 10, t.Y >> 10, 0, t.X, t.Y);
+            if (t.IsUnit || t.IsAnimal) return Walk(e, t.X >> 10, t.Y >> 10, t.X >> 10, t.Y >> 10, 0, t.X, t.Y);
             if (t.Kind == Kind.Field) return Walk(e, t.X >> 10, t.Y >> 10, t.X >> 10, t.Y >> 10, 0, t.X, t.Y);
             return Walk(e, t.TX, t.TY, t.TX + t.Size - 1, t.TY + t.Size - 1, 1, -1, -1);
         }
@@ -166,7 +166,7 @@ namespace Grenzmark.Sim
                 return wall != null;
             }
             Entity t = null;
-            if ((e.Def.Tags & Tag.Siege) != 0 && buildings) t = NearestEnemyBuilding(e.X, e.Y, e.Owner, sight, true);
+            if ((e.Def.Tags & Tag.Siege) != 0 && (e.Def.BonusVs & Tag.Building) != 0 && buildings) t = NearestEnemyBuilding(e.X, e.Y, e.Owner, sight, true);
             if (t == null) t = NearestEnemyUnit(e.X, e.Y, e.Owner, sight, e.Def.MinRange);
             if (t == null && buildings) t = NearestEnemyBuilding(e.X, e.Y, e.Owner, sight, false);
             if (t == null) return false;
@@ -231,7 +231,7 @@ namespace Grenzmark.Sim
             if (d <= range)
             {
                 e.Path = null;
-                if (Tick >= e.NextAttack) { e.NextAttack = Tick + e.Def.Cooldown; e.LastAttackTick = Tick; Strike(e, t, d); }
+                if (Tick >= e.NextAttack) { e.NextAttack = Tick + CooldownOf(e); e.LastAttackTick = Tick; Strike(e, t, d); }
                 return;
             }
             if (e.Auto && t.IsBuilding && (Tick + e.Id) % 12 == 0)
@@ -247,10 +247,11 @@ namespace Grenzmark.Sim
         }
         void Strike(Entity e, Entity t, int dist)
         {
-            if (e.Def.Pierce || e.Kind == Kind.Catapult)
+            if (e.Def.Pierce || e.Def.Lob)
             {
-                int speed = e.Kind == Kind.Catapult ? 300 : 520;
-                Projectiles.Add(new Projectile { Id = nextId++, X0 = e.X, Y0 = e.Y, X1 = t.X, Y1 = t.Y, Target = t.Id, Owner = e.Owner, Born = Tick, Lands = Tick + 2 + dist / speed, Damage = AttackOf(e), Splash = e.Def.Splash, Source = e.Kind });
+                int speed = e.Kind == Kind.Cannon ? 1100 : e.Kind == Kind.Catapult ? 300 : e.Def.Skewer ? 760 : 520;
+                for (int i = 0; i < e.Def.Volley; i++)
+                    Projectiles.Add(new Projectile { Id = nextId++, X0 = e.X, Y0 = e.Y, X1 = t.X, Y1 = t.Y, Target = t.Id, Owner = e.Owner, Born = Tick + i * 3, Lands = Tick + i * 3 + 2 + dist / speed, Damage = AttackOf(e), Splash = e.Def.Splash, Source = e.Kind });
                 Raise(Ev.Shot, e.X, e.Y, e.Owner, e.Kind);
             }
             else
@@ -265,8 +266,13 @@ namespace Grenzmark.Sim
         void Hurt(Entity t, int attack, bool pierce, Def source, int by, Entity attacker)
         {
             if (t.Dead) return;
-            int dmg = attack - ArmorOf(t, pierce);
-            if ((t.Def.Tags & source.BonusVs) != 0) dmg += source.Bonus;
+            if (t.IsAnimal) { HurtAnimal(t, attack, by, attacker); return; }
+            int dmg = attack - ArmorOf(t, pierce) / source.Penetrate;
+            if ((t.Def.Tags & source.BonusVs) != 0)
+            {
+                dmg += source.Bonus;
+                if (source.Kind == Kind.Spearman && by >= 0 && Players[by].Has(Tech.Pikes)) dmg += 8;
+            }
             t.Hp -= Math.Max(1, dmg);
             if (t.Owner >= 0) Raise(Ev.Attacked, t.X, t.Y, t.Owner, t.Kind);
             if (t.Hp <= 0) { Kill(t, by); return; }
@@ -281,22 +287,38 @@ namespace Grenzmark.Sim
                 if (p.Splash == 0 && t != null && !t.Dead) { p.X1 = t.X; p.Y1 = t.Y; }
                 if (Tick < p.Lands) continue;
                 var def = Defs.Get(p.Source);
-                if (p.Splash == 0) { if (t != null) Hurt(t, p.Damage, true, def, p.Owner, NearestShooter(p, t)); }
+                if (def.Skewer)
+                {
+                    // Alles auf der Bahn, das eigentliche Ziel mit vollem Schaden
+                    foreach (var u in Units)
+                        if (u != t && Hostile(p.Owner, u.Owner) && NearPath(p, u)) Hurt(u, p.Damage * 2 / 3, true, def, p.Owner, null);
+                    if (t != null) Hurt(t, p.Damage, true, def, p.Owner, null);
+                    Raise(Ev.Hit, p.X1, p.Y1, p.Owner, p.Source);
+                }
+                else if (p.Splash == 0) { if (t != null) Hurt(t, p.Damage, true, def, p.Owner, NearestShooter(p, t)); }
                 else
                 {
                     foreach (var u in Units) if (Hostile(p.Owner, u.Owner) && DistTo(p.X1, p.Y1, u) <= p.Splash) Hurt(u, p.Damage, true, def, p.Owner, null);
                     Entity hit = null; int hd = p.Splash;
                     foreach (var b in Buildings) if (Hostile(p.Owner, b.Owner)) { int d = DistTo(p.X1, p.Y1, b); if (d < hd) { hd = d; hit = b; } }
                     if (hit != null) Hurt(hit, p.Damage, true, def, p.Owner, null);
-                    Raise(Ev.Hit, p.X1, p.Y1, p.Owner, Kind.Catapult);
+                    Raise(Ev.Hit, p.X1, p.Y1, p.Owner, p.Source);
                 }
             }
             Projectiles.RemoveAll(p => Tick >= p.Lands);
         }
+        /// <summary>Liegt die Einheit höchstens ein halbes Feld neben der Flugbahn (samt einem Feld dahinter)?</summary>
+        static bool NearPath(Projectile p, Entity u)
+        {
+            long dx = p.X1 - p.X0, dy = p.Y1 - p.Y0, ux = u.X - p.X0, uy = u.Y - p.Y0; int len = FMath.Dist(p.X0, p.Y0, p.X1, p.Y1);
+            if (len == 0) return false;
+            long along = (ux * dx + uy * dy) / len, off = Math.Abs(ux * dy - uy * dx) / len;
+            return along > 0 && along < len + One && off < 560;
+        }
         Entity NearestShooter(Projectile p, Entity t) => t.IsUnit && t.Order == Order.Idle ? NearestEnemyUnit(t.X, t.Y, t.Owner, 9 * One) : null;
 
         // ------------------------------------------------------------ Arbeit
-        static int GatherTicks(Kind k) => k == Kind.Field ? 38 : k == Kind.Berries ? 28 : k == Kind.Tree ? 34 : k == Kind.StoneRock ? 38 : 36;
+        static int GatherTicks(Kind k) => k == Kind.Field ? 38 : k == Kind.Berries ? 28 : k == Kind.Tree ? 34 : k == Kind.StoneRock ? 38 : k == Kind.SilverRock ? 36 : 22;
 
         void StepGather(Entity e)
         {
@@ -309,6 +331,7 @@ namespace Grenzmark.Sim
                 n.FieldWorker = e.Id;
             }
             if (e.CarryAmount >= CarryCap(e.Owner)) { GoReturn(e); return; }
+            if (n.IsAnimal && n.Hp > 0) { StepHunt(e, n); return; }
             bool near = n.Kind == Kind.Field ? FMath.Dist(e.X, e.Y, n.X, n.Y) < 700 : DistTo(e.X, e.Y, n) <= TouchRange;
             if (!near)
             {
@@ -323,13 +346,16 @@ namespace Grenzmark.Sim
             e.WorkAcc -= need; e.Carry = n.Yields; e.CarryAmount++; e.Fails = 0;
             if (n.Kind != Kind.Field && --n.Amount <= 0)
             {
-                n.Dead = true; Occ[n.TY * Size + n.TX] = 0; Block[n.TY * Size + n.TX] = 0;
+                n.Dead = true; if (n.IsAnimal) return;
+                Occ[n.TY * Size + n.TX] = 0; Block[n.TY * Size + n.TX] = 0;
             }
         }
         void NextNode(Entity e)
         {
             var n = FindNode(e.Owner, e.LastNodeKind, e.NodeX, e.NodeY, 11 * One, e.X, e.Y, e.Target);
-            if (n == null && e.LastNodeKind == Kind.Berries) n = FindNode(e.Owner, Kind.Field, e.NodeX, e.NodeY, 14 * One, e.X, e.Y, 0);
+            if (n == null && Defs.Get(e.LastNodeKind == Kind.None ? Kind.Tree : e.LastNodeKind).IsAnimal)
+                n = FindNode(e.Owner, Kind.Sheep, e.NodeX, e.NodeY, 11 * One, e.X, e.Y, e.Target) ?? FindNode(e.Owner, Kind.Berries, e.NodeX, e.NodeY, 14 * One, e.X, e.Y, 0);
+            if (n == null && (e.LastNodeKind == Kind.Berries || Defs.Get(e.LastNodeKind == Kind.None ? Kind.Tree : e.LastNodeKind).IsAnimal)) n = FindNode(e.Owner, Kind.Field, e.NodeX, e.NodeY, 14 * One, e.X, e.Y, 0);
             if (n == null) { if (e.CarryAmount > 0) { e.LastNode = 0; GoReturn(e); } else { e.Order = Order.Idle; e.Target = 0; } return; }
             int fails = e.Fails;
             StartGather(e, n);
@@ -338,7 +364,7 @@ namespace Grenzmark.Sim
         internal Entity FindNode(int player, Kind k, int cx, int cy, int range, int ux, int uy, int exclude)
         {
             Entity best = null; int bd = int.MaxValue;
-            foreach (var n in k == Kind.Field ? Buildings : Nodes)
+            foreach (var n in k == Kind.Field ? Buildings : k >= Kind.Sheep ? Animals : Nodes)
             {
                 if (n.Kind != k || n.Dead || n.Id == exclude) continue;
                 if (Math.Abs(n.X - cx) > range || Math.Abs(n.Y - cy) > range) continue;
@@ -349,6 +375,7 @@ namespace Grenzmark.Sim
                     if (w != null && !w.Dead && w.LastNode == n.Id && (w.Order == Order.Gather || w.Order == Order.Return)) continue;
                 }
                 int d = FMath.Dist(n.X, n.Y, cx, cy) + FMath.Dist(n.X, n.Y, ux, uy) / 2;
+                if (n.IsAnimal && n.Hp > 0) d += 3 * One;      // erst aufbrauchen, was schon liegt
                 if (d >= bd) continue;
                 if (k != Kind.Field && !Reachable(n)) continue;
                 bd = d; best = n;
@@ -461,12 +488,12 @@ namespace Grenzmark.Sim
                 p.Techs[(int)q.Tech] = true;
                 if (q.Tech == Tech.Era2) p.Era = 2;
                 if (q.Tech == Tech.Era3) p.Era = 3;
-                if (q.Tech == Tech.Masonry)
-                    foreach (var o in Buildings) if (o.Owner == p.Id) { int old = o.MaxHp; o.MaxHp = MaxHpOf(p.Id, o.Def); o.Hp += (o.MaxHp - old) * o.Hp / old; }
+                foreach (var l in new[] { Buildings, Units })
+                    foreach (var o in l) if (o.Owner == p.Id && !o.Dead) { int old = o.MaxHp, now = MaxHpOf(p.Id, o.Def); if (now != old) { o.MaxHp = now; o.Hp += (now - old) * o.Hp / old; } }
                 Raise(Ev.Researched, b.X, b.Y, p.Id, b.Kind, Defs.Get(q.Tech).Name + " abgeschlossen.");
                 return;
             }
-            if (q.Left > 1) { q.Left--; return; }
+            if (q.Left > 1) { q.Left -= p.Has(Tech.Drill) && b.Kind != Kind.Hall && Tick % 4 == 0 ? Math.Min(2, q.Left - 1) : 1; return; }
             var d = Defs.Get(q.Kind);
             if (p.Pop + d.Pop > p.PopCap) return;     // wartet auf Wohnraum
             int rx = b.HasRally ? b.RallyX : b.X, ry = b.HasRally ? b.RallyY : b.Y - 4 * One;

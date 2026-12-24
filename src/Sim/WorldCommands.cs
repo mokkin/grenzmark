@@ -82,7 +82,7 @@ namespace Grenzmark.Sim
                         Entity b = null; var k = (Kind)c.Arg;
                         foreach (var e in group)
                             if (e.IsBuilding && e.Built && Array.IndexOf(e.Def.Trains, k) >= 0 && e.Queue.Count < 10 && (b == null || e.Queue.Count < b.Queue.Count)) b = e;
-                        if (b == null || Defs.Get(k).Era > p.Era || !Knows(p.Id, k)) return;
+                        if (b == null || Defs.Get(k).Era > p.Era || !Knows(p.Id, k) || !Learned(p.Id, k)) return;
                         var cost = CostOf(p.Id, k);
                         if (!CanPay(p.Id, cost)) return;
                         Pay(p.Id, cost);

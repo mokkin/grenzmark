@@ -47,5 +47,25 @@ static partial class Program
             ram.X = ram.PX = foe.X; ram.Y = ram.PY = (foe.TY + foe.Size) * 1024 + 512; w.Execute(new Command { Type = Cmd.Attack, Player = 0, Ids = new[] { ram.Id }, Target = foe.Id }); Run(w, 600);
             Check(foe.Hp < before - 400 && !ram.Dead, $"Rammbock beschädigt Gebäude ({before} → {foe.Hp}) und übersteht Pfeile");
         }
+        {
+            // Tiere
+            var w = New(Faction.Talweber); var ids = w.Units.FindAll(u => u.Owner == 0 && u.Kind == Kind.Settler).ConvertAll(u => u.Id).ToArray(); var p = w.Players[0];
+            foreach (var k in new[] { Kind.Sheep, Kind.Deer, Kind.Boar }) Check(w.Animals.Exists(a => a.Kind == k), Defs.Get(k).Name + " auf der Karte: " + w.Animals.FindAll(a => a.Kind == k).Count);
+            Entity Near(Kind k) { Entity b = null; int bd = int.MaxValue; foreach (var a in w.Animals) if (a.Kind == k) { int d = Math.Abs(a.X - p.StartX * 1024) + Math.Abs(a.Y - p.StartY * 1024); if (d < bd) { bd = d; b = a; } } return b; }
+            void Hunt(Entity a, int n) => w.Execute(new Command { Type = Cmd.Gather, Player = 0, Ids = ids[..n], Target = a.Id });
+            var sheep = Near(Kind.Sheep); int food = p.Stock[0]; Hunt(sheep, 2); Run(w, 900); Check(sheep.Hp == 0 && p.Stock[0] > food, $"Schaf liefert Nahrung (+{p.Stock[0] - food})");
+            var deer = Near(Kind.Deer); int dx = deer.X, dy = deer.Y; Hunt(deer, 3); Run(w, 40); int sprint = 0; for (int i = 0; i < 1500 && deer.Hp > 0; i++) { Run(w, 1); sprint = Math.Max(sprint, Math.Abs(deer.X - dx) + Math.Abs(deer.Y - dy)); } Check(deer.Hp == 0 && sprint > 3000, $"Rotwild flieht und wird erlegt (Flucht {sprint / 1024f:0.0} Felder)");
+            var boar = Near(Kind.Boar); foreach (int id in ids) w.Get(id).Hp = 40; Hunt(boar, 4); int low = 40; for (int i = 0; i < 2500 && boar.Hp > 0; i++) { Run(w, 1); foreach (int id in ids) { var u = w.Get(id); low = Math.Min(low, u == null ? 0 : u.Hp); } } Check(boar.Hp == 0 && low < 40, $"Wildschwein wehrt sich und wird erlegt (Siedler bis auf {low} Leben)");
+        }
+        {
+            // Neue Waffen und Forschung
+            var w = New(Faction.Talweber); var p = w.Players[0]; Entity foe = w.Units.Find(u => u.Owner == 1);
+            void Learn(Entity b, Tech t) { w.Execute(new Command { Type = Cmd.Research, Player = 0, Ids = new[] { b.Id }, Arg = (byte)t }); Run(w, 1650); }
+            var ws = Building(w, Kind.Workshop); Check(Train(w, ws, Kind.Cannon) == null, "Donnerrohr erst nach Schießpulver"); Learn(ws, Tech.Powder); w.Execute(new Command { Type = Cmd.Train, Player = 0, Ids = new[] { ws.Id }, Arg = (byte)Kind.Cannon }); Run(w, 900); var gun = w.Units.Find(u => u.Kind == Kind.Cannon); Check(gun != null, "Donnerrohr nach Schießpulver");
+            var hall = w.Buildings.Find(b => b.Owner == 1 && b.Kind == Kind.Hall); int hp = hall.Hp; gun.X = gun.PX = hall.X; gun.Y = gun.PY = hall.Y + (hall.Y > w.Size * 512 ? -9 : 9) * 1024; w.Execute(new Command { Type = Cmd.Attack, Player = 0, Ids = new[] { gun.Id }, Target = hall.Id }); Run(w, 320); Check(hall.Hp < hp - 300, $"Donnerrohr bricht Gebäude ({hp} → {hall.Hp})");
+            int max = gun.MaxHp; Learn(ws, Tech.Frames); Check(w.Get(gun.Id) == null || gun.MaxHp > max, "Verstärkte Rahmen wirken auf vorhandenes Gerät");
+            Building(w, Kind.Hut); var st = Building(w, Kind.Stable); var ln = Train(w, st, Kind.Lancer); int sp = w.SpeedOf(ln); Learn(st, Tech.Horseshoes); Check(w.SpeedOf(ln) > sp, $"Hufbeschlag macht Panzerreiter schneller ({sp} → {w.SpeedOf(ln)})");
+            var f = Building(w, Kind.Fortress); if (!f.Built) Run(w, 2400); Check(f.Built && Train(w, f, Kind.Thresher) != null, "Feste gebaut und bildet Spezialtruppe aus");
+        }
     }
 }

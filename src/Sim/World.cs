@@ -76,6 +76,8 @@ namespace Grenzmark.Sim
         }
         /// <summary>Darf dieses Volk die Einheit überhaupt ausbilden?</summary>
         public bool Knows(int player, Kind k) { int o = Defs.Get(k).Only; return o < 0 || o == (int)Players[player].Faction; }
+        /// <summary>Ist die zusätzlich nötige Forschung abgeschlossen?</summary>
+        public bool Learned(int player, Kind k) { var t = Defs.Get(k).Needs; return t == Tech.None || Players[player].Has(t); }
         public const int TradeLot = 100;
         public int TradeYield(int player) => Players[player].Faction == Faction.Sonnenhof ? 85 : 70;
         public int MaxHpOf(int player, Def d)
@@ -83,15 +85,27 @@ namespace Grenzmark.Sim
             if (player < 0) return d.Hp;
             var p = Players[player]; int hp = d.Hp;
             if (d.IsBuilding && p.Has(Tech.Masonry)) hp = hp * 125 / 100;
-            if ((d.Tags & Tag.Infantry) != 0 && p.Faction == Faction.Eisenklamm) hp = hp * 110 / 100;
+            if (k(Tag.Infantry) && p.Faction == Faction.Eisenklamm) hp = hp * 110 / 100;
+            if (k(Tag.Mounted) && p.Has(Tech.Breeding)) hp += 25;
+            if (k(Tag.Siege) && p.Has(Tech.Frames)) hp = hp * 130 / 100;
+            if (d.Kind == Kind.Spearman && p.Has(Tech.Pikes)) hp += 15;
+            bool k(Tag t) => (d.Tags & t) != 0;
             return hp;
         }
-        public int SpeedOf(Entity e) => (e.Def.Tags & Tag.Mounted) != 0 && Players[e.Owner].Faction == Faction.Steppenwacht ? e.Def.Speed * 110 / 100 : e.Def.Speed;
+        public int SpeedOf(Entity e)
+        {
+            if (e.IsAnimal) return e.Auto ? e.Def.Speed : e.Def.Speed * 3 / 10;     // grasend oder auf der Flucht
+            if ((e.Def.Tags & Tag.Mounted) == 0) return e.Def.Speed;
+            var p = Players[e.Owner];
+            return e.Def.Speed * (100 + (p.Faction == Faction.Steppenwacht ? 10 : 0) + (p.Has(Tech.Horseshoes) ? 10 : 0)) / 100;
+        }
+        public int CooldownOf(Entity e) => (e.Def.Tags & Tag.Ranged) != 0 && Players[e.Owner].Has(Tech.Windlass) ? e.Def.Cooldown * 85 / 100 : e.Def.Cooldown;
         public int AttackOf(Entity e)
         {
             var p = Players[e.Owner]; int a = e.Def.Attack;
             if (e.Def.Pierce) a += (p.Has(Tech.Arrows1) ? 1 : 0) + (p.Has(Tech.Arrows2) ? 2 : 0);
             else if (e.IsMilitary && (e.Def.Tags & Tag.Siege) == 0) a += (p.Has(Tech.Blades1) ? 2 : 0) + (p.Has(Tech.Blades2) ? 3 : 0);
+            if (e.Kind == Kind.Spearman && p.Has(Tech.Pikes)) a += 2;
             return a;
         }
         public int ArmorOf(Entity e, bool pierce)
@@ -137,7 +151,7 @@ namespace Grenzmark.Sim
         /// <summary>Abstand Einheit → Ziel: Rand des Feldrechtecks bzw. Körper der Zieleinheit.</summary>
         public int DistTo(int x, int y, Entity t)
         {
-            if (t.IsUnit) return Math.Max(0, FMath.Dist(x, y, t.X, t.Y) - 360);
+            if (t.IsUnit || t.IsAnimal) return Math.Max(0, FMath.Dist(x, y, t.X, t.Y) - 360);
             int s = t.Size * One, cx = FMath.Clamp(x, t.TX * One, t.TX * One + s), cy = FMath.Clamp(y, t.TY * One, t.TY * One + s);
             return FMath.Dist(x, y, cx, cy);
         }
@@ -176,6 +190,13 @@ namespace Grenzmark.Sim
                     {
                         FindFree(u.X >> 10, u.Y >> 10, 1, u.X, u.Y, TeamOf(u.Owner), out int fx, out int fy);
                         u.X = fx * One + One / 2; u.Y = fy * One + One / 2; u.Path = null;
+                    }
+            if (k != Kind.Field)
+                foreach (var u in Animals)
+                    if (!u.Dead && !Paths.Passable(u.X >> 10, u.Y >> 10, -1))
+                    {
+                        FindFree(u.X >> 10, u.Y >> 10, 1, u.X, u.Y, -1, out int fx, out int fy);
+                        u.X = u.HomeX = fx * One + One / 2; u.Y = u.HomeY = fy * One + One / 2; u.TX = fx; u.TY = fy; Rest(u);
                     }
             return e;
         }
@@ -237,7 +258,7 @@ namespace Grenzmark.Sim
         public void Step(List<Command> commands)
         {
             if (commands != null) foreach (var c in commands) Execute(c);
-            if (Over) { Tick++; foreach (var u in Units) { u.PX = u.X; u.PY = u.Y; } return; }
+            if (Over) { Tick++; foreach (var u in Units) { u.PX = u.X; u.PY = u.Y; } foreach (var u in Animals) { u.PX = u.X; u.PY = u.Y; } return; }
 
             foreach (var c in cells) c.Clear();
             foreach (var u in Units) { u.PX = u.X; u.PY = u.Y; u.Moving = false; u.Working = false; cells[(u.Y >> 12) * cellN + (u.X >> 12)].Add(u); }
@@ -247,6 +268,10 @@ namespace Grenzmark.Sim
             int count = Units.Count, first = count == 0 ? 0 : Tick * 7 % count;
             for (int i = 0; i < count; i++) { var u = Units[(first + i) % count]; if (!u.Dead) StepUnit(u); }
             Separate();
+            foreach (var e in Animals) { e.PX = e.X; e.PY = e.Y; e.Moving = false; if (!e.Dead) StepAnimal(e); e.TX = e.X >> 10; e.TY = e.Y >> 10; }
+            if (Tick % 60 == 0)
+                foreach (var u in Units)
+                    if (!u.Dead && u.Hp < u.MaxHp && u.Order != Order.Attack && (u.Def.Tags & Tag.Siege) == 0 && Players[u.Owner].Has(Tech.Herbs)) u.Hp++;
             for (int i = 0; i < Buildings.Count; i++) if (!Buildings[i].Dead) StepBuilding(Buildings[i]);
             StepProjectiles();
             if (Tick % 20 == 0) StepMarkers();
@@ -261,7 +286,8 @@ namespace Grenzmark.Sim
             foreach (var u in Units) if (u.Dead) byId.Remove(u.Id);
             foreach (var u in Buildings) if (u.Dead) byId.Remove(u.Id);
             foreach (var u in Nodes) if (u.Dead) byId.Remove(u.Id);
-            Units.RemoveAll(e => e.Dead); Buildings.RemoveAll(e => e.Dead); Nodes.RemoveAll(e => e.Dead);
+            foreach (var u in Animals) if (u.Dead) byId.Remove(u.Id);
+            Units.RemoveAll(e => e.Dead); Buildings.RemoveAll(e => e.Dead); Nodes.RemoveAll(e => e.Dead); Animals.RemoveAll(e => e.Dead);
         }
         void Recount()
         {
@@ -349,6 +375,7 @@ namespace Grenzmark.Sim
             foreach (var e in Units) { M(e.Id); M(e.X); M(e.Y); M(e.Hp); M((int)e.Order); M(e.Target); M(e.CarryAmount); M(e.WorkAcc); }
             foreach (var e in Buildings) { M(e.Id); M(e.Hp); M(e.Progress); M(e.Queue == null ? 0 : e.Queue.Count); }
             foreach (var e in Nodes) M(e.Id * 1000 + e.Amount);
+            foreach (var e in Animals) { M(e.Id); M(e.X); M(e.Y); M(e.Hp); M(e.Amount); M(e.Target); }
             foreach (var e in Markers) { M(e.Owner); M(e.Capture); }
             foreach (int t in TeamPoints) M(t);
             M(Projectiles.Count);

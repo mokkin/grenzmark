@@ -92,8 +92,28 @@ namespace Grenzmark.Sim
                 Blob(hx - 3, sy + 9, 32, t => { if (ground[t] != Sim.Ground.Water && obj[t] == Kind.None) obj[t] = Kind.Tree; });
                 Blob(hx + 11, sy - 7, 22, t => { if (ground[t] != Sim.Ground.Water && obj[t] == Kind.None) obj[t] = Kind.Tree; });
             }
+            // Tiere: je ein Schwarm Schafe am Start, Wild und Schweine weiter draußen
+            var herd = new List<(Kind, int)>();
+            void Herd(Kind k, int cx, int cy, int count)
+            {
+                for (int r = 0; r < 5 && count > 0; r++)
+                    for (int y = cy - r; y <= cy + r && count > 0; y++) for (int x = cx - r; x <= cx + r && count > 0; x++)
+                        {
+                            if (Math.Max(Math.Abs(x - cx), Math.Abs(y - cy)) != r || x < 1 || y < 1 || x >= n - 1 || y >= n - 1) continue;
+                            if (obj[y * n + x] != Kind.None || ground[y * n + x] == Sim.Ground.Water || (x + y) % 2 != 0) continue;
+                            Set4(x, y, t => herd.Add((k, t))); count--;
+                        }
+            }
             Home(sx);
             if (ring) Home(n / 2);
+            foreach (int hx in ring ? new[] { sx, n / 2 } : new[] { sx })
+            {
+                Herd(Kind.Sheep, hx + 3, sy + 6, 4);
+                Herd(Kind.Deer, hx + 12, sy + 5 + rng.Range(0, 4), 4);
+                Herd(Kind.Boar, hx - 9 + rng.Range(0, 3), sy + 11, 1);
+            }
+            Herd(Kind.Deer, n * 4 / 10, n * 35 / 100 + rng.Range(0, 5), 3);
+            Herd(Kind.Boar, n / 2 - rng.Range(6, 12), n * 3 / 10, 2);
 
             int Free(int t) { obj[t] = Kind.None; if (ground[t] == Sim.Ground.Water) ground[t] = Sim.Ground.Grass; return t; }
             Free((n / 2) * n + n / 2);
@@ -106,6 +126,8 @@ namespace Grenzmark.Sim
             w.AddNode(Kind.Marker, n / 2, n / 2);
             Set4(mx, my, t => w.AddNode(Kind.Marker, t % n, t / n));
             for (int t = 0; t < n * n; t++) if (obj[t] != Kind.None && w.Occ[t] == 0) w.AddNode(obj[t], t % n, t / n);
+
+            foreach (var (k, t) in herd) if (w.Block[t] == 0 && w.Occ[t] == 0) w.AddAnimal(k, t % n, t / n);
 
             // Startplätze: bei zwei Spielern gegenüberliegend
             int[] corner = w.Setup.ActiveCount == 2 ? new[] { 0, 2, 1, 3 } : new[] { 0, 1, 2, 3 };

@@ -70,7 +70,7 @@ namespace Grenzmark.Sim
         bool Assign(Entity u, int res)
         {
             Entity n = null;
-            if (res == 0) n = Near(Kind.Berries, 12) ?? w.FindNode(P.Id, Kind.Field, u.X, u.Y, 30 * One, u.X, u.Y, 0);
+            if (res == 0) n = Near(Kind.Sheep, 12) ?? Near(Kind.Berries, 12) ?? Near(Kind.Deer, 13) ?? w.FindNode(P.Id, Kind.Field, u.X, u.Y, 30 * One, u.X, u.Y, 0);
             else n = Near(res == 1 ? Kind.Tree : res == 2 ? Kind.StoneRock : Kind.SilverRock, 40);
             if (n == null) return false;
             Do(Cmd.Gather, u, n.Id);
@@ -137,6 +137,7 @@ namespace Grenzmark.Sim
             if (P.Era == 2 && army.Count >= 8 && P.AiLevel > 0) Research(hall, Tech.Era3);
             if (P.Era >= 2 && army.Count >= 8 && Count(Kind.Workshop) == 0) { Place(Kind.Workshop, cx, cy, 7); return; }
             if (P.Era >= 2 && n >= 24 && Count(Kind.Market) == 0) { Place(Kind.Market, cx, cy, 7); return; }
+            if (P.Era >= 3 && n >= 20 && Count(Kind.Fortress) == 0 && P.AiLevel > 0) { if (Place(Kind.Fortress, cx + (w.Size / 2 - cx) / 6, cy + (w.Size / 2 - cy) / 6, 2)) return; }
             if (P.Stock[1] > 500 && Count(Kind.Barracks) < 2) { Place(Kind.Barracks, cx, cy, 7); return; }
             if (P.Stock[1] > 600 && Count(Kind.Range) < 2) { Place(Kind.Range, cx, cy, 7); return; }
 
@@ -145,6 +146,13 @@ namespace Grenzmark.Sim
                 Research(First(Kind.Depot), Tech.Tools1); Research(First(Kind.Depot), Tech.Tools2);
                 if (army.Count > 5)
                     foreach (var t in new[] { Tech.Blades1, Tech.Armor1, Tech.Arrows1, Tech.Armor2, Tech.Blades2, Tech.Arrows2 }) Research(First(Kind.Smithy), t);
+                if (army.Count > 9)
+                {
+                    foreach (var t in new[] { Tech.Pikes, Tech.Drill }) Research(First(Kind.Barracks), t);
+                    foreach (var t in new[] { Tech.Horseshoes, Tech.Breeding }) Research(First(Kind.Stable), t);
+                    foreach (var t in new[] { Tech.Powder, Tech.Frames }) Research(First(Kind.Workshop), t);
+                    Research(First(Kind.Range), Tech.Windlass); if (P.Era >= 2 && hall != null && hall.Queue.Count == 0) Research(hall, Tech.Herbs);
+                }
             }
         }
         void Research(Entity b, Tech t)
@@ -200,10 +208,10 @@ namespace Grenzmark.Sim
                     if (!b.Built || b.Queue == null || b.Queue.Count > 1 || b.Kind == Kind.Hall || b.Def.Trains.Length == 0) continue;
                     // Reihum durch alles, was Volk und Epoche hergeben
                     var can = new List<Kind>();
-                    foreach (var t in b.Def.Trains) if (t != Kind.Scout && w.Knows(P.Id, t) && Defs.Get(t).Era <= P.Era) can.Add(t);
+                    foreach (var t in b.Def.Trains) if (t != Kind.Scout && w.Knows(P.Id, t) && w.Learned(P.Id, t) && Defs.Get(t).Era <= P.Era) can.Add(t);
                     if (can.Count == 0) continue;
                     var k = can[trainTurn++ % can.Count];
-                    if ((Defs.Get(k).Tags & Tag.Siege) != 0) { int c = 0; foreach (var u in army) if (u.Kind == k) c++; if (c >= 3) continue; }
+                    if ((Defs.Get(k).Tags & Tag.Siege) != 0) { int c = 0, all = 0; foreach (var u in army) if ((u.Def.Tags & Tag.Siege) != 0) { all++; if (u.Kind == k) c++; } if (c >= 2 || all >= 5) continue; }
                     Do(Cmd.Train, b, 0, 0, 0, (byte)k);
                 }
             var home = First(Kind.Hall);

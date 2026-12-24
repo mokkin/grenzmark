@@ -12,10 +12,13 @@ namespace Grenzmark.Sim
         // Einheiten
         Settler = 1, Scout, Spearman, Swordsman, Archer, Rider, Catapult,
         Healer, Ram, Thresher, Hammerer, HorseArcher, Harpooner, SunRider, Stalker,
+        Crossbow, Lancer, BoltThrower, Cannon,
         // Gebäude
-        Hall = 20, Hut, Depot, Field, Barracks, Range, Stable, Workshop, Smithy, Tower, Wall, Gate, Market,
+        Hall = 20, Hut, Depot, Field, Barracks, Range, Stable, Workshop, Smithy, Tower, Wall, Gate, Market, Fortress,
         // Umgebung
-        Tree = 50, Berries, StoneRock, SilverRock, Marker
+        Tree = 50, Berries, StoneRock, SilverRock, Marker,
+        // Tiere
+        Sheep, Deer, Boar
     }
 
     public enum Faction : byte { Talweber, Eisenklamm, Steppenwacht, Nebelkueste, Sonnenhof, Waldsassen }
@@ -25,7 +28,8 @@ namespace Grenzmark.Sim
 
     public enum Tech : byte
     {
-        None = 0, Era2, Era3, Blades1, Blades2, Armor1, Armor2, Arrows1, Arrows2, Tools1, Tools2, Masonry
+        None = 0, Era2, Era3, Blades1, Blades2, Armor1, Armor2, Arrows1, Arrows2, Tools1, Tools2, Masonry,
+        Horseshoes, Breeding, Windlass, Drill, Pikes, Powder, Frames, Herbs
     }
 
     public struct Cost
@@ -54,6 +58,12 @@ namespace Grenzmark.Sim
         public int Sight = 6;      // Felder
         public int Splash;         // Festkomma-Radius
         public Tag BonusVs; public int Bonus;
+        public bool Lob;           // Geschoss mit Flächenwirkung am Einschlag (Steinwerfer, Donnerrohr)
+        public bool Skewer;        // Bolzen trifft alle Feinde auf seiner Bahn
+        public int Penetrate = 1;  // Teiler für die Rüstung des Ziels
+        public int Volley = 1;     // Pfeile je Salve
+        public Tech Needs;         // zusätzlich nötige Forschung
+        public int Food;           // Nahrung, die ein erlegtes Tier liefert
         public int Pop;            // Bevölkerungsverbrauch
         public int Housing;        // bereitgestellter Wohnraum
         public int Size = 1;       // Kantenlänge bei Gebäuden
@@ -61,6 +71,7 @@ namespace Grenzmark.Sim
         public Tech[] Techs = Array.Empty<Tech>();
         public bool IsBuilding => (Tags & Tag.Building) != 0;
         public bool IsUnit => (byte)Kind > 0 && (byte)Kind < 20;
+        public bool IsAnimal => Kind >= Kind.Sheep;
         public bool IsDropOff;
         public int Only = -1;      // nur für dieses Volk
     }
@@ -92,7 +103,7 @@ namespace Grenzmark.Sim
         public static readonly Kind[] Buildable =
         {
             Kind.Hut, Kind.Depot, Kind.Field, Kind.Barracks, Kind.Range, Kind.Stable,
-            Kind.Smithy, Kind.Workshop, Kind.Market, Kind.Tower, Kind.Wall, Kind.Gate, Kind.Hall
+            Kind.Smithy, Kind.Workshop, Kind.Market, Kind.Tower, Kind.Wall, Kind.Gate, Kind.Fortress, Kind.Hall
         };
 
         public static readonly string[] FactionNames = { "Talweber", "Eisenklamm", "Steppenwacht", "Nebelküste", "Sonnenhof", "Waldsassen" };
@@ -122,7 +133,11 @@ namespace Grenzmark.Sim
             Add(new Def { Kind = Kind.Swordsman, Name = "Schildkämpfer", Info = "Robuste Fußtruppe, gut gegen Speerträger und Gebäude.", Tags = Tag.Infantry, Cost = new Cost(55, 0, 0, 25), BuildTicks = Sec(18), Hp = 80, Era = 2, Attack = 9, Armor = 2, PierceArmor = 1, Range = Tiles(6), Cooldown = 36, Speed = 58, Pop = 1, BonusVs = Tag.Building, Bonus = 4 });
             Add(new Def { Kind = Kind.Archer, Name = "Bogenschütze", Info = "Fernkämpfer, stark gegen langsame Fußtruppen.", Tags = Tag.Ranged, Cost = new Cost(0, 35, 0, 30), BuildTicks = Sec(18), Hp = 38, Attack = 5, Pierce = true, Range = Tiles(50), Cooldown = 38, Speed = 60, Pop = 1, Sight = 8, BonusVs = Tag.Infantry, Bonus = 1 });
             Add(new Def { Kind = Kind.Rider, Name = "Lanzenreiter", Info = "Schnelle Sturmtruppe gegen Schützen und Belagerungsgerät.", Tags = Tag.Mounted, Cost = new Cost(70, 0, 0, 55), BuildTicks = Sec(24), Hp = 110, Era = 2, Attack = 10, Armor = 1, PierceArmor = 3, Range = Tiles(8), Cooldown = 38, Speed = 98, Pop = 2, Sight = 8, BonusVs = Tag.Ranged | Tag.Siege, Bonus = 4 });
-            Add(new Def { Kind = Kind.Catapult, Name = "Steinwerfer", Info = "Flächenschaden, zerlegt Gebäude. Braucht Begleitschutz.", Tags = Tag.Siege, Cost = new Cost(0, 150, 0, 110), BuildTicks = Sec(36), Hp = 90, Era = 3, Attack = 38, PierceArmor = 6, Range = Tiles(85), MinRange = Tiles(20), Cooldown = 100, Speed = 40, Splash = Tiles(12), Pop = 3, Sight = 9, BonusVs = Tag.Building, Bonus = 70 });
+            Add(new Def { Kind = Kind.Catapult, Name = "Steinwerfer", Info = "Flächenschaden, zerlegt Gebäude. Braucht Begleitschutz.", Tags = Tag.Siege, Cost = new Cost(0, 150, 0, 110), BuildTicks = Sec(36), Hp = 90, Era = 3, Attack = 38, PierceArmor = 6, Range = Tiles(85), MinRange = Tiles(20), Cooldown = 100, Speed = 40, Splash = Tiles(12), Lob = true, Pop = 3, Sight = 9, BonusVs = Tag.Building, Bonus = 70 });
+            Add(new Def { Kind = Kind.Crossbow, Name = "Armbrustschütze", Info = "Lädt langsam, aber der Bolzen halbiert jede Rüstung. Stark gegen Gepanzerte.", Tags = Tag.Ranged, Cost = new Cost(0, 45, 0, 45), BuildTicks = Sec(22), Hp = 48, Era = 2, Attack = 11, Pierce = true, Penetrate = 2, Armor = 1, Range = Tiles(46), Cooldown = 66, Speed = 54, Pop = 1, Sight = 8 });
+            Add(new Def { Kind = Kind.Lancer, Name = "Panzerreiter", Info = "Schwere Reiterei auf geharnischtem Pferd, überrennt Fußtruppen. Speere und Armbrüste fürchtet sie.", Tags = Tag.Mounted, Cost = new Cost(110, 0, 0, 105), BuildTicks = Sec(34), Hp = 175, Era = 3, Attack = 13, Armor = 4, PierceArmor = 5, Range = Tiles(9), Cooldown = 42, Speed = 82, Pop = 3, Sight = 7, BonusVs = Tag.Infantry, Bonus = 3 });
+            Add(new Def { Kind = Kind.BoltThrower, Name = "Bolzenwerfer", Info = "Schwere Standarmbrust: der Bolzen durchschlägt alle Feinde auf seiner Bahn. Schwach gegen Gebäude.", Tags = Tag.Siege, Cost = new Cost(0, 110, 0, 80), BuildTicks = Sec(30), Hp = 75, Era = 2, Attack = 15, Pierce = true, Skewer = true, PierceArmor = 5, Range = Tiles(72), MinRange = Tiles(15), Cooldown = 70, Speed = 42, Pop = 2, Sight = 9 });
+            Add(new Def { Kind = Kind.Cannon, Name = "Donnerrohr", Info = "Pulvergeschütz mit der größten Reichweite. Bricht Mauern in wenigen Schüssen, feuert aber sehr langsam.", Tags = Tag.Siege, Cost = new Cost(0, 130, 0, 220), BuildTicks = Sec(44), Hp = 85, Era = 3, Needs = Tech.Powder, Attack = 52, PierceArmor = 6, Range = Tiles(100), MinRange = Tiles(25), Cooldown = 150, Speed = 34, Splash = Tiles(8), Lob = true, Pop = 4, Sight = 10, BonusVs = Tag.Building, Bonus = 150 });
 
             Add(new Def { Kind = Kind.Healer, Name = "Heilkundige", Info = "Versorgt verletzte Verbündete in der Nähe, kämpft nicht.", Tags = Tag.Healer, Cost = new Cost(40, 0, 0, 60), BuildTicks = Sec(24), Hp = 35, Era = 2, Range = Tiles(30), Cooldown = 10, Speed = 58, Pop = 1, Sight = 8 });
             Add(new Def { Kind = Kind.Ram, Name = "Rammbock", Info = "Kaum von Pfeilen zu stoppen, reißt Tore und Mauern ein. Wehrlos gegen Nahkämpfer.", Tags = Tag.Siege, Cost = new Cost(0, 140, 0, 50), BuildTicks = Sec(30), Hp = 190, Era = 2, Attack = 3, PierceArmor = 60, Range = Tiles(8), Cooldown = 70, Speed = 36, Pop = 3, BonusVs = Tag.Building, Bonus = 75 });
@@ -135,19 +150,26 @@ namespace Grenzmark.Sim
             Add(new Def { Kind = Kind.Stalker, Only = (int)Faction.Waldsassen, Name = "Dickichtjäger", Info = "Flinker Plänkler, jagt gegnerische Schützen und Belagerungsgerät.", Tags = Tag.Ranged, Cost = new Cost(35, 50), BuildTicks = Sec(16), Hp = 42, Era = 2, Attack = 4, Pierce = true, PierceArmor = 4, Range = Tiles(45), Cooldown = 34, Speed = 74, Pop = 1, Sight = 10, BonusVs = Tag.Ranged | Tag.Siege, Bonus = 5 });
 
             // ---- Gebäude ----
-            Add(new Def { Kind = Kind.Hall, Name = "Markhalle", Info = "Zentrum der Siedlung: bildet Siedler aus, nimmt Rohstoffe an, erforscht Epochen.", Tags = Tag.Building, Cost = new Cost(0, 350, 200), BuildTicks = Sec(90), Hp = 1800, Era = 2, Attack = 6, Pierce = true, Range = Tiles(65), Cooldown = 40, PierceArmor = 8, Armor = 2, Housing = 10, Size = 4, Sight = 9, IsDropOff = true, Trains = new[] { Kind.Settler, Kind.Scout, Kind.Healer }, Techs = new[] { Tech.Era2, Tech.Era3 } });
+            Add(new Def { Kind = Kind.Hall, Name = "Markhalle", Info = "Zentrum der Siedlung: bildet Siedler aus, nimmt Rohstoffe an, erforscht Epochen.", Tags = Tag.Building, Cost = new Cost(0, 350, 200), BuildTicks = Sec(90), Hp = 1800, Era = 2, Attack = 6, Pierce = true, Range = Tiles(65), Cooldown = 40, PierceArmor = 8, Armor = 2, Housing = 10, Size = 4, Sight = 9, IsDropOff = true, Trains = new[] { Kind.Settler, Kind.Scout, Kind.Healer }, Techs = new[] { Tech.Era2, Tech.Era3, Tech.Herbs } });
             Add(new Def { Kind = Kind.Hut, Name = "Hütte", Info = "Wohnraum für 8 Einheiten.", Tags = Tag.Building, Cost = new Cost(0, 40), BuildTicks = Sec(18), Hp = 350, PierceArmor = 6, Housing = 8, Size = 2, Sight = 4 });
             Add(new Def { Kind = Kind.Depot, Name = "Lagerhaus", Info = "Abgabestelle für alle Rohstoffe, erforscht Werkzeuge.", Tags = Tag.Building, Cost = new Cost(0, 90), BuildTicks = Sec(22), Hp = 450, PierceArmor = 6, Size = 2, Sight = 5, IsDropOff = true, Techs = new[] { Tech.Tools1, Tech.Tools2 } });
             Add(new Def { Kind = Kind.Field, Name = "Acker", Info = "Unerschöpfliche, aber langsame Nahrungsquelle für einen Siedler.", Tags = Tag.Building, Cost = new Cost(0, 60), BuildTicks = Sec(12), Hp = 150, Size = 2, Sight = 2 });
-            Add(new Def { Kind = Kind.Barracks, Name = "Kaserne", Info = "Bildet Fußtruppen aus.", Tags = Tag.Building, Cost = new Cost(0, 150), BuildTicks = Sec(35), Hp = 1000, PierceArmor = 7, Size = 3, Trains = new[] { Kind.Spearman, Kind.Swordsman, Kind.Thresher, Kind.Hammerer } });
-            Add(new Def { Kind = Kind.Range, Name = "Schießstand", Info = "Bildet Bogenschützen aus.", Tags = Tag.Building, Cost = new Cost(0, 160), BuildTicks = Sec(35), Hp = 900, PierceArmor = 7, Size = 3, Trains = new[] { Kind.Archer, Kind.Harpooner, Kind.Stalker } });
-            Add(new Def { Kind = Kind.Stable, Name = "Reiterhof", Info = "Bildet Berittene aus.", Tags = Tag.Building, Cost = new Cost(0, 175), BuildTicks = Sec(38), Hp = 1000, Era = 2, PierceArmor = 7, Size = 3, Trains = new[] { Kind.Scout, Kind.Rider, Kind.HorseArcher, Kind.SunRider } });
-            Add(new Def { Kind = Kind.Workshop, Name = "Werkhof", Info = "Baut Belagerungsgerät.", Tags = Tag.Building, Cost = new Cost(0, 200, 0, 80), BuildTicks = Sec(45), Hp = 1000, Era = 2, PierceArmor = 7, Size = 3, Trains = new[] { Kind.Ram, Kind.Catapult } });
+            Add(new Def { Kind = Kind.Barracks, Name = "Kaserne", Info = "Bildet Fußtruppen aus.", Tags = Tag.Building, Cost = new Cost(0, 150), BuildTicks = Sec(35), Hp = 1000, PierceArmor = 7, Size = 3, Trains = new[] { Kind.Spearman, Kind.Swordsman, Kind.Thresher, Kind.Hammerer }, Techs = new[] { Tech.Pikes, Tech.Drill } });
+            Add(new Def { Kind = Kind.Range, Name = "Schießstand", Info = "Bildet Bogen- und Armbrustschützen aus.", Tags = Tag.Building, Cost = new Cost(0, 160), BuildTicks = Sec(35), Hp = 900, PierceArmor = 7, Size = 3, Trains = new[] { Kind.Archer, Kind.Crossbow, Kind.Harpooner, Kind.Stalker }, Techs = new[] { Tech.Windlass } });
+            Add(new Def { Kind = Kind.Stable, Name = "Reiterhof", Info = "Bildet Berittene aus.", Tags = Tag.Building, Cost = new Cost(0, 175), BuildTicks = Sec(38), Hp = 1000, Era = 2, PierceArmor = 7, Size = 3, Trains = new[] { Kind.Scout, Kind.Rider, Kind.Lancer, Kind.HorseArcher, Kind.SunRider }, Techs = new[] { Tech.Horseshoes, Tech.Breeding } });
+            Add(new Def { Kind = Kind.Workshop, Name = "Werkhof", Info = "Baut Belagerungsgerät und Geschütze.", Tags = Tag.Building, Cost = new Cost(0, 200, 0, 80), BuildTicks = Sec(45), Hp = 1000, Era = 2, PierceArmor = 7, Size = 3, Trains = new[] { Kind.Ram, Kind.BoltThrower, Kind.Catapult, Kind.Cannon }, Techs = new[] { Tech.Frames, Tech.Powder } });
             Add(new Def { Kind = Kind.Market, Name = "Handelsplatz", Info = "Tauscht Rohstoffe gegen Silber und umgekehrt.", Tags = Tag.Building, Cost = new Cost(0, 150), BuildTicks = Sec(32), Hp = 700, Era = 2, PierceArmor = 6, Size = 3 });
             Add(new Def { Kind = Kind.Smithy, Name = "Schmiede", Info = "Verbessert Waffen und Rüstungen.", Tags = Tag.Building, Cost = new Cost(0, 140), BuildTicks = Sec(32), Hp = 900, PierceArmor = 7, Size = 2, Techs = new[] { Tech.Blades1, Tech.Blades2, Tech.Armor1, Tech.Armor2, Tech.Arrows1, Tech.Arrows2, Tech.Masonry } });
             Add(new Def { Kind = Kind.Tower, Name = "Wachturm", Info = "Beschießt Feinde in Reichweite.", Tags = Tag.Building, Cost = new Cost(0, 40, 110), BuildTicks = Sec(38), Hp = 800, Era = 2, Attack = 8, Pierce = true, Range = Tiles(75), Cooldown = 36, Armor = 2, PierceArmor = 9, Size = 1, Sight = 10 });
             Add(new Def { Kind = Kind.Wall, Name = "Mauer", Info = "Versperrt den Weg.", Tags = Tag.Building, Cost = new Cost(0, 0, 6), BuildTicks = Sec(7), Hp = 900, Armor = 6, PierceArmor = 12, Size = 1, Sight = 2 });
             Add(new Def { Kind = Kind.Gate, Name = "Tor", Info = "Durchgang nur für dich und Verbündete.", Tags = Tag.Building, Cost = new Cost(0, 10, 25), BuildTicks = Sec(16), Hp = 1000, Armor = 5, PierceArmor = 12, Size = 1, Sight = 3 });
+
+            Add(new Def { Kind = Kind.Fortress, Name = "Feste", Info = "Mächtigstes Bollwerk: verschießt Salven, bietet Wohnraum und bildet die Spezialtruppe deines Volkes aus.", Tags = Tag.Building, Cost = new Cost(0, 250, 450), BuildTicks = Sec(110), Hp = 3400, Era = 3, Attack = 9, Pierce = true, Volley = 3, Range = Tiles(85), Cooldown = 44, Armor = 5, PierceArmor = 11, Housing = 15, Size = 4, Sight = 12, Trains = new[] { Kind.Thresher, Kind.Hammerer, Kind.HorseArcher, Kind.Harpooner, Kind.SunRider, Kind.Stalker } });
+
+            // ---- Tiere ----
+            Add(new Def { Kind = Kind.Sheep, Name = "Schaf", Info = "Zahm. Siedler holen sich hier schnell Nahrung.", Hp = 8, Food = 100, Speed = 40 });
+            Add(new Def { Kind = Kind.Deer, Name = "Rotwild", Info = "Flieht, sobald jemand zu nahe kommt. Siedler jagen es mit Wurfspießen.", Hp = 24, Food = 140, Speed = 96 });
+            Add(new Def { Kind = Kind.Boar, Name = "Wildschwein", Info = "Viel Nahrung, aber es wehrt sich. Zu dritt oder zu viert jagen!", Hp = 88, Food = 320, Attack = 7, Range = Tiles(6), Cooldown = 34, Speed = 66 });
 
             // ---- Umgebung ----
             Add(new Def { Kind = Kind.Tree, Name = "Baum", Info = "Holz", Hp = 100 });
@@ -157,8 +179,8 @@ namespace Grenzmark.Sim
             Add(new Def { Kind = Kind.Marker, Name = "Markstein", Info = "Nur eigene Krieger in der Nähe: der Stein wird eingenommen. Bringt Silber und Siegpunkte.", Hp = 1, Sight = 5 });
 
             // ---- Forschung ----
-            Add(new TechDef { Tech = Tech.Era2, Name = "Epoche: Mark", Info = "Schaltet Schildkämpfer, Spezialtruppe, Reiterhof, Werkhof, Handelsplatz, Wachturm und weitere Markhallen frei.", Cost = new Cost(400, 0, 0, 100), Ticks = Sec(60) });
-            Add(new TechDef { Tech = Tech.Era3, Requires = Tech.Era2, Era = 2, Name = "Epoche: Reich", Info = "Schaltet Steinwerfer und Meisterstufen frei.", Cost = new Cost(700, 0, 0, 400), Ticks = Sec(80) });
+            Add(new TechDef { Tech = Tech.Era2, Name = "Epoche: Mark", Info = "Schaltet Schildkämpfer, Armbrust, Spezialtruppe, Reiterhof, Werkhof, Handelsplatz, Wachturm und weitere Markhallen frei.", Cost = new Cost(400, 0, 0, 100), Ticks = Sec(60) });
+            Add(new TechDef { Tech = Tech.Era3, Requires = Tech.Era2, Era = 2, Name = "Epoche: Reich", Info = "Schaltet Panzerreiter, Steinwerfer, Schießpulver, die Feste und Meisterstufen frei.", Cost = new Cost(700, 0, 0, 400), Ticks = Sec(80) });
             Add(new TechDef { Tech = Tech.Blades1, Name = "Geschärfte Klingen", Info = "Nahkampfangriff +2", Cost = new Cost(120, 0, 0, 40), Ticks = Sec(35) });
             Add(new TechDef { Tech = Tech.Blades2, Requires = Tech.Blades1, Era = 3, Name = "Gefalteter Stahl", Info = "Nahkampfangriff +3", Cost = new Cost(260, 0, 0, 180), Ticks = Sec(50) });
             Add(new TechDef { Tech = Tech.Armor1, Name = "Lederwams", Info = "Rüstung +1/+1 für alle Krieger", Cost = new Cost(130, 0, 0, 40), Ticks = Sec(35) });
@@ -167,6 +189,14 @@ namespace Grenzmark.Sim
             Add(new TechDef { Tech = Tech.Arrows2, Requires = Tech.Arrows1, Era = 3, Name = "Stahlspitzen", Info = "Schützen, Türme und Hallen: Angriff +2, Reichweite +0,5", Cost = new Cost(180, 120, 0, 170), Ticks = Sec(50) });
             Add(new TechDef { Tech = Tech.Tools1, Name = "Bessere Werkzeuge", Info = "Sammeln +15 %", Cost = new Cost(100, 80), Ticks = Sec(35) });
             Add(new TechDef { Tech = Tech.Tools2, Requires = Tech.Tools1, Era = 2, Name = "Tragegestelle", Info = "Sammeln +15 %, Siedler tragen 5 mehr", Cost = new Cost(180, 160), Ticks = Sec(45) });
+            Add(new TechDef { Tech = Tech.Herbs, Era = 2, Name = "Kräuterkunde", Info = "Alle Leute erholen sich außerhalb von Kämpfen von selbst.", Cost = new Cost(160, 0, 0, 90), Ticks = Sec(40) });
+            Add(new TechDef { Tech = Tech.Pikes, Era = 2, Name = "Langspieße", Info = "Speerträger: Leben +15, Angriff +2, Schaden gegen Berittene +8", Cost = new Cost(150, 100, 0, 40), Ticks = Sec(40) });
+            Add(new TechDef { Tech = Tech.Drill, Era = 2, Name = "Waffendrill", Info = "Kaserne, Schießstand, Reiterhof, Werkhof und Feste bilden 25 % schneller aus.", Cost = new Cost(250, 0, 0, 120), Ticks = Sec(50) });
+            Add(new TechDef { Tech = Tech.Windlass, Era = 2, Name = "Spannwinden", Info = "Schützen schießen 15 % schneller.", Cost = new Cost(0, 180, 0, 110), Ticks = Sec(45) });
+            Add(new TechDef { Tech = Tech.Horseshoes, Era = 2, Name = "Hufbeschlag", Info = "Berittene +10 % Tempo", Cost = new Cost(150, 0, 0, 70), Ticks = Sec(40) });
+            Add(new TechDef { Tech = Tech.Breeding, Requires = Tech.Horseshoes, Era = 3, Name = "Zuchtauslese", Info = "Berittene +25 Leben", Cost = new Cost(260, 0, 0, 130), Ticks = Sec(50) });
+            Add(new TechDef { Tech = Tech.Frames, Era = 2, Name = "Verstärkte Rahmen", Info = "Belagerungsgerät +30 % Leben", Cost = new Cost(0, 220, 0, 100), Ticks = Sec(45) });
+            Add(new TechDef { Tech = Tech.Powder, Era = 3, Name = "Schießpulver", Info = "Schaltet das Donnerrohr frei.", Cost = new Cost(0, 200, 0, 300), Ticks = Sec(60) });
             Add(new TechDef { Tech = Tech.Masonry, Era = 2, Name = "Behauener Stein", Info = "Gebäude +25 % Leben", Cost = new Cost(0, 150, 100), Ticks = Sec(45) });
         }
     }
