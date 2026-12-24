@@ -1,0 +1,54 @@
+using System;
+using System.Diagnostics;
+using Grenzmark.Sim;
+
+static partial class Program
+{
+    static int failed;
+    static void Check(bool ok, string what) { Console.WriteLine((ok ? "  ok      " : "  FEHLER  ") + what); if (!ok) failed++; }
+
+    public static GameSetup Setup(int players, uint seed, MapType map, byte level = 2)
+    {
+        var s = new GameSetup { Seed = seed, Map = map };
+        for (int i = 0; i < players; i++) s.Slots[i] = new Slot { Type = SlotType.Ai, Name = "KI " + (i + 1), Faction = (Faction)i, Team = (byte)i, AiLevel = level };
+        return s;
+    }
+
+    static int Main(string[] args)
+    {
+        string only = args.Length > 0 ? args[0] : "";
+        if (only == "bilder") { Preview.Run(); return 0; }
+        if (only == "" || only == "net") NetTests();
+        if (only == "" || only == "sim") SimTests();
+        Console.WriteLine(failed == 0 ? "ALLE TESTS BESTANDEN" : failed + " TEST(S) FEHLGESCHLAGEN");
+        return failed == 0 ? 0 : 1;
+    }
+
+    static void SimTests()
+    {
+        foreach (var (n, seed, map) in new[] { (2, 1u, MapType.Flusstal), (2, 7u, MapType.Heide), (3, 5u, MapType.Hochwald), (4, 9u, MapType.Flusstal), (4, 23u, MapType.Hochwald) })
+        {
+            var a = new World(Setup(n, seed, map)); var b = new World(Setup(n, seed, map));
+            var sw = Stopwatch.StartNew(); long worst = 0;
+            bool same = true;
+            Console.WriteLine($"Partie: {n} KI, Karte {map}, Seed {seed}, {a.Nodes.Count} Vorkommen");
+            while (!a.Over && a.Tick < 20 * 60 * 45)
+            {
+                long t0 = sw.ElapsedTicks; a.Step(null); worst = Math.Max(worst, sw.ElapsedTicks - t0); b.Step(null); a.Events.Clear(); b.Events.Clear();
+                if (a.Tick % 100 == 0 && a.Checksum() != b.Checksum()) { same = false; break; }
+                if (a.Tick % 6000 == 0)
+                {
+                    foreach (var p in a.Players) if (p.Active)
+                        {
+                            int wk = 0, idle = 0, ar = 0; foreach (var u in a.Units) if (u.Owner == p.Id) { if (u.Kind == Kind.Settler) { wk++; if (u.Order == Order.Idle) idle++; } else ar++; }
+                            int bl = 0; foreach (var x in a.Buildings) if (x.Owner == p.Id) bl++;
+                            Console.WriteLine($"   {a.Tick / 1200,2} min {p.Name} Ep{p.Era} Siedler {wk} (untätig {idle}) Armee {ar} Geb {bl} Pop {p.Pop}/{p.PopCap} [{string.Join(",", p.Stock)}] K{p.Kills} P{a.TeamPoints[p.Team]}");
+                        }
+                }
+            }
+            Check(same, $"deterministisch über {a.Tick} Ticks");
+            Check(a.Over, $"Sieger Team {a.WinnerTeam} nach {a.Tick / 1200.0:F1} min");
+            Console.WriteLine($"   {sw.Elapsed.TotalMilliseconds / a.Tick / 2:F3} ms/Tick, längster {worst * 1000.0 / Stopwatch.Frequency:F1} ms");
+        }
+    }
+}

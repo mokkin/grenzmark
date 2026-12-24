@@ -1,0 +1,151 @@
+using System;
+using System.Collections.Generic;
+
+namespace Grenzmark.Sim
+{
+    public sealed partial class World
+    {
+        /// <summary>Führt einen Befehl aus. Alles wird geprüft – Befehle können von fremden Rechnern stammen.</summary>
+        public void Execute(Command c)
+        {
+            if (c.Player >= Players.Length) return;
+            var p = Players[c.Player];
+            if (!p.Active || p.Defeated) return;
+            int max = Size * One - 1;
+            switch (c.Type)
+            {
+                case Cmd.Resign: Defeat(p); return;
+                case Cmd.ToAi:
+                    p.IsAi = true;
+                    Raise(Ev.Info, 0, 0, p.Id, Kind.None, p.Name + " hat die Verbindung verloren. Der Computer übernimmt.");
+                    return;
+                case Cmd.Build: DoBuild(c, p); return;
+            }
+            if (c.Type != Cmd.Build) { c.X = FMath.Clamp(c.X, 0, max); c.Y = FMath.Clamp(c.Y, 0, max); }
+            var target = Get(c.Target);
+            var group = new List<Entity>();
+            foreach (int id in c.Ids) { var e = Get(id); if (e != null && !e.Dead && e.Owner == p.Id && !group.Contains(e)) group.Add(e); }
+            if (group.Count == 0) return;
+
+            switch (c.Type)
+            {
+                case Cmd.Move:
+                case Cmd.AttackMove:
+                    var units = group.FindAll(e => e.IsUnit);
+                    var spots = Formation(c.X >> 10, c.Y >> 10, units.Count, p.Team);
+                    for (int i = 0; i < units.Count; i++)
+                    {
+                        int x = units.Count == 1 ? c.X : spots[i].Item1 * One + 512, y = units.Count == 1 ? c.Y : spots[i].Item2 * One + 512;
+                        SetOrder(units[i], c.Type == Cmd.Move || !units[i].IsMilitary ? Order.Move : Order.AttackMove, 0, x, y);
+                    }
+                    break;
+                case Cmd.Attack:
+                    if (target == null || !Hostile(p.Id, target.Owner) || target.Kind == Kind.Marker) return;
+                    foreach (var e in group) if (e.IsUnit) SetOrder(e, Order.Attack, target.Id, target.X, target.Y);
+                    break;
+                case Cmd.Gather:
+                    if (target == null || target.Yields == Res.None || target.Kind == Kind.Field && (target.Owner != p.Id || !target.Built)) return;
+                    foreach (var e in group) if (e.Kind == Kind.Settler) StartGather(e, target);
+                    break;
+                case Cmd.Assist:
+                    if (target == null || !target.IsBuilding || TeamOf(target.Owner) != p.Team) return;
+                    foreach (var e in group)
+                    {
+                        if (e.Kind != Kind.Settler) continue;
+                        if (target.Built && target.Def.IsDropOff && e.CarryAmount > 0 && target.Owner == p.Id) { SetOrder(e, Order.Return, target.Id, target.X, target.Y); }
+                        else SetOrder(e, Order.Build, target.Id, target.X, target.Y);
+                    }
+                    break;
+                case Cmd.Stop:
+                    foreach (var e in group) if (e.IsUnit) SetOrder(e, Order.Idle, 0, e.X, e.Y);
+                    break;
+                case Cmd.Delete:
+                    foreach (var e in group)
+                    {
+                        if (e.IsBuilding && !e.Built) Pay(p.Id, CostOf(p.Id, e.Kind).Percent(100 - 100 * e.Progress / Math.Max(1, e.Def.BuildTicks)), 1);
+                        Kill(e, -1);
+                    }
+                    break;
+                case Cmd.Rally:
+                    foreach (var e in group)
+                        if (e.IsBuilding && e.Def.Trains.Length > 0) { e.HasRally = true; e.RallyX = c.X; e.RallyY = c.Y; e.RallyTarget = target != null ? target.Id : 0; }
+                    break;
+                case Cmd.Train:
+                    {
+                        // Auf das Gebäude mit der kürzesten Warteschlange verteilen
+                        Entity b = null; var k = (Kind)c.Arg;
+                        foreach (var e in group)
+                            if (e.IsBuilding && e.Built && Array.IndexOf(e.Def.Trains, k) >= 0 && e.Queue.Count < 10 && (b == null || e.Queue.Count < b.Queue.Count)) b = e;
+                        if (b == null || Defs.Get(k).Era > p.Era) return;
+                        var cost = CostOf(p.Id, k);
+                        if (!CanPay(p.Id, cost)) return;
+                        Pay(p.Id, cost);
+                        int t = Defs.Get(k).BuildTicks;
+                        b.Queue.Add(new QueueItem { Kind = k, Left = t, Total = t, Paid = cost });
+                        break;
+                    }
+                case Cmd.Research:
+                    {
+                        var b = group[0]; var t = (Tech)c.Arg;
+                        if (!b.IsBuilding || !b.Built || Array.IndexOf(b.Def.Techs, t) < 0 || b.Queue.Count >= 10 || !TechAvailable(p.Id, t)) return;
+                        var d = Defs.Get(t);
+                        if (!CanPay(p.Id, d.Cost)) return;
+                        Pay(p.Id, d.Cost);
+                        b.Queue.Add(new QueueItem { Tech = t, Left = d.Ticks, Total = d.Ticks, Paid = d.Cost });
+                        break;
+                    }
+                case Cmd.CancelQueue:
+                    {
+                        var b = group[0];
+                        if (b.Queue == null || c.Arg >= b.Queue.Count) return;
+                        Pay(p.Id, b.Queue[c.Arg].Paid, 1);
+                        b.Queue.RemoveAt(c.Arg);
+                        break;
+                    }
+            }
+        }
+
+        void DoBuild(Command c, Player p)
+        {
+            var k = (Kind)c.Arg;
+            if (Array.IndexOf(Defs.Buildable, k) < 0 || Defs.Get(k).Era > p.Era || !CanPlace(p.Id, k, c.X, c.Y)) return;
+            var cost = CostOf(p.Id, k);
+            if (!CanPay(p.Id, cost)) return;
+            var builders = new List<Entity>();
+            foreach (int id in c.Ids) { var e = Get(id); if (e != null && !e.Dead && e.Owner == p.Id && e.Kind == Kind.Settler && !builders.Contains(e)) builders.Add(e); }
+            if (builders.Count == 0) return;
+            Pay(p.Id, cost);
+            var b = AddBuilding(k, p.Id, c.X, c.Y, false);
+            foreach (var e in builders)
+            {
+                var cur = Get(e.Target);
+                if (c.Append && e.Order == Order.Build && cur != null && !cur.Built) continue;
+                SetOrder(e, Order.Build, b.Id, b.X, b.Y);
+            }
+        }
+
+        List<(int, int)> Formation(int tx, int ty, int count, int team)
+        {
+            var l = new List<(int, int)>();
+            for (int r = 0; r < 14 && l.Count < count; r++)
+                for (int y = ty - r; y <= ty + r; y++) for (int x = tx - r; x <= tx + r; x++)
+                        if ((Math.Abs(x - tx) == r || Math.Abs(y - ty) == r) && l.Count < count && Paths.Passable(x, y, team)) l.Add((x, y));
+            while (l.Count < count) l.Add((tx, ty));
+            return l;
+        }
+
+        void SetOrder(Entity e, Order o, int target, int x, int y, bool auto = false)
+        {
+            if (!auto) { e.ResumeAttackMove = false; e.HomeX = o == Order.Attack ? e.X : x; e.HomeY = o == Order.Attack ? e.Y : y; }
+            e.Order = o; e.Target = target; e.DestX = x; e.DestY = y; e.Auto = auto;
+            e.Path = null; e.PathGoal = -1; e.RepathAt = 0; e.Fails = 0;
+        }
+        void StartGather(Entity e, Entity node)
+        {
+            SetOrder(e, Order.Gather, node.Id, node.X, node.Y);
+            if (e.Carry != node.Yields && e.CarryAmount > 0) { e.CarryAmount = 0; }
+            e.Carry = node.Yields; e.WorkAcc = 0;
+            e.LastNode = node.Id; e.LastNodeKind = node.Kind; e.NodeX = node.X; e.NodeY = node.Y;
+        }
+    }
+}

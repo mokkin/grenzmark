@@ -1,0 +1,116 @@
+using System.Collections.Generic;
+using System.IO;
+
+namespace Grenzmark.Sim
+{
+    public enum MapType : byte { Flusstal, Hochwald, Heide }
+    public enum SlotType : byte { Closed, Open, Human, Ai }
+
+    public sealed class Slot
+    {
+        public SlotType Type = SlotType.Closed;
+        public string Name = "";
+        public Faction Faction;
+        public byte Team;
+        public byte AiLevel = 1;   // 0 leicht, 1 mittel, 2 schwer
+        public void Write(BinaryWriter w)
+        { w.Write((byte)Type); w.Write(Name); w.Write((byte)Faction); w.Write(Team); w.Write(AiLevel); }
+        public static Slot Read(BinaryReader r)
+        {
+            var s = new Slot { Type = (SlotType)r.ReadByte(), Name = r.ReadString(), Faction = (Faction)r.ReadByte(), Team = r.ReadByte(), AiLevel = r.ReadByte() };
+            if (s.Type > SlotType.Ai || (int)s.Faction > 3 || s.Team > 3 || s.AiLevel > 2 || s.Name.Length > 32) throw new InvalidDataException("Ungültiger Spielerplatz");
+            return s;
+        }
+    }
+
+    /// <summary>Alles, woraus jeder Rechner dieselbe Startwelt erzeugt. Platznummer = Spielernummer.</summary>
+    public sealed class GameSetup
+    {
+        public const int MaxPlayers = 4;
+        public uint Seed = 1;
+        public MapType Map;
+        public int PointLimit = 1000;      // 0 = nur Eroberung
+        public Slot[] Slots = { new Slot(), new Slot(), new Slot(), new Slot() };
+
+        public void Write(BinaryWriter w)
+        {
+            w.Write(Seed); w.Write((byte)Map); w.Write(PointLimit);
+            foreach (var s in Slots) s.Write(w);
+        }
+        public static GameSetup Read(BinaryReader r)
+        {
+            var g = new GameSetup { Seed = r.ReadUInt32(), Map = (MapType)r.ReadByte(), PointLimit = r.ReadInt32() };
+            if (g.Map > MapType.Heide || g.PointLimit < 0) throw new InvalidDataException("Ungültige Spieleinstellungen");
+            for (int i = 0; i < MaxPlayers; i++) g.Slots[i] = Slot.Read(r);
+            return g;
+        }
+        public int ActiveCount { get { int n = 0; foreach (var s in Slots) if (s.Type >= SlotType.Human) n++; return n; } }
+    }
+
+    public enum Cmd : byte
+    {
+        Move, AttackMove, Attack, Gather, Build, Assist, Train, Research, CancelQueue, Rally, Stop, Delete, Resign, ToAi
+    }
+
+    public sealed class Command
+    {
+        public Cmd Type;
+        public byte Player;
+        public int[] Ids = System.Array.Empty<int>();
+        public int X, Y;           // Festkomma; bei Build: Felder
+        public int Target;
+        public byte Arg;           // Kind, Tech oder Index
+        public bool Append;        // Bauauftrag hinten anstellen
+
+        public void Write(BinaryWriter w)
+        {
+            w.Write((byte)Type); w.Write(Player); w.Write((ushort)Ids.Length);
+            foreach (int i in Ids) w.Write(i);
+            w.Write(X); w.Write(Y); w.Write(Target); w.Write(Arg); w.Write(Append);
+        }
+        public static Command Read(BinaryReader r)
+        {
+            var c = new Command { Type = (Cmd)r.ReadByte(), Player = r.ReadByte() };
+            int n = r.ReadUInt16();
+            if (c.Type > Cmd.ToAi || n > 400) throw new InvalidDataException("Ungültiger Befehl");
+            c.Ids = new int[n];
+            for (int i = 0; i < n; i++) c.Ids[i] = r.ReadInt32();
+            c.X = r.ReadInt32(); c.Y = r.ReadInt32(); c.Target = r.ReadInt32(); c.Arg = r.ReadByte(); c.Append = r.ReadBoolean();
+            return c;
+        }
+        public static void WriteList(BinaryWriter w, List<Command> l) { w.Write((ushort)l.Count); foreach (var c in l) c.Write(w); }
+        public static List<Command> ReadList(BinaryReader r)
+        {
+            int n = r.ReadUInt16();
+            var l = new List<Command>();
+            for (int i = 0; i < n; i++) l.Add(Read(r));
+            return l;
+        }
+    }
+
+    public static class FMath
+    {
+        public static int Sqrt(long v)
+        {
+            if (v <= 0) return 0;
+            long r = 0, bit = 1L << 62;
+            while (bit > v) bit >>= 2;
+            while (bit != 0)
+            {
+                if (v >= r + bit) { v -= r + bit; r = (r >> 1) + bit; } else r >>= 1;
+                bit >>= 2;
+            }
+            return (int)r;
+        }
+        public static int Dist(int ax, int ay, int bx, int by) { long dx = ax - bx, dy = ay - by; return Sqrt(dx * dx + dy * dy); }
+        public static int Clamp(int v, int a, int b) => v < a ? a : v > b ? b : v;
+    }
+
+    public sealed class Rng
+    {
+        public uint State;
+        public Rng(uint seed) { State = seed * 2654435761u ^ 0x9E3779B9u; if (State == 0) State = 1; }
+        public uint Next() { State ^= State << 13; State ^= State >> 17; State ^= State << 5; return State; }
+        public int Range(int a, int b) => a + (int)(Next() % (uint)(b - a));
+    }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Grenzmark.Net",
+  "references": ["Grenzmark.Sim"],
+  "noEngineReferences": true,
+  "autoReferenced": true
+}

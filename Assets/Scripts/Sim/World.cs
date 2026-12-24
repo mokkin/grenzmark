@@ -1,0 +1,350 @@
+using System;
+using System.Collections.Generic;
+
+namespace Grenzmark.Sim
+{
+    /// <summary>
+    /// Deterministische Spielwelt. Keine Gleitkommazahlen, keine Unity-Abhängigkeit:
+    /// gleiche Startdaten + gleiche Befehle ergeben auf jedem Rechner denselben Zustand.
+    /// </summary>
+    public sealed partial class World
+    {
+        const int One = Defs.One;
+        public readonly GameSetup Setup;
+        public readonly int Size;
+        public readonly Ground[] Ground;
+        public readonly byte[] Block;
+        public readonly int[] Occ;
+        public readonly Player[] Players = new Player[GameSetup.MaxPlayers];
+        public readonly List<Entity> Units = new List<Entity>(), Buildings = new List<Entity>(), Nodes = new List<Entity>(), Markers = new List<Entity>();
+        public readonly List<Projectile> Projectiles = new List<Projectile>();
+        public readonly int[] TeamPoints = new int[4];
+        public readonly List<SimEvent> Events = new List<SimEvent>();
+        public int Tick;
+        public int WinnerTeam = -1;
+        public bool Over => WinnerTeam >= 0;
+        public readonly Pathfinder Paths;
+
+        readonly Dictionary<int, Entity> byId = new Dictionary<int, Entity>();
+        readonly Rng rng;
+        readonly Ai[] ais = new Ai[GameSetup.MaxPlayers];
+        readonly List<Entity>[] cells;
+        readonly int cellN;
+        int nextId = 1;
+
+        public World(GameSetup setup)
+        {
+            Setup = setup;
+            Size = setup.ActiveCount <= 2 ? 72 : 92;
+            Ground = new Ground[Size * Size]; Block = new byte[Size * Size]; Occ = new int[Size * Size];
+            Paths = new Pathfinder(Size, Block);
+            cellN = Size / 4 + 1;
+            cells = new List<Entity>[cellN * cellN];
+            for (int i = 0; i < cells.Length; i++) cells[i] = new List<Entity>();
+            rng = new Rng(setup.Seed);
+            for (int i = 0; i < Players.Length; i++)
+            {
+                var s = setup.Slots[i];
+                Players[i] = new Player
+                {
+                    Id = i, Name = s.Name, Faction = s.Faction, Team = s.Team, Active = s.Type >= SlotType.Human,
+                    IsAi = s.Type == SlotType.Ai, AiLevel = s.AiLevel, Defeated = s.Type < SlotType.Human,
+                    Stock = new[] { 250, 250, 100, 50 }
+                };
+                ais[i] = new Ai(this, Players[i]);
+            }
+            MapGen.Generate(this, rng);
+            Recount();
+        }
+
+        // ------------------------------------------------------------ Zugriff
+        public Entity Get(int id) => id != 0 && byId.TryGetValue(id, out var e) ? e : null;
+        public bool InMap(int x, int y) => x >= 0 && y >= 0 && x < Size && y < Size;
+        public int TeamOf(int owner) => owner < 0 ? -1 : Players[owner].Team;
+        public bool Hostile(int a, int b) => a >= 0 && b >= 0 && Players[a].Team != Players[b].Team;
+        void Raise(Ev t, int x, int y, int player = -1, Kind k = Kind.None, string text = null)
+        { if (Events.Count < 2000) Events.Add(new SimEvent { Type = t, X = x, Y = y, Player = player, Kind = k, Text = text }); }
+
+        // ------------------------------------------------------------ Werte je Spieler
+        public Cost CostOf(int player, Kind k)
+        {
+            var d = Defs.Get(k); var f = Players[player].Faction;
+            if (f == Faction.Steppenwacht && (d.Tags & Tag.Mounted) != 0) return d.Cost.Percent(90);
+            if (f == Faction.Nebelkueste && k == Kind.Tower) return d.Cost.Percent(75);
+            return d.Cost;
+        }
+        public int MaxHpOf(int player, Def d)
+        {
+            if (player < 0) return d.Hp;
+            var p = Players[player]; int hp = d.Hp;
+            if (d.IsBuilding && p.Has(Tech.Masonry)) hp = hp * 125 / 100;
+            if ((d.Tags & Tag.Infantry) != 0 && p.Faction == Faction.Eisenklamm) hp = hp * 110 / 100;
+            return hp;
+        }
+        public int SpeedOf(Entity e) => (e.Def.Tags & Tag.Mounted) != 0 && Players[e.Owner].Faction == Faction.Steppenwacht ? e.Def.Speed * 110 / 100 : e.Def.Speed;
+        public int AttackOf(Entity e)
+        {
+            var p = Players[e.Owner]; int a = e.Def.Attack;
+            if (e.Def.Pierce) a += (p.Has(Tech.Arrows1) ? 1 : 0) + (p.Has(Tech.Arrows2) ? 2 : 0);
+            else if (e.IsMilitary && (e.Def.Tags & Tag.Siege) == 0) a += (p.Has(Tech.Blades1) ? 2 : 0) + (p.Has(Tech.Blades2) ? 3 : 0);
+            return a;
+        }
+        public int ArmorOf(Entity e, bool pierce)
+        {
+            int a = pierce ? e.Def.PierceArmor : e.Def.Armor;
+            if (e.Owner >= 0 && e.IsMilitary) a += (Players[e.Owner].Has(Tech.Armor1) ? 1 : 0) + (Players[e.Owner].Has(Tech.Armor2) ? 2 : 0);
+            return a;
+        }
+        public int RangeOf(Entity e)
+        {
+            int r = e.Def.Range;
+            if (e.Def.Pierce)
+            {
+                var p = Players[e.Owner];
+                r += (p.Has(Tech.Arrows1) ? One / 2 : 0) + (p.Has(Tech.Arrows2) ? One / 2 : 0);
+                if (e.Kind == Kind.Archer && p.Faction == Faction.Nebelkueste) r += One;
+            }
+            return r;
+        }
+        public int CarryCap(int player) => Defs.CarryMax + (Players[player].Has(Tech.Tools2) ? 5 : 0);
+        int GatherPercent(int player, Res r)
+        {
+            var p = Players[player];
+            int v = 100 + (p.Has(Tech.Tools1) ? 15 : 0) + (p.Has(Tech.Tools2) ? 15 : 0);
+            if (p.Faction == Faction.Talweber && (r == Res.Food || r == Res.Wood)) v += 15;
+            if (p.Faction == Faction.Eisenklamm && (r == Res.Stone || r == Res.Silver)) v += 20;
+            return v;
+        }
+        public bool CanPay(int player, Cost c)
+        { var s = Players[player].Stock; return s[0] >= c.Food && s[1] >= c.Wood && s[2] >= c.Stone && s[3] >= c.Silver; }
+        void Pay(int player, Cost c, int sign = -1)
+        { for (int i = 0; i < 4; i++) Players[player].Stock[i] += sign * c[i]; }
+        public bool TechAvailable(int player, Tech t)
+        {
+            var p = Players[player]; var d = Defs.Get(t);
+            if (p.Has(t) || p.Era < d.Era || d.Requires != Tech.None && !p.Has(d.Requires)) return false;
+            foreach (var b in Buildings)
+                if (b.Owner == player && b.Queue != null) foreach (var q in b.Queue) if (q.Tech == t) return false;
+            return true;
+        }
+
+        // ------------------------------------------------------------ Entfernungen
+        /// <summary>Abstand Einheit → Ziel: Rand des Feldrechtecks bzw. Körper der Zieleinheit.</summary>
+        public int DistTo(int x, int y, Entity t)
+        {
+            if (t.IsUnit) return Math.Max(0, FMath.Dist(x, y, t.X, t.Y) - 360);
+            int s = t.Size * One, cx = FMath.Clamp(x, t.TX * One, t.TX * One + s), cy = FMath.Clamp(y, t.TY * One, t.TY * One + s);
+            return FMath.Dist(x, y, cx, cy);
+        }
+
+        // ------------------------------------------------------------ Erzeugen/Entfernen
+        internal void AddNode(Kind k, int tx, int ty)
+        {
+            var e = NewEntity(k, -1, tx * One + One / 2, ty * One + One / 2);
+            e.TX = tx; e.TY = ty; e.Amount = e.Def.Hp;
+            Occ[ty * Size + tx] = e.Id; Block[ty * Size + tx] = 1;
+            (k == Kind.Marker ? Markers : Nodes).Add(e);
+        }
+        Entity NewEntity(Kind k, int owner, int x, int y)
+        {
+            var d = Defs.Get(k);
+            var e = new Entity { Id = nextId++, Kind = k, Def = d, Owner = owner, X = x, Y = y, PX = x, PY = y, DestX = x, DestY = y, HomeX = x, HomeY = y };
+            e.Hp = e.MaxHp = MaxHpOf(owner, d);
+            byId[e.Id] = e;
+            return e;
+        }
+        Entity AddUnit(Kind k, int owner, int x, int y) { var e = NewEntity(k, owner, x, y); Units.Add(e); return e; }
+        Entity AddBuilding(Kind k, int owner, int tx, int ty, bool built)
+        {
+            var d = Defs.Get(k);
+            var e = NewEntity(k, owner, tx * One + d.Size * One / 2, ty * One + d.Size * One / 2);
+            e.TX = tx; e.TY = ty; e.Built = built; e.Progress = built ? d.BuildTicks : 0;
+            if (!built) e.Hp = Math.Max(1, e.MaxHp / 10);
+            if (k == Kind.Field) e.Amount = 1;
+            if (d.Trains.Length + d.Techs.Length > 0) e.Queue = new List<QueueItem>();
+            Buildings.Add(e);
+            SetBlock(e);
+            for (int y = ty; y < ty + d.Size; y++) for (int x = tx; x < tx + d.Size; x++) Occ[y * Size + x] = e.Id;
+            if (k != Kind.Field)
+                foreach (var u in Units)
+                    if (!u.Dead && !Paths.Passable(u.X >> 10, u.Y >> 10, TeamOf(u.Owner)))
+                    {
+                        FindFree(u.X >> 10, u.Y >> 10, 1, u.X, u.Y, TeamOf(u.Owner), out int fx, out int fy);
+                        u.X = fx * One + One / 2; u.Y = fy * One + One / 2; u.Path = null;
+                    }
+            return e;
+        }
+        void SetBlock(Entity b)
+        {
+            byte v = b.Kind == Kind.Field ? (byte)0 : b.Kind == Kind.Gate && b.Built ? (byte)(10 + TeamOf(b.Owner)) : (byte)1;
+            for (int y = b.TY; y < b.TY + b.Size; y++) for (int x = b.TX; x < b.TX + b.Size; x++) Block[y * Size + x] = v;
+        }
+        internal void PlaceStart(int p, int tx, int ty)
+        {
+            Players[p].StartX = tx; Players[p].StartY = ty;
+            AddBuilding(Kind.Hall, p, tx - 2, ty - 2, true);
+            for (int i = 0; i < 4; i++) AddUnit(Kind.Settler, p, (tx - 2 + i) * One + One / 2, (ty + 3) * One + One / 2);
+            AddUnit(Kind.Scout, p, (tx + 3) * One + One / 2, (ty + 3) * One + One / 2);
+        }
+        /// <summary>Nächstes begehbares Feld um ein Quadrat, bevorzugt in Richtung (px,py).</summary>
+        bool FindFree(int tx, int ty, int size, int px, int py, int team, out int fx, out int fy)
+        {
+            fx = tx; fy = ty;
+            for (int r = 1; r < 14; r++)
+            {
+                long best = long.MaxValue;
+                for (int y = ty - r; y < ty + size + r; y++) for (int x = tx - r; x < tx + size + r; x++)
+                    {
+                        if (x != tx - r && x != tx + size + r - 1 && y != ty - r && y != ty + size + r - 1) continue;
+                        if (!Paths.Passable(x, y, team)) continue;
+                        long dx = x * One + 512 - px, dy = y * One + 512 - py, d = dx * dx + dy * dy;
+                        if (d < best) { best = d; fx = x; fy = y; }
+                    }
+                if (best != long.MaxValue) return true;
+            }
+            return false;
+        }
+
+        public bool CanPlace(int player, Kind k, int tx, int ty)
+        {
+            int s = Defs.Get(k).Size;
+            for (int y = ty; y < ty + s; y++) for (int x = tx; x < tx + s; x++)
+                    if (!InMap(x, y) || Ground[y * Size + x] == Sim.Ground.Water || Occ[y * Size + x] != 0) return false;
+            return true;
+        }
+
+        void Kill(Entity e, int by)
+        {
+            if (e.Dead) return;
+            e.Dead = true; e.Hp = 0;
+            if (e.IsBuilding)
+                for (int y = e.TY; y < e.TY + e.Size; y++) for (int x = e.TX; x < e.TX + e.Size; x++) { Occ[y * Size + x] = 0; Block[y * Size + x] = 0; }
+            if (e.Owner >= 0)
+            {
+                Players[e.Owner].Losses++;
+                if (by >= 0 && by != e.Owner) Players[by].Kills++;
+                if (e.Queue != null) foreach (var q in e.Queue) Pay(e.Owner, q.Paid, 1);
+            }
+            Raise(e.IsBuilding ? Ev.Collapse : Ev.Death, e.X, e.Y, e.Owner, e.Kind);
+        }
+
+        // ------------------------------------------------------------ Takt
+        public void Step(List<Command> commands)
+        {
+            if (commands != null) foreach (var c in commands) Execute(c);
+            if (Over) { Tick++; foreach (var u in Units) { u.PX = u.X; u.PY = u.Y; } return; }
+
+            foreach (var c in cells) c.Clear();
+            foreach (var u in Units) { u.PX = u.X; u.PY = u.Y; u.Moving = false; u.Working = false; cells[(u.Y >> 12) * cellN + (u.X >> 12)].Add(u); }
+            foreach (var a in ais) if (a.P.IsAi && !a.P.Defeated) a.Think();
+            for (int i = 0; i < Units.Count; i++) if (!Units[i].Dead) StepUnit(Units[i]);
+            Separate();
+            for (int i = 0; i < Buildings.Count; i++) if (!Buildings[i].Dead) StepBuilding(Buildings[i]);
+            StepProjectiles();
+            if (Tick % 20 == 0) StepMarkers();
+            Cleanup();
+            Recount();
+            if (Tick % 20 == 10) CheckVictory();
+            Tick++;
+        }
+
+        void Cleanup()
+        {
+            foreach (var u in Units) if (u.Dead) byId.Remove(u.Id);
+            foreach (var u in Buildings) if (u.Dead) byId.Remove(u.Id);
+            foreach (var u in Nodes) if (u.Dead) byId.Remove(u.Id);
+            Units.RemoveAll(e => e.Dead); Buildings.RemoveAll(e => e.Dead); Nodes.RemoveAll(e => e.Dead);
+        }
+        void Recount()
+        {
+            foreach (var p in Players) { p.Pop = 0; p.PopCap = 0; }
+            foreach (var u in Units) Players[u.Owner].Pop += u.Def.Pop;
+            foreach (var b in Buildings) if (b.Built) Players[b.Owner].PopCap += b.Def.Housing;
+            foreach (var p in Players) p.PopCap = Math.Min(p.PopCap, Defs.MaxPop);
+        }
+
+        void StepMarkers()
+        {
+            var strength = new int[4];
+            foreach (var m in Markers)
+            {
+                Array.Clear(strength, 0, 4);
+                int lead = -1, teams = 0;
+                foreach (var u in Units)
+                    if (u.IsMilitary && u.Kind != Kind.Scout && FMath.Dist(u.X, u.Y, m.X, m.Y) < 4 * One)
+                    { if (strength[TeamOf(u.Owner)]++ == 0) { teams++; lead = u.Owner; } }
+                if (teams == 1 && TeamOf(lead) != TeamOf(m.Owner))
+                {
+                    int team = TeamOf(lead);
+                    if (m.CaptureTeam != team) { m.CaptureTeam = team; m.Capture = 0; }
+                    m.CaptureBy = lead;
+                    m.Capture += 6 + 2 * Math.Min(strength[team], 5);
+                    if (m.Capture >= 100)
+                    {
+                        m.Owner = lead; m.Capture = 0; m.CaptureTeam = -1;
+                        Raise(Ev.Captured, m.X, m.Y, lead, Kind.Marker, Players[lead].Name + " hält jetzt einen Markstein.");
+                    }
+                }
+                else if (teams == 0 && m.Capture > 0) m.Capture = Math.Max(0, m.Capture - 5);
+                if (m.Owner >= 0 && Tick % 60 == 0)
+                {
+                    Players[m.Owner].Stock[3] += 2;
+                    TeamPoints[TeamOf(m.Owner)]++;
+                }
+            }
+        }
+
+        void CheckVictory()
+        {
+            foreach (var p in Players)
+            {
+                if (p.Defeated) continue;
+                bool alive = false;
+                foreach (var u in Units) if (u.Owner == p.Id && u.Kind != Kind.Scout) { alive = true; break; }
+                if (!alive) foreach (var b in Buildings) if (b.Owner == p.Id && b.Built && b.Def.Trains.Length > 0) { alive = true; break; }
+                if (!alive) Defeat(p);
+            }
+            int team = -1, count = 0, initial = 0;
+            for (int t = 0; t < 4; t++)
+            {
+                bool any = false, was = false;
+                foreach (var p in Players) if (p.Active && p.Team == t) { was = true; any |= !p.Defeated; }
+                if (was) initial++;
+                if (any) { count++; team = t; }
+            }
+            if (count == 1 && initial > 1) WinnerTeam = team;
+            else if (count == 0 && initial > 0) WinnerTeam = 4;     // niemand übrig
+            if (WinnerTeam < 0 && Setup.PointLimit > 0 && initial > 1)
+            {
+                int best = -1, top = 0; bool tie = false;
+                for (int t = 0; t < 4; t++)
+                    if (TeamPoints[t] > top) { top = TeamPoints[t]; best = t; tie = false; } else if (TeamPoints[t] == top) tie = true;
+                if (top >= Setup.PointLimit && !tie) WinnerTeam = best;
+            }
+        }
+        void Defeat(Player p)
+        {
+            p.Defeated = true;
+            foreach (var e in Units) if (e.Owner == p.Id) Kill(e, -1);
+            foreach (var e in Buildings) if (e.Owner == p.Id) Kill(e, -1);
+            foreach (var m in Markers) if (m.Owner == p.Id) m.Owner = -1;
+            Raise(Ev.Info, 0, 0, p.Id, Kind.None, p.Name + " ist besiegt.");
+        }
+
+        /// <summary>Prüfsumme über den gesamten spielrelevanten Zustand, zum Erkennen von Abweichungen im Netzwerk.</summary>
+        public uint Checksum()
+        {
+            uint h = 2166136261;
+            void M(int v) { h = (h ^ (uint)v) * 16777619; h ^= h >> 13; }
+            M(Tick); M((int)rng.State); M(nextId);
+            foreach (var p in Players) { foreach (int s in p.Stock) M(s); M(p.Era); M(p.Pop); M(p.Defeated ? 1 : 0); M(p.IsAi ? 1 : 0); }
+            foreach (var e in Units) { M(e.Id); M(e.X); M(e.Y); M(e.Hp); M((int)e.Order); M(e.Target); M(e.CarryAmount); M(e.WorkAcc); }
+            foreach (var e in Buildings) { M(e.Id); M(e.Hp); M(e.Progress); M(e.Queue == null ? 0 : e.Queue.Count); }
+            foreach (var e in Nodes) M(e.Id * 1000 + e.Amount);
+            foreach (var e in Markers) { M(e.Owner); M(e.Capture); }
+            foreach (int t in TeamPoints) M(t);
+            M(Projectiles.Count);
+            return h;
+        }
+    }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Grenzmark.Art",
+  "references": ["Grenzmark.Sim"],
+  "noEngineReferences": true,
+  "autoReferenced": true
+}

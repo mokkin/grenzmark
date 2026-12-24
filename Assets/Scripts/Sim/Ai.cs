@@ -1,0 +1,271 @@
+using System;
+using System.Collections.Generic;
+
+namespace Grenzmark.Sim
+{
+    /// <summary>Computergegner. Läuft als Teil der Simulation auf jedem Rechner identisch, spielt mit denselben Befehlen und Preisen wie Menschen.</summary>
+    sealed class Ai
+    {
+        const int One = Defs.One;
+        public readonly Player P;
+        readonly World w;
+        int wave = 0, nextAttack, trainTurn;
+        bool attacking;
+        int attackTarget;
+
+        public Ai(World world, Player p) { w = world; P = p; }
+
+        readonly List<Entity> workers = new List<Entity>(), army = new List<Entity>(), mine = new List<Entity>();
+
+        public void Think()
+        {
+            int interval = P.AiLevel == 0 ? 60 : P.AiLevel == 1 ? 30 : 15;
+            if ((w.Tick + P.Id * 5) % interval != 0) return;
+            workers.Clear(); army.Clear(); mine.Clear();
+            foreach (var u in w.Units) if (u.Owner == P.Id && !u.Dead) { if (u.Kind == Kind.Settler) workers.Add(u); else if (u.Kind != Kind.Scout) army.Add(u); }
+            foreach (var b in w.Buildings) if (b.Owner == P.Id && !b.Dead) mine.Add(b);
+            Economy();
+            Construct();
+            Military();
+            Scout();
+        }
+
+        void Do(Cmd t, Entity e, int target = 0, int x = 0, int y = 0, byte arg = 0) =>
+            w.Execute(new Command { Type = t, Player = (byte)P.Id, Ids = new[] { e.Id }, Target = target, X = x, Y = y, Arg = arg });
+
+        int Count(Kind k, bool builtOnly = false) { int n = 0; foreach (var b in mine) if (b.Kind == k && (b.Built || !builtOnly)) n++; return n; }
+        Entity First(Kind k) { foreach (var b in mine) if (b.Kind == k && b.Built) return b; return null; }
+        bool Pending(Kind k) { foreach (var b in mine) if (b.Kind == k && !b.Built) return true; return false; }
+
+        // ---------------------------------------------------- Wirtschaft
+        void Economy()
+        {
+            int target = P.AiLevel == 0 ? 16 : P.AiLevel == 1 ? 28 : 40;
+            foreach (var h in mine)
+                if (h.Kind == Kind.Hall && h.Built && h.Queue.Count < 2 && workers.Count + h.Queue.Count < target) { Do(Cmd.Train, h, 0, 0, 0, (byte)Kind.Settler); }
+
+            var on = new int[4];
+            foreach (var u in workers) if ((u.Order == Order.Gather || u.Order == Order.Return) && u.Carry != Res.None) on[(int)u.Carry]++;
+            // Gewünschte Verteilung in Prozent: Nahrung, Holz, Stein, Silber
+            int[] want = P.Era == 1 ? new[] { 48, 38, 4, 10 } : P.Era == 2 ? new[] { 44, 27, 7, 22 } : new[] { 40, 26, 6, 28 };
+            if (P.Era == 1 && workers.Count >= 14) want = new[] { 60, 24, 4, 12 };     // Vorrat für den Epochenwechsel
+            for (int i = 0; i < 4; i++) if (P.Stock[i] > 700) want[i] /= 3;
+
+            foreach (var u in workers) if (u.Order == Order.Idle) { int r = Lacking(want, on); if (Assign(u, r) || Assign(u, 1) || Assign(u, 3)) on[(int)u.Carry]++; }
+            // Gelegentlich einen Siedler umverteilen
+            if (w.Tick % 200 < 60 && workers.Count > 6)
+            {
+                int lack = Lacking(want, on), over = -1, worst = 0;
+                for (int i = 0; i < 4; i++) { int d = on[i] * 100 - want[i] * workers.Count; if (d > worst) { worst = d; over = i; } }
+                if (over >= 0 && worst > 250)
+                    foreach (var u in workers) if (u.Order == Order.Gather && (int)u.Carry == over && u.CarryAmount == 0) { Assign(u, lack); break; }
+            }
+        }
+        int Lacking(int[] want, int[] on)
+        {
+            int best = 0, bd = int.MinValue;
+            for (int i = 0; i < 4; i++) { int d = want[i] * (workers.Count + 1) - on[i] * 100; if (d > bd) { bd = d; best = i; } }
+            return best;
+        }
+        bool Assign(Entity u, int res)
+        {
+            Entity n = null;
+            if (res == 0) n = Near(Kind.Berries, 12) ?? w.FindNode(P.Id, Kind.Field, u.X, u.Y, 30 * One, u.X, u.Y, 0);
+            else n = Near(res == 1 ? Kind.Tree : res == 2 ? Kind.StoneRock : Kind.SilverRock, 40);
+            if (n == null) return false;
+            Do(Cmd.Gather, u, n.Id);
+            return true;
+        }
+        /// <summary>Vorkommen mit dem kürzesten Weg zu einer Abgabestelle.</summary>
+        Entity Near(Kind k, int range)
+        {
+            Entity best = null; int bd = range * One;
+            foreach (var b in mine)
+            {
+                if (!b.Built || !b.Def.IsDropOff) continue;
+                var n = w.FindNode(P.Id, k, b.X, b.Y, range * One, b.X, b.Y, 0);
+                if (n == null) continue;
+                int d = w.DistTo(n.X, n.Y, b);
+                if (d < bd) { bd = d; best = n; }
+            }
+            return best;
+        }
+
+        // ---------------------------------------------------- Bauen
+        void Construct()
+        {
+            var hall = First(Kind.Hall);
+            int n = workers.Count;
+            if (n == 0) return;
+            int open = 0; foreach (var b in mine) if (!b.Built) open++;
+
+            // Verwaiste Baustellen fortsetzen
+            foreach (var b in mine)
+            {
+                if (b.Built) continue;
+                bool manned = false;
+                foreach (var u in workers) if (u.Order == Order.Build && u.Target == b.Id) { manned = true; break; }
+                if (!manned) { var u = Builder(b.X, b.Y); if (u != null) Do(Cmd.Assist, u, b.Id); }
+            }
+            if (open >= (P.AiLevel == 0 ? 1 : 3)) return;
+
+            int cx = hall != null ? hall.X >> 10 : P.StartX, cy = hall != null ? hall.Y >> 10 : P.StartY;
+            if (hall == null && P.Era >= 2 && !Pending(Kind.Hall)) { if (Place(Kind.Hall, cx, cy, 3)) return; }
+            if (P.PopCap < Defs.MaxPop && P.PopCap - P.Pop < 4 + P.Pop / 8 && !Pending(Kind.Hut)) { Place(Kind.Hut, cx, cy, 6); return; }
+
+            // Lager an weit entfernten Vorkommen
+            if (n >= 6 && !Pending(Kind.Depot))
+            {
+                foreach (var k in new[] { Kind.Tree, Kind.SilverRock, Kind.StoneRock })
+                {
+                    if (k == Kind.StoneRock && n < 14) continue;
+                    var node = Near(k, 40);
+                    if (node == null) continue;
+                    var drop = w.NearestDropOff(P.Id, node.X, node.Y);
+                    if (drop != null && w.DistTo(node.X, node.Y, drop) > 5 * One) { Place(Kind.Depot, node.X >> 10, node.Y >> 10, 1); return; }
+                }
+            }
+            int fields = Count(Kind.Field), wantFields = Near(Kind.Berries, 12) != null ? Math.Max(0, n - 12) / 3 : n * 45 / 100;
+            if (fields < wantFields && !Pending(Kind.Field)) { Place(Kind.Field, cx, cy, 3); return; }
+
+            if (n >= 9 && Count(Kind.Barracks) == 0) { Place(Kind.Barracks, cx, cy, 6); return; }
+            if (n >= 14 && Count(Kind.Range) == 0) { Place(Kind.Range, cx, cy, 6); return; }
+            if (n >= 16 && P.Era == 1) { Research(hall, Tech.Era2); if (P.AiLevel > 0) return; }
+            if (n >= 16 && Count(Kind.Smithy) == 0) { Place(Kind.Smithy, cx, cy, 6); return; }
+            if (P.Era >= 2 && Count(Kind.Stable) == 0) { Place(Kind.Stable, cx, cy, 7); return; }
+            if (P.Era >= 2 && Count(Kind.Tower) < P.AiLevel + 1 && P.Stock[2] > 150) { Place(Kind.Tower, cx + (w.Size / 2 - cx) / 4, cy + (w.Size / 2 - cy) / 4, 1); return; }
+            if (P.Era == 2 && army.Count >= 8 && P.AiLevel > 0) Research(hall, Tech.Era3);
+            if (P.Era >= 3 && Count(Kind.Workshop) == 0) { Place(Kind.Workshop, cx, cy, 7); return; }
+            if (P.Stock[1] > 500 && Count(Kind.Barracks) < 2) { Place(Kind.Barracks, cx, cy, 7); return; }
+            if (P.Stock[1] > 600 && Count(Kind.Range) < 2) { Place(Kind.Range, cx, cy, 7); return; }
+
+            if (P.AiLevel > 0)
+            {
+                Research(First(Kind.Depot), Tech.Tools1); Research(First(Kind.Depot), Tech.Tools2);
+                if (army.Count > 5)
+                    foreach (var t in new[] { Tech.Blades1, Tech.Armor1, Tech.Arrows1, Tech.Armor2, Tech.Blades2, Tech.Arrows2 }) Research(First(Kind.Smithy), t);
+            }
+        }
+        void Research(Entity b, Tech t)
+        { if (b != null && b.Queue != null && b.Queue.Count < 3 && w.TechAvailable(P.Id, t)) Do(Cmd.Research, b, 0, 0, 0, (byte)t); }
+
+        Entity Builder(int x, int y)
+        {
+            Entity best = null; int bd = int.MaxValue;
+            foreach (var u in workers)
+            {
+                if (u.Order == Order.Build) continue;
+                int d = FMath.Dist(u.X, u.Y, x, y) + (u.CarryAmount > 0 ? 3 * One : 0);
+                if (d < bd) { bd = d; best = u; }
+            }
+            return best;
+        }
+        bool Place(Kind k, int cx, int cy, int minR)
+        {
+            if (Defs.Get(k).Era > P.Era || !w.CanPay(P.Id, w.CostOf(P.Id, k))) return false;
+            int s = Defs.Get(k).Size;
+            for (int r = minR; r < minR + 16; r++)
+                for (int y = cy - r; y <= cy + r; y++) for (int x = cx - r; x <= cx + r; x++)
+                    {
+                        if (Math.Abs(x - cx) != r && Math.Abs(y - cy) != r) continue;
+                        if (!w.CanPlace(P.Id, k, x, y) || !Clearance(x, y, s)) continue;
+                        var u = Builder(x * One, y * One);
+                        if (u == null) return false;
+                        Do(Cmd.Build, u, 0, x, y, (byte)k);
+                        return true;
+                    }
+            return false;
+        }
+        /// <summary>Rundherum ein freies Feld lassen, damit die Siedlung begehbar bleibt.</summary>
+        bool Clearance(int tx, int ty, int s)
+        {
+            for (int y = ty - 1; y <= ty + s; y++) for (int x = tx - 1; x <= tx + s; x++)
+                {
+                    if (!w.InMap(x, y)) return false;
+                    var o = w.Get(w.Occ[y * w.Size + x]);
+                    if (o != null && (o.IsBuilding || o.Kind != Kind.Tree)) return false;
+                }
+            return true;
+        }
+
+        // ---------------------------------------------------- Militär
+        void Military()
+        {
+            // Für den Epochenwechsel sparen
+            bool saving = P.Era == 1 && workers.Count >= 16 && army.Count >= 5 && P.AiLevel > 0;
+            if (!saving)
+                foreach (var b in mine)
+                {
+                    if (!b.Built || b.Queue == null || b.Queue.Count > 1 || b.Kind == Kind.Hall || b.Def.Trains.Length == 0) continue;
+                    var k = b.Def.Trains[b.Def.Trains.Length - 1];
+                    if (b.Kind == Kind.Barracks && (P.Era < 2 || trainTurn++ % 3 == 0)) k = Kind.Spearman;
+                    if (k == Kind.Catapult) { int c = 0; foreach (var u in army) if (u.Kind == k) c++; if (c >= 4) continue; }
+                    Do(Cmd.Train, b, 0, 0, 0, (byte)k);
+                }
+            if (army.Count == 0) { attacking = false; return; }
+
+            // Verteidigen geht vor
+            Entity threat = null; int td = int.MaxValue;
+            foreach (var u in w.Units)
+            {
+                if (!w.Hostile(P.Id, u.Owner) || u.Kind == Kind.Scout) continue;
+                foreach (var b in mine) { int d = w.DistTo(u.X, u.Y, b); if (d < 7 * One && d < td) { td = d; threat = u; } }
+            }
+            if (threat != null)
+            {
+                foreach (var u in army) if (u.Order == Order.Idle || u.Order == Order.Move || u.Order == Order.AttackMove && FMath.Dist(u.X, u.Y, threat.X, threat.Y) > 12 * One) Do(Cmd.AttackMove, u, 0, threat.X, threat.Y);
+                attacking = false;
+                return;
+            }
+
+            int need = P.AiLevel == 0 ? 6 + wave * 2 : P.AiLevel == 1 ? 8 + wave * 3 : 10 + wave * 4;
+            if (!attacking && army.Count >= Math.Min(need, 40) && w.Tick >= nextAttack) { attacking = true; wave++; attackTarget = 0; }
+            if (attacking && army.Count <= need / 4) { attacking = false; nextAttack = w.Tick + 20 * 60; Gather(); return; }
+            if (!attacking) { Gather(); return; }
+
+            // Abwechselnd Marksteine sichern und gegnerische Siedlungen angreifen
+            var goal = w.Get(attackTarget);
+            bool done = goal == null || goal.Dead || goal.Kind == Kind.Marker && w.TeamOf(goal.Owner) == P.Team;
+            if (done) { goal = PickGoal(); attackTarget = goal == null ? 0 : goal.Id; }
+            if (goal == null) { attacking = false; return; }
+            foreach (var u in army)
+                if (u.Order == Order.Idle && FMath.Dist(u.X, u.Y, goal.X, goal.Y) > 3 * One || done && u.Order != Order.Attack) Do(Cmd.AttackMove, u, 0, goal.X, goal.Y);
+        }
+        Entity PickGoal()
+        {
+            int ax = 0, ay = 0;
+            foreach (var u in army) { ax += u.X; ay += u.Y; }
+            ax /= army.Count; ay /= army.Count;
+            Entity best = null; int bd = int.MaxValue;
+            foreach (var m in w.Markers)
+                if (w.TeamOf(m.Owner) != P.Team) { int d = FMath.Dist(ax, ay, m.X, m.Y); if (d < bd) { bd = d; best = m; } }
+            int held = 0; foreach (var m in w.Markers) if (w.TeamOf(m.Owner) == P.Team) held++;
+            if (best != null && held < 3) return best;
+            Entity foe = null; bd = int.MaxValue;
+            foreach (var b in w.Buildings)
+                if (w.Hostile(P.Id, b.Owner) && b.Kind != Kind.Wall && b.Kind != Kind.Gate && b.Kind != Kind.Field) { int d = FMath.Dist(ax, ay, b.X, b.Y); if (d < bd) { bd = d; foe = b; } }
+            return foe ?? best;
+        }
+        void Gather()
+        {
+            int gx = (P.StartX * 4 + w.Size / 2) * One / 5, gy = (P.StartY * 4 + w.Size / 2) * One / 5;
+            foreach (var u in army) if (u.Order == Order.Idle && FMath.Dist(u.X, u.Y, gx, gy) > 7 * One && !Guarding(u)) Do(Cmd.AttackMove, u, 0, gx, gy);
+        }
+        bool Guarding(Entity u)
+        {
+            foreach (var m in w.Markers) if (m.Owner == P.Id && FMath.Dist(u.X, u.Y, m.X, m.Y) < 5 * One) return P.AiLevel > 0 && u.Id % 4 == 0;
+            return false;
+        }
+
+        void Scout()
+        {
+            foreach (var u in w.Units)
+                if (u.Owner == P.Id && u.Kind == Kind.Scout && u.Order == Order.Idle)
+                {
+                    int s = w.Tick / 200 + u.Id;
+                    int x = 6 + (s * 37) % (w.Size - 12), y = 6 + (s * 53) % (w.Size - 12);
+                    Do(Cmd.Move, u, 0, x * One, y * One);
+                }
+        }
+    }
+}

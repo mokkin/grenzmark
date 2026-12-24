@@ -1,0 +1,439 @@
+using System;
+using System.Collections.Generic;
+
+namespace Grenzmark.Sim
+{
+    public sealed partial class World
+    {
+        const int TouchRange = 870;     // Reichweite zu Gebäuden/Vorkommen, deckt auch Diagonalfelder ab
+
+        // ------------------------------------------------------------ Bewegung
+        /// <summary>Folgt dem Weg zum Rechteck. true, sobald er abgelaufen ist.</summary>
+        bool Walk(Entity e, int x0, int y0, int x1, int y1, int reach, int finalX, int finalY)
+        {
+            int goal = y0 * Size + x0, team = TeamOf(e.Owner);
+            if (e.Path == null || e.PathGoal != goal && Tick >= e.RepathAt)
+            {
+                if (e.Path == null && Tick < e.RepathAt) return false;
+                e.Path = Paths.Find(e.X >> 10, e.Y >> 10, x0, y0, x1, y1, reach, team, out e.PathComplete);
+                e.PathPos = 0; e.PathGoal = goal;
+                e.RepathAt = Tick + (e.PathComplete ? 14 : 45);
+            }
+            if (e.PathPos >= e.Path.Count)
+            {
+                // Letztes Stück zum genauen Zielpunkt
+                if (finalX >= 0 && e.PathComplete && (finalX >> 10) == (e.X >> 10) && (finalY >> 10) == (e.Y >> 10)) return MoveTo(e, finalX, finalY);
+                return true;
+            }
+            // Wegpunkte überspringen, solange freie Sicht besteht
+            if ((Tick + e.Id) % 4 == 0)
+                for (int look = Math.Min(e.PathPos + 8, e.Path.Count - 1); look > e.PathPos; look--)
+                {
+                    int t = e.Path[look];
+                    if (Paths.Line(e.X, e.Y, t % Size * One + 512, t / Size * One + 512, team)) { e.PathPos = look; break; }
+                }
+            int wp = e.Path[e.PathPos], wx = wp % Size, wy = wp / Size;
+            if (!Paths.Passable(wx, wy, team)) { e.Path = null; e.RepathAt = Tick + 3; return false; }
+            if (MoveTo(e, wx * One + 512, wy * One + 512)) e.PathPos++;
+            return false;
+        }
+        bool MoveTo(Entity e, int x, int y)
+        {
+            int dx = x - e.X, dy = y - e.Y, d = FMath.Dist(0, 0, dx, dy), s = SpeedOf(e);
+            if (d <= s) { e.X = x; e.Y = y; return true; }
+            int nx = e.X + (int)((long)dx * s / d), ny = e.Y + (int)((long)dy * s / d), team = TeamOf(e.Owner);
+            if (!Paths.Passable(nx >> 10, ny >> 10, team) && Paths.Passable(e.X >> 10, e.Y >> 10, team))
+            {
+                // An Kanten entlanggleiten, sonst neu planen
+                if (dx != 0 && Paths.Passable(nx >> 10, e.Y >> 10, team)) ny = e.Y;
+                else if (dy != 0 && Paths.Passable(e.X >> 10, ny >> 10, team)) nx = e.X;
+                else { e.Path = null; e.RepathAt = Tick + 5; return false; }
+            }
+            e.X = nx; e.Y = ny; e.Moving = true;
+            return false;
+        }
+        bool Approach(Entity e, Entity t)
+        {
+            if (t.IsUnit) return Walk(e, t.X >> 10, t.Y >> 10, t.X >> 10, t.Y >> 10, 0, t.X, t.Y);
+            if (t.Kind == Kind.Field) return Walk(e, t.X >> 10, t.Y >> 10, t.X >> 10, t.Y >> 10, 0, t.X, t.Y);
+            return Walk(e, t.TX, t.TY, t.TX + t.Size - 1, t.TY + t.Size - 1, 1, -1, -1);
+        }
+
+        void Separate()
+        {
+            const int min = 600;
+            foreach (var a in Units)
+            {
+                if (a.Dead || a.Working) continue;
+                int cx = a.X >> 12, cy = a.Y >> 12, px = 0, py = 0;
+                for (int gy = Math.Max(0, cy - 1); gy <= Math.Min(cellN - 1, cy + 1); gy++)
+                    for (int gx = Math.Max(0, cx - 1); gx <= Math.Min(cellN - 1, cx + 1); gx++)
+                        foreach (var b in cells[gy * cellN + gx])
+                        {
+                            if (b == a || b.Dead || b.Working) continue;
+                            int dx = a.X - b.X, dy = a.Y - b.Y;
+                            if (dx > min || dx < -min || dy > min || dy < -min) continue;
+                            // Gleichgerichtete Marschkolonnen nicht ausbremsen
+                            if (a.Kind == Kind.Settler && b.Kind == Kind.Settler && (a.Moving || b.Moving)) continue;
+                            int d = FMath.Dist(0, 0, dx, dy);
+                            if (d >= min) continue;
+                            if (d == 0) { dx = a.Id > b.Id ? 1 : -1; dy = (a.Id + b.Id) % 2 == 0 ? 1 : -1; d = 1; }
+                            int f = Math.Min((min - d) / 5, 60);
+                            px += dx * f / d; py += dy * f / d;
+                        }
+                if (px == 0 && py == 0) continue;
+                int nx = a.X + FMath.Clamp(px, -60, 60), ny = a.Y + FMath.Clamp(py, -60, 60), team = TeamOf(a.Owner);
+                if (Paths.Passable(nx >> 10, a.Y >> 10, team)) a.X = nx;
+                if (Paths.Passable(a.X >> 10, ny >> 10, team)) a.Y = ny;
+            }
+        }
+
+        // ------------------------------------------------------------ Befehle abarbeiten
+        void StepUnit(Entity e)
+        {
+            switch (e.Order)
+            {
+                case Order.Idle:
+                    if (e.IsMilitary && e.Kind != Kind.Scout && (Tick + e.Id) % 8 == 0) Engage(e, false);
+                    break;
+                case Order.Move:
+                    if (Walk(e, e.DestX >> 10, e.DestY >> 10, e.DestX >> 10, e.DestY >> 10, 0, e.DestX, e.DestY)) { e.Order = Order.Idle; e.HomeX = e.X; e.HomeY = e.Y; }
+                    break;
+                case Order.AttackMove:
+                    if ((Tick + e.Id) % 8 == 0 && Engage(e, true)) break;
+                    if (Walk(e, e.DestX >> 10, e.DestY >> 10, e.DestX >> 10, e.DestY >> 10, 0, e.DestX, e.DestY))
+                    {
+                        if (!e.PathComplete && BreakThrough(e, true)) break;
+                        e.Order = Order.Idle; e.HomeX = e.X; e.HomeY = e.Y;
+                    }
+                    break;
+                case Order.Attack: StepAttack(e); break;
+                case Order.Gather: StepGather(e); break;
+                case Order.Return: StepReturn(e); break;
+                case Order.Build: StepBuild(e); break;
+            }
+        }
+
+        // ------------------------------------------------------------ Kampf
+        Entity NearestEnemyUnit(int x, int y, int player, int range, int minRange = 0)
+        {
+            Entity best = null; int bd = int.MaxValue, r = (range >> 12) + 1, cx = x >> 12, cy = y >> 12;
+            for (int gy = Math.Max(0, cy - r); gy <= Math.Min(cellN - 1, cy + r); gy++)
+                for (int gx = Math.Max(0, cx - r); gx <= Math.Min(cellN - 1, cx + r); gx++)
+                    foreach (var o in cells[gy * cellN + gx])
+                    {
+                        if (o.Dead || !Hostile(player, o.Owner)) continue;
+                        int d = DistTo(x, y, o);
+                        if (d > range || d < minRange) continue;
+                        if (!o.IsMilitary) d += 2 * One;      // Krieger zuerst
+                        if (d < bd || d == bd && o.Id < best.Id) { bd = d; best = o; }
+                    }
+            return best;
+        }
+        Entity NearestEnemyBuilding(int x, int y, int player, int range, bool walls)
+        {
+            Entity best = null; int bd = int.MaxValue;
+            foreach (var b in Buildings)
+            {
+                if (b.Dead || !Hostile(player, b.Owner) || !walls && (b.Kind == Kind.Wall || b.Kind == Kind.Gate)) continue;
+                int d = DistTo(x, y, b);
+                if (d <= range && d < bd) { bd = d; best = b; }
+            }
+            return best;
+        }
+        bool Engage(Entity e, bool buildings)
+        {
+            int sight = Math.Max(e.Def.Sight * One, RangeOf(e));
+            Entity t = null;
+            if ((e.Def.Tags & Tag.Siege) != 0 && buildings) t = NearestEnemyBuilding(e.X, e.Y, e.Owner, sight, true);
+            if (t == null) t = NearestEnemyUnit(e.X, e.Y, e.Owner, sight, e.Def.MinRange);
+            if (t == null && buildings) t = NearestEnemyBuilding(e.X, e.Y, e.Owner, sight, false);
+            if (t == null) return false;
+            AutoAttack(e, t);
+            return true;
+        }
+        bool BreakThrough(Entity e, bool resume)
+        {
+            var t = NearestEnemyBuilding(e.X, e.Y, e.Owner, Math.Max(3 * One, RangeOf(e)), true);
+            if (t == null || t.Id == e.Target) return false;
+            AutoAttack(e, t);
+            return true;
+        }
+        void AutoAttack(Entity e, Entity t)
+        {
+            bool resume = e.Order == Order.AttackMove || e.ResumeAttackMove;
+            int dx = e.DestX, dy = e.DestY;
+            SetOrder(e, Order.Attack, t.Id, dx, dy, true);
+            e.ResumeAttackMove = resume;
+        }
+        void EndAttack(Entity e)
+        {
+            e.Target = 0; e.Path = null; e.PathGoal = -1;
+            if (e.ResumeAttackMove) { e.Order = Order.AttackMove; e.ResumeAttackMove = false; }
+            else if (e.Auto && FMath.Dist(e.X, e.Y, e.HomeX, e.HomeY) > 2 * One) { e.Order = Order.Move; e.DestX = e.HomeX; e.DestY = e.HomeY; }
+            else { e.Order = Order.Idle; e.HomeX = e.X; e.HomeY = e.Y; }
+            if (e.IsMilitary && e.Kind != Kind.Scout) { if (e.Order == Order.AttackMove) Engage(e, true); else if (e.Order == Order.Idle) Engage(e, false); }
+        }
+        void StepAttack(Entity e)
+        {
+            var t = Get(e.Target);
+            if (t == null || t.Dead) { EndAttack(e); return; }
+            if (e.Auto && !e.ResumeAttackMove && FMath.Dist(e.X, e.Y, e.HomeX, e.HomeY) > 11 * One) { EndAttack(e); return; }
+            int d = DistTo(e.X, e.Y, t), range = RangeOf(e);
+            if (t.IsBuilding && range < TouchRange) range = TouchRange;
+            if (d < e.Def.MinRange)
+            {
+                if (e.Auto) { var o = NearestEnemyUnit(e.X, e.Y, e.Owner, range, e.Def.MinRange); if (o != null) e.Target = o.Id; }
+                return;
+            }
+            if (d <= range)
+            {
+                e.Path = null;
+                if (Tick >= e.NextAttack) { e.NextAttack = Tick + e.Def.Cooldown; e.LastAttackTick = Tick; Strike(e, t, d); }
+                return;
+            }
+            if (e.Auto && t.IsBuilding && (Tick + e.Id) % 12 == 0)
+            {
+                var u = NearestEnemyUnit(e.X, e.Y, e.Owner, 5 * One, e.Def.MinRange);
+                if (u != null) { AutoAttack(e, u); return; }
+            }
+            if (Approach(e, t) && !e.PathComplete)
+            {
+                if (BreakThrough(e, true)) return;
+                if (e.Auto && ++e.Fails > 40) EndAttack(e);
+            }
+        }
+        void Strike(Entity e, Entity t, int dist)
+        {
+            if (e.Def.Pierce || e.Kind == Kind.Catapult)
+            {
+                int speed = e.Kind == Kind.Catapult ? 300 : 520;
+                Projectiles.Add(new Projectile { Id = nextId++, X0 = e.X, Y0 = e.Y, X1 = t.X, Y1 = t.Y, Target = t.Id, Owner = e.Owner, Born = Tick, Lands = Tick + 2 + dist / speed, Damage = AttackOf(e), Splash = e.Def.Splash, Source = e.Kind });
+                Raise(Ev.Shot, e.X, e.Y, e.Owner, e.Kind);
+            }
+            else
+            {
+                Hurt(t, AttackOf(e), false, e.Def, e.Owner, e);
+                Raise(Ev.Hit, e.X, e.Y, e.Owner, e.Kind);
+            }
+        }
+        void Hurt(Entity t, int attack, bool pierce, Def source, int by, Entity attacker)
+        {
+            if (t.Dead) return;
+            int dmg = attack - ArmorOf(t, pierce);
+            if ((t.Def.Tags & source.BonusVs) != 0) dmg += source.Bonus;
+            t.Hp -= Math.Max(1, dmg);
+            if (t.Owner >= 0) Raise(Ev.Attacked, t.X, t.Y, t.Owner, t.Kind);
+            if (t.Hp <= 0) { Kill(t, by); return; }
+            if (attacker != null && t.IsMilitary && t.Order == Order.Idle && t.Kind != Kind.Scout) AutoAttack(t, attacker);
+        }
+        void StepProjectiles()
+        {
+            for (int i = 0; i < Projectiles.Count; i++)
+            {
+                var p = Projectiles[i];
+                var t = Get(p.Target);
+                if (p.Splash == 0 && t != null && !t.Dead) { p.X1 = t.X; p.Y1 = t.Y; }
+                if (Tick < p.Lands) continue;
+                var def = Defs.Get(p.Source);
+                if (p.Splash == 0) { if (t != null) Hurt(t, p.Damage, true, def, p.Owner, NearestShooter(p, t)); }
+                else
+                {
+                    foreach (var u in Units) if (Hostile(p.Owner, u.Owner) && DistTo(p.X1, p.Y1, u) <= p.Splash) Hurt(u, p.Damage, true, def, p.Owner, null);
+                    Entity hit = null; int hd = p.Splash;
+                    foreach (var b in Buildings) if (Hostile(p.Owner, b.Owner)) { int d = DistTo(p.X1, p.Y1, b); if (d < hd) { hd = d; hit = b; } }
+                    if (hit != null) Hurt(hit, p.Damage, true, def, p.Owner, null);
+                    Raise(Ev.Hit, p.X1, p.Y1, p.Owner, Kind.Catapult);
+                }
+            }
+            Projectiles.RemoveAll(p => Tick >= p.Lands);
+        }
+        Entity NearestShooter(Projectile p, Entity t) => t.IsUnit && t.Order == Order.Idle ? NearestEnemyUnit(t.X, t.Y, t.Owner, 9 * One) : null;
+
+        // ------------------------------------------------------------ Arbeit
+        static int GatherTicks(Kind k) => k == Kind.Field ? 38 : k == Kind.Berries ? 28 : k == Kind.Tree ? 34 : k == Kind.StoneRock ? 38 : 36;
+
+        void StepGather(Entity e)
+        {
+            var n = Get(e.Target);
+            if (n == null || n.Dead) { NextNode(e); return; }
+            if (n.Kind == Kind.Field)
+            {
+                var w = Get(n.FieldWorker);
+                if (n.FieldWorker != e.Id && w != null && !w.Dead && w.LastNode == n.Id && (w.Order == Order.Gather || w.Order == Order.Return)) { NextNode(e); return; }
+                n.FieldWorker = e.Id;
+            }
+            if (e.CarryAmount >= CarryCap(e.Owner)) { GoReturn(e); return; }
+            bool near = n.Kind == Kind.Field ? FMath.Dist(e.X, e.Y, n.X, n.Y) < 700 : DistTo(e.X, e.Y, n) <= TouchRange;
+            if (!near)
+            {
+                if (Approach(e, n)) { if (++e.Fails > 3) { e.Order = Order.Idle; e.Target = 0; } else NextNode(e); }
+                return;
+            }
+            e.Working = true;
+            e.WorkAcc += GatherPercent(e.Owner, n.Yields);
+            int need = GatherTicks(n.Kind) * 100;
+            if ((Tick + e.Id) % 20 == 0) Raise(Ev.Chop, e.X, e.Y, e.Owner, n.Kind);
+            if (e.WorkAcc < need) return;
+            e.WorkAcc -= need; e.Carry = n.Yields; e.CarryAmount++; e.Fails = 0;
+            if (n.Kind != Kind.Field && --n.Amount <= 0)
+            {
+                n.Dead = true; Occ[n.TY * Size + n.TX] = 0; Block[n.TY * Size + n.TX] = 0;
+            }
+        }
+        void NextNode(Entity e)
+        {
+            var n = FindNode(e.Owner, e.LastNodeKind, e.NodeX, e.NodeY, 11 * One, e.X, e.Y, e.Target);
+            if (n == null && e.LastNodeKind == Kind.Berries) n = FindNode(e.Owner, Kind.Field, e.NodeX, e.NodeY, 14 * One, e.X, e.Y, 0);
+            if (n == null) { if (e.CarryAmount > 0) { e.LastNode = 0; GoReturn(e); } else { e.Order = Order.Idle; e.Target = 0; } return; }
+            int fails = e.Fails;
+            StartGather(e, n);
+            e.Fails = fails;
+        }
+        internal Entity FindNode(int player, Kind k, int cx, int cy, int range, int ux, int uy, int exclude)
+        {
+            Entity best = null; int bd = int.MaxValue;
+            foreach (var n in k == Kind.Field ? Buildings : Nodes)
+            {
+                if (n.Kind != k || n.Dead || n.Id == exclude) continue;
+                if (Math.Abs(n.X - cx) > range || Math.Abs(n.Y - cy) > range) continue;
+                if (k == Kind.Field)
+                {
+                    if (n.Owner != player || !n.Built) continue;
+                    var w = Get(n.FieldWorker);
+                    if (w != null && !w.Dead && w.LastNode == n.Id && (w.Order == Order.Gather || w.Order == Order.Return)) continue;
+                }
+                int d = FMath.Dist(n.X, n.Y, cx, cy) + FMath.Dist(n.X, n.Y, ux, uy) / 2;
+                if (d >= bd) continue;
+                if (k != Kind.Field && !Reachable(n)) continue;
+                bd = d; best = n;
+            }
+            return best;
+        }
+        bool Reachable(Entity n)
+        {
+            for (int y = n.TY - 1; y <= n.TY + 1; y++) for (int x = n.TX - 1; x <= n.TX + 1; x++) if (InMap(x, y) && Block[y * Size + x] == 0) return true;
+            return false;
+        }
+        internal Entity NearestDropOff(int player, int x, int y)
+        {
+            Entity best = null; int bd = int.MaxValue;
+            foreach (var b in Buildings)
+                if (b.Owner == player && b.Built && b.Def.IsDropOff && !b.Dead) { int d = DistTo(x, y, b); if (d < bd) { bd = d; best = b; } }
+            return best;
+        }
+        void GoReturn(Entity e)
+        {
+            var d = NearestDropOff(e.Owner, e.X, e.Y);
+            if (d == null) { e.Order = Order.Idle; return; }
+            int f = e.Fails;
+            SetOrder(e, Order.Return, d.Id, d.X, d.Y);
+            e.Fails = f;
+        }
+        void StepReturn(Entity e)
+        {
+            var d = Get(e.Target);
+            if (d == null || d.Dead) { GoReturn(e); return; }
+            if (DistTo(e.X, e.Y, d) > TouchRange)
+            {
+                if (Approach(e, d) && ++e.Fails > 3) e.Order = Order.Idle;
+                return;
+            }
+            if (e.Carry != Res.None) Players[e.Owner].Stock[(int)e.Carry] += e.CarryAmount;
+            e.CarryAmount = 0;
+            if (e.LastNode == 0) { e.Order = Order.Idle; e.Target = 0; return; }
+            var n = Get(e.LastNode);
+            if (n != null && !n.Dead) { int f = e.Fails; StartGather(e, n); e.Fails = f; } else { e.Target = 0; NextNode(e); }
+        }
+        void StepBuild(Entity e)
+        {
+            var b = Get(e.Target);
+            if (b == null || b.Dead) { NextSite(e); return; }
+            bool near = b.Kind == Kind.Field ? FMath.Dist(e.X, e.Y, b.X, b.Y) < 1100 : DistTo(e.X, e.Y, b) <= TouchRange;
+            if (!near) { if (Approach(e, b) && !e.PathComplete && ++e.Fails > 60) e.Order = Order.Idle; return; }
+            if (b.Built)
+            {
+                if (b.Hp >= b.MaxHp) { AfterBuild(e, b); return; }
+                e.Working = true;
+                e.WorkAcc++;
+                if (e.WorkAcc >= 40) { e.WorkAcc = 0; if (Players[e.Owner].Stock[1] < 1) return; Players[e.Owner].Stock[1]--; }
+                b.Hp = Math.Min(b.MaxHp, b.Hp + 1);
+                return;
+            }
+            e.Working = true;
+            int before = b.Progress;
+            b.Progress = Math.Min(b.Def.BuildTicks, b.Progress + 1);
+            int part = b.MaxHp * 9 / 10;
+            b.Hp = Math.Min(b.MaxHp, b.Hp + (int)((long)part * b.Progress / b.Def.BuildTicks - (long)part * before / b.Def.BuildTicks));
+            if ((Tick + e.Id) % 16 == 0) Raise(Ev.Chop, e.X, e.Y, e.Owner, b.Kind);
+            if (b.Progress >= b.Def.BuildTicks)
+            {
+                b.Built = true; SetBlock(b);
+                Raise(Ev.Built, b.X, b.Y, b.Owner, b.Kind);
+                AfterBuild(e, b);
+            }
+        }
+        void AfterBuild(Entity e, Entity b)
+        {
+            if (b.Kind == Kind.Field && b.Owner == e.Owner)
+            {
+                var w = Get(b.FieldWorker);
+                if (w == null || w.Dead || w == e) { StartGather(e, b); b.FieldWorker = e.Id; return; }
+            }
+            NextSite(e, b);
+        }
+        void NextSite(Entity e, Entity done = null)
+        {
+            Entity best = null; int bd = 9 * One;
+            foreach (var b in Buildings)
+                if (b.Owner == e.Owner && !b.Built && !b.Dead) { int d = DistTo(e.X, e.Y, b); if (d < bd) { bd = d; best = b; } }
+            if (best != null) { SetOrder(e, Order.Build, best.Id, best.X, best.Y); return; }
+            e.Order = Order.Idle; e.Target = 0;
+            // Nach Lagerhaus oder Halle gleich das nächste Vorkommen bearbeiten
+            if (done != null && done.Def.IsDropOff)
+            {
+                Entity n = null; int nd = int.MaxValue;
+                foreach (var o in Nodes) { int d = FMath.Dist(o.X, o.Y, done.X, done.Y); if (d < 8 * One && d < nd && Reachable(o)) { nd = d; n = o; } }
+                if (n != null) StartGather(e, n);
+            }
+        }
+
+        // ------------------------------------------------------------ Gebäude
+        void StepBuilding(Entity b)
+        {
+            if (!b.Built) return;
+            if (b.Def.Attack > 0 && Tick >= b.NextAttack && (Tick + b.Id) % 4 == 0)
+            {
+                var t = NearestEnemyUnit(b.X, b.Y, b.Owner, RangeOf(b));
+                if (t != null) { b.NextAttack = Tick + b.Def.Cooldown; Strike(b, t, DistTo(b.X, b.Y, t)); }
+            }
+            if (b.Queue == null || b.Queue.Count == 0) return;
+            var q = b.Queue[0]; var p = Players[b.Owner];
+            if (q.Tech != Tech.None)
+            {
+                if (--q.Left > 0) return;
+                b.Queue.RemoveAt(0);
+                p.Techs[(int)q.Tech] = true;
+                if (q.Tech == Tech.Era2) p.Era = 2;
+                if (q.Tech == Tech.Era3) p.Era = 3;
+                if (q.Tech == Tech.Masonry)
+                    foreach (var o in Buildings) if (o.Owner == p.Id) { int old = o.MaxHp; o.MaxHp = MaxHpOf(p.Id, o.Def); o.Hp += (o.MaxHp - old) * o.Hp / old; }
+                Raise(Ev.Researched, b.X, b.Y, p.Id, b.Kind, Defs.Get(q.Tech).Name + " abgeschlossen.");
+                return;
+            }
+            if (q.Left > 1) { q.Left--; return; }
+            var d = Defs.Get(q.Kind);
+            if (p.Pop + d.Pop > p.PopCap) return;     // wartet auf Wohnraum
+            int rx = b.HasRally ? b.RallyX : b.X, ry = b.HasRally ? b.RallyY : b.Y - 4 * One;
+            if (!FindFree(b.TX, b.TY, b.Size, rx, ry, p.Team, out int fx, out int fy)) return;
+            b.Queue.RemoveAt(0);
+            p.Pop += d.Pop;
+            var u = AddUnit(q.Kind, p.Id, fx * One + 512, fy * One + 512);
+            Raise(Ev.Trained, u.X, u.Y, p.Id, u.Kind);
+            if (!b.HasRally) return;
+            var rt = Get(b.RallyTarget);
+            if (u.Kind == Kind.Settler && rt != null && rt.Yields != Res.None && (rt.Kind != Kind.Field || rt.Built && rt.Owner == p.Id)) StartGather(u, rt);
+            else SetOrder(u, u.IsMilitary ? Order.AttackMove : Order.Move, 0, b.RallyX, b.RallyY);
+        }
+    }
+}
