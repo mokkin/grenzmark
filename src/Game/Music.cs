@@ -14,7 +14,7 @@ namespace Grenzmark.Game
         public static Music I;
         sealed class Piece { public int Id; public byte[] Data; }
         AudioStreamPlayer now, old;
-        volatile Piece ready, war; volatile bool busy;      // war: Kampfmusik liegt bereit, denn ein Angriff wartet nicht
+        volatile Piece ready, war; volatile bool busy; volatile int failed;      // war: Kampfmusik liegt bereit, denn ein Angriff wartet nicht
         Songs.Mood mood = Songs.Mood.Title; Songs.Mood aim = Songs.Mood.Title;
         int last = -1, turn; float pause = .4f, heat, calm, fade;
         /// <summary>Laufendes Stück oder -1.</summary>
@@ -41,7 +41,7 @@ namespace Grenzmark.Game
             if (want != mood && calm > (want == Songs.Mood.Battle ? 1.5f : 4)) { bool cut = want == Songs.Mood.Battle || mood == Songs.Mood.Battle || want == Songs.Mood.Title || mood == Songs.Mood.Title; mood = want; if (ready != null && Songs.List[ready.Id].mood != mood) ready = null; if (cut) { Fade(); pause = want == Songs.Mood.Battle ? 0 : 3; } }
             if (Playing >= 0 && !now.Playing) { Playing = -1; pause = mood == Songs.Mood.Battle ? 1.5f : mood == Songs.Mood.Title ? 6 : (float)GD.RandRange(14.0, 32.0); }
             if (mood == Songs.Mood.Battle && ready == null && war != null) ready = war;
-            if (!busy) { if (ready == null && mood != Songs.Mood.Battle) Compose(Choose()); else if (war == null) Compose(Array.FindIndex(Songs.List, s => s.mood == Songs.Mood.Battle)); }
+            if (!busy && failed < 5) { if (ready == null && mood != Songs.Mood.Battle) Compose(Choose()); else if (war == null) Compose(Array.FindIndex(Songs.List, s => s.mood == Songs.Mood.Battle)); }
             if (Playing >= 0 || (pause -= dt) > 0 || ready == null) return;
             var p = ready; ready = null; if (Songs.List[p.Id].mood != mood) return;
             now.Stream = new AudioStreamWav { Format = AudioStreamWav.FormatEnum.Format16Bits, MixRate = Tones.Rate, Stereo = true, Data = p.Data }; now.VolumeDb = 0; now.Play(); Playing = last = p.Id;
@@ -58,6 +58,7 @@ namespace Grenzmark.Game
             new Thread(() =>
             {
                 try { var f = Songs.Render(id); var d = new byte[f.Length * 2]; for (int k = 0; k < f.Length; k++) { short q = (short)(f[k] * 32767); d[k * 2] = (byte)q; d[k * 2 + 1] = (byte)(q >> 8); } var p = new Piece { Id = id, Data = d }; if (Songs.List[id].mood == Songs.Mood.Battle) war = p; else ready = p; }
+                catch (Exception e) { failed++; GD.PushWarning($"Musikstück {id}: {e.Message}"); }     // lieber Stille als ein beendetes Spiel
                 finally { busy = false; }
             }) { IsBackground = true, Priority = ThreadPriority.Lowest, Name = "Musik" }.Start();
         }

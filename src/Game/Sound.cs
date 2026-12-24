@@ -40,7 +40,9 @@ namespace Grenzmark.Game
                 {
                     while (!stop && jobs.TryDequeue(out var j))
                     {
-                        var f = Tones.Render(j.Item1, j.Item2); var d = new byte[f.Length * 2];
+                        // Ein misslungener Ton darf nie das Spiel beenden: noch einmal rechnen, sonst bleibt er stumm
+                        float[] f = null; for (int go = 0; go < 3 && f == null; go++) try { f = Tones.Render(j.Item1, j.Item2); } catch (Exception e) { GD.PushWarning($"Geräusch {j.Item1} {j.Item2}: {e.Message}"); }
+                        f ??= new float[2]; var d = new byte[f.Length * 2];
                         for (int k = 0; k < f.Length; k++) { short q = (short)(f[k] * 32767); d[k * 2] = (byte)q; d[k * 2 + 1] = (byte)(q >> 8); }
                         made.Enqueue((j.Item1, j.Item2, d));
                     }
