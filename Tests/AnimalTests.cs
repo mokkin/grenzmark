@@ -27,7 +27,27 @@ static partial class Program
         Console.WriteLine($"  Info: {seen} Beobachtungen, {wet} im sichtbaren Wasser ({water} auf Wasserfeldern), {cross} von {pairs} Paaren ineinander, kleinster Abstand {least / 1024f:0.00} Felder ({where}), weiteste Strecke {far:0.0} Felder, größter Schritt {jump}; Leute im Wasser: {soaked} von {people}");
         Check(wet == 0, "kein Tier steht im Wasser"); Check(cross == 0, "kein Tier läuft durch ein anderes"); Check(jump < 220, "kein Tier springt"); Check(soaked == 0, "auch niemand sonst steht im Wasser");
         int through = 0; foreach (var (animal, who, count) in new[] { (Kind.Sheep, Kind.Settler, 1), (Kind.Sheep, Kind.Scout, 1), (Kind.Sheep, Kind.Swordsman, 6), (Kind.Sheep, Kind.Rider, 4), (Kind.Boar, Kind.Scout, 1) }) through += Herd(animal, who, count);
-        Check(through <= 6, "niemand läuft durch eine Herde hindurch: sie macht Platz");
+        Check(through == 0, "niemand läuft durch eine Herde hindurch: sie macht Platz"); Muster();
+    }
+
+    /// <summary>Auf vielen Karten zieht ein dichter Trupp aus Fußvolk und Reitern durch eine Herde, in der noch Siedler stehen: Auch eingeklemmte Tiere überrennt niemand, und niemand bleibt vor ihnen stecken.</summary>
+    static void Muster()
+    {
+        int runs = 0, hits = 0, least = int.MaxValue, late = 0;
+        for (int i = 0; i < 240; i++)
+        {
+            var s = Setup(2, (uint)(i * 7919 + 13), (MapType)(i % 4)); s.Slots[0].Type = s.Slots[1].Type = SlotType.Human; s.PointLimit = 0; var w = new World(s); w.Step(null); int hx = (int)(w.Players[0].StartX * 1024), hy = (int)(w.Players[0].StartY * 1024);
+            Entity sheep = null; foreach (var a in w.Animals) if (a.Kind == Kind.Sheep && (sheep == null || FMath.Dist(a.X, a.Y, hx, hy) < FMath.Dist(sheep.X, sheep.Y, hx, hy))) sheep = a; if (sheep == null) continue;
+            long cx = 0, cy = 0; int k = 0; foreach (var a in w.Animals) if (a.Kind == Kind.Sheep && FMath.Dist(a.X, a.Y, sheep.X, sheep.Y) < 6000) { cx += a.X; cy += a.Y; k++; } cx /= k; cy /= k;
+            void Go(Entity u, long x, long y) => w.Execute(new Command { Type = Cmd.Move, Player = 0, Ids = new[] { u.Id }, X = (int)x, Y = (int)y });
+            foreach (var u in w.Units.ToArray()) if (u.Owner == 0 && u.Kind == Kind.Settler && k-- > 1) Go(u, cx, cy); for (int t = 0; t < 120; t++) { w.Step(null); w.Events.Clear(); }
+            var troop = new List<Entity>(); for (int j = 0; j < 8; j++) { int x = (int)cx - 5632 - j / 3 * 1126, y = (int)cy - 1126 + j % 3 * 1126; if (w.Paths.Passable(x >> 10, y >> 10, -1)) troop.Add(w.AddUnit(j < 6 ? Kind.Swordsman : Kind.Rider, 0, x, y)); }
+            if (troop.Count < 5) continue; foreach (var u in troop) Go(u, cx + 7168, u.Y); runs++; bool hit = false; int took = 0;
+            while (took < 900 && (took < 100 || troop.Exists(u => u.Moving))) { w.Step(null); w.Events.Clear(); took++; if (took < 240) foreach (var u in troop) foreach (var a in w.Animals) if (a.Hp > 0) { int d = FMath.Dist(u.X, u.Y, a.X, a.Y); least = Math.Min(least, d); if (d < 300) hit = true; } }
+            if (hit) hits++; if (took >= 900) late++;
+        }
+        Console.WriteLine($"  Info: Trupp durch die Herde: {hits} von {runs} Zügen mit Berührung, kleinster Abstand {least / 1024f:0.00} Felder, {late} nach 45 s noch unterwegs");
+        Check(runs > 120 && hits == 0, "auch ein dichter Trupp überrennt kein Tier"); Check(late * 20 <= runs, "und bleibt nicht vor der Herde stecken");
     }
 
     /// <summary>Leute ziehen sechzigmal kreuz und quer durch neun Tiere. Liefert, bei wie vielen Zügen jemand mitten in einem Tier war.</summary>

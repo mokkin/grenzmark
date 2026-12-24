@@ -89,7 +89,7 @@ namespace Grenzmark.Sim
         readonly List<Entity> walkers = new List<Entity>();
         /// <summary>
         /// Niemand läuft durch ein Tier hindurch: Kommt jemand geradewegs darauf zu, geht es rechtzeitig zur Seite (geradeaus würde ein Pferd es einholen),
-        /// und wer trotzdem zu dicht vorbeikommt, macht einen kleinen Bogen und schiebt es beiseite. Wer dieses Tier jagt, ist ausgenommen. true: jemand ist fast heran.
+        /// und wer trotzdem zu dicht vorbeikommt, zögert, macht einen kleinen Bogen und schiebt es beiseite. Wer dieses Tier jagt, ist ausgenommen. true: jemand ist fast heran.
         /// </summary>
         bool GiveWay(Entity e)
         {
@@ -105,6 +105,8 @@ namespace Grenzmark.Sim
                         walkers.Add(u); int side = Aside(u, e.X, e.Y); if (Math.Abs(side) >= berth) continue;
                         if (d < berth + 100 && (u.Def.Tags & Tag.Siege) == 0)
                         {
+                            // Es steht direkt davor, vielleicht zwischen anderen eingeklemmt: nur noch Schritt gehen, bis es beiseite ist
+                            if (d < body && ahead > 0) { int hx = u.X - vx * 3 / 4, hy = u.Y - vy * 3 / 4; if (Slides(u, hx >> 10, hy >> 10)) { u.X = hx; u.Y = hy; } }
                             int f = Math.Min((berth - Math.Abs(side)) / 5, 45) * (side >= 0 ? 1 : -1), x = u.X + vy * f / v, y = u.Y - vx * f / v;
                             if (Slides(u, x >> 10, u.Y >> 10)) u.X = x; if (Slides(u, u.X >> 10, y >> 10)) u.Y = y;
                         }
