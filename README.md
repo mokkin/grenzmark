@@ -6,7 +6,7 @@ Name, Völker, Einheiten, Karten, Modelle, Regeln und Geräusche sind eigens fü
 ## Spielen
 
 Fertige Programme liegen nach dem Export in `Build/Linux/Grenzmark.x86_64` und `Build/Windows/Grenzmark.exe`. Eine Installation ist nicht nötig, .NET ist enthalten.
-Voraussetzung ist eine Grafikkarte mit OpenGL 3.3. Läuft es zu langsam: *Optionen → Grafik* auf mittel oder niedrig, Schatten aus.
+Voraussetzung ist eine Grafikkarte mit OpenGL 3.3. Läuft es zu langsam: *Optionen → Grafik* auf mittel oder niedrig, Schatten aus. `-- --probelauf=ORDNER --abschnitt=tempo` misst die Zeit je Bild mit verschiedenen Einstellungen.
 Spielstände und Einstellungen: Linux `~/.local/share/godot/app_userdata/Grenzmark`, Windows `%APPDATA%\Godot\app_userdata\Grenzmark`.
 
 ## Bearbeiten und bauen
@@ -31,7 +31,10 @@ Spielstände und Einstellungen: Linux `~/.local/share/godot/app_userdata/Grenzma
 ## Spiel
 
 - Rohstoffe: Nahrung, Holz, Stein, Silber. Drei Epochen: Siedlung, Mark, Reich.
-- Sechs Völker mit eigener Bauweise, eigenen Vorteilen und je einer Spezialtruppe, 9 gemeinsame Einheiten, 13 Gebäude, 11 Forschungen, drei KI-Stärken, Teams.
+- Sechs Völker mit eigener Bauweise, eigenen Vorteilen und je einer Spezialtruppe, 13 gemeinsame Einheiten, 14 Gebäude, 19 Forschungen, drei KI-Stärken, Teams.
+- Heer: Fußvolk, Schützen (Bogen, Armbrust), Reiterei (Lanzenreiter, Panzerreiter), Belagerung (Rammbock, Bolzenwerfer, Steinwerfer, Donnerrohr nach *Schießpulver*) und die Feste als stärkstes Bollwerk.
+- Tiere: Schafe sind zahm, Rotwild flieht, Wildschweine wehren sich. Siedler jagen sie per Rechtsklick; Erlegtes verdirbt langsam.
+- Tag und Nacht wechseln etwa alle 14 Minuten, nur fürs Auge; abschaltbar unter *Optionen*.
 - Vier Kartentypen; *Freiland* ist die große offene Karte mit reichen Vorkommen in der Mitte.
 - Sieg durch Eroberung oder durch **Marksteine**: fünf Steine auf der Karte bringen dem Halter laufend Silber und Siegpunkte.
 - Steuerung: F1 im Spiel.
@@ -42,8 +45,8 @@ Spielstände und Einstellungen: Linux `~/.local/share/godot/app_userdata/Grenzma
 |---|---|
 | `src/Sim` | Deterministische Simulation (nur Ganzzahlen, ohne Engine): Regeln, Wegsuche, Karten, KI. Werte in `Defs.cs`. |
 | `src/Net` | TCP-Lockstep, Warteraum, LAN-Suche, Spielstände (ohne Engine) |
-| `src/Art` | Modelle (`Models.cs`), Bauteile und Bauweise der Völker (`Kit.cs`), Oberflächentexturen (`Textures.cs`), Gelände (ohne Engine) |
-| `src/Game` | Godot: Darstellung, Landschaft, Eingabe, Oberfläche, Ton |
+| `src/Art` | Modelle (`Models.cs`, `Animals.cs`), Bauteile und Bauweise der Völker (`Kit.cs`), Oberflächentexturen (`Textures.cs`), Gelände (ohne Engine) |
+| `src/Game` | Godot: Darstellung, Landschaft, Tageslauf, Kleingetier, Eingabe, Oberfläche, Ton |
 | `shaders` | Oberflächen, Laub, Boden, Gras, Wasser |
 | `Tests` | Tests ohne Engine (.NET 8) |
 
@@ -59,4 +62,4 @@ Probelauf des echten Programms mit Maus- und Tastatureingaben, legt Bildschirmfo
 
     Grenzmark.x86_64 -- --probelauf=ORDNER --abschnitt=partie
 
-Abschnitte: `menue`, `partie`, `spaet`, `galerie`; zusammen gestartet: `gastgeber`, `gast`, `nachzuegler`.
+Abschnitte: `menue`, `partie`, `spaet`, `schau`, `nacht`, `galerie`, `tempo`; zusammen gestartet: `gastgeber`, `gast`, `nachzuegler`.

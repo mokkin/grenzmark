@@ -25,6 +25,7 @@ namespace Grenzmark.Sim
             foreach (var u in w.Units) if (u.Owner == P.Id && !u.Dead) { if (u.Kind == Kind.Settler) workers.Add(u); else if (u.Kind != Kind.Scout) army.Add(u); }
             foreach (var b in w.Buildings) if (b.Owner == P.Id && !b.Dead) mine.Add(b);
             Economy();
+            Save();
             Construct();
             Military();
             Scout();
@@ -47,7 +48,7 @@ namespace Grenzmark.Sim
             var on = new int[4];
             foreach (var u in workers) if ((u.Order == Order.Gather || u.Order == Order.Return) && u.Carry != Res.None) on[(int)u.Carry]++;
             // Gewünschte Verteilung in Prozent: Nahrung, Holz, Stein, Silber
-            int[] want = P.Era == 1 ? new[] { 48, 38, 4, 10 } : P.Era == 2 ? new[] { 44, 27, 7, 22 } : new[] { 40, 26, 6, 28 };
+            int[] want = P.Era == 1 ? new[] { 48, 38, 4, 10 } : P.Era == 2 ? new[] { 44, 27, 7, 22 } : Count(Kind.Fortress) == 0 ? new[] { 36, 24, 14, 26 } : new[] { 40, 26, 6, 28 };
             if (P.Era == 1 && workers.Count >= 14) want = new[] { 60, 24, 4, 12 };     // Vorrat für den Epochenwechsel
             for (int i = 0; i < 4; i++) if (P.Stock[i] > 700) want[i] /= 3;
 
@@ -155,8 +156,26 @@ namespace Grenzmark.Sim
                 }
             }
         }
+        /// <summary>
+        /// Rücklagen für große Vorhaben: nächste Epoche, Feste, Schießpulver. Truppen und kleinere Forschungen
+        /// dürfen sie nicht angreifen, außer bei Gefahr und in jeder dritten Minute, damit das Heer nicht ausblutet.
+        /// </summary>
+        readonly int[] keep = new int[4]; bool danger;
+        void Save()
+        {
+            Array.Clear(keep, 0, 4);
+            if (P.AiLevel == 0 || danger || army.Count < 8 || w.Tick / 1200 % 3 == 2) return;
+            void Need(Cost c) { for (int i = 0; i < 4; i++) keep[i] = Math.Max(keep[i], c[i]); }
+            if (P.Era == 2 && workers.Count >= 18) Need(Defs.Get(Tech.Era3).Cost);
+            if (P.Era == 3)
+            {
+                if (Count(Kind.Fortress) == 0) Need(w.CostOf(P.Id, Kind.Fortress));
+                if (!P.Has(Tech.Powder) && Count(Kind.Workshop, true) > 0) Need(Defs.Get(Tech.Powder).Cost);
+            }
+        }
+        bool Spare(Cost c) { for (int i = 0; i < 4; i++) if (c[i] > 0 && keep[i] > 0 && P.Stock[i] - c[i] < keep[i]) return false; return true; }
         void Research(Entity b, Tech t)
-        { if (b != null && b.Queue != null && b.Queue.Count < 3 && w.TechAvailable(P.Id, t)) Do(Cmd.Research, b, 0, 0, 0, (byte)t); }
+        { if (t != Tech.Era2 && t != Tech.Era3 && t != Tech.Powder && !Spare(Defs.Get(t).Cost)) return; if (b != null && b.Queue != null && b.Queue.Count < 3 && w.TechAvailable(P.Id, t)) Do(Cmd.Research, b, 0, 0, 0, (byte)t); }
 
         Entity Builder(int x, int y)
         {
@@ -212,6 +231,7 @@ namespace Grenzmark.Sim
                     if (can.Count == 0) continue;
                     var k = can[trainTurn++ % can.Count];
                     if ((Defs.Get(k).Tags & Tag.Siege) != 0) { int c = 0, all = 0; foreach (var u in army) if ((u.Def.Tags & Tag.Siege) != 0) { all++; if (u.Kind == k) c++; } if (c >= 2 || all >= 5) continue; }
+                    if (!Spare(w.CostOf(P.Id, k))) continue;
                     Do(Cmd.Train, b, 0, 0, 0, (byte)k);
                 }
             var home = First(Kind.Hall);
@@ -235,6 +255,7 @@ namespace Grenzmark.Sim
                 if (!w.Hostile(P.Id, u.Owner) || u.Kind == Kind.Scout) continue;
                 foreach (var b in mine) { int d = w.DistTo(u.X, u.Y, b); if (d < 7 * One && d < td) { td = d; threat = u; } }
             }
+            danger = threat != null;
             if (threat != null)
             {
                 foreach (var u in army) if (u.Order == Order.Idle || u.Order == Order.Move || u.Order == Order.AttackMove && FMath.Dist(u.X, u.Y, threat.X, threat.Y) > 12 * One) Do(Cmd.AttackMove, u, 0, threat.X, threat.Y);
