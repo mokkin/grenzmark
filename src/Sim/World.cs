@@ -191,7 +191,7 @@ namespace Grenzmark.Sim
             Evict();
             return e;
         }
-        /// <summary>Wer auf einem jetzt versperrten Feld steht, tritt daneben.</summary>
+        /// <summary>Wer auf einem jetzt versperrten Feld steht, tritt daneben; Tiere laufen selbst hinaus.</summary>
         void Evict()
         {
             foreach (var u in Units)
@@ -204,6 +204,7 @@ namespace Grenzmark.Sim
             foreach (var u in Animals)
                 if (!u.Dead && !Paths.Passable(u.X >> 10, u.Y >> 10, -1))
                 {
+                    if (u.Hp > 0) { Vacate(u); continue; }
                     FindFree(u.X >> 10, u.Y >> 10, 1, u.X, u.Y, -1, out int fx, out int fy);
                     u.X = u.HomeX = fx * One + One / 2; u.Y = u.HomeY = fy * One + One / 2; u.TX = fx; u.TY = fy; Rest(u);
                 }

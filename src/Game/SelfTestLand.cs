@@ -34,6 +34,12 @@ namespace Grenzmark.Game
             var c = new Vector2(); int k = 0; foreach (var a in w.Animals) if (a.Kind == Kind.Sheep && FMath.Dist(a.X, a.Y, sheep.X, sheep.Y) < 6000) { c += new Vector2(a.X, a.Y) * Util.F; k++; } c /= k;
             foreach (var u in w.Units.ToArray()) if (u.Owner == m.Me && u.Kind == Kind.Settler && !line.Contains(u) && k-- > 1) w.Execute(new Command { Type = Cmd.Move, Player = (byte)m.Me, Ids = new[] { u.Id }, X = (int)(c.X * 1024), Y = (int)(c.Y * 1024) });
             for (int i = 0; i < 2; i++) { m.Rig.JumpTo(c.X, c.Y); m.Rig.Zoom(11); await Frames(4); await Shot("83-herde-" + i); m.Client.Paused = false; m.Client.Speed = 3; int t0 = w.Tick; RenderingServer.RenderLoopEnabled = false; await Until(() => w.Tick >= t0 + 60, 30); RenderingServer.RenderLoopEnabled = !lazy; m.Client.Speed = 1; m.Client.Paused = true; }
+            // Ein Trupp zieht mitten hindurch: Die Herde macht Platz
+            var troop = new List<Entity>(); for (int i = 0; i < 8; i++) { float x = c.X - 5.5f - i / 3 * 1.1f, y = c.Y - 1.1f + i % 3 * 1.1f; if (w.Paths.Passable((int)x, (int)y, -1)) troop.Add(w.AddUnit(i < 6 ? Kind.Swordsman : Kind.Rider, m.Me, (int)(x * 1024), (int)(y * 1024))); }
+            foreach (var u in troop) w.Execute(new Command { Type = Cmd.Move, Player = (byte)m.Me, Ids = new[] { u.Id }, X = (int)((c.X + 7) * 1024), Y = u.Y });
+            int least = int.MaxValue, shot = 0; void Gap() { foreach (var u in troop) foreach (var a in w.Animals) if (a.Hp > 0) least = Mathf.Min(least, FMath.Dist(u.X, u.Y, a.X, a.Y)); }
+            m.Client.Ticked += Gap; foreach (int ticks in new[] { 70, 35, 35, 35, 60 }) { m.Client.Paused = false; int t0 = w.Tick; RenderingServer.RenderLoopEnabled = false; await Until(() => w.Tick >= t0 + ticks, 30); RenderingServer.RenderLoopEnabled = !lazy; m.Client.Paused = true; await Frames(3); await Shot("84-durchzug-" + shot++); }
+            m.Client.Ticked -= Gap; Check(troop.Count > 4 && least > 300, $"{troop.Count} Leute ziehen durch die Herde, kleinster Abstand {least / 1024f:0.00} Felder");
             App.Clean = false;
         }
     }

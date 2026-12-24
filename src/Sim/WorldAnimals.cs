@@ -64,7 +64,7 @@ namespace Grenzmark.Sim
                 return;
             }
             if (e.Target != 0) { Charge(e); return; }
-            if ((Tick + e.Id) % 6 == 0 && (e.Kind == Kind.Deer || !e.Auto))
+            if (!GiveWay(e) && (Tick + e.Id) % 6 == 0 && (e.Kind == Kind.Deer || !e.Auto))
             {
                 // Wild flieht vor jedem, Schafe und Schweine machen Platz, wenn ihnen jemand zu nahe kommt
                 var t = NearestUnit(e.X, e.Y, e.Kind == Kind.Deer ? 2300 : 700);
@@ -77,8 +77,53 @@ namespace Grenzmark.Sim
             }
             // Grasen, ab und zu ein paar Schritte; wer einem anderen zu dicht steht, geht beiseite
             if ((Tick + e.Id) % 40 != 0) return;
+            if (!Paths.Passable(e.X >> 10, e.Y >> 10, -1)) { Vacate(e); return; }
             bool crowded = false; foreach (var b in Animals) if (b != e && !b.Dead && FMath.Dist(e.X, e.Y, b.X, b.Y) < Apart(e, b)) crowded = true;
             if (crowded) Stroll(e, e.X, e.Y, 3 * One / 2); else if (rng.Range(0, 5) == 0) Stroll(e, e.HomeX, e.HomeY, 3 * One);
+        }
+        /// <summary>So weit seitlich von der Körpermitte müssen Vorbeikommende bleiben.</summary>
+        static int Berth(Entity e) => 300 + Girth(e.Kind) / 3;
+        /// <summary>Seitlicher Abstand des Punkts von der Bahn, auf der u gerade geht; links davon positiv.</summary>
+        static int Aside(Entity u, int x, int y) { int vx = u.X - u.PX, vy = u.Y - u.PY; return (int)(((long)vx * (y - u.Y) - (long)vy * (x - u.X)) / Math.Max(1, FMath.Dist(0, 0, vx, vy))); }
+        const int Foresight = 20;       // so viele Takte im Voraus achtet ein Tier auf Herankommende
+        readonly List<Entity> walkers = new List<Entity>();
+        /// <summary>
+        /// Niemand läuft durch ein Tier hindurch: Kommt jemand geradewegs darauf zu, geht es rechtzeitig zur Seite (geradeaus würde ein Pferd es einholen),
+        /// und wer trotzdem zu dicht vorbeikommt, macht einen kleinen Bogen und schiebt es beiseite. Wer dieses Tier jagt, ist ausgenommen. true: jemand ist fast heran.
+        /// </summary>
+        bool GiveWay(Entity e)
+        {
+            int berth = Berth(e), cx = e.X >> 12, cy = e.Y >> 12, soon = Foresight, sx = 0, sy = 0; Entity first = null; walkers.Clear();
+            for (int gy = Math.Max(0, cy - 1); gy <= Math.Min(cellN - 1, cy + 1); gy++)
+                for (int gx = Math.Max(0, cx - 1); gx <= Math.Min(cellN - 1, cx + 1); gx++)
+                    foreach (var u in cells[gy * cellN + gx])
+                    {
+                        if (u.Dead || u.Inside != 0 || u.Up || u.Climb > 0 || u.Target == e.Id) continue;
+                        int rx = e.X - u.X, ry = e.Y - u.Y, d = FMath.Dist(0, 0, rx, ry), body = berth - 80; if (d > 0 && d < body) { sx += rx * (body - d) / d; sy += ry * (body - d) / d; }
+                        int vx = u.X - u.PX, vy = u.Y - u.PY, v = FMath.Dist(0, 0, vx, vy); if (v < 12) continue;
+                        int ahead = (int)(((long)rx * vx + (long)ry * vy) / v); if (ahead < -300 || ahead > Foresight * v) continue;
+                        walkers.Add(u); int side = Aside(u, e.X, e.Y); if (Math.Abs(side) >= berth) continue;
+                        if (d < berth + 100 && (u.Def.Tags & Tag.Siege) == 0)
+                        {
+                            int f = Math.Min((berth - Math.Abs(side)) / 5, 45) * (side >= 0 ? 1 : -1), x = u.X + vy * f / v, y = u.Y - vx * f / v;
+                            if (Slides(u, x >> 10, u.Y >> 10)) u.X = x; if (Slides(u, u.X >> 10, y >> 10)) u.Y = y;
+                        }
+                        int t = Math.Max(0, ahead / v); if (t < soon || t == soon && first != null && u.Id < first.Id) { soon = t; first = u; }
+                    }
+            if (sx != 0 || sy != 0) { int far = FMath.Dist(0, 0, sx, sy); if (far > 60) { sx = sx * 60 / far; sy = sy * 60 / far; } Neighbours(e); if (!Tread(e, sx, sy) && !Tread(e, sx, 0)) Tread(e, 0, sy); }
+            if (first == null) return false; bool close = soon < Foresight / 2; if ((Tick + e.Id) % 3 != 0) return close;
+            int Room(int x, int y) { int r = berth + 60; foreach (var u in walkers) r = Math.Min(r, Math.Abs(Aside(u, x, y))); return r; }
+            if (e.Auto && Room(e.DestX, e.DestY) >= berth - 60) return close;
+            // Quer zur Bahn die nächste Stelle suchen, an der alle vorbeikommen
+            int wx = first.X - first.PX, wy = first.Y - first.PY, w = Math.Max(1, FMath.Dist(0, 0, wx, wy)), best = Room(e.X, e.Y), bx = 0, by = 0, lean = Aside(first, e.X, e.Y) >= 0 ? 1 : -1; bool found = false;
+            for (int k = 1; k <= 5; k++)
+                foreach (int s in new[] { lean, -lean })
+                {
+                    int x = e.X - wy * s * k * berth / (2 * w), y = e.Y + wx * s * k * berth / (2 * w), r = Room(x, y) - k * 40; if (r <= best || !Open(e, x, y)) continue;
+                    best = r; bx = x; by = y; found = true;
+                }
+            if (found) { e.Auto = true; Head(e, bx, by); }
+            return close;
         }
         static void Rest(Entity e) { e.DestX = e.X; e.DestY = e.Y; e.Auto = false; }
         void Head(Entity e, int x, int y)
@@ -93,6 +138,23 @@ namespace Grenzmark.Sim
                 int x = FMath.Clamp(cx + rng.Range(-range, range), One, Size * One - One), y = FMath.Clamp(cy + rng.Range(-range, range), One, Size * One - One); bool free = FMath.Dist(e.X, e.Y, x, y) > One / 2;
                 foreach (var b in Animals) if (free && b != e && !b.Dead) { int min = Apart(e, b) + 60; if (FMath.Dist(x, y, b.X, b.Y) < min || b.Hp > 0 && FMath.Dist(x, y, b.DestX, b.DestY) < min) free = false; }
                 if (free && Tight(x, y) == 0 && Open(e, x, y)) { e.Auto = false; Head(e, x, y); return; }
+            }
+        }
+        /// <summary>Hier wird gebaut: Das Tier läuft zum nächsten freien Feld, an dem kein anderes steht oder hinwill.</summary>
+        void Vacate(Entity e)
+        {
+            int tx = e.X >> 10, ty = e.Y >> 10;
+            for (int r = 1; r < 9; r++)
+            {
+                int best = int.MaxValue, bx = 0, by = 0;
+                for (int b = ty - r; b <= ty + r; b++) for (int a = tx - r; a <= tx + r; a++)
+                    {
+                        if (Math.Max(Math.Abs(a - tx), Math.Abs(b - ty)) != r || !Paths.Passable(a, b, -1) || shore[b * Size + a]) continue;
+                        int x = a * One + One / 2, y = b * One + One / 2, d = FMath.Dist(e.X, e.Y, x, y); if (d >= best) continue; bool free = true;
+                        foreach (var o in Animals) if (o != e && !o.Dead && (FMath.Dist(x, y, o.X, o.Y) < Apart(e, o) || o.Hp > 0 && FMath.Dist(x, y, o.DestX, o.DestY) < Apart(e, o))) { free = false; break; }
+                        if (free) { best = d; bx = x; by = y; }
+                    }
+                if (best == int.MaxValue) continue; e.HomeX = bx; e.HomeY = by; e.Auto = true; Head(e, bx, by); return;
             }
         }
         /// <summary>Weg von (fromX, fromY), möglichst geradewegs, sonst schräg daran vorbei: nicht ins Wasser und nicht gegen Bäume.</summary>
@@ -113,14 +175,15 @@ namespace Grenzmark.Sim
         }
 
         readonly List<Entity> near = new List<Entity>();
+        void Neighbours(Entity e) { near.Clear(); foreach (var b in Animals) if (b != e && !b.Dead && Math.Abs(b.X - e.X) <= 2200 && Math.Abs(b.Y - e.Y) <= 2200) near.Add(b); }
         /// <summary>Ein Schritt in Richtung (dx, dy), in weichem Bogen um andere Tiere herum. false: kein Durchkommen.</summary>
         bool Roam(Entity e, int dx, int dy)
         {
-            int d = FMath.Dist(0, 0, dx, dy), speed = Math.Min(d, SpeedOf(e)); if (d == 0) return false; near.Clear();
+            int d = FMath.Dist(0, 0, dx, dy), speed = Math.Min(d, SpeedOf(e)); if (d == 0) return false; Neighbours(e);
             long ux = (long)dx * One / d, uy = (long)dy * One / d, sx = ux, sy = uy;
-            foreach (var b in Animals)
+            foreach (var b in near)
             {
-                int rx = b.X - e.X, ry = b.Y - e.Y; if (b == e || b.Dead || Math.Abs(rx) > 2200 || Math.Abs(ry) > 2200) continue; near.Add(b);
+                int rx = b.X - e.X, ry = b.Y - e.Y;
                 int r = FMath.Dist(0, 0, rx, ry), min = Apart(e, b), look = min + (e.Auto ? 1200 : 600); if (r == 0 || r >= look) continue;
                 long ahead = (ux * rx + uy * ry) / r; if (ahead <= 0) continue;
                 // Je näher, desto stärker zur Seite; beide weichen nach rechts aus, wenn sie einander entgegenkommen

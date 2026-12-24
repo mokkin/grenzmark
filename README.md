@@ -48,7 +48,7 @@ Spielstände und Einstellungen: Linux `~/.local/share/godot/app_userdata/Grenzma
 - **Mineure** graben sich drei bis acht Felder vor der Mauer ein und bringen sie von unten zum Einsturz. Wer das Beben bemerkt, zerstört den Eingang oder gräbt einen Wassergraben über den Stollen: Dann läuft er voll.
 - Schwierigkeitsgrad je Computergegner: *friedlich*, *leicht*, *mittel*, *schwer*, *meisterlich*. Bis *schwer* spielt der Computer nach denselben Regeln wie Menschen, nur *meisterlich* sammelt 20 % mehr. Ab *mittel* umgibt er sein Dorf mit einer Palisade, ab *schwer* mit einer Steinmauer samt Bastion und Wachen und greift Burgen mit Belagerungstürmen und Mineuren an. Werte in `src/Sim/Skill.cs`.
 - Heer: Fußvolk, Schützen (Bogen, Armbrust), Reiterei (Lanzenreiter, Panzerreiter), Belagerung (Rammbock, Belagerungsturm, Mineur, Bolzenwerfer, Steinwerfer, Donnerrohr nach *Schießpulver*) und die Feste als stärkstes Bollwerk.
-- Tiere: Schafe sind zahm, Rotwild flieht, Wildschweine wehren sich. Siedler jagen sie per Rechtsklick; Erlegtes verdirbt langsam. Herden halten Abstand voneinander und vom Wasser.
+- Tiere: Schafe sind zahm, Rotwild flieht, Wildschweine wehren sich. Siedler jagen sie per Rechtsklick; Erlegtes verdirbt langsam. Sie halten Abstand voneinander und vom Wasser und gehen Vorbeikommenden aus dem Weg.
 - Tag und Nacht wechseln etwa alle 14 Minuten, nur fürs Auge; abschaltbar unter *Optionen*.
 - Vier Kartentypen; *Freiland* ist die große offene Karte mit reichen Vorkommen in der Mitte.
 - Sieg durch Eroberung oder durch **Marksteine**: fünf Steine auf der Karte bringen dem Halter laufend Silber und Siegpunkte.
