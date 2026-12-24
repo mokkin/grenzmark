@@ -11,16 +11,16 @@ namespace Grenzmark.Art
     /// <summary>Alle Figuren und Gebäude, vollständig per Code entworfen. Blickrichtung +Z, ein Feld = 1 Einheit.</summary>
     public static class Models
     {
-        public static readonly Rgb[] PlayerColors = { new Rgb(0x17A398), new Rgb(0xE4572E), new Rgb(0x8E5BD0), new Rgb(0xF2C230) };
-        public static readonly string[] PlayerColorNames = { "Türkis", "Rost", "Violett", "Gelb" };
+        public static readonly Rgb[] PlayerColors = { new Rgb(0x17A398), new Rgb(0xE4572E), new Rgb(0x8E5BD0), new Rgb(0xF2C230), new Rgb(0x3F6FD8), new Rgb(0xE77FB3), new Rgb(0xE8E6DF), new Rgb(0x4B5320) };
+        public static readonly string[] PlayerColorNames = { "Türkis", "Rost", "Violett", "Gelb", "Blau", "Rosa", "Weiß", "Oliv" };
         static readonly Rgb Skin = new Rgb(0xD9A47C), Wood = new Rgb(0x8A6240), DarkWood = new Rgb(0x5C4230), Iron = new Rgb(0x9AA5AD), Stone = new Rgb(0xA8A296),
             Plaster = new Rgb(0xDCCDAE), Cloth = new Rgb(0xB9A684), Leather = new Rgb(0x6E4B33), Straw = new Rgb(0xD8B858), Dark = new Rgb(0x2E2A28);
         // Dachfarben der vier Völker: Stroh, Schiefer, Filz, Kupfergrün
-        static readonly Rgb[] Roofs = { new Rgb(0xC79A4B), new Rgb(0x5F6B78), new Rgb(0xA4553F), new Rgb(0x5E9482) };
+        static readonly Rgb[] Roofs = { new Rgb(0xC79A4B), new Rgb(0x5F6B78), new Rgb(0xA4553F), new Rgb(0x5E9482), new Rgb(0xD9883A), new Rgb(0x55702F) };
 
         public static Model Build(Kind k, int owner, Faction faction, int variant = 0)
         {
-            var team = owner >= 0 ? PlayerColors[owner % 4] : new Rgb(0xB8B4AA);
+            var team = owner >= 0 ? PlayerColors[owner % 8] : new Rgb(0xB8B4AA);
             var m = new Model();
             var body = new Part(); m.Parts.Add(body);
             var b = body.Mesh; var roof = Roofs[(int)faction];
@@ -49,6 +49,32 @@ namespace Grenzmark.Art
                     foreach (var (x, z) in new[] { (-.38f, .4f), (.38f, .4f), (-.38f, -.4f), (.38f, -.4f) }) { b.At(x + .04f, .2f, z, 90, 90).Cone(.2f, .2f, .08f, 9, DarkWood); }
                     var arm = new Part { Motion = Motion.Throw, Pivot = new V3(0, .35f, .1f) };
                     arm.Mesh.At(0, 0, 0, 180, 70).Box(.07f, .9f, .07f, Wood); arm.Mesh.At(0, .32f, -.85f).Cone(.08f, .15f, .1f, 6, Leather); m.Parts.Add(arm); break;
+
+                case Kind.Healer:
+                    Person(m, new Rgb(0xE9E2CF), team, .85f); b.At(0, 0.12f, 0).Cone(.17f, .13f, .25f, 7, new Rgb(0xE9E2CF)); b.At(.16f, .28f, -.06f).Box(.14f, .14f, .1f, Leather);
+                    m.Parts.Add(Arm(a => { a.At(0, -.4f, .05f).Box(.035f, .95f, .035f, Wood); a.At(0, .55f, .05f).Blob(.1f, .09f, .1f, new Rgb(0x6FAE4E), 3, .2f); })); break;
+                case Kind.Ram:
+                    foreach (var (x, z) in new[] { (-.36f, .42f), (.36f, .42f), (-.36f, -.42f), (.36f, -.42f) }) { b.At(x, .17f, z, 90, 90).Cone(.17f, .17f, .08f, 9, DarkWood); b.At(x * .85f, .15f, z).Box(.07f, .6f, .07f, Wood); }
+                    b.At(0, .72f, 0).Gable(.95f, .38f, 1.35f, Leather, team); b.At(0, .15f, 0).Box(.62f, .07f, 1.2f, Wood);
+                    var log = new Part { Motion = Motion.Arm, Pivot = new V3(0, .8f, 0) }; log.Mesh.At(0, -.38f, -.7f, 0, 90).Cone(.1f, .1f, 1.5f, 7, DarkWood); log.Mesh.At(0, -.38f, .8f, 0, 90).Cone(.13f, .06f, .18f, 6, Iron); m.Parts.Add(log); m.Height = 1.2f; break;
+                case Kind.Thresher:
+                    Person(m, Cloth * .9f, team, .9f); b.At(0, .79f, 0).Cone(.24f, .06f, .1f, 8, Straw); b.At(0, .5f, 0).Box(.29f, .1f, .2f, team);
+                    m.Parts.Add(Arm(a => { a.At(0, -.1f, .05f, 0, 20).Box(.035f, .8f, .035f, Wood); a.At(0, .62f, .32f, 0, 115).Box(.06f, .38f, .06f, DarkWood); })); break;
+                case Kind.Hammerer:
+                    Person(m, Iron * .7f, team, .95f); b.At(0, .5f, 0).Box(.38f, .12f, .26f, Iron); b.At(0, .8f, 0).Cone(.14f, .11f, .1f, 8, Iron * .9f); b.At(0, .62f, .09f).Box(.13f, .12f, .06f, new Rgb(0x9A5B34));
+                    m.Parts.Add(Arm(a => { a.At(0, -.1f, .05f, 0, 15).Box(.045f, .7f, .045f, Wood); a.At(0, .52f, .2f, 0, 15).Box(.16f, .17f, .34f, Iron * .8f); })); break;
+                case Kind.HorseArcher:
+                    Horse(m, new Rgb(0xC9B08A)); Rider(b, team, Leather); b.At(0, 1.24f, 0).Cone(.17f, .05f, .12f, 7, new Rgb(0x7A5A40)); b.At(-.16f, .5f, -.22f, 0, -20).Cone(.05f, .07f, .32f, 5, team * .8f);
+                    m.Parts.Add(Arm(a => { a.At(0, 0, .25f, 0, 30).Box(.03f, .28f, .03f, DarkWood); a.At(0, 0, .25f, 0, 150).Box(.03f, .28f, .03f, DarkWood); a.At(0, 0, 0, 0, 90).Box(.05f, .25f, .05f, Skin); }, new V3(.17f, .98f, .02f))); m.Height = 1.5f; break;
+                case Kind.Harpooner:
+                    Person(m, new Rgb(0x4E6A78), team, .9f); b.At(0, .76f, -.02f).Cone(.16f, .08f, .1f, 7, new Rgb(0x35505C)); b.At(-.08f, .3f, -.16f, 0, -8).Box(.03f, .8f, .03f, Wood); b.At(.02f, .3f, -.17f, 0, -8).Box(.03f, .8f, .03f, Wood); b.At(0, .34f, .1f).Box(.22f, .2f, .03f, team);
+                    m.Parts.Add(Arm(a => { a.At(0, .1f, -.35f, 0, 80).Box(.04f, .9f, .04f, Wood); a.At(0, .26f, .52f, 0, 80).Cone(.07f, 0, .2f, 4, Iron); })); break;
+                case Kind.SunRider:
+                    Horse(m, new Rgb(0xE6DDCB)); b.At(0, .42f, 0).Box(.36f, .26f, .8f, team, .85f); Rider(b, new Rgb(0xD9B24A), team); b.At(0, 1.26f, 0).Cone(.13f, .08f, .12f, 8, new Rgb(0xE8C45A)); b.At(0, 1.42f, -.05f, 90, 90).Cone(.13f, .13f, .03f, 10, new Rgb(0xF6D870)); b.At(-.24f, .74f, .1f, 90, 90).Cone(.2f, .2f, .05f, 10, team);
+                    m.Parts.Add(Arm(a => { a.At(0, -.1f, .05f, 0, 30).Box(.04f, .6f, .04f, Wood); a.At(0, .38f, .33f, 0, 30).Blob(.09f, .1f, .09f, Iron, 2, .3f); }, new V3(.2f, .95f, .05f))); m.Height = 1.6f; break;
+                case Kind.Stalker:
+                    Person(m, new Rgb(0x56703A), team, .85f); b.At(0, .36f, -.13f).Box(.32f, .32f, .06f, new Rgb(0x3E5A2C), .7f); b.At(0, .74f, -.02f).Cone(.15f, .03f, .17f, 6, new Rgb(0x3E5A2C)); b.At(0, .5f, .09f).Box(.2f, .06f, .03f, team);
+                    m.Parts.Add(Arm(a => { a.At(0, 0, -.1f, 0, 90).Box(.06f, .5f, .05f, Wood); a.At(0, .02f, .3f, 90, 90).Box(.03f, .3f, .03f, DarkWood); a.At(0, .02f, .3f, -90, 90).Box(.03f, .3f, .03f, DarkWood); })); break;
 
                 case Kind.Hall:
                     b.At(0, 0, 0).Box(3.5f, .25f, 3.5f, Stone); b.At(0, .25f, 0).Box(2.5f, 1.05f, 3.1f, Plaster); Beams(b, 2.5f, 1.05f, 3.1f, .25f);
@@ -82,6 +108,15 @@ namespace Grenzmark.Art
                 case Kind.Workshop:
                     b.At(-.3f, 0, -.4f).Box(2.1f, 1.2f, 1.7f, Plaster); Beams(b, 2.1f, 1.2f, 1.7f, 0, -.3f, -.4f); b.At(-.3f, 1.2f, -.4f, 90).Gable(2.05f, .8f, 2.4f, roof, DarkWood); b.At(-.3f, 0, .46f).Box(1.0f, .9f, .05f, DarkWood);
                     b.At(.95f, .05f, .95f, 0, 90).Cone(.12f, .12f, .9f, 7, Wood); b.At(1.2f, .05f, .9f, 0, 90).Cone(.12f, .12f, .9f, 7, Wood * .9f); b.At(1.25f, .4f, -.3f, 90, 90).Cone(.4f, .4f, .08f, 10, DarkWood); Banner(b, -1.3f, 0, 1.2f, team, 1.7f); m.Height = 1.9f; break;
+                case Kind.Market:
+                    b.At(0, 0, 0).Box(2.8f, .07f, 2.8f, Stone * .95f);
+                    for (int i = 0; i < 3; i++)
+                    {
+                        float x = i == 0 ? -.8f : i == 1 ? .8f : 0, z = i == 2 ? -.8f : .55f; var cl = i == 0 ? team : i == 1 ? new Rgb(0xE9E2CF) : roof;
+                        foreach (var (u, v) in Corners(.45f)) b.At(x + u, .07f, z + v).Box(.06f, .85f, .06f, DarkWood);
+                        b.At(x, .92f, z).Cone(.85f, 0, .45f, 4, cl); b.At(x, .07f, z + .2f).Box(.85f, .35f, .3f, Wood); b.At(x - .2f, .42f, z + .2f).Blob(.11f, .09f, .11f, new Rgb(0xC8502E)); b.At(x + .15f, .42f, z + .2f).Blob(.12f, .09f, .11f, Straw);
+                    }
+                    b.At(-1.1f, .07f, -1f).Cone(.18f, .18f, .4f, 7, Wood); b.At(1.05f, .07f, -.9f).Box(.4f, .35f, .4f, Wood); Banner(b, 1.25f, 0, 1.25f, team, 1.6f); m.Height = 1.5f; break;
                 case Kind.Smithy:
                     b.At(-.2f, 0, -.1f).Box(1.2f, .8f, 1.4f, Stone); b.At(-.2f, .8f, -.1f).Gable(1.55f, .6f, 1.6f, roof, DarkWood); b.At(.6f, 0, -.5f).Box(.5f, 1.7f, .5f, Stone * .8f, .75f); b.At(.6f, .1f, -.23f).Box(.3f, .3f, .06f, new Rgb(0xFF8A30));
                     b.At(.62f, 0, .4f).Box(.16f, .25f, .16f, DarkWood); b.At(.62f, .25f, .4f).Box(.2f, .1f, .4f, Iron * .6f); Drape(b, -.2f, .75f, .62f, team, .7f); m.Height = 1.7f; break;

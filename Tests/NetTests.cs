@@ -20,6 +20,7 @@ static partial class Program
         var setup = new GameSetup { Seed = 77, Map = MapType.Heide };
         setup.Slots[0].Type = SlotType.Human; setup.Slots[1].Type = SlotType.Open; setup.Slots[2].Type = SlotType.Open;
         for (int i = 0; i < 4; i++) setup.Slots[i].Team = (byte)i;
+        for (int i = 4; i < 8; i++) setup.Slots[i].Team = (byte)i;
         setup.Slots[3] = new Slot { Type = SlotType.Ai, Name = "Computer 4", Team = 3, AiLevel = 2 };
         var server = new GameServer(setup, "Test", true, 0);
         var browser = new LanBrowser();
@@ -72,6 +73,15 @@ static partial class Program
         int at = cs[0].World.Tick;
         Check(Until(() => rest.TrueForAll(c => c.World.Tick > at + 400 && c.World.Players[gone].IsAi && !c.World.Players[stays].IsAi), rest, 20000, 0.05), "nach Verbindungsabbruch übernimmt der Computer, Partie läuft weiter");
         Check(rest.TrueForAll(c => !c.Desync), "weiterhin synchron");
+
+        // Einstieg in die laufende Partie auf den frei gewordenen Platz
+        var late = new GameClient("127.0.0.1", server.Port, "Nachzügler"); rest.Add(late);
+        Check(Until(() => late.State == ClientState.Running && !late.CatchingUp && rest.TrueForAll(c => !c.World.Players[late.Slot].IsAi), rest, 20000, 0.05), $"Nachzügler steigt bei Tick {cs[0].World.Tick} ein (Platz {late.Slot}, vorher {gone})");
+        var hut = late.World.Units.Find(u => u.Owner == late.Slot);
+        late.Issue(new Command { Type = Cmd.Move, Ids = new[] { hut.Id }, X = 40000, Y = 40000 });
+        Check(Until(() => rest.TrueForAll(c => { var u = c.World.Get(hut.Id); return u == null || u.Order == Order.Move && u.DestX == 40000; }), rest, 8000, 0.05), "seine Befehle kommen bei allen an");
+        int from = cs[0].World.Tick;
+        Check(Until(() => rest.TrueForAll(c => c.World.Tick > from + 400), rest, 20000, 0.05) && rest.TrueForAll(c => !c.Desync) && rest.TrueForAll(c => c.World.Players[late.Slot].Name == "Nachzügler"), "alle bleiben synchron, Name ist bekannt");
 
         // Absichtliche Abweichung muss auffallen
         cs[2].World.Players[0].Stock[0] += 1;

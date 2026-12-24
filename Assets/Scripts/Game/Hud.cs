@@ -62,9 +62,16 @@ namespace Grenzmark.Game
                 var b = sel[0];
                 foreach (var k in b.Def.Trains)
                 {
+                    if (!W.Knows(m.Me, k)) continue;
                     var d = Defs.Get(k); var kk = k;
                     cards.Add(new Card { Label = d.Name, Icon = k, Cost = W.CostOf(m.Me, k), HasCost = true, Enabled = p.Era >= d.Era, Info = d.Info + Stats(d) + (p.Era < d.Era ? "\nBenötigt Epoche: " + Defs.EraNames[d.Era] : ""), Do = () => m.Train(kk) });
                 }
+                if (b.Kind == Kind.Market)
+                    for (int i = 0; i < 6; i++)
+                    {
+                        int from = i < 3 ? i : 3, to = i < 3 ? 3 : i - 3;
+                        cards.Add(new Card { Label = Defs.ResNames[from] + "\n→ " + Defs.ResNames[to], Info = $"{World.TradeLot} {Defs.ResNames[from]} gegen {W.TradeYield(m.Me)} {Defs.ResNames[to]} tauschen.", Do = () => m.Trade(from, to) });
+                    }
                 foreach (var t in b.Def.Techs)
                 {
                     if (p.Has(t)) continue; var d = Defs.Get(t); var tt = t;
@@ -86,6 +93,14 @@ namespace Grenzmark.Game
         public void Draw()
         {
             Ui.Begin();
+            if (m.Client.CatchingUp)
+            {
+                Ui.Rect(new Rect(0, 0, Ui.W, Ui.H), new Color(.05f, .06f, .07f)); int t = W.Tick / 20;
+                GUI.Label(new Rect(0, Ui.H / 2 - 60, Ui.W, 40), "Du steigst in eine laufende Partie ein …", Ui.CenterHead);
+                GUI.Label(new Rect(0, Ui.H / 2 - 10, Ui.W, 30), $"Spielzeit {t / 60:00}:{t % 60:00} nachgeholt, noch {m.Client.BehindTurns / 10} Sekunden Spielzeit", Ui.Center);
+                if (Ui.Btn(new Rect(Ui.W / 2 - 90, Ui.H / 2 + 50, 180, 40), "Abbrechen")) App.I.Leave();
+                return;
+            }
             HealthBars(); DragBox(); TopBar(); LogLines();
             GUI.Box(Bottom, GUIContent.none, Ui.Panel);
             BuildCards(); string tip = CardGrid(); Info(); Minimap(); Points();
@@ -120,7 +135,7 @@ namespace Grenzmark.Game
         void Points()
         {
             if (W.Setup.PointLimit <= 0) return;
-            float y = 44; var done = new bool[4];
+            float y = 44; var done = new bool[GameSetup.MaxPlayers];
             foreach (var p in W.Players)
             {
                 if (!p.Active || done[p.Team]) continue; done[p.Team] = true;
@@ -179,7 +194,7 @@ namespace Grenzmark.Game
                 Ui.Shadow(new Rect(r.x + 4, r.y + 2, 20, 14), Keys[i].ToString(), Ui.Small, Ui.Gold);
                 if (r.Contains(Event.current.mousePosition))
                 {
-                    tip = c.Label.Replace("-\n", "") + $"  [{Keys[i]}]\n";
+                    tip = c.Label.Replace("-\n", "").Replace("\n", " ") + $"  [{Keys[i]}]\n";
                     if (c.HasCost) { string k = ""; for (int j = 0; j < 4; j++) if (c.Cost[j] > 0) k += (k == "" ? "" : ", ") + c.Cost[j] + " " + Defs.ResNames[j]; tip += "Kosten: " + k + "\n"; }
                     tip += c.Info;
                 }
@@ -297,7 +312,7 @@ namespace Grenzmark.Game
         }
         void End()
         {
-            var r = Window(760, 420); bool won = W.Over && W.WinnerTeam == m.P.Team;
+            var r = Window(760, 540); bool won = W.Over && W.WinnerTeam == m.P.Team;
             GUI.Label(new Rect(r.x, r.y + 16, r.width, 60), won ? "Sieg!" : W.Over ? "Niederlage" : "Du bist besiegt", Ui.Big); float y = r.y + 96;
             void Row(string a, string b, string c, string d, string e, Color col) { Ui.Shadow(new Rect(r.x + 30, y, 230, 24), a, Ui.Text, col); GUI.Label(new Rect(r.x + 270, y, 130, 24), b, Ui.Text); GUI.Label(new Rect(r.x + 400, y, 100, 24), c, Ui.Text); GUI.Label(new Rect(r.x + 500, y, 100, 24), d, Ui.Text); GUI.Label(new Rect(r.x + 600, y, 130, 24), e, Ui.Text); y += 32; }
             Row("Spieler", "Epoche", "Besiegt", "Verluste", "Siegpunkte", Ui.Gold);
@@ -310,7 +325,7 @@ namespace Grenzmark.Game
             GUI.Label(new Rect(r.x + 30, r.y + 62, 390, 520),
                 "Linksklick / Rahmen – auswählen\nDoppelklick – alle dieser Art im Bild\nUmschalt – Auswahl erweitern\nRechtsklick – gehen, sammeln, bauen, angreifen;\n    bei Gebäuden: Sammelpunkt setzen\nQ W E R T / A S D F G / Y X C V B – Befehlsfelder\nEntf – ausgewähltes abreißen / entlassen\nStrg+Zahl, Zahl – Gruppe setzen, wählen\n\nPfeiltasten, Bildrand, mittlere Maustaste – Kamera\nMausrad – Abstand,  Komma/Punkt – drehen, Pos1 – zurück\nTab – untätige Siedler,  H – Markhalle\nLeertaste – letzter Angriff\nEnter – Nachricht,  Esc – abbrechen / Menü\n\nNur im Einzelspiel:\nP – Pause,  + / − – Tempo,  F5 – speichern", Ui.Text);
             GUI.Label(new Rect(r.x + 440, r.y + 62, 390, 520),
-                "Ziel\nBesiege alle Gegner oder erreiche mit Marksteinen die nötigen Siegpunkte. Einen Markstein nimmst du ein, indem nur deine Krieger in seiner Nähe stehen.\n\nWirtschaft\nSiedler sammeln Nahrung, Holz, Stein und Silber und bringen alles zur Markhalle oder zum Lagerhaus. Kurze Wege lohnen sich. Beeren sind schnell, aber endlich; Äcker bleiben. Hütten schaffen Wohnraum.\n\nKampf\nSpeerträger schlagen Berittene, Berittene schlagen Schützen, Schützen und Schildkämpfer schlagen Speerträger. Steinwerfer brechen Mauern und Türme.\n\nEpochen\nIn der Markhalle steigst du von der Siedlung zur Mark und zum Reich auf.", Ui.Text);
+                "Ziel\nJeder gegen jeden oder in Teams: Besiege alle Gegner oder erreiche mit Marksteinen die nötigen Siegpunkte. Einen Markstein nimmst du ein, indem nur deine Krieger in seiner Nähe stehen.\n\nWirtschaft\nSiedler sammeln Nahrung, Holz, Stein und Silber und bringen alles zur Markhalle oder zum Lagerhaus. Kurze Wege lohnen sich. Beeren sind schnell, aber endlich; Äcker bleiben. Hütten schaffen Wohnraum.\n\nKampf\nSpeerträger schlagen Berittene, Berittene schlagen Schützen, Schützen und Schildkämpfer schlagen Speerträger. Rammböcke und Steinwerfer brechen Mauern. Heilkundige versorgen Verletzte. Jedes Volk hat eine Spezialtruppe.\n\nHandel\nDer Handelsplatz tauscht Rohstoffe gegen Silber und zurück.\n\nEpochen\nIn der Markhalle steigst du von der Siedlung zur Mark und zum Reich auf.", Ui.Text);
             if (Ui.Btn(new Rect(r.x + 330, r.yMax - 54, 200, 38), "Schließen")) close();
         }
     }

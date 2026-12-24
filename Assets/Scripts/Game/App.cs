@@ -19,7 +19,7 @@ namespace Grenzmark.Game
         GameServer server; GameClient client; LanBrowser browser; Match match; Camera cam; bool solo, starting; Vector2 scroll;
         GameSetup setup = Fresh(false);
         string[] saves = Array.Empty<string>();
-        static readonly string[] Maps = { "Flusstal", "Hochwald", "Heide" }, Levels = { "leicht", "mittel", "schwer" }, Teams = { "Team 1", "Team 2", "Team 3", "Team 4" }, Limits = { "nur Eroberung", "600 Punkte", "1000 Punkte", "2000 Punkte" };
+        static readonly string[] Maps = { "Flusstal", "Hochwald", "Heide", "Freiland" }, Levels = { "leicht", "mittel", "schwer" }, Teams = { "Team 1", "Team 2", "Team 3", "Team 4", "Team 5", "Team 6", "Team 7", "Team 8" }, Limits = { "nur Eroberung", "600 Punkte", "1000 Punkte", "2000 Punkte" };
         static readonly int[] LimitValues = { 0, 600, 1000, 2000 };
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -48,7 +48,9 @@ namespace Grenzmark.Game
             var s = new GameSetup { Seed = (uint)Environment.TickCount };
             s.Slots[0] = new Slot { Type = SlotType.Human };
             s.Slots[1] = lan ? new Slot { Type = SlotType.Open, Team = 1, Faction = Faction.Eisenklamm } : new Slot { Type = SlotType.Ai, Name = "Computer 2", Team = 1, Faction = Faction.Eisenklamm };
-            s.Slots[2].Team = 2; s.Slots[3].Team = 3; s.Slots[2].Faction = Faction.Steppenwacht; s.Slots[3].Faction = Faction.Nebelkueste;
+            // Vorgabe: jeder gegen jeden; im Netz bleiben alle Plätze offen
+            s.Map = MapType.Freiland;
+            for (int i = 2; i < GameSetup.MaxPlayers; i++) s.Slots[i] = new Slot { Type = lan ? SlotType.Open : SlotType.Closed, Team = (byte)i, Faction = (Faction)(i % 6) };
             return s;
         }
         static GameSetup Copy(GameSetup s) { var ms = new MemoryStream(); s.Write(new BinaryWriter(ms)); ms.Position = 0; return GameSetup.Read(new BinaryReader(ms)); }
@@ -156,9 +158,9 @@ namespace Grenzmark.Game
         bool Slots(Rect r, GameSetup s, int mine, bool host, bool lobby)
         {
             bool changed = false;
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < GameSetup.MaxPlayers; i++)
             {
-                var p = s.Slots[i]; float y = r.y + i * 48;
+                var p = s.Slots[i]; float y = r.y + i * 38;
                 Ui.Rect(new Rect(r.x, y + 8, 18, 18), Util.Team(i));
                 bool human = p.Type == SlotType.Human;
                 if (i == mine || human && !host) GUI.Label(new Rect(r.x + 30, y + 7, 190, 30), (p.Name == "" ? Options.Name : p.Name) + (lobby && client.Ready[i] ? "  ✓" : ""), Ui.Text);
@@ -177,7 +179,7 @@ namespace Grenzmark.Game
                 int t = Ui.Next(new Rect(r.x + 390, y + 2, 90, 32), Teams, p.Team, edit || host); if (t != p.Team) { p.Team = (byte)t; changed = true; }
                 GUI.Label(new Rect(r.x + 492, y + 2, 310, 40), Defs.FactionInfo[(int)p.Faction], Ui.Small);
             }
-            float yy = r.y + 204;
+            float yy = r.y + 314;
             int m = Ui.Next(new Rect(r.x + 30, yy, 190, 34), Maps, (int)s.Map, host); if (m != (int)s.Map) { s.Map = (MapType)m; changed = true; }
             int li = Array.IndexOf(LimitValues, s.PointLimit), l2 = Ui.Next(new Rect(r.x + 230, yy, 250, 34), Limits, Mathf.Max(0, li), host); if (l2 != li && host && li >= 0) { s.PointLimit = LimitValues[l2]; changed = true; }
             if (Ui.Btn(new Rect(r.x + 492, yy, 200, 34), "Karte Nr. " + s.Seed % 100000, host)) { s.Seed = (uint)UnityEngine.Random.Range(1, int.MaxValue); changed = true; }
@@ -185,21 +187,22 @@ namespace Grenzmark.Game
         }
         void Solo(float cx)
         {
-            var r = Box(cx, 860, 400); GUI.Label(new Rect(r.x + 24, r.y + 14, 400, 30), "Einzelspiel", Ui.Head);
+            var r = Box(cx, 860, 490); GUI.Label(new Rect(r.x + 24, r.y + 14, 400, 30), "Einzelspiel", Ui.Head);
             Slots(new Rect(r.x + 24, r.y + 60, 810, 250), setup, 0, true, false);
             if (Ui.Btn(new Rect(r.x + 24, r.yMax - 60, 180, 42), "Zurück")) Go(Page.Main);
+            if (Ui.Btn(new Rect(r.x + 230, r.yMax - 60, 250, 42), "Alle Plätze: Computer")) for (int i = 1; i < GameSetup.MaxPlayers; i++) if (setup.Slots[i].Type != SlotType.Ai) { setup.Slots[i].Type = SlotType.Ai; setup.Slots[i].Name = "Computer " + (i + 1); }
             if (Ui.Btn(new Rect(r.xMax - 234, r.yMax - 60, 210, 42), "Spiel starten")) StartSolo(setup);
         }
         void Multi(float cx)
         {
             var r = Box(cx, 860, 500); GUI.Label(new Rect(r.x + 24, r.y + 14, 400, 30), "Mehrspieler", Ui.Head);
             GUI.Label(new Rect(r.x + 24, r.y + 64, 120, 26), "Dein Name", Ui.Text); string n = GUI.TextField(new Rect(r.x + 150, r.y + 58, 240, 32), Options.Name, 20, Ui.Field); if (n != Options.Name) Options.Name = n;
-            if (Ui.Btn(new Rect(r.x + 560, r.y + 56, 276, 38), "Partie eröffnen")) { Host(); return; }
+            if (Ui.Btn(new Rect(r.x + 560, r.y + 56, 276, 38), "Freie Partie eröffnen")) { Host(); return; }
             GUI.Label(new Rect(r.x + 24, r.y + 112, 400, 26), "Partien im lokalen Netz", Ui.Text); float y = r.y + 142;
             if (browser == null || browser.Games.Count == 0) GUI.Label(new Rect(r.x + 24, y, 600, 26), "Suche läuft …", Ui.Small);
             else foreach (var g in browser.Games.ToArray())
                 {
-                    if (y > r.y + 330) break; GUI.Label(new Rect(r.x + 24, y + 6, 560, 26), $"{g.Name}  ({g.Host}, {g.Open} frei)", Ui.Text);
+                    if (y > r.y + 330) break; GUI.Label(new Rect(r.x + 24, y + 6, 560, 26), $"{g.Name}  ({g.Host}, {g.Open} frei{(g.Running ? ", läuft – Einstieg möglich" : "")})", Ui.Text);
                     if (Ui.Btn(new Rect(r.x + 660, y, 176, 32), "Beitreten", g.Open > 0)) { Connect(g.Host, g.Port); return; }
                     y += 38;
                 }
@@ -221,18 +224,18 @@ namespace Grenzmark.Game
         }
         void Lobby(float cx)
         {
-            var r = Box(cx, 860, 560);
+            var r = Box(cx, 860, 645);
             if (client == null || client.State == ClientState.Connecting || client.Setup == null || solo) { GUI.Label(new Rect(r.x, r.y + 200, r.width, 40), solo ? "Welt wird erzeugt …" : "Verbinde …", Ui.Center); if (Ui.Btn(new Rect(cx - 90, r.yMax - 60, 180, 42), "Abbrechen")) Leave(); return; }
             GUI.Label(new Rect(r.x + 24, r.y + 14, 500, 30), "Warteraum", Ui.Head);
             if (client.IsHost) GUI.Label(new Rect(r.x + 200, r.y + 20, 636, 24), $"Deine Adresse: {Addresses()}   Port {server.Port}", Ui.Small);
             var s = Copy(client.Setup);
             if (Slots(new Rect(r.x + 24, r.y + 60, 810, 250), s, client.Slot, client.IsHost, true))
             { if (client.IsHost) client.Configure(s); else client.SetSlot(s.Slots[client.Slot].Faction, s.Slots[client.Slot].Team); }
-            float y = r.y + 318;
-            for (int i = Mathf.Max(0, client.Chat.Count - 5); i < client.Chat.Count; i++) { var (sl, t) = client.Chat[i]; Ui.Shadow(new Rect(r.x + 24, y, 810, 22), (sl < 4 ? client.Setup.Slots[sl].Name + ": " : "") + t, Ui.Text, sl < 4 ? Util.Team(sl) : Ui.Gold); y += 22; }
+            float y = r.y + 418;
+            for (int i = Mathf.Max(0, client.Chat.Count - 4); i < client.Chat.Count; i++) { var (sl, t) = client.Chat[i]; Ui.Shadow(new Rect(r.x + 24, y, 810, 22), (sl < 8 ? client.Setup.Slots[sl].Name + ": " : "") + t, Ui.Text, sl < 8 ? Util.Team(sl) : Ui.Gold); y += 22; }
             var e = Event.current; bool send = e.type == EventType.KeyDown && e.keyCode == KeyCode.Return && GUI.GetNameOfFocusedControl() == "lobbychat";
-            GUI.SetNextControlName("lobbychat"); chat = GUI.TextField(new Rect(r.x + 24, r.y + 440, 640, 32), chat, 160, Ui.Field);
-            if ((Ui.Btn(new Rect(r.x + 676, r.y + 440, 160, 32), "Senden") || send) && chat.Trim() != "") { client.Say(chat); chat = ""; }
+            GUI.SetNextControlName("lobbychat"); chat = GUI.TextField(new Rect(r.x + 24, r.y + 520, 640, 32), chat, 160, Ui.Field);
+            if ((Ui.Btn(new Rect(r.x + 676, r.y + 520, 160, 32), "Senden") || send) && chat.Trim() != "") { client.Say(chat); chat = ""; }
             if (Ui.Btn(new Rect(r.x + 24, r.yMax - 60, 180, 42), "Verlassen")) { Leave(); return; }
             if (client.IsHost) { if (Ui.Btn(new Rect(r.xMax - 234, r.yMax - 60, 210, 42), "Spiel starten")) client.StartGame(); }
             else { bool rd = client.Ready[client.Slot]; if (Ui.Btn(new Rect(r.xMax - 234, r.yMax - 60, 210, 42), rd ? "Bereit ✓" : "Bereit melden")) client.SetReady(!rd); }

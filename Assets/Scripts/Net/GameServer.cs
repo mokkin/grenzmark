@@ -16,8 +16,10 @@ namespace Grenzmark.Net
     {
         sealed class Peer
         {
-            public Link Link; public int Slot = -1; public bool Host, Ready;
-            public int NextTurn;
+            public Link Link; public int Slot = -1; public bool Host, Ready, Playing;
+            public int NextTurn, FirstTurn;
+            /// <summary>Wer eben erst eingestiegen ist, schuldet frühere Runden nicht.</summary>
+            public bool NextTurnDue(int turn) => turn >= FirstTurn;
             public readonly Dictionary<int, List<Command>> Turns = new Dictionary<int, List<Command>>();
         }
 
@@ -30,6 +32,11 @@ namespace Grenzmark.Net
         readonly int startTurn;
         readonly Dictionary<int, uint> sums = new Dictionary<int, uint>();
         readonly List<Command> injected = new List<Command>();
+        // Für Nachzügler: Startdaten und alle bisherigen Runden
+        GameSetup started;
+        readonly List<List<Command>> past = new List<List<Command>>();
+        readonly bool[] dead = new bool[GameSetup.MaxPlayers];
+        int delay;
         volatile bool stop;
         bool running, desync;
         int nextBundle;
@@ -59,13 +66,13 @@ namespace Grenzmark.Net
                     while (listener.Pending())
                     {
                         var c = listener.AcceptTcpClient();
-                        if (running || peers.Count >= 8) { using (var l = new Link(c)) l.Send(Msg.Reject, w => w.Write(running ? "Die Partie läuft bereits." : "Der Server ist voll.")); continue; }
+                        if (peers.Count >= 16) { using (var l = new Link(c)) l.Send(Msg.Reject, w => w.Write("Der Server ist voll.")); continue; }
                         peers.Add(new Peer { Link = new Link(c) });
                     }
                     for (int i = 0; i < peers.Count; i++) { var p = peers[i]; p.Link.Poll((m, r) => Handle(p, m, r)); if (lan && p.Link.TimedOut) p.Link.Dispose(); }
                     for (int i = peers.Count - 1; i >= 0; i--) if (peers[i].Link.Closed) { var p = peers[i]; peers.RemoveAt(i); Left(p); }
                     if (running) Bundle();
-                    else if (udp != null && Environment.TickCount - lastBeacon > 1000) { lastBeacon = Environment.TickCount; Beacon(udp); }
+                    if (udp != null && Environment.TickCount - lastBeacon > 1000) { lastBeacon = Environment.TickCount; Beacon(udp); }
                     Thread.Sleep(2);
                 }
             }
@@ -84,8 +91,8 @@ namespace Grenzmark.Net
             using (var ms = new MemoryStream())
             {
                 var w = new BinaryWriter(ms);
-                int open = 0; foreach (var s in setup.Slots) if (s.Type == SlotType.Open) open++;
-                w.Write(Protocol.Magic); w.Write(Protocol.Version); w.Write(Port); w.Write(gameName); w.Write((byte)open);
+                int open = 0; for (int i = 0; i < GameSetup.MaxPlayers; i++) if (running ? Joinable(i) : setup.Slots[i].Type == SlotType.Open) open++;
+                w.Write(Protocol.Magic); w.Write(Protocol.Version); w.Write(Port); w.Write(gameName); w.Write((byte)open); w.Write(running);
                 var d = ms.ToArray();
                 try { udp.Send(d, d.Length, new IPEndPoint(IPAddress.Broadcast, Protocol.DiscoveryPort)); } catch (SocketException) { }
             }
@@ -109,8 +116,9 @@ namespace Grenzmark.Net
                 if (r.ReadInt32() != Protocol.Version) { p.Link.Send(Msg.Reject, w => w.Write("Unterschiedliche Spielversionen.")); p.Link.Dispose(); return; }
                 string name = Protocol.Clean(r.ReadString(), 20), token = r.ReadString();
                 p.Host = token == HostToken;
+                if (running) { JoinRunning(p, name); return; }
                 int slot = p.Host ? Array.FindIndex(setup.Slots, s => s.Type == SlotType.Human) : Array.FindIndex(setup.Slots, s => s.Type == SlotType.Open);
-                if (slot < 0 || running) { p.Link.Send(Msg.Reject, w => w.Write("Kein freier Platz.")); p.Link.Dispose(); return; }
+                if (slot < 0) { p.Link.Send(Msg.Reject, w => w.Write("Kein freier Platz.")); p.Link.Dispose(); return; }
                 p.Slot = slot;
                 setup.Slots[slot].Type = SlotType.Human;
                 setup.Slots[slot].Name = name == "" ? "Spieler " + (slot + 1) : name;
@@ -152,11 +160,11 @@ namespace Grenzmark.Net
                 case Msg.Ready: if (!running) { p.Ready = r.ReadBoolean(); SendLobby(); } break;
                 case Msg.StartGame: if (p.Host && !running) TryStart(p); break;
                 case Msg.Turn:
-                    if (!running) return;
+                    if (!running || !p.Playing) return;
                     int turn = r.ReadInt32();
                     if (turn != p.NextTurn || p.Turns.Count > 100) { p.Link.Dispose(); return; }
                     var list = Command.ReadList(r);
-                    list.RemoveAll(c => c.Type == Cmd.ToAi);
+                    list.RemoveAll(c => c.Type == Cmd.ToAi || c.Type == Cmd.ToHuman);
                     if (list.Count > 200) list.RemoveRange(200, list.Count - 200);
                     foreach (var c in list) c.Player = (byte)p.Slot;     // Absender bestimmt der Server
                     p.Turns[turn] = list; p.NextTurn++;
@@ -171,6 +179,14 @@ namespace Grenzmark.Net
                     string text = Protocol.Clean(r.ReadString(), 160);
                     if (text != "") Broadcast(Msg.ChatLine, w => { w.Write((byte)p.Slot); w.Write(text); });
                     break;
+                case Msg.CaughtUp:
+                    if (!running || p.Playing) return;
+                    // Ab hier gehört der Platz dem neuen Mitspieler; seine erste Runde liegt weit genug in der Zukunft
+                    p.Playing = true; p.NextTurn = p.FirstTurn = nextBundle + delay;
+                    injected.Add(new Command { Type = Cmd.ToHuman, Player = (byte)p.Slot });
+                    p.Link.Send(Msg.Activate, w => w.Write(p.NextTurn));
+                    break;
+                case Msg.SlotDead: { int d = r.ReadByte(); if (p.Host && d < dead.Length) dead[d] = true; break; }
                 case Msg.Ping: p.Link.Send(Msg.Ping); break;
             }
         }
@@ -178,7 +194,7 @@ namespace Grenzmark.Net
         void Left(Peer p)
         {
             if (p.Slot < 0) return;
-            if (running) { injected.Add(new Command { Type = Cmd.ToAi, Player = (byte)p.Slot }); return; }
+            if (running) { if (p.Playing) injected.Add(new Command { Type = Cmd.ToAi, Player = (byte)p.Slot }); return; }
             setup.Slots[p.Slot] = new Slot { Type = SlotType.Open, Team = setup.Slots[p.Slot].Team };
             SendLobby();
         }
@@ -192,32 +208,65 @@ namespace Grenzmark.Net
             foreach (var p in peers) if (p.Slot < 0) p.Link.Dispose();
             foreach (var s in setup.Slots) if (s.Type == SlotType.Open) s.Type = SlotType.Closed;
             running = true;
-            int delay = lan ? 3 : 1;
+            delay = lan ? 3 : 1;
             nextBundle = startTurn + delay; bundleAt = Environment.TickCount;
-            foreach (var p in peers) p.NextTurn = nextBundle;
-            Broadcast(Msg.Start, w => { setup.Write(w); w.Write(startTurn); w.Write((byte)delay); });
+            foreach (var p in peers) { p.NextTurn = nextBundle; p.Playing = true; }
+            started = Clone(setup);
+            for (int i = 0; i < delay; i++) past.Add(new List<Command>());
+            Broadcast(Msg.Start, w => { setup.Write(w); w.Write(startTurn); w.Write((byte)delay); w.Write(false); });
         }
+
+        static GameSetup Clone(GameSetup s) { var ms = new MemoryStream(); s.Write(new BinaryWriter(ms)); ms.Position = 0; return GameSetup.Read(new BinaryReader(ms)); }
+
+        /// <summary>Frei für Nachzügler ist jeder lebende Platz, den gerade der Computer führt.</summary>
+        bool Joinable(int i) => lan && started != null && started.Slots[i].Type >= SlotType.Human && !dead[i] && !peers.Exists(q => q.Slot == i);
+
+        void JoinRunning(Peer p, string name)
+        {
+            int slot = -1;
+            for (int i = 0; i < GameSetup.MaxPlayers && slot < 0; i++) if (Joinable(i)) slot = i;
+            if (slot < 0) { p.Link.Send(Msg.Reject, w => w.Write("In dieser Partie ist kein Platz frei.")); p.Link.Dispose(); return; }
+            p.Slot = slot;
+            setup.Slots[slot].Name = name == "" ? "Spieler " + (slot + 1) : name;
+            p.Link.Send(Msg.Welcome, w => { w.Write((byte)slot); w.Write(false); });
+            p.Link.Send(Msg.Start, w => { started.Write(w); w.Write(0); w.Write((byte)delay); w.Write(true); });
+            for (int i = 0; i < GameSetup.MaxPlayers; i++) if (i != slot && setup.Slots[i].Name != started.Slots[i].Name) SendName(p, i);
+            for (int at = 0; at < past.Count;)
+            {
+                // In Blöcken unterhalb der Rahmengröße übertragen
+                using (var ms = new MemoryStream())
+                {
+                    var b = new BinaryWriter(ms); int from = at;
+                    while (at < past.Count && ms.Length < 60000) Command.WriteList(b, past[at++]);
+                    int n = at - from;
+                    p.Link.Send(Msg.History, w => { w.Write(from); w.Write(n); w.Write(ms.ToArray()); });
+                }
+            }
+            foreach (var q in peers) if (q.Slot >= 0) SendName(q, slot);
+        }
+        void SendName(Peer to, int slot) => to.Link.Send(Msg.PlayerName, w => { w.Write((byte)slot); w.Write(setup.Slots[slot].Name); });
 
         void Bundle()
         {
-            if (peers.Count == 0) { stop = true; return; }
+            if (!peers.Exists(p => p.Playing)) { stop = true; return; }
             while (true)
             {
                 foreach (var p in peers)
-                    if (!p.Turns.ContainsKey(nextBundle))
+                    if (p.Playing && p.NextTurnDue(nextBundle) && !p.Turns.ContainsKey(nextBundle))
                     {
                         if (Environment.TickCount - bundleAt > 1500)
                         {
                             bundleAt = Environment.TickCount;
                             string names = "";
-                            foreach (var q in peers) if (!q.Turns.ContainsKey(nextBundle)) names += (names == "" ? "" : ", ") + setup.Slots[q.Slot].Name;
+                            foreach (var q in peers) if (q.Playing && q.NextTurnDue(nextBundle) && !q.Turns.ContainsKey(nextBundle)) names += (names == "" ? "" : ", ") + setup.Slots[q.Slot].Name;
                             Broadcast(Msg.Waiting, w => w.Write(names));
                         }
                         return;
                     }
                 var all = new List<Command>(injected); injected.Clear();
                 peers.Sort((a, b) => a.Slot.CompareTo(b.Slot));
-                foreach (var p in peers) { all.AddRange(p.Turns[nextBundle]); p.Turns.Remove(nextBundle); }
+                foreach (var p in peers) if (p.Turns.TryGetValue(nextBundle, out var own)) { all.AddRange(own); p.Turns.Remove(nextBundle); }
+                if (lan) past.Add(all);
                 int turn = nextBundle++; bundleAt = Environment.TickCount;
                 Broadcast(Msg.Bundle, w => { w.Write(turn); Command.WriteList(w, all); });
             }

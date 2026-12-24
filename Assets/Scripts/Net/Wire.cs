@@ -8,14 +8,14 @@ namespace Grenzmark.Net
     enum Msg : byte
     {
         // Client → Server
-        Hello = 1, Configure, SetSlot, Ready, StartGame, Turn, Chat, Ping,
+        Hello = 1, Configure, SetSlot, Ready, StartGame, Turn, Chat, Ping, CaughtUp, SlotDead,
         // Server → Client
-        Welcome = 40, Lobby, Reject, Start, Bundle, ChatLine, Desync, Waiting
+        Welcome = 40, Lobby, Reject, Start, Bundle, ChatLine, Desync, Waiting, History, Activate, PlayerName
     }
 
     public static class Protocol
     {
-        public const int Version = 1;
+        public const int Version = 2;
         public const int Magic = 0x475A4D4B;
         public const int DefaultPort = 47811;
         public const int DiscoveryPort = 47810;

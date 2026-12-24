@@ -3,7 +3,7 @@ using System.IO;
 
 namespace Grenzmark.Sim
 {
-    public enum MapType : byte { Flusstal, Hochwald, Heide }
+    public enum MapType : byte { Flusstal, Hochwald, Heide, Freiland }
     public enum SlotType : byte { Closed, Open, Human, Ai }
 
     public sealed class Slot
@@ -18,7 +18,7 @@ namespace Grenzmark.Sim
         public static Slot Read(BinaryReader r)
         {
             var s = new Slot { Type = (SlotType)r.ReadByte(), Name = r.ReadString(), Faction = (Faction)r.ReadByte(), Team = r.ReadByte(), AiLevel = r.ReadByte() };
-            if (s.Type > SlotType.Ai || (int)s.Faction > 3 || s.Team > 3 || s.AiLevel > 2 || s.Name.Length > 32) throw new InvalidDataException("Ungültiger Spielerplatz");
+            if (s.Type > SlotType.Ai || (int)s.Faction > 5 || s.Team >= GameSetup.MaxPlayers || s.AiLevel > 2 || s.Name.Length > 32) throw new InvalidDataException("Ungültiger Spielerplatz");
             return s;
         }
     }
@@ -26,11 +26,11 @@ namespace Grenzmark.Sim
     /// <summary>Alles, woraus jeder Rechner dieselbe Startwelt erzeugt. Platznummer = Spielernummer.</summary>
     public sealed class GameSetup
     {
-        public const int MaxPlayers = 4;
+        public const int MaxPlayers = 8;
         public uint Seed = 1;
         public MapType Map;
         public int PointLimit = 1000;      // 0 = nur Eroberung
-        public Slot[] Slots = { new Slot(), new Slot(), new Slot(), new Slot() };
+        public Slot[] Slots = { new Slot(), new Slot(), new Slot(), new Slot(), new Slot(), new Slot(), new Slot(), new Slot() };
 
         public void Write(BinaryWriter w)
         {
@@ -40,7 +40,7 @@ namespace Grenzmark.Sim
         public static GameSetup Read(BinaryReader r)
         {
             var g = new GameSetup { Seed = r.ReadUInt32(), Map = (MapType)r.ReadByte(), PointLimit = r.ReadInt32() };
-            if (g.Map > MapType.Heide || g.PointLimit < 0) throw new InvalidDataException("Ungültige Spieleinstellungen");
+            if (g.Map > MapType.Freiland || g.PointLimit < 0) throw new InvalidDataException("Ungültige Spieleinstellungen");
             for (int i = 0; i < MaxPlayers; i++) g.Slots[i] = Slot.Read(r);
             return g;
         }
@@ -49,7 +49,7 @@ namespace Grenzmark.Sim
 
     public enum Cmd : byte
     {
-        Move, AttackMove, Attack, Gather, Build, Assist, Train, Research, CancelQueue, Rally, Stop, Delete, Resign, ToAi
+        Move, AttackMove, Attack, Gather, Build, Assist, Train, Research, CancelQueue, Rally, Stop, Delete, Resign, ToAi, ToHuman, Trade
     }
 
     public sealed class Command
@@ -72,7 +72,7 @@ namespace Grenzmark.Sim
         {
             var c = new Command { Type = (Cmd)r.ReadByte(), Player = r.ReadByte() };
             int n = r.ReadUInt16();
-            if (c.Type > Cmd.ToAi || n > 400) throw new InvalidDataException("Ungültiger Befehl");
+            if (c.Type > Cmd.Trade || n > 400) throw new InvalidDataException("Ungültiger Befehl");
             c.Ids = new int[n];
             for (int i = 0; i < n; i++) c.Ids[i] = r.ReadInt32();
             c.X = r.ReadInt32(); c.Y = r.ReadInt32(); c.Target = r.ReadInt32(); c.Arg = r.ReadByte(); c.Append = r.ReadBoolean();

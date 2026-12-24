@@ -19,6 +19,10 @@ namespace Grenzmark.Sim
                     p.IsAi = true;
                     Raise(Ev.Info, 0, 0, p.Id, Kind.None, p.Name + " hat die Verbindung verloren. Der Computer übernimmt.");
                     return;
+                case Cmd.ToHuman:
+                    p.IsAi = false;
+                    Raise(Ev.Info, 0, 0, p.Id, Kind.None, p.Name + " steigt in die Partie ein.");
+                    return;
                 case Cmd.Build: DoBuild(c, p); return;
             }
             if (c.Type != Cmd.Build) { c.X = FMath.Clamp(c.X, 0, max); c.Y = FMath.Clamp(c.Y, 0, max); }
@@ -41,13 +45,15 @@ namespace Grenzmark.Sim
                     break;
                 case Cmd.Attack:
                     if (target == null || !Hostile(p.Id, target.Owner) || target.Kind == Kind.Marker) return;
-                    foreach (var e in group) if (e.IsUnit) SetOrder(e, Order.Attack, target.Id, target.X, target.Y);
+                    foreach (var e in group) if (e.IsUnit && e.Def.Attack > 0) SetOrder(e, Order.Attack, target.Id, target.X, target.Y);
                     break;
                 case Cmd.Gather:
                     if (target == null || target.Yields == Res.None || target.Kind == Kind.Field && (target.Owner != p.Id || !target.Built)) return;
                     foreach (var e in group) if (e.Kind == Kind.Settler) StartGather(e, target);
                     break;
                 case Cmd.Assist:
+                    if (target != null && target.IsUnit && TeamOf(target.Owner) == p.Team)
+                    { foreach (var e in group) if (e.Kind == Kind.Healer && e != target) SetOrder(e, Order.Heal, target.Id, target.X, target.Y); return; }
                     if (target == null || !target.IsBuilding || TeamOf(target.Owner) != p.Team) return;
                     foreach (var e in group)
                     {
@@ -76,7 +82,7 @@ namespace Grenzmark.Sim
                         Entity b = null; var k = (Kind)c.Arg;
                         foreach (var e in group)
                             if (e.IsBuilding && e.Built && Array.IndexOf(e.Def.Trains, k) >= 0 && e.Queue.Count < 10 && (b == null || e.Queue.Count < b.Queue.Count)) b = e;
-                        if (b == null || Defs.Get(k).Era > p.Era) return;
+                        if (b == null || Defs.Get(k).Era > p.Era || !Knows(p.Id, k)) return;
                         var cost = CostOf(p.Id, k);
                         if (!CanPay(p.Id, cost)) return;
                         Pay(p.Id, cost);
@@ -92,6 +98,13 @@ namespace Grenzmark.Sim
                         if (!CanPay(p.Id, d.Cost)) return;
                         Pay(p.Id, d.Cost);
                         b.Queue.Add(new QueueItem { Tech = t, Left = d.Ticks, Total = d.Ticks, Paid = d.Cost });
+                        break;
+                    }
+                case Cmd.Trade:
+                    {
+                        int from = c.Arg / 4, to = c.Arg % 4;
+                        if (group[0].Kind != Kind.Market || !group[0].Built || from > 3 || from == to || (from != 3 && to != 3) || p.Stock[from] < TradeLot) return;
+                        p.Stock[from] -= TradeLot; p.Stock[to] += TradeYield(p.Id);
                         break;
                     }
                 case Cmd.CancelQueue:

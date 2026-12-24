@@ -1,6 +1,6 @@
 # Grenzmark
 
-Eigenständiges Echtzeit-Strategiespiel für Linux und Windows (Unity 6000.0 LTS), Einzelspiel und Mehrspieler bis vier Plätze.
+Eigenständiges Echtzeit-Strategiespiel für Linux und Windows (Unity 6000.0 LTS), freie Partien ohne Kampagne für bis zu acht Spieler, jeder gegen jeden oder in Teams.
 Name, Völker, Einheiten, Karten, Modelle, Regeln und Geräusche sind eigens für dieses Projekt entstanden; Modelle und Töne werden im Code erzeugt, es gibt keine fremden Dateien.
 
 ## Starten
@@ -22,6 +22,7 @@ Nach dem ersten Öffnen die von Unity erzeugten `.meta`-Dateien, `ProjectSetting
 - *Mehrspieler → Partie eröffnen* startet den Server im Spiel. Im lokalen Netz erscheint die Partie automatisch (UDP 47810).
 - Über das Internet: TCP **47811** am Router zum Gastgeber weiterleiten oder ein VPN nutzen; Mitspieler geben Adresse und Port ein.
 - Linux und Windows spielen zusammen, alle brauchen dieselbe Spielversion.
+- **Einstieg in laufende Partien:** Wer beitritt, übernimmt einen Platz, den gerade der Computer führt. Der Rechner holt die bisherige Partie im Schnelldurchlauf nach.
 - Bricht eine Verbindung ab, übernimmt der Computer den Spieler. Beendet der Gastgeber, endet die Partie.
 - Der Verkehr ist unverschlüsselt und es gibt kein Passwort. Lockstep heißt auch: jeder Rechner kennt den ganzen Spielstand,
   ein veränderter Client könnte den Kriegsnebel umgehen. Für Partien unter Bekannten gedacht.
@@ -29,7 +30,9 @@ Nach dem ersten Öffnen die von Unity erzeugten `.meta`-Dateien, `ProjectSetting
 ## Spiel
 
 - Rohstoffe: Nahrung, Holz, Stein, Silber. Drei Epochen: Siedlung, Mark, Reich.
-- Vier Völker mit eigenen Vorteilen, 7 Einheiten, 12 Gebäude, 11 Forschungen, drei Kartentypen, drei KI-Stärken, Teams.
+- Sechs Völker mit eigenen Vorteilen und je einer Spezialtruppe, 9 gemeinsame Einheiten, 13 Gebäude, 11 Forschungen, drei KI-Stärken, Teams.
+- Vier Kartentypen; *Freiland* ist die große offene Karte mit reichen Vorkommen in der Mitte.
+- Heilkundige, Rammböcke und ein Handelsplatz zum Tauschen von Rohstoffen.
 - Sieg durch Eroberung oder durch **Marksteine**: fünf Steine auf der Karte bringen dem Halter laufend Silber und Siegpunkte.
 - Steuerung: F1 im Spiel.
 

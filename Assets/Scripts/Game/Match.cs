@@ -38,6 +38,7 @@ namespace Grenzmark.Game
 
         void OnTick()
         {
+            if (Client.CatchingUp) return;
             foreach (var e in W.Events)
             {
                 float x = e.X * Util.F, z = e.Y * Util.F;
@@ -73,11 +74,12 @@ namespace Grenzmark.Game
             Selection.RemoveAll(e => e.Dead || !View.Shown(e));
             if (Client.Chat.Count > chatSeen)
                 for (; chatSeen < Client.Chat.Count; chatSeen++)
-                { var (s, t) = Client.Chat[chatSeen]; if (s < 4) { Note(W.Players[s].Name + ": " + t, Util.Team(s)); Sound.I.Play(Sfx.Chat); } }
+                { var (s, t) = Client.Chat[chatSeen]; if (s < 8) { Note(W.Players[s].Name + ": " + t, Util.Team(s)); Sound.I.Play(Sfx.Chat); } }
             if (Client.Desync && !desyncTold) { desyncTold = true; Note("Die Spielstände weichen voneinander ab. Diese Partie ist nicht mehr zuverlässig.", Color.red); }
             if (W.Over && !wasOver) { wasOver = true; View.Vision.RevealAll = true; Hud.ShowEnd = true; Sound.I.Play(W.WinnerTeam == P.Team ? Sfx.Win : Sfx.Lose); }
             if (P.Defeated && !wasDefeated && !W.Over) { wasDefeated = true; View.Vision.RevealAll = true; Hud.ShowEnd = true; Sound.I.Play(Sfx.Lose); }
 
+            if (Client.CatchingUp) { Icons.Process(); View.Vision.Update(); return; }
             bool typing = Hud.Typing, over = Hud.MouseOver, modal = Hud.Modal;
             Rig.Tick(!typing && !modal, !over && !modal);
             if (!typing) Keys(modal);
@@ -105,6 +107,11 @@ namespace Grenzmark.Game
         {
             if (!W.CanPay(Me, Defs.Get(t).Cost)) { Denied("Nicht genug Rohstoffe."); return; }
             Issue(Cmd.Research, arg: (byte)t); Sound.I.Play(Sfx.Click);
+        }
+        public void Trade(int from, int to)
+        {
+            if (P.Stock[from] < World.TradeLot) { Denied("Dafür brauchst du " + World.TradeLot + " " + Defs.ResNames[from] + "."); return; }
+            Issue(Cmd.Trade, arg: (byte)(from * 4 + to)); Sound.I.Play(Sfx.Click);
         }
         public void BeginPlace(Kind k)
         {
@@ -218,6 +225,7 @@ namespace Grenzmark.Game
                 if (t != null && t.Yields != Res.None && t.Owner < 0) Issue(Cmd.Gather, t.Id, who: settler);
                 else if (t != null && t.IsBuilding && t.Built && t.Kind == Kind.Field && t.Owner == Me && t.Hp >= t.MaxHp) Issue(Cmd.Gather, t.Id, who: settler);
                 else if (t != null && t.IsBuilding && t.Kind != Kind.Gate | !t.Built) Issue(Cmd.Assist, t.Id, who: settler);
+                else if (t != null && t.IsUnit && W.TeamOf(t.Owner) == P.Team && Selection.Exists(e => e.Kind == Kind.Healer)) { Issue(Cmd.Assist, t.Id, who: e => e.Kind == Kind.Healer); rest = e => e.IsUnit && e.Kind != Kind.Healer; }
                 else work = false;
                 if (work) Issue(Cmd.Move, 0, Fix(g.x), Fix(g.z), who: rest); else Issue(Cmd.Move, 0, Fix(g.x), Fix(g.z), who: e => e.IsUnit);
             }

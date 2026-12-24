@@ -41,16 +41,25 @@ namespace Grenzmark.Sim
             int sx = 13, sy = 13 + rng.Range(0, 4);
             for (int i = 0; i < n * n / 90; i++) { var gr = rng.Range(0, 3) == 0 ? Sim.Ground.Dirt : Sim.Ground.Meadow; Blob(rng.Range(2, n - 2), rng.Range(2, n / 2), rng.Range(8, 30), t => ground[t] = gr); }
 
-            int ponds = w.Setup.Map == MapType.Flusstal ? 5 : w.Setup.Map == MapType.Hochwald ? 2 : 1;
-            int woods = w.Setup.Map == MapType.Hochwald ? 15 : w.Setup.Map == MapType.Flusstal ? 9 : 6;
+            int ponds = w.Setup.Map == MapType.Freiland ? 3 : w.Setup.Map == MapType.Flusstal ? 5 : w.Setup.Map == MapType.Hochwald ? 2 : 1;
+            int woods = w.Setup.Map == MapType.Freiland ? 14 : w.Setup.Map == MapType.Hochwald ? 15 : w.Setup.Map == MapType.Flusstal ? 9 : 6;
             for (int i = 0; i < ponds; i++) Blob(rng.Range(3, n - 3), rng.Range(3, n / 2), rng.Range(25, 70), t => ground[t] = Sim.Ground.Water);
             for (int i = 0; i < woods; i++) Blob(rng.Range(2, n - 2), rng.Range(2, n / 2), rng.Range(18, 60), t => { if (ground[t] != Sim.Ground.Water) obj[t] = Kind.Tree; });
             for (int i = 0; i < n / 3; i++) { int x = rng.Range(1, n - 1), y = rng.Range(1, n / 2); Set4(x, y, t => { if (ground[t] != Sim.Ground.Water) obj[t] = Kind.Tree; }); }
 
             // Weitere Vorkommen außerhalb der Startgebiete
             void Patch(int cx, int cy, int size, Kind k) => Blob(cx, cy, size, t => { ground[t] = ground[t] == Sim.Ground.Water ? Sim.Ground.Dirt : ground[t]; obj[t] = k; });
-            Patch(n / 2 - rng.Range(5, 9), rng.Range(6, 12), 5, Kind.SilverRock);
-            Patch(n / 2 + rng.Range(5, 9), rng.Range(6, 12), 5, Kind.StoneRock);
+            bool ring = w.Setup.ActiveCount > 4;        // zusätzliche Startplätze an den Seitenmitten
+            int mid = ring ? n * 3 / 10 : n / 2;
+            Patch(mid - rng.Range(5, 9), rng.Range(6, 12), 5, Kind.SilverRock);
+            Patch(mid + rng.Range(5, 9), rng.Range(6, 12), 5, Kind.StoneRock);
+            if (w.Setup.Map == MapType.Freiland)
+            {
+                // Freiland: reiche Vorkommen im Landesinneren, um die es sich zu streiten lohnt
+                Patch(n * 3 / 10, n * 3 / 10, 9, Kind.SilverRock);
+                Patch(n * 4 / 10, n * 3 / 10, 7, Kind.StoneRock);
+                Patch(n * 3 / 10, n * 4 / 10, 8, Kind.Berries);
+            }
             Patch(n / 2 + rng.Range(-4, 5), n / 2 - rng.Range(9, 13), 4, Kind.SilverRock);
 
             void Clear(int cx, int cy, int r)
@@ -67,6 +76,7 @@ namespace Grenzmark.Sim
 
             int mx = n / 2, my = n / 4;     // Markstein zwischen zwei Startgebieten
             Clear(sx, sy, 9);
+            if (ring) { Clear(n / 2, sy, 9); Road(sx, sy, n / 2, sy); }
             Clear(mx, my, 3);
             Clear(n / 2, n / 2, 5);
             Road(sx, sy, n / 2, n / 2);
@@ -74,11 +84,16 @@ namespace Grenzmark.Sim
             Road(mx, my, n / 2, n / 2);
 
             // Startvorkommen
-            Patch(sx + 6, sy - 3, 6, Kind.Berries);
-            Patch(sx - 7, sy + 2, 5, Kind.SilverRock);
-            Patch(sx - 3, sy - 7, 4, Kind.StoneRock);
-            Blob(sx - 3, sy + 9, 32, t => { if (ground[t] != Sim.Ground.Water && obj[t] == Kind.None) obj[t] = Kind.Tree; });
-            Blob(sx + 11, sy - 7, 22, t => { if (ground[t] != Sim.Ground.Water && obj[t] == Kind.None) obj[t] = Kind.Tree; });
+            void Home(int hx)
+            {
+                Patch(hx + 6, sy - 3, 6, Kind.Berries);
+                Patch(hx - 7, sy + 2, 5, Kind.SilverRock);
+                Patch(hx - 3, sy - 7, 4, Kind.StoneRock);
+                Blob(hx - 3, sy + 9, 32, t => { if (ground[t] != Sim.Ground.Water && obj[t] == Kind.None) obj[t] = Kind.Tree; });
+                Blob(hx + 11, sy - 7, 22, t => { if (ground[t] != Sim.Ground.Water && obj[t] == Kind.None) obj[t] = Kind.Tree; });
+            }
+            Home(sx);
+            if (ring) Home(n / 2);
 
             int Free(int t) { obj[t] = Kind.None; if (ground[t] == Sim.Ground.Water) ground[t] = Sim.Ground.Grass; return t; }
             Free((n / 2) * n + n / 2);
@@ -98,8 +113,10 @@ namespace Grenzmark.Sim
             for (int p = 0; p < GameSetup.MaxPlayers; p++)
             {
                 if (!w.Players[p].Active) continue;
-                int x = sx, y = sy;
-                for (int r = 0; r < corner[used]; r++) Rot(ref x, ref y);
+                int x = sx, y = sy, turns;
+                if (ring) { int place = used * 8 / w.Setup.ActiveCount; turns = place / 2; if (place % 2 == 1) x = n / 2; }
+                else turns = corner[used];
+                for (int r = 0; r < turns; r++) Rot(ref x, ref y);
                 used++;
                 w.PlaceStart(p, x, y);
             }

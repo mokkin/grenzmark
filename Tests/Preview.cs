@@ -67,17 +67,17 @@ sealed class Preview
     {
         Directory.CreateDirectory("out");
         var p = new Preview(1500, 1000, new V3(8, 0, 5), 21, 0, 45);
-        Kind[] bs = { Kind.Hall, Kind.Barracks, Kind.Range, Kind.Stable, Kind.Workshop, Kind.Hut, Kind.Depot, Kind.Smithy, Kind.Field, Kind.Tower, Kind.Wall, Kind.Gate, Kind.Marker };
+        Kind[] bs = { Kind.Hall, Kind.Barracks, Kind.Range, Kind.Stable, Kind.Workshop, Kind.Hut, Kind.Depot, Kind.Smithy, Kind.Field, Kind.Tower, Kind.Wall, Kind.Gate, Kind.Marker, Kind.Market };
         for (int i = 0; i < bs.Length; i++) p.Draw(Models.Build(bs[i], i % 4, (Faction)(i % 4)), 1 + (i % 5) * 3.8f - (i / 5) * .0f, 0, 9.5f - i / 5 * 3.9f, MathF.PI);
         p.Save("out/gebaeude.png");
-        p = new Preview(1500, 700, new V3(4, .4f, 0), 8, 0, 25);
-        Kind[] us = { Kind.Settler, Kind.Spearman, Kind.Swordsman, Kind.Archer, Kind.Scout, Kind.Rider, Kind.Catapult };
-        for (int i = 0; i < us.Length; i++) p.Draw(Models.Build(us[i], i % 4, 0), i * 1.35f, 0, 0, 2.5f);
+        p = new Preview(1500, 700, new V3(4.6f, .4f, 0), 9, 0, 25);
+        Kind[] us = { Kind.Healer, Kind.Thresher, Kind.Hammerer, Kind.Harpooner, Kind.Stalker, Kind.HorseArcher, Kind.SunRider, Kind.Ram };
+        for (int i = 0; i < us.Length; i++) p.Draw(Models.Build(us[i], i, 0), i * 1.35f, 0, 0, 2.5f);
         Kind[] ns = { Kind.Tree, Kind.Tree, Kind.Tree, Kind.Berries, Kind.StoneRock, Kind.SilverRock };
         for (int i = 0; i < ns.Length; i++) p.Draw(Models.Build(ns[i], -1, 0, i), i * 1.35f + .5f, 0, 2.4f);
         p.Save("out/einheiten.png");
-        var setup = Program.Setup(4, 9, MapType.Flusstal); var w = new World(setup); while (w.Tick < 12500) { w.Step(null); w.Events.Clear(); }
-        int busy = 0; for (int i = 0; i < 4; i++) if (!w.Players[i].Defeated && w.Players[i].Pop > w.Players[busy].Pop) busy = i;
+        var setup = Program.Setup(8, 11, MapType.Freiland); var w = new World(setup); while (w.Tick < 12500) { w.Step(null); w.Events.Clear(); }
+        int busy = 0; for (int i = 0; i < 8; i++) if (!w.Players[i].Defeated && w.Players[i].Pop > w.Players[busy].Pop) busy = i;
         Scene(w, w.Players[busy].StartX, w.Players[busy].StartY, 30, "out/szene.png"); Scene(w, w.Size / 2, w.Size / 2, 130, "out/karte.png");
     }
     static void Scene(World w, float cx, float cy, float dist, string file)

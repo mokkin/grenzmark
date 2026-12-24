@@ -10,7 +10,7 @@ static partial class Program
     public static GameSetup Setup(int players, uint seed, MapType map, byte level = 2)
     {
         var s = new GameSetup { Seed = seed, Map = map };
-        for (int i = 0; i < players; i++) s.Slots[i] = new Slot { Type = SlotType.Ai, Name = "KI " + (i + 1), Faction = (Faction)i, Team = (byte)i, AiLevel = level };
+        for (int i = 0; i < players; i++) s.Slots[i] = new Slot { Type = SlotType.Ai, Name = "KI " + (i + 1), Faction = (Faction)((i + seed) % 6), Team = (byte)i, AiLevel = level };
         return s;
     }
 
@@ -19,24 +19,28 @@ static partial class Program
         string only = args.Length > 0 ? args[0] : "";
         if (only == "bilder") { Preview.Run(); return 0; }
         if (only == "" || only == "net") NetTests();
-        if (only == "" || only == "sim") SimTests();
+        if (only == "" || only == "regeln") RuleTests();
+        if (only == "" || only.StartsWith("sim")) SimTests(only.Length > 3 ? only[3] - '1' : -1);
         Console.WriteLine(failed == 0 ? "ALLE TESTS BESTANDEN" : failed + " TEST(S) FEHLGESCHLAGEN");
         return failed == 0 ? 0 : 1;
     }
 
-    static void SimTests()
+    static void SimTests(int pick)
     {
-        foreach (var (n, seed, map) in new[] { (2, 1u, MapType.Flusstal), (2, 7u, MapType.Heide), (3, 5u, MapType.Hochwald), (4, 9u, MapType.Flusstal), (4, 23u, MapType.Hochwald) })
+        int index = 0;
+        foreach (var (n, seed, map) in new[] { (2, 1u, MapType.Flusstal), (2, 7u, MapType.Heide), (3, 5u, MapType.Hochwald), (4, 9u, MapType.Flusstal), (4, 23u, MapType.Hochwald), (6, 4u, MapType.Freiland), (8, 11u, MapType.Freiland) })
         {
+            if (pick >= 0 && index++ != pick) continue;
             var a = new World(Setup(n, seed, map)); var b = new World(Setup(n, seed, map));
             var sw = Stopwatch.StartNew(); long worst = 0;
-            bool same = true;
+            bool same = true; var seen = new System.Collections.Generic.SortedSet<Kind>();
             Console.WriteLine($"Partie: {n} KI, Karte {map}, Seed {seed}, {a.Nodes.Count} Vorkommen");
             while (!a.Over && a.Tick < 20 * 60 * 45)
             {
                 long t0 = sw.ElapsedTicks; a.Step(null); worst = Math.Max(worst, sw.ElapsedTicks - t0); b.Step(null); a.Events.Clear(); b.Events.Clear();
                 if (a.Tick % 100 == 0 && a.Checksum() != b.Checksum()) { same = false; break; }
-                if (a.Tick % 6000 == 0)
+                foreach (var u in a.Units) seen.Add(u.Kind);
+                if (a.Tick % 6000 == 0 && Environment.GetEnvironmentVariable("LAUT") != null)
                 {
                     foreach (var p in a.Players) if (p.Active)
                         {
@@ -47,6 +51,7 @@ static partial class Program
                 }
             }
             Check(same, $"deterministisch über {a.Tick} Ticks");
+            Console.WriteLine("   Einheiten: " + string.Join(", ", seen));
             Check(a.Over, $"Sieger Team {a.WinnerTeam} nach {a.Tick / 1200.0:F1} min");
             Console.WriteLine($"   {sw.Elapsed.TotalMilliseconds / a.Tick / 2:F3} ms/Tick, längster {worst * 1000.0 / Stopwatch.Frequency:F1} ms");
         }

@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 namespace Grenzmark.Sim
 {
-    public enum Order : byte { Idle, Move, AttackMove, Attack, Gather, Return, Build }
+    public enum Order : byte { Idle, Move, AttackMove, Attack, Gather, Return, Build, Heal }
 
     public sealed class QueueItem { public Kind Kind; public Tech Tech; public int Left, Total; public Cost Paid; }
 

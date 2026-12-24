@@ -18,7 +18,7 @@ namespace Grenzmark.Sim
         public readonly Player[] Players = new Player[GameSetup.MaxPlayers];
         public readonly List<Entity> Units = new List<Entity>(), Buildings = new List<Entity>(), Nodes = new List<Entity>(), Markers = new List<Entity>();
         public readonly List<Projectile> Projectiles = new List<Projectile>();
-        public readonly int[] TeamPoints = new int[4];
+        public readonly int[] TeamPoints = new int[GameSetup.MaxPlayers];
         public readonly List<SimEvent> Events = new List<SimEvent>();
         public int Tick;
         public int WinnerTeam = -1;
@@ -35,7 +35,7 @@ namespace Grenzmark.Sim
         public World(GameSetup setup)
         {
             Setup = setup;
-            Size = setup.ActiveCount <= 2 ? 72 : 92;
+            Size = (setup.ActiveCount <= 2 ? 72 : setup.ActiveCount <= 4 ? 92 : 120) + (setup.Map == MapType.Freiland ? 16 : 0);
             Ground = new Ground[Size * Size]; Block = new byte[Size * Size]; Occ = new int[Size * Size];
             Paths = new Pathfinder(Size, Block);
             cellN = Size / 4 + 1;
@@ -71,8 +71,13 @@ namespace Grenzmark.Sim
             var d = Defs.Get(k); var f = Players[player].Faction;
             if (f == Faction.Steppenwacht && (d.Tags & Tag.Mounted) != 0) return d.Cost.Percent(90);
             if (f == Faction.Nebelkueste && k == Kind.Tower) return d.Cost.Percent(75);
+            if (f == Faction.Waldsassen && d.IsBuilding) { var c = d.Cost; c.Wood = c.Wood * 85 / 100; return c; }
             return d.Cost;
         }
+        /// <summary>Darf dieses Volk die Einheit überhaupt ausbilden?</summary>
+        public bool Knows(int player, Kind k) { int o = Defs.Get(k).Only; return o < 0 || o == (int)Players[player].Faction; }
+        public const int TradeLot = 100;
+        public int TradeYield(int player) => Players[player].Faction == Faction.Sonnenhof ? 85 : 70;
         public int MaxHpOf(int player, Def d)
         {
             if (player < 0) return d.Hp;
@@ -237,7 +242,10 @@ namespace Grenzmark.Sim
             foreach (var c in cells) c.Clear();
             foreach (var u in Units) { u.PX = u.X; u.PY = u.Y; u.Moving = false; u.Working = false; cells[(u.Y >> 12) * cellN + (u.X >> 12)].Add(u); }
             foreach (var a in ais) if (a.P.IsAi && !a.P.Defeated) a.Think();
-            for (int i = 0; i < Units.Count; i++) if (!Units[i].Dead) StepUnit(Units[i]);
+            // Reihum beginnen, damit bei vielen Wegsuchen niemand dauerhaft leer ausgeht
+            searches = 0;
+            int count = Units.Count, first = count == 0 ? 0 : Tick * 7 % count;
+            for (int i = 0; i < count; i++) { var u = Units[(first + i) % count]; if (!u.Dead) StepUnit(u); }
             Separate();
             for (int i = 0; i < Buildings.Count; i++) if (!Buildings[i].Dead) StepBuilding(Buildings[i]);
             StepProjectiles();
@@ -265,13 +273,13 @@ namespace Grenzmark.Sim
 
         void StepMarkers()
         {
-            var strength = new int[4];
+            var strength = new int[GameSetup.MaxPlayers];
             foreach (var m in Markers)
             {
-                Array.Clear(strength, 0, 4);
+                Array.Clear(strength, 0, strength.Length);
                 int lead = -1, teams = 0;
                 foreach (var u in Units)
-                    if (u.IsMilitary && u.Kind != Kind.Scout && FMath.Dist(u.X, u.Y, m.X, m.Y) < 4 * One)
+                    if (u.IsMilitary && u.Kind != Kind.Scout && u.Kind != Kind.Healer && FMath.Dist(u.X, u.Y, m.X, m.Y) < 4 * One)
                     { if (strength[TeamOf(u.Owner)]++ == 0) { teams++; lead = u.Owner; } }
                 if (teams == 1 && TeamOf(lead) != TeamOf(m.Owner))
                 {
@@ -305,7 +313,7 @@ namespace Grenzmark.Sim
                 if (!alive) Defeat(p);
             }
             int team = -1, count = 0, initial = 0;
-            for (int t = 0; t < 4; t++)
+            for (int t = 0; t < GameSetup.MaxPlayers; t++)
             {
                 bool any = false, was = false;
                 foreach (var p in Players) if (p.Active && p.Team == t) { was = true; any |= !p.Defeated; }
@@ -313,11 +321,11 @@ namespace Grenzmark.Sim
                 if (any) { count++; team = t; }
             }
             if (count == 1 && initial > 1) WinnerTeam = team;
-            else if (count == 0 && initial > 0) WinnerTeam = 4;     // niemand übrig
+            else if (count == 0 && initial > 0) WinnerTeam = 99;     // niemand übrig
             if (WinnerTeam < 0 && Setup.PointLimit > 0 && initial > 1)
             {
                 int best = -1, top = 0; bool tie = false;
-                for (int t = 0; t < 4; t++)
+                for (int t = 0; t < GameSetup.MaxPlayers; t++)
                     if (TeamPoints[t] > top) { top = TeamPoints[t]; best = t; tie = false; } else if (TeamPoints[t] == top) tie = true;
                 if (top >= Setup.PointLimit && !tie) WinnerTeam = best;
             }

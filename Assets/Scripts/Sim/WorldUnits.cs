@@ -8,6 +8,8 @@ namespace Grenzmark.Sim
         const int TouchRange = 870;     // Reichweite zu Gebäuden/Vorkommen, deckt auch Diagonalfelder ab
 
         // ------------------------------------------------------------ Bewegung
+        const int MaxSearches = 24;     // Wegsuchen je Tick; der Rest wartet einen Tick
+        int searches;
         /// <summary>Folgt dem Weg zum Rechteck. true, sobald er abgelaufen ist.</summary>
         bool Walk(Entity e, int x0, int y0, int x1, int y1, int reach, int finalX, int finalY)
         {
@@ -15,9 +17,14 @@ namespace Grenzmark.Sim
             if (e.Path == null || e.PathGoal != goal && Tick >= e.RepathAt)
             {
                 if (e.Path == null && Tick < e.RepathAt) return false;
+                if (searches >= MaxSearches) { if (e.Path == null) return false; }
+                else
+                {
+                searches++;
                 e.Path = Paths.Find(e.X >> 10, e.Y >> 10, x0, y0, x1, y1, reach, team, out e.PathComplete);
                 e.PathPos = 0; e.PathGoal = goal;
                 e.RepathAt = Tick + (e.PathComplete ? 14 : 45);
+                }
             }
             if (e.PathPos >= e.Path.Count)
             {
@@ -111,6 +118,7 @@ namespace Grenzmark.Sim
                 case Order.Gather: StepGather(e); break;
                 case Order.Return: StepReturn(e); break;
                 case Order.Build: StepBuild(e); break;
+                case Order.Heal: StepHeal(e); break;
             }
         }
 
@@ -144,6 +152,19 @@ namespace Grenzmark.Sim
         bool Engage(Entity e, bool buildings)
         {
             int sight = Math.Max(e.Def.Sight * One, RangeOf(e));
+            if (e.Kind == Kind.Healer)
+            {
+                var hurt = NearestWounded(e, sight);
+                if (hurt == null) return false;
+                AutoAttack(e, hurt); e.Order = Order.Heal;
+                return true;
+            }
+            if (e.Kind == Kind.Ram)
+            {
+                var wall = NearestEnemyBuilding(e.X, e.Y, e.Owner, buildings ? sight : 4 * One, true);
+                if (wall != null) AutoAttack(e, wall);
+                return wall != null;
+            }
             Entity t = null;
             if ((e.Def.Tags & Tag.Siege) != 0 && buildings) t = NearestEnemyBuilding(e.X, e.Y, e.Owner, sight, true);
             if (t == null) t = NearestEnemyUnit(e.X, e.Y, e.Owner, sight, e.Def.MinRange);
@@ -152,10 +173,31 @@ namespace Grenzmark.Sim
             AutoAttack(e, t);
             return true;
         }
+        Entity NearestWounded(Entity e, int range)
+        {
+            Entity best = null; int bd = range;
+            foreach (var u in Units)
+            {
+                if (u == e || u.Dead || u.Hp >= u.MaxHp || TeamOf(u.Owner) != TeamOf(e.Owner) || (u.Def.Tags & Tag.Siege) != 0) continue;
+                int d = FMath.Dist(e.X, e.Y, u.X, u.Y);
+                if (d < bd) { bd = d; best = u; }
+            }
+            return best;
+        }
+        void StepHeal(Entity e)
+        {
+            var t = Get(e.Target);
+            if (t == null || t.Dead || t.Hp >= t.MaxHp || (t.Def.Tags & Tag.Siege) != 0) { EndAttack(e); return; }
+            if (DistTo(e.X, e.Y, t) > e.Def.Range) { if (Approach(e, t) && !e.PathComplete && ++e.Fails > 40) EndAttack(e); return; }
+            e.Path = null; e.Working = true;
+            if (Tick < e.NextAttack) return;
+            e.NextAttack = Tick + e.Def.Cooldown;
+            t.Hp = Math.Min(t.MaxHp, t.Hp + (Players[e.Owner].Faction == Faction.Sonnenhof ? 2 : 1));
+        }
         bool BreakThrough(Entity e, bool resume)
         {
             var t = NearestEnemyBuilding(e.X, e.Y, e.Owner, Math.Max(3 * One, RangeOf(e)), true);
-            if (t == null || t.Id == e.Target) return false;
+            if (t == null || t.Id == e.Target || e.Def.Attack == 0) return false;
             AutoAttack(e, t);
             return true;
         }
@@ -214,6 +256,9 @@ namespace Grenzmark.Sim
             else
             {
                 Hurt(t, AttackOf(e), false, e.Def, e.Owner, e);
+                // Rundumschlag trifft auch Umstehende
+                if (e.Def.Splash > 0)
+                    foreach (var u in Units) if (u != t && Hostile(e.Owner, u.Owner) && DistTo(t.X, t.Y, u) <= e.Def.Splash) Hurt(u, AttackOf(e) * 2 / 3, false, e.Def, e.Owner, null);
                 Raise(Ev.Hit, e.X, e.Y, e.Owner, e.Kind);
             }
         }
@@ -225,7 +270,7 @@ namespace Grenzmark.Sim
             t.Hp -= Math.Max(1, dmg);
             if (t.Owner >= 0) Raise(Ev.Attacked, t.X, t.Y, t.Owner, t.Kind);
             if (t.Hp <= 0) { Kill(t, by); return; }
-            if (attacker != null && t.IsMilitary && t.Order == Order.Idle && t.Kind != Kind.Scout) AutoAttack(t, attacker);
+            if (attacker != null && t.IsMilitary && t.Order == Order.Idle && t.Kind != Kind.Scout && t.Def.Attack > 0) AutoAttack(t, attacker);
         }
         void StepProjectiles()
         {

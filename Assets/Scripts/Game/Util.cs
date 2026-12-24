@@ -23,7 +23,7 @@ namespace Grenzmark.Game
         }
         public static Vector3 V(V3 v) => new Vector3(v.X, v.Y, v.Z);
         public static Color C(Rgb c) => new Color(c.R, c.G, c.B, 1);
-        public static Color Team(int owner) => owner < 0 ? new Color(.72f, .7f, .66f) : C(Models.PlayerColors[owner % 4]);
+        public static Color Team(int owner) => owner < 0 ? new Color(.72f, .7f, .66f) : C(Models.PlayerColors[owner % 8]);
         public const float F = 1f / Defs.One;
 
         public static Material Lit(bool fog = true)

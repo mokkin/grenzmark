@@ -135,7 +135,8 @@ namespace Grenzmark.Sim
             if (P.Era >= 2 && Count(Kind.Stable) == 0) { Place(Kind.Stable, cx, cy, 7); return; }
             if (P.Era >= 2 && Count(Kind.Tower) < P.AiLevel + 1 && P.Stock[2] > 150) { Place(Kind.Tower, cx + (w.Size / 2 - cx) / 4, cy + (w.Size / 2 - cy) / 4, 1); return; }
             if (P.Era == 2 && army.Count >= 8 && P.AiLevel > 0) Research(hall, Tech.Era3);
-            if (P.Era >= 3 && Count(Kind.Workshop) == 0) { Place(Kind.Workshop, cx, cy, 7); return; }
+            if (P.Era >= 2 && army.Count >= 8 && Count(Kind.Workshop) == 0) { Place(Kind.Workshop, cx, cy, 7); return; }
+            if (P.Era >= 2 && n >= 24 && Count(Kind.Market) == 0) { Place(Kind.Market, cx, cy, 7); return; }
             if (P.Stock[1] > 500 && Count(Kind.Barracks) < 2) { Place(Kind.Barracks, cx, cy, 7); return; }
             if (P.Stock[1] > 600 && Count(Kind.Range) < 2) { Place(Kind.Range, cx, cy, 7); return; }
 
@@ -197,11 +198,26 @@ namespace Grenzmark.Sim
                 foreach (var b in mine)
                 {
                     if (!b.Built || b.Queue == null || b.Queue.Count > 1 || b.Kind == Kind.Hall || b.Def.Trains.Length == 0) continue;
-                    var k = b.Def.Trains[b.Def.Trains.Length - 1];
-                    if (b.Kind == Kind.Barracks && (P.Era < 2 || trainTurn++ % 3 == 0)) k = Kind.Spearman;
-                    if (k == Kind.Catapult) { int c = 0; foreach (var u in army) if (u.Kind == k) c++; if (c >= 4) continue; }
+                    // Reihum durch alles, was Volk und Epoche hergeben
+                    var can = new List<Kind>();
+                    foreach (var t in b.Def.Trains) if (t != Kind.Scout && w.Knows(P.Id, t) && Defs.Get(t).Era <= P.Era) can.Add(t);
+                    if (can.Count == 0) continue;
+                    var k = can[trainTurn++ % can.Count];
+                    if ((Defs.Get(k).Tags & Tag.Siege) != 0) { int c = 0; foreach (var u in army) if (u.Kind == k) c++; if (c >= 3) continue; }
                     Do(Cmd.Train, b, 0, 0, 0, (byte)k);
                 }
+            var home = First(Kind.Hall);
+            if (home != null && P.Era >= 2 && army.Count >= 10 && home.Queue.Count == 0)
+            { int c = 0; foreach (var u in army) if (u.Kind == Kind.Healer) c++; if (c < 2) Do(Cmd.Train, home, 0, 0, 0, (byte)Kind.Healer); }
+            // Überschüsse auf dem Handelsplatz eintauschen
+            var market = First(Kind.Market);
+            if (market != null)
+            {
+                int hi = 0, lo = 0;
+                for (int i = 1; i < 4; i++) { if (P.Stock[i] > P.Stock[hi]) hi = i; if (P.Stock[i] < P.Stock[lo]) lo = i; }
+                if (P.Stock[hi] > 500 && P.Stock[lo] < 100)
+                { if (hi != 3) Do(Cmd.Trade, market, 0, 0, 0, (byte)(hi * 4 + 3)); else Do(Cmd.Trade, market, 0, 0, 0, (byte)(12 + lo)); }
+            }
             if (army.Count == 0) { attacking = false; return; }
 
             // Verteidigen geht vor
