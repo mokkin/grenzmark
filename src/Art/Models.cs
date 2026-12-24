@@ -12,8 +12,8 @@ namespace Grenzmark.Art
     /// </summary>
     public enum Motion { None, Turn, Spin, Sway, Pump, Grate, Bridge, Quintain, Nod, Hoist, Rope, Wind, Sails }
     public sealed class Part { public MeshData Mesh = new MeshData(); public V3 Pivot; public Motion Motion; public float Speed = 1; }
-    /// <summary>Smoke: Schornsteine; Fire: Stellen, an denen ein beschädigtes Gebäude brennt.</summary>
-    public sealed class Model { public Rig Rig; public readonly List<Part> Parts = new List<Part>(); public float Height = 1; public readonly List<V3> Smoke = new List<V3>(), Fire = new List<V3>(); }
+    /// <summary>Smoke: Schornsteine; Fire: Stellen, an denen ein beschädigtes Gebäude brennt. Airy: wirft keinen Schatten, dichtes Korn läge sonst selbst im Dunkeln.</summary>
+    public sealed class Model { public Rig Rig; public readonly List<Part> Parts = new List<Part>(); public float Height = 1; public bool Airy; public readonly List<V3> Smoke = new List<V3>(), Fire = new List<V3>(); }
 
     /// <summary>Alle Figuren und Gebäude, vollständig per Code entworfen. Blickrichtung +Z, ein Feld = 1 Einheit.</summary>
     public static partial class Models

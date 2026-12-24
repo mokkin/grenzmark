@@ -49,12 +49,12 @@ namespace Grenzmark.Art
                     }
                 case Kind.Wheat:
                     {
-                        Bed(b, 8, .22f); var straw = new Rgb(0xC0913E, Mat.Straw); bool cut = v % 3 == 1; const float C = .26f; if (cut) { b.At(-.31f, .02f, 0).Box(1.14f, .06f, 1.78f, straw * .62f); b.At(.57f, .02f, -.32f).Box(.62f, .06f, 1.14f, straw * .62f); } else b.At(0, .02f, 0).Box(1.78f, .06f, 1.78f, straw * .62f); b.At(0, 0, 0);
+                        Bed(b, 8, .22f); var straw = new Rgb(0xC0913E, Mat.Straw); bool cut = v % 3 == 1; const float C = .26f; if (cut) { b.At(-.31f, .02f, 0).Box(1.14f, .06f, 1.78f, straw * 1.12f); b.At(.57f, .02f, -.32f).Box(.62f, .06f, 1.14f, straw * 1.12f); } else b.At(0, .02f, 0).Box(1.78f, .06f, 1.78f, straw * 1.12f); b.At(0, 0, 0);
                         // Dichtes Korn: Halm, Blatt und nickende Ähre; ein Eck kann schon abgeerntet sein
                         for (int i = 0; i < 25; i++) for (int j = 0; j < 26; j++)
                             {
                                 float g = R(i, j), q = R(i + 50, j), x = -.88f + i * .0733f + (g - .5f) * .09f, z = -.88f + j * .0704f + (q - .5f) * .09f, h = .29f + .035f * MathF.Sin(x * 5 + z * 3 + v) + .06f * R(i + 90, j); if (cut && x > C && z > C) continue;
-                                float a = R(i + 130, j) * MathF.PI; V3 side = P(MathF.Cos(a), 0, MathF.Sin(a)), cross = P(-side.Z, 0, side.X), light = P((g - .5f) * .7f, 1, (q - .5f) * .7f + .25f).Normalized(); var c = Rgb.Mix(new Rgb(0xF2D27C), new Rgb(0xCF9F42), q);
+                                float a = R(i + 130, j) * MathF.PI; V3 side = P(MathF.Cos(a), 0, MathF.Sin(a)), cross = P(-side.Z, 0, side.X), light = P((g - .5f) * .7f, 1, (q - .5f) * .7f + .25f).Normalized(); var c = Rgb.Mix(new Rgb(0xE9BC58), new Rgb(0xC48D32), q);
                                 V3 foot = P(x, 0, z), neck = P(x + (q - .5f) * .05f, h, z + (g - .5f) * .05f), belly = neck + P(.012f, .042f, .004f), tip = neck + P(.036f, .092f, .01f); b.Blade(foot, foot + (neck - foot) * .5f, neck + P(0, .01f, 0), side, .0055f, .005f, light, c * .8f);
                                 b.Blade(neck, belly, tip, side, .006f, .0135f, light, c); if ((i + j) % 2 == 0) b.Blade(neck, belly, tip, cross, .006f, .0135f, light, c * .94f); else b.Blade(P(x, .02f, z), P(x, .02f, z) + cross * .035f + P(0, h * .55f, 0), P(x, 0, z) + cross * .1f + P(0, h * .62f, 0), side, .009f, .008f, light, c * .7f);
                             }
@@ -63,7 +63,7 @@ namespace Grenzmark.Art
                         // Mohn und Kornblumen am Rain
                         for (int i = 0; i < 16; i++) { float a = -.88f + 1.76f * R(i, 7), side = i % 4 < 2 ? .9f : -.9f; V3 o = i % 2 == 0 ? P(a, 0, side) : P(side, 0, a), t = o + P(.02f * (R(i, 8) - .5f), .13f + .08f * R(i, 9), 0); b.Limb(o, t, .005f, .004f, new Rgb(0x6E8A44), 3); b.At(t.X, t.Y, t.Z).Blob(.026f, .016f, .026f, i % 3 == 0 ? new Rgb(0x4E6CC0) : new Rgb(0xCB3A28), i, .15f, 6); b.At(0, 0, 0); }
                         Kerb(b, team); if (v % 3 == 1) { Shock(b, .66f, .66f, 1); Shock(b, .36f, .74f, 2, .8f); } else if (v % 3 == 2) Scarecrow(b, team, -.6f, .5f);
-                        Fire(.3f, .3f, .2f); m.Height = .45f; break;
+                        Fire(.3f, .3f, .2f); m.Height = .45f; m.Airy = true; break;
                     }
                 case Kind.Hopyard:
                     {

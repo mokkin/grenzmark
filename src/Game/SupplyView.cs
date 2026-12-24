@@ -9,7 +9,7 @@ namespace Grenzmark.Game
     sealed partial class WorldView
     {
         ShaderMaterial corn, greens, vines;
-        void Sow() { ShaderMaterial Grown(float sway) { var m = Util.Shaded("foliage"); m.SetShaderParameter("sway", sway); return m; } corn = Grown(24); greens = Grown(7); vines = Grown(1.8f); }
+        void Sow() { corn = Util.Grown(Kind.Wheat); greens = Util.Grown(Kind.Field); vines = Util.Grown(Kind.Hopyard); }
         Material Coat(Kind k) => k == Kind.Wheat ? corn : k == Kind.Field ? greens : k == Kind.Hopyard ? vines : lit;
 
         // ------------------------------------------------------------ Werkstätten

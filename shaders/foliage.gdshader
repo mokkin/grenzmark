@@ -7,6 +7,8 @@ varying float shade;
 uniform float decor = 0.0;
 // Wie weit sich der Bewuchs im Wind neigt: Bäume 1, Getreide viel mehr
 uniform float sway = 1.0;
+// Höhe, ab der der Bewuchs ganz im Licht steht: Bäume 1.1, Korn und Gemüse weit darunter
+uniform float crown = 1.1;
 
 void vertex() {
 	id = int(COLOR.a * 255.0 / 8.0 + 0.5);
@@ -16,7 +18,7 @@ void vertex() {
 	VERTEX.x += g * k * k * 0.013 * sway;
 	VERTEX.z += g * k * k * 0.008 * sway;
 	if (id == LEAF || id == NEEDLE) VERTEX += NORMAL * sin(TIME * 3.7 + dot(base, vec3(7.0, 5.0, 6.0))) * 0.012;
-	shade = smoothstep(-0.05, 1.1, VERTEX.y);
+	shade = smoothstep(-0.05, crown, VERTEX.y);
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 

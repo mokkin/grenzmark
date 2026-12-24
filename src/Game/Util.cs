@@ -71,6 +71,12 @@ namespace Grenzmark.Game
             m.SetShaderParameter("detail", Detail);
             return m;
         }
+        /// <summary>Bewuchs: wie weit er sich im Wind neigt und in welcher Höhe er ganz im Licht steht.</summary>
+        public static ShaderMaterial Grown(Kind k)
+        {
+            var (sway, crown) = k == Kind.Wheat ? (24f, .32f) : k == Kind.Field ? (7f, .3f) : k == Kind.Hopyard ? (1.8f, 1.1f) : (1f, 1.1f);
+            var m = Shaded("foliage"); m.SetShaderParameter("sway", sway); m.SetShaderParameter("crown", crown); return m;
+        }
         public static ShaderMaterial Lit(Color? tint = null)
         {
             var m = Shaded("lit");
@@ -142,7 +148,7 @@ namespace Grenzmark.Game
             var t = new MeshInstance3D[b.Meshes.Length];
             for (int i = 0; i < t.Length; i++)
             {
-                t[i] = new MeshInstance3D { Mesh = b.Meshes[i], MaterialOverride = mat, Position = Util.V(b.Source.Parts[i].Pivot) };
+                t[i] = new MeshInstance3D { Mesh = b.Meshes[i], MaterialOverride = mat, Position = Util.V(b.Source.Parts[i].Pivot), CastShadow = b.Source.Airy ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On };
                 root.AddChild(t[i]);
             }
             return t;

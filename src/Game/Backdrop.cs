@@ -14,10 +14,10 @@ namespace Grenzmark.Game
         sealed class Actor { public ModelCache.Baked Model; public Act Act; public Vector2[] Path; public float Speed, Yaw, Beat = 1; public int Leg, Load = -1; public Vector2 Pos; }
         public override void _Ready()
         {
-            var lit = Util.Lit(); var leaf = Util.Shaded("foliage"); var corn = Util.Shaded("foliage"); corn.SetShaderParameter("sway", 24f); var rng = new Random(11); float R() => (float)rng.NextDouble();
+            var lit = Util.Lit(); var leaf = Util.Shaded("foliage"); var corn = Util.Grown(Kind.Wheat); var greens = Util.Grown(Kind.Field); var rng = new Random(11); float R() => (float)rng.NextDouble();
             void Put(Kind k, int owner, Faction f, int v, float x, float y, float yaw)
             {
-                var n = new Node3D { Position = Util.At(x, 0, y), Rotation = Util.Yaw(yaw) }; AddChild(n); var model = ModelCache.Get(k, owner, f, v); var parts = ModelCache.Spawn(model, n, k == Kind.Wheat ? corn : k == Kind.Tree || k == Kind.Berries || Defs.Get(k).Tilled ? leaf : lit);
+                var n = new Node3D { Position = Util.At(x, 0, y), Rotation = Util.Yaw(yaw) }; AddChild(n); var model = ModelCache.Get(k, owner, f, v); var parts = ModelCache.Spawn(model, n, k == Kind.Wheat ? corn : k == Kind.Field ? greens : k == Kind.Tree || k == Kind.Berries || Defs.Get(k).Tilled ? leaf : lit);
                 for (int i = 0; i < parts.Length; i++) if (model.Source.Rig == null && model.Source.Parts[i].Motion == Motion.Sails) sails.Add(parts[i]);
             }
             var g = new MeshData(); g.At(0, -.2f, 0).Cone(60, 60, .2f, 40, new Rgb(0x7F9C4E, Mat.Grass)); g.At(.3f, .012f, .2f).Cone(5.2f, 4.9f, .004f, 28, new Rgb(0xA98A60, Mat.Dirt)); AddChild(new MeshInstance3D { Mesh = Util.ToMesh(g), MaterialOverride = lit });
