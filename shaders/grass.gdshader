@@ -23,6 +23,8 @@ void vertex() {
 	NORMAL = normalize(inverse(mat3(MODEL_MATRIX)) * vec3(0.0, 1.0, 0.0));
 	float v = fract(sin(dot(p, vec2(12.9, 78.2))) * 43758.5);
 	tone = mix(GRASS_A, GRASS_B, clamp(w.x + (v - 0.5) * 0.5, 0.0, 1.0)) * (0.74 + 0.52 * k + 0.5 * (n - 0.45)) * (0.9 + 0.25 * v) * f.r * f.r * clouds(root, TIME);
+	float wide = textureLod(detail, vec3(p * 0.017 + 0.2, float(GRASS)), 3.0).r;
+	tone *= mix(vec3(0.80, 0.86, 0.84), vec3(1.14, 1.08, 1.0), smoothstep(0.38, 0.58, wide));
 	lamp = f.b;
 }
 

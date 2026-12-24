@@ -2,10 +2,10 @@
 // Bodenarten, von Gelände und Gras gemeinsam genutzt.
 uniform sampler2D splat : filter_linear, repeat_disable;     // R Wiese, G Erde, B Wasser
 uniform float map_size = 64.0;
-const vec3 GRASS_A = vec3(0.43, 0.56, 0.27);
-const vec3 GRASS_B = vec3(0.54, 0.60, 0.31);
-const vec3 DIRT_A = vec3(0.61, 0.49, 0.34);
-const vec3 SAND_A = vec3(0.76, 0.68, 0.51);
+const vec3 GRASS_A = vec3(0.245, 0.29, 0.13);
+const vec3 GRASS_B = vec3(0.345, 0.335, 0.175);
+const vec3 DIRT_A = vec3(0.43, 0.335, 0.225);
+const vec3 SAND_A = vec3(0.60, 0.52, 0.38);
 
 // x = Anteil trockene Wiese, y = Anteil Erde
 vec4 ground_mix(vec2 p, float n, float worn) {

@@ -10,12 +10,16 @@ void fragment() {
 	} else {
 		if (id > 0) {
 			c *= 0.12 + t.r * 1.76;
+			// Feinstruktur für die Nähe, unregelmäßig genug, dass nichts nach Plastik aussieht
+			vec4 g = texture(detail, vec3(UV.yx * SCALE[id] * 3.7 + 0.31, float(id)));
+			c *= 0.70 + g.r * 0.62;
+			t.gb = mix(t.gb, g.gb, 0.3);
 			NORMAL_MAP = vec3(t.gb, 1.0);
 			NORMAL_MAP_DEPTH = BUMP[id];
 		}
 		// Verwitterung in großen Flecken, Schmutz am Boden
 		float age = texture(detail, vec3(world.xz * 0.21 + world.y * 0.13, float(GRASS))).r;
-		c *= 0.86 + age * 0.34;
+		c *= mix(vec3(0.70, 0.67, 0.62), vec3(1.10, 1.09, 1.06), smoothstep(0.22, 0.72, age));
 		c *= mix(vec3(0.66, 0.62, 0.55), vec3(1.0), smoothstep(-0.12, 0.34, foot));
 		float vein = 0.0;
 		vec3 shine = vec3(0.0);
@@ -34,7 +38,9 @@ void fragment() {
 		c *= clouds(world, TIME);
 		ALBEDO = c * seen;
 		EMISSION = (lamplight(c, f.b, world, TIME) + shine) * seen;
-		ROUGHNESS = id == METAL ? 0.36 : id == SILVER ? mix(0.9, 0.24, vein) : 0.92 - (id > 0 ? t.a * 0.5 : 0.0);
-		SPECULAR = (id == METAL ? 0.9 : id == SILVER ? 0.28 + 0.6 * vein : 0.28) * seen;
+		METALLIC = id == METAL ? 0.82 * (1.0 - 0.6 * night) * seen : 0.0;
+		if (id == SKIN) BACKLIGHT = c * seen * vec3(0.22, 0.07, 0.04);
+		ROUGHNESS = id == METAL ? 0.30 + 0.32 * (1.0 - age) + 0.2 * (0.5 - t.r) : id == SILVER ? mix(0.9, 0.24, vein) : 0.92 - (id > 0 ? t.a * 0.5 : 0.0);
+		SPECULAR = (id == METAL ? 0.7 : id == SILVER ? 0.28 + 0.6 * vein : 0.28) * seen;
 	}
 }

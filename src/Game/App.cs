@@ -48,9 +48,11 @@ namespace Grenzmark.Game
         public static DirectionalLight3D Light(Node parent) => Light(parent, out _);
         static DirectionalLight3D Light(Node parent, out Godot.Environment env)
         {
-            var sun = new DirectionalLight3D { LightColor = new Color(1, .94f, .82f), LightEnergy = .7f, ShadowEnabled = true, ShadowOpacity = .82f, DirectionalShadowMaxDistance = 46, DirectionalShadowMode = DirectionalLight3D.ShadowMode.Orthogonal, ShadowBias = .04f, ShadowNormalBias = 1.2f, ShadowBlur = 1.3f, Rotation = new Vector3(-Mathf.DegToRad(47), -Mathf.DegToRad(80), 0) };
+            var sun = new DirectionalLight3D { LightColor = new Color(1, .94f, .82f), LightEnergy = .7f, ShadowEnabled = true, ShadowOpacity = .92f, DirectionalShadowMaxDistance = 46, DirectionalShadowMode = DirectionalLight3D.ShadowMode.Orthogonal, ShadowBias = .04f, ShadowNormalBias = 1.2f, ShadowBlur = 1.3f, Rotation = new Vector3(-Mathf.DegToRad(47), -Mathf.DegToRad(80), 0) };
             parent.AddChild(sun);
-            env = new Godot.Environment { BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new Color(.010f, .012f, .016f), AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new Color(.66f, .76f, .95f), AmbientLightEnergy = .37f, AdjustmentEnabled = true, AdjustmentContrast = 1.06f, AdjustmentSaturation = 1.08f, GlowEnabled = Options.Detail > 1, GlowIntensity = .55f, GlowBloom = .03f, GlowHdrThreshold = .92f, GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Screen };
+            env = new Godot.Environment { BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new Color(.010f, .012f, .016f), AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new Color(.66f, .76f, .95f), AmbientLightEnergy = .37f, AdjustmentEnabled = true, AdjustmentContrast = 1.05f, AdjustmentSaturation = .9f, TonemapMode = Godot.Environment.ToneMapper.Filmic, TonemapExposure = 1.12f, TonemapWhite = 3.2f, GlowEnabled = Options.Detail > 1, GlowIntensity = .55f, GlowBloom = .03f, GlowHdrThreshold = .92f, GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Screen };
+            // Unsichtbarer Himmel, der sich nur in Metall und Wasser spiegelt
+            env.Sky = new Godot.Sky { RadianceSize = Godot.Sky.RadianceSizeEnum.Size64, SkyMaterial = new ProceduralSkyMaterial { SkyTopColor = new Color(.34f, .44f, .58f), SkyHorizonColor = new Color(.80f, .82f, .82f), GroundHorizonColor = new Color(.42f, .38f, .31f), GroundBottomColor = new Color(.14f, .13f, .10f), SunAngleMax = 24, SkyEnergyMultiplier = 1.1f } }; env.ReflectedLightSource = Godot.Environment.ReflectionSource.Sky;
             parent.AddChild(new WorldEnvironment { Environment = env });
             return sun;
         }

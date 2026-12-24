@@ -26,7 +26,7 @@ namespace Grenzmark.Game
             string only = OS.GetEnvironment("NUR");
             async Task Sheet(string name, float gap, float yaw, params (Kind k, int seed, float from, float to, Action<Act, float> set)[] rows)
             {
-                if (only != "" && !name.Contains(only)) return; const int cols = 10; float high = gap * 1.12f; var ground = new List<Node>();
+                if (only != "" && !name.Contains(only)) return; const int cols = 10; float high = MathF.Max(gap * 1.12f, 1.08f); var ground = new List<Node>();
                 for (int r = 0; r < rows.Length; r++)
                 {
                     var g = new MeshData(); g.At(0, -.02f, 0).Box(cols * gap + .6f, .02f, gap * .9f, new Rgb(0x86A552, Mat.Grass)); var n = new MeshInstance3D { Mesh = Util.ToMesh(g), MaterialOverride = Util.Lit(), Position = new Vector3((cols - 1) * gap / 2, -r * high, 0) }; vp.AddChild(n); ground.Add(n);
@@ -40,8 +40,10 @@ crowd.Draw(baked, new Transform3D(Basis.FromEuler(Util.Yaw(yaw)), new Vector3(c 
                         }
                     crowd.Flush();
                 }
-                float mid = (cols - 1) * gap / 2, midY = -(rows.Length - 1) * high / 2 + gap * .42f; cam.Size = Mathf.Max(rows.Length * high + .1f, (cols * gap + .3f) / 1.8f); cam.Position = new Vector3(mid, midY, 0) + new Vector3(0, .32f, 1).Normalized() * 20; cam.LookAt(new Vector3(mid, midY, 0)); Fill(); await Frames(2); Fill(); await Frames(2); await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); vp.GetTexture().GetImage().SavePng(Folder + "/" + name + ".png"); foreach (var n in ground) n.QueueFree(); await Frames(1);
+                float mid = (cols - 1) * gap / 2, midY = -(rows.Length - 1) * high / 2 + high * .4f; cam.Size = Mathf.Max(rows.Length * high + .1f, (cols * gap + .3f) / 1.8f); cam.Position = new Vector3(mid, midY, 0) + new Vector3(0, .32f, 1).Normalized() * 20; cam.LookAt(new Vector3(mid, midY, 0)); Fill(); await Frames(2); Fill(); await Frames(2); await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); vp.GetTexture().GetImage().SavePng(Folder + "/" + name + ".png"); foreach (var n in ground) n.QueueFree(); await Frames(1);
             }
+            await Sheet("b13-nah", .56f, 150, (Kind.Settler, 1, 0, .6f, Walk(1.09f)), (Kind.Swordsman, 1, 0, .6f, Walk(1.05f)));
+            await Sheet("b14-nah", .56f, 160, (Kind.Archer, 2, 0, 9, (a, t) => { }), (Kind.Hammerer, 1, 0, 9, (a, t) => { }));
             await Sheet("b01-gehen", 1.05f, 125, (Kind.Settler, 1, 0, .6f, Walk(1.09f)), (Kind.Swordsman, 1, 0, .6f, Walk(1.05f)), (Kind.Stalker, 1, 0, .6f, Walk(1.6f)), (Kind.Archer, 2, 0, 9, (a, t) => { }), (Kind.Healer, 1, 0, 9, (a, t) => { }));
             await Sheet("b02-nahkampf", 1.05f, 118, (Kind.Spearman, 1, 0, 1, Hit(2, .55f)), (Kind.Swordsman, 1, 0, 1, Hit(2, .55f)), (Kind.Swordsman, 5, 0, 1, Hit(2, .55f)), (Kind.Hammerer, 3, 0, 1, Hit(2.6f, .6f)), (Kind.Thresher, 2, 0, 1, Hit(2, .55f)));
             await Sheet("b03-fernkampf", 1.05f, 118, (Kind.Archer, 1, 0, 2, Hit(2, 0)), (Kind.Crossbow, 1, 0, 3.2f, Hit(3.3f, 0)), (Kind.Stalker, 2, 0, 1.7f, Hit(1.7f, 0)), (Kind.Harpooner, 1, 0, 2.5f, Hit(2.5f, .6f)), (Kind.Healer, 1, 0, 2, Work(Models.Job.Hoe, 1)));

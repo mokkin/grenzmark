@@ -16,7 +16,7 @@ namespace Grenzmark.Game
         public static Vector3 V(V3 v) => new Vector3(v.X, v.Y, -v.Z);
         public static Vector3 At(float x, float h, float y) => new Vector3(x, h, -y);
         public static Color C(Rgb c) => new Color(c.R, c.G, c.B);
-        public static Color Team(int owner) => C(Models.TeamColor(owner));
+        public static Color Team(int owner) => C(Models.SignalColor(owner)); public static Color Dye(int owner) => C(Models.TeamColor(owner));
         public static float Clamp01(float v) => Mathf.Clamp(v, 0f, 1f);
 
         /// <summary>Wandelt ein Modellnetz um: spiegelt Z, leitet fehlende Texturlagen aus der Fläche ab und berechnet Tangenten.</summary>
@@ -130,9 +130,9 @@ namespace Grenzmark.Game
             {
                 // Netze einmal je Art, nur die Spielerfarbe unterscheidet sich
                 int shape = (int)k | var << 16 | 1 << 24; if (!cache.TryGetValue(shape, out var s)) { var (near, far) = ready.TryRemove((int)k | var << 16, out var r) ? r : Shape(k, var); s = cache[shape] = new Baked { Source = near, Meshes = new[] { Util.ToMesh(near.Parts[0].Mesh, null, true) }, Far = Util.ToMesh(far, null, true) }; near.Parts[0].Mesh = null; }
-                return cache[key] = new Baked { Source = s.Source, Meshes = s.Meshes, Far = s.Far, Kind = k, Owner = owner, Variant = var, Team = Util.Team(owner) };
+                return cache[key] = new Baked { Source = s.Source, Meshes = s.Meshes, Far = s.Far, Kind = k, Owner = owner, Variant = var, Team = Util.Dye(owner) };
             }
-            var m = Models.Build(k, owner, f, var); b = new Baked { Source = m, Kind = k, Owner = owner, Variant = var, Team = Util.Team(owner), Meshes = new ArrayMesh[m.Parts.Count] }; for (int i = 0; i < b.Meshes.Length; i++) b.Meshes[i] = Util.ToMesh(m.Parts[i].Mesh);
+            var m = Models.Build(k, owner, f, var); b = new Baked { Source = m, Kind = k, Owner = owner, Variant = var, Team = Util.Dye(owner), Meshes = new ArrayMesh[m.Parts.Count] }; for (int i = 0; i < b.Meshes.Length; i++) b.Meshes[i] = Util.ToMesh(m.Parts[i].Mesh);
             return cache[key] = b;
         }
         public static float Height(Entity e) => Get(e.Kind, e.Owner, Faction.Talweber, 0).Source.Height;

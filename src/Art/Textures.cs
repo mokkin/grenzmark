@@ -92,7 +92,7 @@ namespace Grenzmark.Art
                             case Mat.Skin: a = Fbm(u, v, 10, 31) * .2f; t = .47f + .06f * Fbm(u, v, 6, 32); g = .25f; break;
                             case Mat.Leather: { var c = Cells(u, v, 22, 33); float q = Fbm(u, v, 5, 34); a = Smooth(0, .3f, c.d2 - c.d1) * .3f + q * .3f; t = .34f + .1f * Smooth(0, .2f, c.d2 - c.d1) + .14f * q; g = .35f; depth = 2; break; }
                             case Mat.Bark: { float w2 = u + .05f * N(u, v, 6, 6, 35), rg = MathF.Abs(N(w2, v, 12, 4, 36) * 2 - 1), rg2 = MathF.Abs(N(w2, v, 26, 9, 37) * 2 - 1); a = rg * .7f + rg2 * .4f; t = .24f + .26f * rg + .14f * rg2; depth = 5; break; }
-                            case Mat.Rock: { float q = Fbm(u, v, 5, 38, 6), rg = 1 - MathF.Abs(Fbm(u, v, 3, 39) * 2 - 1); var c = Cells(u + .05f * q, v + .05f * q, 4, 40); float cr = Smooth(0, .06f, c.d2 - c.d1); a = q * .9f + rg * .3f + cr * .15f; t = (.28f + .3f * q + .08f * rg) * (.72f + .28f * cr); g = .15f; depth = 4; break; }
+                            case Mat.Rock: { float q = Fbm(u, v, 5, 38, 6), rg = 1 - MathF.Abs(Fbm(u, v, 3, 39) * 2 - 1); var c = Cells(u + .05f * q, v + .05f * q, 4, 40); float cr = 1 - (1 - Smooth(0, .03f, c.d2 - c.d1)) * Smooth(.5f, .62f, N(u, v, 4, 4, 41)), grit = N(u, v, 128, 128, 43), pit = Smooth(.12f, .3f, Cells(u, v, 26, 44).d1); a = q * 1.05f + rg * .3f + cr * .1f + grit * .07f + pit * .06f; t = (.26f + .3f * q + .08f * rg + .07f * grit) * (.86f + .14f * cr) * (.9f + .1f * pit); g = .12f; depth = 4.5f; break; }
                             case Mat.Straw: { float p = N(u + .15f * v, v, 80, 5, 41), q = N(u - .2f * v + 0, v, 60, 7, 42); a = p * .6f + q * .5f; t = .3f + .25f * p + .15f * q; depth = 3; break; }
                             case Mat.Fur: { float p = N(u, v + .03f * N(u, v, 5, 5, 43), 14, 80, 44), q = Fbm(u, v, 4, 45); a = p * .3f + q * .4f; t = .38f + .1f * p + .14f * q; g = .22f; break; }
                             case Mat.Grass: { float q = Fbm(u, v, 6, 46, 5), p = N(u + .03f * q, v, 90, 40, 47), c = Fbm(u, v, 24, 48, 3); a = .5f * q + .4f * p; t = .28f + .2f * q + .12f * p + .1f * c; depth = 2.5f; break; }
@@ -139,18 +139,18 @@ namespace Grenzmark.Art
                     }
             }
             if (m == Mat.Leaf)
-                for (int k = 0; k < 85; k++)
+                for (int k = 0; k < 330; k++)
                 {
-                    float q = k / 85f, a = H(k, 0, 60) * 6.283f, r = .40f * MathF.Sqrt(H(k, 1, 60)) * (1.1f - .45f * q), z = q;
-                    Leaf(.5f + MathF.Cos(a) * r, .5f + MathF.Sin(a) * r, a + (H(k, 2, 60) - .5f) * 2.2f, .10f + .05f * H(k, 3, 60), .032f, .30f + .3f * q + .08f * H(k, 4, 60), z);
+                    float q = k / 330f, a = H(k, 0, 60) * 6.283f, r = (.30f + .15f * H(k, 5, 60)) * MathF.Sqrt(H(k, 1, 60)) * (1.12f - .3f * q), z = q;
+                    Leaf(.5f + MathF.Cos(a) * r, .5f + MathF.Sin(a) * r, a + (H(k, 2, 60) - .5f) * 2.6f, .045f + .03f * H(k, 3, 60), .0135f + .005f * H(k, 6, 60), .22f + .32f * q + .16f * H(k, 4, 60), z);
                 }
             else
             {
                 Leaf(.0f, .5f, 0, .98f, .012f, .3f, .2f);
-                for (int k = 0; k < 96; k++)
+                for (int k = 0; k < 168; k++)
                 {
-                    float q = (k / 2) / 48f, side = k % 2 == 0 ? 1 : -1, len = (.33f * (1 - q) + .06f) * (.8f + .3f * H(k, 0, 61));
-                    Leaf(.03f + q * .87f, .5f, side * (1.05f - .35f * q), len, .013f, .34f + .24f * H(k, 1, 61) + .1f * q, .4f + .4f * H(k, 2, 61));
+                    float q = (k / 2) / 84f, side = k % 2 == 0 ? 1 : -1, len = (.33f * (1 - q) + .06f) * (.8f + .3f * H(k, 0, 61));
+                    Leaf(.03f + q * .87f, .5f, side * (1.05f - .35f * q), len, .0088f, .28f + .3f * H(k, 1, 61) + .1f * q, .4f + .4f * H(k, 2, 61));
                 }
             }
         }

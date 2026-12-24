@@ -116,7 +116,7 @@ namespace Grenzmark.Game
                             int wood = 0; for (int b = -1; b <= 1; b++) for (int a = -1; a <= 1; a++) { if (!w.InMap(x + a, y + b)) continue; var o = w.Get(w.Occ[(y + b) * n + x + a]); if (o != null && o.Kind == Kind.Tree) wood++; }
                             if (wood > 0 && kind != Sim.Ground.Dirt) { for (int i = 0; i < 1 + wood / 3; i++) if (Rnd() < .7f) { var t = At(.7f + .7f * Rnd()); if (t.Origin.Y > -.05f) fe.Add(t); } if (wood < 7 && w.Occ[y * n + x] == 0 && Rnd() < .06f) lg.Add(At(.8f + .4f * Rnd())); }
                             // Blumen wachsen in Gruppen
-                            float patch = MeshData.Hash(x / 3 + 90, y / 3); if (kind != Sim.Ground.Dirt && patch > .72f && Rnd() < .75f) { var t = At(1.3f + .7f * Rnd()); if (t.Origin.Y > -.05f && w.Occ[y * n + x] == 0) fl[(int)(patch * 97) % 3].Add(t); }
+                            float patch = MeshData.Hash(x / 3 + 90, y / 3); if (kind != Sim.Ground.Dirt && patch > .72f && Rnd() < .75f) { for (int i = 0; i < 2; i++) { var t = At(.6f + .4f * Rnd()); if (t.Origin.Y > -.05f && w.Occ[y * n + x] == 0) fl[(int)(patch * 97) % 3].Add(t); } }
                             if (Rnd() < (kind == Sim.Ground.Dirt ? .6f : .07f)) { var t = At(.6f + 1.1f * Rnd()); pb.Add(t); }
                         }
                     void Emit(List<Transform3D> l, ArrayMesh mesh, Material mat, float range)
@@ -131,7 +131,7 @@ namespace Grenzmark.Game
         ShaderMaterial litDecor, leafDecor;
         static ShaderMaterial Decor(ShaderMaterial m) { m = (ShaderMaterial)m.Duplicate(); m.SetShaderParameter("decor", 1f); return m; }
         readonly ShaderMaterial[] petals = new ShaderMaterial[3];
-        static ShaderMaterial Petal(ShaderMaterial leaf, int i) { var m = Decor(leaf); m.SetShaderParameter("tint", i == 0 ? new Vector3(1, .97f, .9f) : i == 1 ? new Vector3(.98f, .72f, .3f) : new Vector3(.75f, .62f, .98f)); return m; }
+        static ShaderMaterial Petal(ShaderMaterial leaf, int i) { var m = Decor(leaf); m.SetShaderParameter("tint", i == 0 ? new Vector3(.86f, .84f, .78f) : i == 1 ? new Vector3(.78f, .58f, .22f) : new Vector3(.50f, .42f, .66f)); return m; }
     }
 
     /// <summary>Zeichnet viele gleiche Netze in einem Aufruf; Lagen werden jedes Bild neu gesammelt.</summary>

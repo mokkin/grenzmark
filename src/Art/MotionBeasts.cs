@@ -55,7 +55,7 @@ namespace Grenzmark.Art
             // Reiter: sitzt im Sattel, geht federnd mit
             var e = new Extra(); Breathe(ref e, idle); e.HipR = 0; e.Hip = P(0, .008f * trot * Cos(phase * 2 - .1f) + .012f * gal * (1 + Cos(phase - .8f)), 0); var s = Armed(r, true, ref e, out float two, out _); s.Hip = P(0, 0, 0); s.HipP = 7 * gal; s.HipY = s.HipR = 0; s.ChestP += 9 * gal + 3 * trot + 4 * gal * Cos(phase - .9f) - q.Pitch * .5f; s.HeadP -= 5 * gal;
             if (V3.Dot(s.LU, s.LU) < .01f && ready < .4f) { s.L = P(-.045f, .54f, .24f); s.LD = P(.2f, .9f, .3f); }
-            s.FootR = P(r.FootX, .095f, .1f); s.FootL = P(-r.FootX, .095f, .1f); s.ToeR = s.ToeL = -8 + 6 * gal * Cos(phase); s.TurnR = 9; s.TurnL = -9; var seat = Skin[h] * Xf.Move(0, .405f, -.03f); var arm = StyleOf(Kind); flag = arm == Style.Lance || arm == Style.Banner ? P(0, -.5f, -1) : default; Man(r, o, seat, s, e, two, 24); Finish(r, seat);
+            s.FootR = P(r.FootX, .095f, .1f); s.FootL = P(-r.FootX, .095f, .1f); s.ToeR = s.ToeL = -8 + 6 * gal * Cos(phase); s.TurnR = 9; s.TurnL = -9; var seat = Skin[h] * Xf.Move(0, .405f, -.03f); var arm = StyleOf(Kind); flag = arm == Style.Lance || arm == Style.Banner ? P(0, -.5f, -1) : default; Man(r, o, seat, s, e, two, 24, 1); Finish(r, seat);
         }
         /// <summary>Tier bricht vorn ein und rollt auf die Seite; thick = halbe Körperbreite.</summary>
         static Xf Topple(float t, float thick, out Quad q, Rig r, int o)
@@ -93,7 +93,7 @@ namespace Grenzmark.Art
             var w = crew[i]; var e = new Extra(); float b = Sin(Time * .3f + Rnd(60 + i)); e.ChestP = 1.2f * b - 10 * Hurt * Hurt; e.HeadY = 14 * MathF.Tanh(2 * Sin(Time * .07f + Rnd(62 + i))) * (1 - w.Go); Gait(ref s, ref e, w.Phase, w.Go, 0, two != 0 ? .1f : .8f * w.Go); int o = i == 0 ? r.Man : r.Mate; float g = go; go = 0; Man(r, o, at, s, e, two); go = g;
         }
         /// <summary>Beide Hände an Punkten des Geräts.</summary>
-        static Stance Reach(in Xf at, V3 r, V3 l, V3 axis, float lean, float down = 0) { var inv = at.Inv(); var s = Stand(); s.R = inv.At(r); s.L = inv.At(l); s.RD = s.LD = inv.Dir(axis); s.ChestP = lean; s.HeadP = lean * .3f; s.Hip = P(0, -down, 0); s.FootL.Z += .07f; s.FootR.Z -= .07f; return s; }
+        static Stance Reach(in Xf at, V3 r, V3 l, V3 axis, float lean, float down = 0) { var inv = at.Inv(); var s = Stand(); s.Fix = 1; s.R = inv.At(r); s.L = inv.At(l); s.RD = s.LD = inv.Dir(axis); s.ChestP = lean; s.HeadP = lean * .3f; s.Hip = P(0, -down, 0); s.FootL.Z += .07f; s.FootR.Z -= .07f; return s; }
         void Machine(Rig r)
         {
             var J = r.Joint; if (Dead >= 0) { Wreck(r); return; }
@@ -138,7 +138,7 @@ namespace Grenzmark.Art
             else
             {
                 a = Stand(); a.R = P(.24f, .47f, .08f); a.RD = P(.02f, 1, .06f); bool there = swab && crew[0].Go < .35f && (crew[0].Pos - P(.17f, 0, 1.12f)).Length() < .06f;
-                if (there) { float k = t < .44f ? .5f - .5f * Cos((t - .2f) * 9) : S01(.46f, .6f, t); var inv = pa.Inv(); V3 bore = f.At(P(0, .61f, .74f)), dir = f.Dir(P(0, -.139f, -1)).Normalized(); a.R = inv.At(bore - dir * (.62f - .42f * k)); a.RD = inv.Dir(dir); two = .2f; a.ChestP = 10 + 16 * k; a.Hip = P(0, -.02f, .04f * k); a.HeadP = 8; }
+                if (there) { float k = t < .44f ? .5f - .5f * Cos((t - .2f) * 9) : S01(.46f, .6f, t); var inv = pa.Inv(); V3 bore = f.At(P(0, .61f, .74f)), dir = f.Dir(P(0, -.139f, -1)).Normalized(); a.Fix = 1; a.R = inv.At(bore - dir * (.62f - .42f * k)); a.RD = inv.Dir(dir); two = .2f; a.ChestP = 10 + 16 * k; a.Hip = P(0, -.02f, .04f * k); a.HeadP = 8; }
                 b = Stand(); b.R = P(.17f, .62f, .13f); b.RD = P(-.1f, .92f, .4f); b.L = P(-.18f, .4f, .06f); b.HeadY = -20; if (Combat && Until < .55f && Since > 1) { float k = S01(.5f, .1f, Until); var inv = pb.Inv(); V3 hole = inv.At(f.At(P(0, .61f, -.21f))); var low = b; low.R = P(.08f, .64f, .2f); low.RD = (hole - low.R).Normalized(); low.ChestP = 9; b = Stance.Mix(b, low, k); }
             }
             if (Since < .8f) { float k = S01(0, .06f, Since) * (1 - S01(.4f, .8f, Since)); foreach (int i in new[] { 0, 1 }) { ref var s = ref (i == 0 ? ref a : ref b); if (two != 0 && i == 0) continue; s.ChestP += 15 * k; s.Hip.Y -= .05f * k; s.L = V3.Mix(s.L, P(-.12f, .8f, .04f), k); s.LD = Stance.Slerp(s.LD, P(.5f, .5f, .5f), k); s.HeadR += 12 * k; s.HeadP += 14 * k; } }

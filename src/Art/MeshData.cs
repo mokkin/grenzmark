@@ -27,7 +27,11 @@ namespace Grenzmark.Art
         /// <summary>Anteil der Spielerfarbe statt fester Farbe: erst die Grafikkarte färbt ein, so genügt ein Netz für alle Spieler. 1 = <see cref="Full"/>.</summary>
         public bool Team; public const float Full = .75f;
         public Rgb(float r, float g, float b, Mat m = Mat.Plain) { R = r; G = g; B = b; M = m; Team = false; }
-        public Rgb(int hex, Mat m = Mat.Plain) { R = (hex >> 16 & 255) / 255f; G = (hex >> 8 & 255) / 255f; B = (hex & 255) / 255f; M = m; Team = false; }
+        public Rgb(int hex, Mat m = Mat.Plain) { R = (hex >> 16 & 255) / 255f; G = (hex >> 8 & 255) / 255f; B = (hex & 255) / 255f; M = m; Team = false;
+            // Naturstoffe: weniger bunt und dunkler, als man sie mischt; (Entsättigung, Helligkeit)
+            var (mute, dim) = m == Mat.Leaf || m == Mat.Needle || m == Mat.Grass ? (.24f, .70f) : m == Mat.Thatch || m == Mat.Straw ? (.42f, .74f) : m == Mat.Tile || m == Mat.Shingle ? (.34f, .84f) : m == Mat.Masonry || m == Mat.Rock ? (.15f, .74f) : m == Mat.Plaster ? (.22f, .84f) : m == Mat.Planks || m == Mat.Bark ? (.2f, .88f) : m == Mat.Fur || m == Mat.Leather ? (.18f, .92f) : m == Mat.Cloth ? (.12f, .92f) : m == Mat.Metal ? (.2f, .94f) : (0f, 1f);
+            float l = .3f * R + .55f * G + .15f * B; R = (R + (l - R) * mute) * dim; G = (G + (l - G) * mute) * dim; B = (B + (l - B) * mute) * dim;
+        }
         public Rgb As(Mat m) { M = m; return this; }
         public static Rgb operator *(Rgb c, float f) => new Rgb(Math.Min(1, c.R * f), Math.Min(1, c.G * f), Math.Min(1, c.B * f), c.M) { Team = c.Team };
         public static Rgb Mix(Rgb a, Rgb b, float t) => new Rgb(a.R + (b.R - a.R) * t, a.G + (b.G - a.G) * t, a.B + (b.B - a.B) * t, a.M) { Team = a.Team && b.Team };
@@ -50,6 +54,8 @@ namespace Grenzmark.Art
         public readonly List<(byte a, byte b, float w)> Skin = new List<(byte, byte, float)>();
         /// <summary>Knochen für alles Folgende; Weigh bestimmt ihn stattdessen nach der Lage der Ecke.</summary>
         public int Bone; public Func<V3, (int a, int b, float w)> Weigh;
+        /// <summary>Eckenbereiche des Körpers selbst; an der Hand unterscheidet das Finger von Gehaltenem.</summary>
+        public readonly List<(int from, int to)> Own = new List<(int, int)>();
         void Hold(V3 p) { if (Weigh == null) { Skin.Add(((byte)Bone, (byte)Bone, 0)); return; } var (a, b, w) = Weigh(p); Skin.Add(((byte)a, (byte)b, w < 0 ? 0 : w > 1 ? 1 : w)); }
 
         // Aktuelle Lage: erst um X kippen, dann um Y drehen, dann verschieben; danach die äußere Gruppe
@@ -130,6 +136,20 @@ namespace Grenzmark.Art
         }
         /// <summary>Dreieckige Wand (Giebel) in der Ebene z, beidseitig sichtbar.</summary>
         public MeshData Triangle(V3 a, V3 b, V3 c, V3 inside, Rgb col) { Tri(a, b, c, inside, col); return this; }
+
+        /// <summary>Glatte Hülle aus einer Fläche F(u, t), u und t von 0 bis 1, Farbe je Ecke; Vorderseite zeigt von der Mitte weg.</summary>
+        public MeshData Hull(int nu, int nt, Func<float, float, V3> F, Func<float, float, Rgb> C)
+        {
+            nu = Coarse ? Math.Max(8, nu / 2) : nu; nt = Coarse ? Math.Max(6, nt / 2) : nt; var p = new V3[nu + 1, nt + 1]; var n = new V3[nu + 1, nt + 1]; var c = new Rgb[nu + 1, nt + 1]; V3 mid = new V3(0, 0, 0);
+            for (int i = 0; i <= nu; i++) for (int j = 0; j <= nt; j++) { p[i, j] = F(i / (float)nu, j / (float)nt); c[i, j] = C(i / (float)nu, j / (float)nt); mid += p[i, j]; } mid *= 1f / ((nu + 1) * (nt + 1));
+            const float e = .012f; for (int i = 0; i <= nu; i++) for (int j = 0; j <= nt; j++) { float u = i / (float)nu, t = Math.Clamp(j / (float)nt, .02f, .98f); var d = V3.Cross(F(u + e, t) - F(u - e, t), F(u, t + e) - F(u, t - e)); if (V3.Dot(d, F(u, t) - mid) < 0) d *= -1; n[i, j] = d.Normalized(); }
+            for (int i = 0; i < nu; i++) for (int j = 0; j < nt; j++) { Face(i, j, i + 1, j, i + 1, j + 1); Face(i, j, i + 1, j + 1, i, j + 1); } return this;
+            void Face(int a, int b, int x, int y, int r, int s)
+            {
+                V3 A = T(p[a, b]), B = T(p[x, y]), D = T(p[r, s]), g = V3.Cross(B - A, D - A); if (V3.Dot(g, g) < 1e-14f) return; V3 na = Dir(n[a, b]), nb = Dir(n[x, y]), nd = Dir(n[r, s]); (float, float) U(int i, int j) => (i / (float)nu, 1 - j / (float)nt);
+                if (V3.Dot(g, na + nb + nd) < 0) { Put(A, na, c[a, b], U(a, b)); Put(D, nd, c[r, s], U(r, s)); Put(B, nb, c[x, y], U(x, y)); } else { Put(A, na, c[a, b], U(a, b)); Put(B, nb, c[x, y], U(x, y)); Put(D, nd, c[r, s], U(r, s)); }
+            }
+        }
 
         /// <summary>Drehkörper aus Radien und Höhen, rundum weich schattiert; sx/sz stauchen zur Ellipse.</summary>
         public MeshData Lathe(int n, Rgb c, float sx, float sz, params (float r, float y)[] prof)

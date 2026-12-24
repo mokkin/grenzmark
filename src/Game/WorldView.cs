@@ -81,7 +81,11 @@ namespace Grenzmark.Game
         public Vector3 PosOf(Entity e, float alpha)
         {
             float x = Mathf.Lerp((float)e.PX, e.X, alpha) * Util.F, y = Mathf.Lerp((float)e.PY, e.Y, alpha) * Util.F;
-            if (e.IsBuilding && Models.Fits(e.Kind)) return Util.At(x, Base, y);
+            if (e.IsBuilding && Models.Fits(e.Kind))
+            {
+                if (e.Kind != Kind.Trap && e.Kind != Kind.Pitch) return Util.At(x, Base, y);
+                float top = -.1f; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) top = Mathf.Max(top, Land.Height(x + i * .42f, y + j * .42f)); return Util.At(x, top + .012f, y);     // liegen auf dem Boden auf
+            }
             float h = Mathf.Max(Land.Height(x, y), -.1f); if (e.IsUnit && visuals.TryGetValue(e.Id, out var v) && v.Lift > .001f) h = Mathf.Lerp(h, Base, Mathf.Min(1, v.Lift * 2)) + v.Lift;
             return Util.At(x, h, y);
         }

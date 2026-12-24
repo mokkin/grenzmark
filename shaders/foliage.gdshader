@@ -24,10 +24,11 @@ void fragment() {
 	vec4 t = texture(detail, vec3(UV * SCALE[id], float(id)));
 	bool leaf = id == LEAF || id == NEEDLE;
 	if (leaf && t.a < 0.42) discard;
-	vec3 c = COLOR.rgb * tint * (0.2 + t.r * 1.6) * (0.72 + 0.34 * shade) * clouds(world, TIME);
+	float tone = 0.80 + 0.45 * fract(sin(dot(floor(world.xz * 0.9), vec2(12.9, 78.2))) * 437.5);
+	vec3 c = COLOR.rgb * tint * (0.12 + t.r * 1.75) * (0.58 + 0.46 * shade) * mix(1.0, tone, 0.25) * clouds(world, TIME);
 	if (!leaf && id > 0) { NORMAL_MAP = vec3(t.gb, 1.0); NORMAL_MAP_DEPTH = BUMP[id]; }
 	ALBEDO = c * seen;
 	EMISSION = lamplight(c, f.b, world, TIME) * seen;
-	if (leaf) BACKLIGHT = c * seen * vec3(0.35, 0.38, 0.12);
+	if (leaf) BACKLIGHT = c * seen * vec3(0.30, 0.34, 0.10);
 	ROUGHNESS = 1.0;
 }

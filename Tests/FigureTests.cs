@@ -32,10 +32,10 @@ static partial class Program
                         // Fester Stand: ein Fuß am Boden darf unter dem Körper nur so schnell zurückwandern, wie der Körper vorankommt
                         if (mode == 1 && i > 60 && rig.Engine < 0)
                         {
-                            int feet = rig.Horse >= 0 || rig.Beast >= 0 ? 4 : 2, q = rig.Horse >= 0 ? rig.Horse : rig.Beast; for (int f = 0; f < feet; f++) { int b = feet == 4 ? q + Bones.Legs + f * 3 + 2 : rig.Man + (f == 0 ? Bones.FootR : Bones.FootL); var p = a.Skin[b].At(new V3(rig.Joint[b].X, 0, rig.Joint[b].Z)); if (p.Y < deep) { deep = p.Y; whereDeep = k + " " + speed; } if (i > 61 && p.Y < .006f && py[f] < .006f) { float s = Math.Abs(p.Z - px[f] + a.Moved) / h; if (s > slip) { slip = s; whereSlip = $"{k} {speed} Fuß {f}"; } } px[f] = p.Z; py[f] = p.Y; }
+                            int feet = rig.Horse >= 0 || rig.Beast >= 0 ? 4 : 2, q = rig.Horse >= 0 ? rig.Horse : rig.Beast; for (int f = 0; f < feet; f++) { int b = feet == 4 ? q + Bones.Legs + f * 3 + 2 : rig.Man + (f == 0 ? Bones.FootR : Bones.FootL); var p = a.Skin[b].At(new V3(rig.Joint[b].X, feet == 2 ? -.086f : 0, rig.Joint[b].Z)); if (p.Y < deep) { deep = p.Y; whereDeep = k + " " + speed; } if (i > 61 && p.Y < .006f && py[f] < .006f) { float s = Math.Abs(p.Z - px[f] + a.Moved) / h; if (s > slip) { slip = s; whereSlip = $"{k} {speed} Fuß {f}"; } } px[f] = p.Z; py[f] = p.Y; }
                         }
                         // Zweihandwaffen: beide Hände am Schaft
-                        if (mode == 2 && (k == Kind.Hammerer || k == Kind.Thresher)) { var hr = a.Skin[Bones.HandR]; var gl = a.Skin[Bones.HandL].At(new V3(-Bones.Grip.X, Bones.Grip.Y, Bones.Grip.Z)); var d = gl - hr.At(Bones.Grip); var ax = hr.Dir(new V3(0, 0, 1)); float o = (d - ax * V3.Dot(d, ax)).Length(); if (o > lost) { lost = o; whereLost = $"{k} {seed} {a.Since:0.00}"; } }
+                        if (mode == 2 && (k == Kind.Hammerer || k == Kind.Thresher)) { var hr = a.Skin[Bones.HandR]; var gl = a.Skin[Bones.HandL].At(new V3(-Bones.Grip.X, Bones.Grip.Y, Bones.Grip.Z)); var d = gl - hr.At(Bones.Grip); var ax = hr.Dir(new V3(0, 0, 1)).Normalized(); float o = (d - ax * V3.Dot(d, ax)).Length(); if (o > lost) { lost = o; whereLost = $"{k} {seed} {a.Since:0.00}"; } }
                     }
                     sum += sw.Elapsed.TotalMilliseconds - w0;
                 }

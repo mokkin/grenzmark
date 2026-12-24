@@ -15,6 +15,8 @@ namespace Grenzmark.Art
     public static partial class Models
     {
         public static readonly Rgb[] PlayerColors = { new Rgb(0x17A398), new Rgb(0xE4572E), new Rgb(0x8E5BD0), new Rgb(0xF2C230), new Rgb(0x3F6FD8), new Rgb(0xE77FB3), new Rgb(0xE8E6DF), new Rgb(0x4B5320) };
+        /// <summary>Dieselben Farben als pflanzengefärbter Stoff: gedeckter, wie Krapp, Waid und Wau sie hergeben. Die Oberfläche nutzt die kräftigen.</summary>
+        public static readonly Rgb[] Dyes = { new Rgb(0x2E7D76), new Rgb(0xA9432B), new Rgb(0x6B4B8A), new Rgb(0xC39A36), new Rgb(0x365490), new Rgb(0xB56E8B), new Rgb(0xD2CDBF), new Rgb(0x555B2C) };
         public static readonly string[] PlayerColorNames = { "Türkis", "Rost", "Violett", "Gelb", "Blau", "Rosa", "Weiß", "Oliv" };
         static readonly Rgb[] Hair = { new Rgb(0x5A3A24, Mat.Fur), new Rgb(0xB9853E, Mat.Fur), new Rgb(0x2E2620, Mat.Fur), new Rgb(0x8E4A28, Mat.Fur), new Rgb(0x9A948A, Mat.Fur) };
         static readonly Rgb[] Skins = { new Rgb(0xE0AC84, Mat.Skin), new Rgb(0xC98F66, Mat.Skin), new Rgb(0xA87350, Mat.Skin) };
@@ -23,12 +25,13 @@ namespace Grenzmark.Art
 
         /// <summary>Als Besitzer: Spielerfarbe offen lassen, eingefärbt wird beim Zeichnen.</summary>
         public const int Dyeable = -2;
-        public static Rgb TeamColor(int owner) => owner >= 0 ? PlayerColors[owner % 8] : new Rgb(0xB8B4AA);
+        public static Rgb TeamColor(int owner) => owner >= 0 ? Dyes[owner % 8] : new Rgb(0xA8A498);
+        public static Rgb SignalColor(int owner) => owner >= 0 ? PlayerColors[owner % 8] : new Rgb(0xB8B4AA);
         public static Model Build(Kind k, int owner, Faction faction, int variant = 0)
         {
             var team = (owner == Dyeable ? new Rgb(Rgb.Full, Rgb.Full, Rgb.Full) { Team = true } : TeamColor(owner)).As(Mat.Cloth);
             var m = new Model(); m.Parts.Add(new Part());
-            if ((byte)k < 20) Unit(m, k, team, variant); else if (k >= Kind.Sheep) Animal(m, k, variant); else if (k >= Kind.Tree && k != Kind.Marker) Nature(m, k, variant); else if (Fits(k)) Raise(m, k, team, Of((int)faction), variant); else House(m, k, team, (int)faction, variant);
+            if ((byte)k < 20) { Unit(m, k, team, variant); Natural(m); } else if (k >= Kind.Sheep) Animal(m, k, variant); else if (k >= Kind.Tree && k != Kind.Marker) Nature(m, k, variant); else if (Fits(k)) Raise(m, k, team, Of((int)faction), variant); else House(m, k, team, (int)faction, variant);
             return m;
         }
 
@@ -203,7 +206,7 @@ namespace Grenzmark.Art
                     else if (v % 3 < 2)
                     {
                         // Nadelbaum: Zweigquirle, nach oben kürzer, leicht hängend
-                        float h = 1.95f * s; b.Limb(P(0, -.05f, 0), P(0, h * .55f, 0), .075f * s, .045f * s, bark, 8); b.Limb(P(0, h * .55f, 0), P(0, h, 0), .045f * s, .01f, bark, 6); var g = Rgb.Mix(new Rgb(0x3E8058, Mat.Needle), new Rgb(0x5A8F48, Mat.Needle), R(2)); const int levels = 14;
+                        float h = 1.95f * s; b.Limb(P(0, -.05f, 0), P(0, h * .55f, 0), .075f * s, .045f * s, bark, 8); b.Limb(P(0, h * .55f, 0), P(0, h, 0), .045f * s, .01f, bark, 6); var g = Rgb.Mix(new Rgb(0x477A48, Mat.Needle), new Rgb(0x62894A, Mat.Needle), R(2)); const int levels = 14;
                         for (int i = 0; i < levels; i++)
                         {
                             float t = i / (levels - 1f), y = h * (.17f + .8f * t), len = (.56f * MathF.Pow(1 - t, .9f) + .13f) * s; int n = Math.Max(5, 9 - i / 3);
@@ -215,11 +218,11 @@ namespace Grenzmark.Art
                     {
                         // Laubbaum: Äste und Krone aus Blattbüscheln
                         var g = Rgb.Mix(new Rgb(0x6E9A3C, Mat.Leaf), new Rgb(0xA9A342, Mat.Leaf), R(3) * .8f); var fork = P(0, .55f * s, 0); b.Limb(P(0, -.05f, 0), fork, .085f * s, .062f * s, bark, 8);
-                        var puffs = new List<(V3 c, float r)> { (P(0, 1.18f * s, 0), .36f * s) }; for (int i = 0; i < 6; i++) { float a = i * 1.047f + v + R(i) * .5f, q = .34f * s; puffs.Add((P(MathF.Cos(a) * q, (.88f + .22f * R(i + 9)) * s, MathF.Sin(a) * q), (.25f + .07f * R(i + 20)) * s)); }
+                        var puffs = new List<(V3 c, float r)> { (P(.05f * s * (R(50) - .5f), 1.2f * s, 0), .29f * s), (P(0, .98f * s, 0), .3f * s) }; for (int i = 0; i < 10; i++) { float a = i * 2.39996f + v + R(i) * .7f, q = (.24f + .2f * R(i + 30)) * s; puffs.Add((P(MathF.Cos(a) * q, (.74f + .056f * i + .1f * R(i + 9)) * s, MathF.Sin(a) * q), (.15f + .1f * R(i + 20)) * s)); }
                         foreach (var (c, r) in puffs)
                         {
-                            b.Limb(fork, V3.Mix(fork, c, .85f), .035f * s, .012f, bark, 5); b.At(c.X, c.Y, c.Z).Blob(r * .72f, r * .66f, r * .72f, (g * .62f).As(Mat.Grass), v, .1f, 8); b.At(0, 0, 0); const int n = 17;
-                            for (int i = 0; i < n; i++) { float yy = 1 - 2 * (i + .5f) / n, rr = MathF.Sqrt(1 - yy * yy), a = i * 2.39996f + c.X * 9; var d = P(MathF.Cos(a) * rr, yy, MathF.Sin(a) * rr); var side = V3.Cross(MathF.Abs(d.Y) > .9f ? P(1, 0, 0) : P(0, 1, 0), d).Normalized(); var up = V3.Cross(d, side); float tw = i * 1.7f; V3 e = side * MathF.Cos(tw) + up * MathF.Sin(tw), f = up * MathF.Cos(tw) - side * MathF.Sin(tw), n2 = (d + (c + d * r - P(0, .95f * s, 0)).Normalized() * .8f).Normalized(); b.Card(c + d * (r * .82f), (e + d * .25f) * (r * .62f), f * (r * .62f), n2, g * (.8f + .22f * (yy * .5f + .5f) + .14f * R(i + 40))); }
+                            b.Limb(fork, V3.Mix(fork, c, .85f), .035f * s, .012f, bark, 5); b.At(c.X, c.Y, c.Z).Blob(r * .7f, r * .62f, r * .7f, (g * .58f).As(Mat.Grass), v, .2f, 7); b.At(0, 0, 0); const int n = 13;
+                            for (int i = 0; i < n; i++) { float yy = 1 - 2 * (i + .5f) / n, rr = MathF.Sqrt(1 - yy * yy), a = i * 2.39996f + c.X * 9; var d = P(MathF.Cos(a) * rr, yy, MathF.Sin(a) * rr); var side = V3.Cross(MathF.Abs(d.Y) > .9f ? P(1, 0, 0) : P(0, 1, 0), d).Normalized(); var up = V3.Cross(d, side); float tw = i * 1.7f; V3 e = side * MathF.Cos(tw) + up * MathF.Sin(tw), f = up * MathF.Cos(tw) - side * MathF.Sin(tw), n2 = (d + (c + d * r - P(0, .95f * s, 0)).Normalized() * .8f).Normalized(); b.Card(c + d * (r * (.74f + .3f * R(i * 3 + 7))), (e + d * .45f) * (r * .82f), (f - d * .2f) * (r * .82f), n2, g * (.8f + .22f * (yy * .5f + .5f) + .14f * R(i + 40))); }
                         }
                         m.Height = 1.5f * s;
                     }

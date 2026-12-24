@@ -18,12 +18,15 @@ void fragment() {
 	vec4 d1 = texture(detail, vec3(p * 0.43, float(DIRT))), d2 = texture(detail, vec3(p.yx * 0.12 + 0.3, float(DIRT)));
 	vec4 w = ground_mix(p, g2.r, f.g);
 	vec3 grass = mix(GRASS_A, GRASS_B, w.x) * (0.22 + 1.05 * g1.r + 0.62 * g2.r);
+	// Großflächige Unterschiede: satte Senken, ausgeblichene Kuppen
+	float wide = textureLod(detail, vec3(p * 0.017 + 0.2, float(GRASS)), 3.0).r;
+	grass *= mix(vec3(0.80, 0.86, 0.84), vec3(1.14, 1.08, 1.0), smoothstep(0.38, 0.58, wide));
 	vec3 dirt = DIRT_A * (0.2 + 1.1 * d1.r + 0.55 * d2.r);
 	float e = smoothstep(0.32, 0.68, w.y + (d1.r - g1.r) * 0.55);
 	vec3 c = mix(grass, dirt, e);
 	// Waldboden: Laub, Moos und Nadeln
 	float wood = smoothstep(0.12, 0.62, w.w + (g1.r - 0.45) * 0.5) * (1.0 - e);
-	vec3 litter = mix(vec3(0.40, 0.31, 0.19), vec3(0.30, 0.38, 0.17), smoothstep(0.42, 0.62, g2.r)) * (0.25 + 1.5 * d1.r);
+	vec3 litter = mix(vec3(0.29, 0.215, 0.13), vec3(0.20, 0.245, 0.105), smoothstep(0.42, 0.62, g2.r)) * (0.25 + 1.5 * d1.r);
 	c = mix(c, litter, wood * 0.82);
 	// Uferstreifen: Sand, nass zum Wasser hin, darunter Grund
 	float s = smoothstep(-0.02, -0.12, world.y + (g1.r - 0.45) * 0.08);

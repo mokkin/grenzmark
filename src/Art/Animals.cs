@@ -111,7 +111,7 @@ namespace Grenzmark.Art
                     a.Bone = Bones.HandL; a.Group(GripL.X - .01f, GripL.Y - .16f, GripL.Z); a.At(0, 0, 0).Lathe(12, new Rgb(0xA98250, Mat.Straw), 1, .85f, (0, 0), (.065f, .0f), (.09f, .06f), (.1f, .105f), (.09f, .105f), (.075f, .08f), (0, .08f)); foreach (float y in new[] { .03f, .09f }) a.At(0, y, 0).Lathe(12, DarkWood * 1.4f, 1, .85f, (.075f + y * .2f, 0), (.09f + y * .15f, .003f), (.09f + y * .15f, .014f), (.075f + y * .2f, .016f));
                     a.At(0, 0, 0); for (int i = 0; i < 8; i++) { float q = i * MathF.PI / 8, w = (i + 1) * MathF.PI / 8; a.Limb(P(0, .1f + MathF.Sin(q) * .075f, MathF.Cos(q) * .08f), P(0, .1f + MathF.Sin(w) * .075f, MathF.Cos(w) * .08f), .008f, .008f, DarkWood * 1.4f, 5); } for (int i = 0; i < 14; i++) { float q = i * 2.4f, r = .07f * MathF.Sqrt((i + .5f) / 14); a.At(MathF.Cos(q) * r, .088f + .014f * (1 - i / 14f), MathF.Sin(q) * r * .85f).Blob(.0165f, .0165f, .0165f, i % 4 == 0 ? new Rgb(0x8E2A4E) : new Rgb(0xC23A3A), 0, 0, 6); } break;
             }
-            a.Group(); return a;
+            a.Group(); Natural(a, 0); return a;
         }
         /// <summary>Traglast: 0 Nahrung, 1 Holz, 2 Stein, 3 Silber.</summary>
         public static MeshData LoadOf(int res)
@@ -123,7 +123,7 @@ namespace Grenzmark.Art
                 b.At(0, -.13f, 0).Lathe(11, new Rgb(0xA98250, Mat.Straw), 1, .8f, (0, 0), (.075f, .0f), (.1f, .1f), (.115f, .2f), (.105f, .2f), (.09f, .17f), (0, .17f)); foreach (float y in new[] { -.06f, .055f }) b.At(0, y, 0).Lathe(11, DarkWood * 1.3f, 1, .8f, (.1f, 0), (.118f, .004f), (.118f, .02f), (.1f, .022f));
                 for (int i = 0; i < 10; i++) { float a = i * 2.4f, r = .075f * MathF.Sqrt((i + .5f) / 10); var at = P(MathF.Cos(a) * r, .065f + .02f * (1 - i / 10f), MathF.Sin(a) * r * .8f); if (res == 0) b.At(at.X, at.Y, at.Z).Blob(.028f, .027f, .028f, i % 3 == 0 ? new Rgb(0xE2B84E) : i % 3 == 1 ? new Rgb(0xC9412F) : new Rgb(0x86AC44), i, 0, 7); else b.At(at.X, at.Y - .02f, at.Z, i * 50).Block(.055f, .05f, .05f, res == 2 ? Rock * 1.05f : new Rgb(0x8A909C, Mat.Silver), i, .25f); }
             }
-            foreach (int s in new[] { -1, 1 }) b.At(0, 0, 0).Beam(P(s * .07f, -.05f, .06f), P(s * .085f, .16f, .1f), .02f, .012f, Leather); b.Group(); return b;
+            foreach (int s in new[] { -1, 1 }) b.At(0, 0, 0).Beam(P(s * .07f, -.05f, .06f), P(s * .085f, .16f, .1f), .02f, .012f, Leather); b.Group(); Natural(b, 0); return b;
         }
         public static MeshData Stump()
         {
