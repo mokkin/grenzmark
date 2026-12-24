@@ -106,7 +106,7 @@ namespace Grenzmark.Game
             BuildCards(); string tip = CardGrid(); Info(); Minimap(); Points();
             if (tip != null) { float h = Ui.Height(tip, Ui.Text, 340) + 18; var r = new Rect(8, Bottom.y - h - 6, 360, h); Ui.Panel(r); Ui.Label(new Rect(r.x + 10, r.y + 8, 340, h), tip, Ui.Text); }
             Chat();
-            if (m.Client.WaitingFor != "" && !m.Client.Paused) Banner("Warte auf " + m.Client.WaitingFor + " …");
+            if (!m.Solo && m.Client.WaitingFor != "") Banner("Warte auf " + m.Client.WaitingFor + " …");
             else if (m.Client.Paused && !menu) Banner("Pause (P)");
             else if (m.AttackMode) Banner("Ziel für den Angriffsmarsch wählen");
             Ui.Live = true;
