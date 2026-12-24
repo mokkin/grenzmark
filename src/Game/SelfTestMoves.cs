@@ -1,0 +1,60 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Godot;
+using Grenzmark.Art;
+using Grenzmark.Sim;
+
+namespace Grenzmark.Game
+{
+    /// <summary>Bildfolgen aller Bewegungen: je Zeile ein Ablauf, von links nach rechts die Zeit.</summary>
+    sealed partial class SelfTest
+    {
+        /// <summary>Spielt einen Ablauf bis zum Zeitpunkt t vor; set trägt wie das Spiel ein, was die Figur gerade tut.</summary>
+        static Act Until(Kind k, int seed, float t, Action<Act, float> set)
+        {
+            var rig = ModelCache.Get(k, 0, Faction.Talweber, seed).Source.Rig; var a = new Act { Kind = k, Seed = seed }; const float h = 1 / 30f; for (float q = -3; q <= t + 1e-4f; q += h) { a.Time = 20 + q; a.Dt = h; set(a, q); a.Moved = a.Moving ? a.Speed * h : 0; a.Step(rig); } return a;
+        }
+        static Action<Act, float> Walk(float speed) => (a, t) => { a.Moving = true; a.Speed = speed; };
+        static Action<Act, float> Hit(float cool, float at) => (a, t) => { a.Combat = true; a.Cool = cool; float q = t - at + 40 * cool; a.Since = t < -2 ? 99 : q % cool; a.Until = cool - q % cool; };
+        static Action<Act, float> Work(Models.Job j, float beat, bool load = false) => (a, t) => { a.Working = true; a.Job = j; a.Beat = ((t / beat) % 1 + 1) % 1; a.Loaded = load; };
+        static Action<Act, float> Fall() => (a, t) => a.Dead = t < 0 ? -1 : t;
+        async Task Moves()
+        {
+            var vp = new SubViewport { Size = new Vector2I(1800, 1000), OwnWorld3D = true, Msaa3D = Viewport.Msaa.Msaa4X, RenderTargetUpdateMode = SubViewport.UpdateMode.Always }; AddChild(vp); var cam = new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal }; vp.AddChild(cam); cam.Current = true; App.Light(vp); var crowd = new Crowd(); vp.AddChild(crowd); int broken = 0;
+            string only = OS.GetEnvironment("NUR");
+            async Task Sheet(string name, float gap, float yaw, params (Kind k, int seed, float from, float to, Action<Act, float> set)[] rows)
+            {
+                if (only != "" && !name.Contains(only)) return; const int cols = 10; float high = gap * 1.12f; var ground = new List<Node>();
+                for (int r = 0; r < rows.Length; r++)
+                {
+                    var g = new MeshData(); g.At(0, -.02f, 0).Box(cols * gap + .6f, .02f, gap * .9f, new Rgb(0x86A552, Mat.Grass)); var n = new MeshInstance3D { Mesh = Util.ToMesh(g), MaterialOverride = Util.Lit(), Position = new Vector3((cols - 1) * gap / 2, -r * high, 0) }; vp.AddChild(n); ground.Add(n);
+                }
+                void Fill()
+                {
+                    for (int r = 0; r < rows.Length; r++) for (int c = 0; c < cols; c++)
+                        {
+                            var (k, seed, from, to, set) = rows[r]; float t = from + (to - from) * c / (cols - 1); var a = Until(k, seed, t, set); var baked = ModelCache.Get(k, r % 8, Faction.Talweber, seed); if (k >= Kind.Sheep) baked = ModelCache.Get(k, -1, Faction.Talweber, seed); for (int i = 0; i < baked.Source.Rig.Count; i++) if (!a.Skin[i].Finite) broken++;
+crowd.Draw(baked, new Transform3D(Basis.FromEuler(Util.Yaw(yaw)), new Vector3(c * gap, -r * high, 0)), a, OS.GetEnvironment("GROB") != "", a.Loaded ? 1 : -1);
+                        }
+                    crowd.Flush();
+                }
+                float mid = (cols - 1) * gap / 2, midY = -(rows.Length - 1) * high / 2 + gap * .42f; cam.Size = Mathf.Max(rows.Length * high + .1f, (cols * gap + .3f) / 1.8f); cam.Position = new Vector3(mid, midY, 0) + new Vector3(0, .32f, 1).Normalized() * 20; cam.LookAt(new Vector3(mid, midY, 0)); Fill(); await Frames(2); Fill(); await Frames(2); await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); vp.GetTexture().GetImage().SavePng(Folder + "/" + name + ".png"); foreach (var n in ground) n.QueueFree(); await Frames(1);
+            }
+            await Sheet("b01-gehen", 1.05f, 125, (Kind.Settler, 1, 0, .6f, Walk(1.09f)), (Kind.Swordsman, 1, 0, .6f, Walk(1.05f)), (Kind.Stalker, 1, 0, .6f, Walk(1.6f)), (Kind.Archer, 2, 0, 9, (a, t) => { }), (Kind.Healer, 1, 0, 9, (a, t) => { }));
+            await Sheet("b02-nahkampf", 1.05f, 118, (Kind.Spearman, 1, 0, 1, Hit(2, .55f)), (Kind.Swordsman, 1, 0, 1, Hit(2, .55f)), (Kind.Swordsman, 5, 0, 1, Hit(2, .55f)), (Kind.Hammerer, 3, 0, 1, Hit(2.6f, .6f)), (Kind.Thresher, 2, 0, 1, Hit(2, .55f)));
+            await Sheet("b03-fernkampf", 1.05f, 118, (Kind.Archer, 1, 0, 2, Hit(2, 0)), (Kind.Crossbow, 1, 0, 3.2f, Hit(3.3f, 0)), (Kind.Stalker, 2, 0, 1.7f, Hit(1.7f, 0)), (Kind.Harpooner, 1, 0, 2.5f, Hit(2.5f, .6f)), (Kind.Healer, 1, 0, 2, Work(Models.Job.Hoe, 1)));
+            await Sheet("b04-arbeit", 1.05f, 118, (Kind.Settler, 1, 0, 1, Work(Models.Job.Axe, 1)), (Kind.Settler, 2, 0, 1, Work(Models.Job.Pick, 1)), (Kind.Settler, 3, 0, 1, Work(Models.Job.Hoe, 1)), (Kind.Settler, 4, 0, .8f, Work(Models.Job.Hammer, .8f)), (Kind.Settler, 5, 0, 1, Work(Models.Job.Basket, 1)));
+            await Sheet("b05-arbeit2", 1.05f, 118, (Kind.Settler, 1, 0, 1, Work(Models.Job.Knife, 1)), (Kind.Settler, 2, 0, 1.6f, (a, t) => { Hit(1.6f, .6f)(a, t); a.Job = Models.Job.Javelin; }), (Kind.Settler, 3, 0, .6f, (a, t) => { Walk(1.09f)(a, t); a.Loaded = true; a.Job = Models.Job.Axe; }), (Kind.Settler, 4, 0, 9, (a, t) => { a.Job = Models.Job.Pick; }), (Kind.Settler, 7, 0, 9, (a, t) => { }));
+            await Sheet("b06-sterben", 1.3f, 118, (Kind.Spearman, 3, 0, 1.3f, Fall()), (Kind.Swordsman, 4, 0, 1.3f, Fall()), (Kind.Archer, 5, 0, 1.3f, Fall()), (Kind.Rider, 4, 0, 1.3f, Fall()));
+            await Sheet("b07-reiter", 1.45f, 110, (Kind.Scout, 1, 0, .57f, Walk(2.19f)), (Kind.Lancer, 2, 0, .75f, Walk(1.6f)), (Kind.Rider, 1, 0, .8f, Walk(.95f)), (Kind.Rider, 1, 0, 9, (a, t) => { }));
+            await Sheet("b08-reiterkampf", 1.45f, 110, (Kind.Rider, 1, 0, 1, Hit(2, .5f)), (Kind.Lancer, 2, 0, 1, Hit(2, .5f)), (Kind.SunRider, 3, 0, 1, Hit(2, .5f)), (Kind.HorseArcher, 1, 0, 2.1f, Hit(2.1f, 0)));
+            await Sheet("b09-tiere", 1.0f, 105, (Kind.Sheep, 0, 0, .3f, Walk(.6f)), (Kind.Deer, 0, 0, .6f, (a, t) => { Walk(1.7f)(a, t); a.Fleeing = true; }), (Kind.Deer, 1, 0, .8f, Walk(.6f)), (Kind.Boar, 1, 0, .6f, (a, t) => { Walk(1.3f)(a, t); a.Fleeing = true; }), (Kind.Boar, 0, 0, .8f, Hit(1.6f, .2f)));
+            await Sheet("b10-tiere-ruhe", 1.0f, 105, (Kind.Sheep, 1, 0, 40, (a, t) => { }), (Kind.Sheep, 2, 0, 60, (a, t) => { }), (Kind.Deer, 0, 0, 60, (a, t) => { }), (Kind.Boar, 0, 0, 20, (a, t) => { }), (Kind.Deer, 0, 0, 1.1f, Fall()));
+            await Sheet("b11-katapult", 2.3f, 120, (Kind.Catapult, 1, 0, 7.4f, Hit(7.5f, 0)), (Kind.BoltThrower, 1, 0, 3.4f, Hit(3.5f, 0)), (Kind.Cannon, 1, 0, 6.9f, Hit(7, 0)));
+            await Sheet("b12-geraete", 2.3f, 120, (Kind.Catapult, 1, 0, .9f, Walk(.66f)), (Kind.Cannon, 1, 0, .9f, Walk(.8f)), (Kind.Ram, 1, 0, 3, Hit(3, 1)), (Kind.Catapult, 2, 0, 1.4f, Fall()));
+            Check(broken == 0, "alle Knochenlagen gültig");
+        }
+    }
+}

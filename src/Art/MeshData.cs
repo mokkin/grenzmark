@@ -24,11 +24,15 @@ namespace Grenzmark.Art
     public struct Rgb
     {
         public float R, G, B; public Mat M;
-        public Rgb(float r, float g, float b, Mat m = Mat.Plain) { R = r; G = g; B = b; M = m; }
-        public Rgb(int hex, Mat m = Mat.Plain) { R = (hex >> 16 & 255) / 255f; G = (hex >> 8 & 255) / 255f; B = (hex & 255) / 255f; M = m; }
+        /// <summary>Anteil der Spielerfarbe statt fester Farbe: erst die Grafikkarte färbt ein, so genügt ein Netz für alle Spieler. 1 = <see cref="Full"/>.</summary>
+        public bool Team; public const float Full = .75f;
+        public Rgb(float r, float g, float b, Mat m = Mat.Plain) { R = r; G = g; B = b; M = m; Team = false; }
+        public Rgb(int hex, Mat m = Mat.Plain) { R = (hex >> 16 & 255) / 255f; G = (hex >> 8 & 255) / 255f; B = (hex & 255) / 255f; M = m; Team = false; }
         public Rgb As(Mat m) { M = m; return this; }
-        public static Rgb operator *(Rgb c, float f) => new Rgb(Math.Min(1, c.R * f), Math.Min(1, c.G * f), Math.Min(1, c.B * f), c.M);
-        public static Rgb Mix(Rgb a, Rgb b, float t) => new Rgb(a.R + (b.R - a.R) * t, a.G + (b.G - a.G) * t, a.B + (b.B - a.B) * t, a.M);
+        public static Rgb operator *(Rgb c, float f) => new Rgb(Math.Min(1, c.R * f), Math.Min(1, c.G * f), Math.Min(1, c.B * f), c.M) { Team = c.Team };
+        public static Rgb Mix(Rgb a, Rgb b, float t) => new Rgb(a.R + (b.R - a.R) * t, a.G + (b.G - a.G) * t, a.B + (b.B - a.B) * t, a.M) { Team = a.Team && b.Team };
+        /// <summary>Setzt die Spielerfarbe ein.</summary>
+        public Rgb Dyed(Rgb by) => Team ? new Rgb(Math.Min(1, by.R * R / Full), Math.Min(1, by.G * G / Full), Math.Min(1, by.B * B / Full), M) : this;
     }
 
     /// <summary>Dreiecksnetz mit Farbe, Oberfläche und Texturlage je Ecke; alle Modelle des Spiels entstehen hieraus.</summary>
@@ -39,6 +43,14 @@ namespace Grenzmark.Art
         /// <summary>Texturlage; NaN = aus der Fläche ableiten (u waagerecht, v abwärts).</summary>
         public readonly List<(float u, float v)> Uv = new List<(float, float)>();
         static readonly (float, float) Auto = (float.NaN, float.NaN);
+        /// <summary>Grobe Fassung für entfernte Figuren: weniger Segmente, winzige Teile entfallen.</summary>
+        [ThreadStatic] public static bool Coarse;
+        static int Seg(int n) => Coarse ? Math.Max(n < 5 ? 3 : 4, (n * 8 + 10) / 20) : n;
+        /// <summary>Knochen je Ecke: zwei Knochen und der Anteil des zweiten (weiche Haut an Gelenken).</summary>
+        public readonly List<(byte a, byte b, float w)> Skin = new List<(byte, byte, float)>();
+        /// <summary>Knochen für alles Folgende; Weigh bestimmt ihn stattdessen nach der Lage der Ecke.</summary>
+        public int Bone; public Func<V3, (int a, int b, float w)> Weigh;
+        void Hold(V3 p) { if (Weigh == null) { Skin.Add(((byte)Bone, (byte)Bone, 0)); return; } var (a, b, w) = Weigh(p); Skin.Add(((byte)a, (byte)b, w < 0 ? 0 : w > 1 ? 1 : w)); }
 
         // Aktuelle Lage: erst um X kippen, dann um Y drehen, dann verschieben; danach die äußere Gruppe
         V3 origin, gOrigin; float yaw, tilt, gYaw;
@@ -64,7 +76,7 @@ namespace Grenzmark.Art
             V3 A = na.HasValue ? Dir(na.Value).Normalized() : n, B = nb.HasValue ? Dir(nb.Value).Normalized() : n, C = nc.HasValue ? Dir(nc.Value).Normalized() : n;
             if (flip) { Put(a, A, col, ua); Put(c, C, col, uc); Put(b, B, col, ub); } else { Put(a, A, col, ua); Put(b, B, col, ub); Put(c, C, col, uc); }
         }
-        void Put(V3 p, V3 n, Rgb c, (float, float) uv) { Pos.Add(p); Nor.Add(n); Col.Add(c); Uv.Add(uv); }
+        void Put(V3 p, V3 n, Rgb c, (float, float) uv) { Pos.Add(p); Nor.Add(n); Col.Add(c); Uv.Add(uv); Hold(p); }
         public void Raw(V3 a, V3 b, V3 c, V3 n, Rgb ca, Rgb cb, Rgb cc) { Put(a, n, ca, Auto); Put(b, n, cb, Auto); Put(c, n, cc, Auto); }
         void Quad(V3 a, V3 b, V3 c, V3 d, V3 inside, Rgb col) { Tri(a, b, c, inside, col); Tri(a, c, d, inside, col); }
         /// <summary>Fügt ein anderes Netz verschoben an.</summary>
@@ -122,7 +134,7 @@ namespace Grenzmark.Art
         /// <summary>Drehkörper aus Radien und Höhen, rundum weich schattiert; sx/sz stauchen zur Ellipse.</summary>
         public MeshData Lathe(int n, Rgb c, float sx, float sz, params (float r, float y)[] prof)
         {
-            float peri = 0;
+            float peri = 0; n = Seg(n); if (Coarse) { float big = 0; foreach (var (r, y) in prof) big = MathF.Max(big, r); if (big < .03f) n = 3; }
             for (int k = 0; k + 1 < prof.Length; k++)
             {
                 var (r0, y0) = prof[k]; var (r1, y1) = prof[k + 1]; float seg = MathF.Sqrt((r1 - r0) * (r1 - r0) + (y1 - y0) * (y1 - y0)); if (seg < 1e-6f) continue;
@@ -150,7 +162,7 @@ namespace Grenzmark.Art
         /// <summary>Runder, sich verjüngender Arm/Ast/Stab zwischen zwei Punkten.</summary>
         public MeshData Limb(V3 p, V3 q, float r0, float r1, Rgb c, int n = 7)
         {
-            var ax = q - p; float len = ax.Length(); if (len < 1e-5f) return this; ax = ax * (1 / len);
+            var ax = q - p; float len = ax.Length(); if (len < 1e-5f || Coarse && MathF.Max(r0, r1) < .0125f && len < .12f) return this; ax = ax * (1 / len); n = Seg(n);
             var s = MathF.Abs(ax.Y) > .95f ? new V3(1, 0, 0) : V3.Cross(new V3(0, 1, 0), ax).Normalized(); var t = V3.Cross(ax, s).Normalized(); float per = MathF.PI * 2 * MathF.Max(r0, r1);
             for (int i = 0; i < n; i++)
             {
@@ -162,10 +174,49 @@ namespace Grenzmark.Art
             }
             return this;
         }
+        /// <summary>
+        /// Schlauch durch beliebig viele elliptische Ringe (a quer, b in der Tiefe), längs und rundum weich schattiert: Arme, Beine, Hälse, Leiber.
+        /// </summary>
+        public MeshData Tube(Rgb c, int n, params (V3 p, float a, float b)[] r)
+        {
+            n = Seg(n); int m = r.Length; var pos = new V3[m, n + 1]; var nor = new V3[m, n + 1]; var len = new float[m]; float most = 0; for (int i = 1; i < m; i++) len[i] = len[i - 1] + (r[i].p - r[i - 1].p).Length(); foreach (var q in r) most = MathF.Max(most, MathF.Max(q.a, q.b));
+            for (int i = 0; i < m; i++)
+            {
+                var t = ((i + 1 < m ? r[i + 1].p : r[i].p) - (i > 0 ? r[i - 1].p : r[i].p)).Normalized(); var s = new V3(1, 0, 0) - t * t.X; if (s.Length() < .3f) s = new V3(0, 0, 1) - t * t.Z; s = s.Normalized(); var u = V3.Cross(t, s);
+                float d = MathF.Max(1e-5f, (i + 1 < m ? len[i + 1] : len[i]) - (i > 0 ? len[i - 1] : len[i])), sa = ((i + 1 < m ? r[i + 1].a : r[i].a) - (i > 0 ? r[i - 1].a : r[i].a)) / d, sb = ((i + 1 < m ? r[i + 1].b : r[i].b) - (i > 0 ? r[i - 1].b : r[i].b)) / d;
+                for (int k = 0; k <= n; k++)
+                {
+                    float w = MathF.PI * 2 * k / n, co = MathF.Cos(w), si = MathF.Sin(w); pos[i, k] = r[i].p + s * (co * r[i].a) + u * (si * r[i].b);
+                    nor[i, k] = (s * (co * MathF.Max(r[i].b, .001f)) + u * (si * MathF.Max(r[i].a, .001f))).Normalized() - t * Math.Clamp(sa * co * co + sb * si * si, -3, 3);
+                }
+            }
+            float per = MathF.PI * 2 * most; var o = new V3(0, 0, 0);
+            for (int i = 0; i + 1 < m; i++) for (int k = 0; k < n; k++)
+                {
+                    var mid = (r[i].p + r[i + 1].p) * .5f; float ua = per * k / n, ub = per * (k + 1) / n;
+                    Tri(pos[i, k], pos[i, k + 1], pos[i + 1, k + 1], mid, c, (len[i], ua), (len[i], ub), (len[i + 1], ub), nor[i, k], nor[i, k + 1], nor[i + 1, k + 1]); Tri(pos[i, k], pos[i + 1, k + 1], pos[i + 1, k], mid, c, (len[i], ua), (len[i + 1], ub), (len[i + 1], ua), nor[i, k], nor[i + 1, k + 1], nor[i + 1, k]);
+                }
+            // Enden: flach schließen, Außenringe bestimmen die Rundung
+            foreach (int e in new[] { 0, m - 1 }) { if (r[e].a < .002f) continue; var ax = (e == 0 ? r[0].p - r[1].p : r[m - 1].p - r[m - 2].p).Normalized(); for (int k = 0; k < n; k++) Tri(pos[e, k], pos[e, k + 1], r[e].p + ax * (MathF.Min(r[e].a, r[e].b) * .35f), r[e].p - ax, c, (0, 0), (.02f, 0), (.01f, .02f), nor[e, k], nor[e, k + 1], ax); }
+            return this;
+        }
+        /// <summary>Dünnes, beidseitiges Tuch über einem Gitter; f(u, v) mit u, v von 0 bis 1 gibt die Lage.</summary>
+        public MeshData Sheet(int nu, int nv, Func<float, float, V3> f, Rgb outer, Rgb inner)
+        {
+            if (Coarse) { nu = (nu + 1) / 2; nv = (nv + 1) / 2; }
+            V3 At2(int i, int j) => f(i / (float)nu, j / (float)nv); V3 Nm(int i, int j) { float u = i / (float)nu, v = j / (float)nv; const float e = .01f; return V3.Cross(f(u + e, v) - f(u - e, v), f(u, v + e) - f(u, v - e)).Normalized(); }
+            for (int i = 0; i < nu; i++) for (int j = 0; j < nv; j++)
+                {
+                    V3 a = At2(i, j), b = At2(i + 1, j), c = At2(i + 1, j + 1), d = At2(i, j + 1), na = Nm(i, j), nb = Nm(i + 1, j), nc = Nm(i + 1, j + 1), nd = Nm(i, j + 1); float w = (b - a).Length(), h = (d - a).Length();
+                    foreach (int q in new[] { 1, -1 }) { var col = q == 1 ? outer : inner; var ins = (a + c) * .5f - na * (.05f * q); Tri(a, b, c, ins, col, (i * w, j * h), (i * w + w, j * h), (i * w + w, j * h + h), na * q, nb * q, nc * q); Tri(a, c, d, ins, col, (i * w, j * h), (i * w + w, j * h + h), (i * w, j * h + h), na * q, nc * q, nd * q); }
+                }
+            return this;
+        }
         /// <summary>Gerundeter Körper für Köpfe, Laub und Felsen; rough &gt; 0 verbeult ihn, hart = kantig.</summary>
         public MeshData Blob(float rx, float ry, float rz, Rgb c, int seed = 0, float rough = 0, int seg = 10, bool hard = false)
         {
-            int rings = Math.Max(4, seg * 6 / 10);
+            if (Coarse) { if (MathF.Max(rx, MathF.Max(ry, rz)) < .021f) return this; seg = Seg(seg); }
+            int rings = Math.Max(Coarse ? 3 : 4, seg * 6 / 10);
             float K(int i, int j) => i == 0 || i == rings ? 1 : 1 + rough * (Hash(seed, i * 31 + j % seg) - .5f) * 2;
             V3 P(int i, int j) { float v = MathF.PI * i / rings, u = MathF.PI * 2 * j / seg, k = K(i, j); return new V3(MathF.Sin(v) * MathF.Cos(u) * rx * k, MathF.Cos(v) * ry * k, MathF.Sin(v) * MathF.Sin(u) * rz * k); }
             V3 N(V3 p) => new V3(p.X / (rx * rx), p.Y / (ry * ry), p.Z / (rz * rz));
@@ -205,6 +256,11 @@ namespace Grenzmark.Art
                     }
                 }
             return this;
+        }
+        /// <summary>Beidseitiges Stück Fahnentuch; u0/u1 sind der Abstand zur Stange und steuern das Wehen.</summary>
+        public void Ribbon(V3 p, V3 q, V3 r, V3 t, float u0, float u1, Rgb c)
+        {
+            var n = V3.Cross(q - p, r - p).Normalized() * .01f; foreach (int s in new[] { 1, -1 }) { var ins = (p + r) * .5f - n * s; Tri(p, q, r, ins, c, (u0, 0), (u0, 1), (u1, 1)); Tri(p, r, t, ins, c, (u0, 0), (u1, 1), (u1, 0)); }
         }
         public static float Hash(int a, int b)
         {

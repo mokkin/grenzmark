@@ -12,9 +12,9 @@ namespace Grenzmark.Game
     {
         sealed class Visual
         {
-            public Entity E; public ModelCache.Baked Model; public float Yaw, Phase, DeadAt; public int Owner; public bool Seen, Shown;
-            /// <summary>Lage der Figur und ihrer Teile (Einheiten werden gebündelt gezeichnet).</summary>
-            public Transform3D Pose; public Vector3[] Swing; public float Lying, Run;
+            public Entity E; public ModelCache.Baked Model; public float Yaw, DeadAt, HurtAt = -9; public int Owner, Hp; public bool Seen, Shown;
+            /// <summary>Lage der Figur und ihre Bewegung (Einheiten werden gebündelt gezeichnet).</summary>
+            public Transform3D Pose; public Act Act; public Vector3 Last; public MeshInstance3D[] Parts;
             /// <summary>Nur Gebäude und Marksteine haben eigene Knoten.</summary>
             public Node3D Go, Scaffold; public CpuParticles3D Smoke, Fire, Soot;
         }
@@ -27,7 +27,7 @@ namespace Grenzmark.Game
         readonly List<Herd> herds = new List<Herd>(); int nodeCount;
         readonly Dictionary<int, MeshInstance3D> shots = new Dictionary<int, MeshInstance3D>(); readonly List<MeshInstance3D> rings = new List<MeshInstance3D>();
         readonly Dictionary<Mesh, Batch> batches = new Dictionary<Mesh, Batch>(); Landscape scape; int planted = -1, buildingCount = -1; byte[] worn; ShaderMaterial lit, leaf; StandardMaterial3D ringMat, pingMat; ArrayMesh ring, wide, arrow, stone; MeshInstance3D ping, rally;
-        Critters critters; public Vector2 Focus; public float Distance = 24; byte[] lamp; int lampAt = -999; Mesh[] tools, loads; ArrayMesh javelin, bolt, ball; Herd stumps; readonly List<(MeshInstance3D go, float at, float dir)> falling = new List<(MeshInstance3D, float, float)>(); int bursts;
+        Critters critters; public Vector2 Focus; public float Distance = 24; byte[] lamp; int lampAt = -999; Crowd crowd; ArrayMesh javelin, bolt, ball; Herd stumps; readonly List<(MeshInstance3D go, float at, float dir)> falling = new List<(MeshInstance3D, float, float)>(); int bursts;
         ImageTexture fog; Image fogImg; byte[] fogPx; float[] fogNow; float now, pingAt = -9; int lastVision = -99;
 
         public void Init(GameClient c)
@@ -44,7 +44,7 @@ namespace Grenzmark.Game
             ball = Util.ToMesh(new MeshData().Blob(.075f, .075f, .075f, new Rgb(0x34383C, Mat.Metal), 0, 0, 10));
             var jv = new MeshData(); jv.Limb(new V3(0, 0, -.38f), new V3(0, 0, .3f), .014f, .013f, new Rgb(0x9A7048, Mat.Planks), 6); jv.Limb(new V3(0, 0, .3f), new V3(0, 0, .44f), .024f, .001f, new Rgb(0xA3ADB4, Mat.Metal), 5); javelin = Util.ToMesh(jv);
             var bo = new MeshData(); bo.Limb(new V3(0, 0, -.45f), new V3(0, 0, .4f), .024f, .024f, new Rgb(0xA87C50, Mat.Planks), 7); bo.Limb(new V3(0, 0, .4f), new V3(0, 0, .62f), .05f, .001f, new Rgb(0xA3ADB4, Mat.Metal), 6); foreach (int q in new[] { 0, 1, 2 }) bo.At(0, 0, 0).Beam(new V3(0, 0, -.44f), new V3((q - 1) * .07f, q == 1 ? .07f : -.03f, -.24f), .05f, .012f, new Rgb(0xE8DEC8)); bolt = Util.ToMesh(bo);
-            tools = new Mesh[5]; for (int i = 0; i < 5; i++) { var d = new MeshData(); d.Add(Models.ToolOf((Models.Job)i), new V3(.035f, -.1f, .2f)); tools[i] = Util.ToMesh(d); } loads = new Mesh[4]; for (int i = 0; i < 4; i++) loads[i] = Util.ToMesh(Models.LoadOf(i));
+            crowd = new Crowd(); AddChild(crowd); crowd.Material.SetShaderParameter("fog_map", fog); crowd.Material.SetShaderParameter("fog_scale", 1f / W.Size);
             var decor = (ShaderMaterial)lit.Duplicate(); decor.SetShaderParameter("decor", 1f); int trees = 1; foreach (var e in W.Nodes) if (e.Kind == Kind.Tree) trees++;
             stumps = new Herd { Mesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = Util.ToMesh(Models.Stump()), InstanceCount = trees, VisibleInstanceCount = 0 } }; AddChild(new MultiMeshInstance3D { Multimesh = stumps.Mesh, MaterialOverride = decor, CustomAabb = new Aabb(new Vector3(-10, -10, -400), new Vector3(420, 40, 420)) });
             critters = new Critters(W, Land, Vision, lit); AddChild(critters);
@@ -116,11 +116,11 @@ namespace Grenzmark.Game
             {
                 alive.Add(e.Id);
                 if (visuals.TryGetValue(e.Id, out var v)) { if (v.Owner == e.Owner) continue; v.Go?.QueueFree(); }
-                v = new Visual { E = e, Owner = e.Owner, Yaw = e.IsUnit || e.IsAnimal ? e.Id * 77 % 360 : e.IsBuilding ? 180 : 0, Phase = e.Id };
+                v = new Visual { E = e, Owner = e.Owner, Yaw = e.IsUnit || e.IsAnimal ? e.Id * 77 % 360 : e.IsBuilding ? 180 : 0, Hp = e.Hp };
                 v.Model = ModelCache.Get(e.Kind, e.Owner, e.Owner < 0 ? Faction.Talweber : W.Players[e.Owner].Faction, e.Id);
-                visuals[e.Id] = v; if (e.IsUnit || e.IsAnimal) { v.Swing = new Vector3[v.Model.Meshes.Length]; continue; }
+                visuals[e.Id] = v; if (e.IsUnit || e.IsAnimal) { v.Act = new Act { Kind = e.Kind, Seed = e.Id }; v.Last = PosOf(e, 1); continue; }
                 v.Go = new Node3D { Position = PosOf(e, 1), Rotation = Util.Yaw(v.Yaw) }; AddChild(v.Go);
-                ModelCache.Spawn(v.Model, v.Go, e.Kind == Kind.Field ? leaf : lit); if (e.IsBuilding && !e.Built) Scaffold(v);
+                v.Parts = ModelCache.Spawn(v.Model, v.Go, e.Kind == Kind.Field ? leaf : lit); if (e.IsBuilding && !e.Built) Scaffold(v);
             }
         }
 
@@ -165,22 +165,16 @@ namespace Grenzmark.Game
             if (v.Smoke != null) v.Smoke.Visible = see; if (v.Fire != null) { v.Fire.Visible = burn; v.Soot.Visible = burn; }
         }
         void Put(Mesh mesh, in Transform3D t) { if (!batches.TryGetValue(mesh, out var b)) batches[mesh] = b = new Batch(this, mesh, lit); b.Add(t); }
+        /// <summary>Weit entfernte Figuren nehmen das grobe Netz, was außerhalb des Bildes liegt, wird gar nicht gerechnet.</summary>
+        bool InView(Vector3 p) { float x = p.X - Focus.X, y = -p.Z - Focus.Y, r = Distance * 1.35f + 5; return x * x + y * y < r * r; }
         void Draw(Visual v)
         {
-            var src = v.Model.Source; 
-            for (int i = 0; i < v.Model.Meshes.Length; i++)
-            {
-                var mesh = v.Model.Meshes[i]; var at = Util.V(src.Parts[i].Pivot); var mo = src.Parts[i].Motion;
-                if (mo == Motion.Tool) mesh = (ArrayMesh)tools[(int)JobOf(v.E)];
-                if (mo == Motion.Slide) { Put(mesh, v.Pose * new Transform3D(Basis.Identity, at + v.Swing[i])); continue; }
-                Put(mesh, v.Pose * (v.Swing[i] == Vector3.Zero ? new Transform3D(Basis.Identity, at) : new Transform3D(Basis.FromEuler(v.Swing[i]), at)));
-            }
-            if (v.E.CarryAmount >= 4 && v.E.Carry != Res.None) Put(loads[(int)v.E.Carry], v.Pose);
+            crowd.Draw(v.Model, v.Pose, v.Act, Distance > 21, v.E.Kind == Kind.Settler && v.E.CarryAmount >= 4 && v.E.Carry != Res.None ? (int)v.E.Carry : -1);
         }
         Models.Job JobOf(Entity e)
         {
             if (e.Order == Order.Build) return Models.Job.Hammer; var t = W.Get(e.Target);
-            if (e.Order == Order.Gather && t != null) return t.Kind == Kind.Tree ? Models.Job.Axe : t.Kind == Kind.StoneRock || t.Kind == Kind.SilverRock ? Models.Job.Pick : t.IsAnimal ? Models.Job.Javelin : Models.Job.Hoe;
+            if (e.Order == Order.Gather && t != null) return t.Kind == Kind.Tree ? Models.Job.Axe : t.Kind == Kind.StoneRock || t.Kind == Kind.SilverRock ? Models.Job.Pick : t.IsAnimal ? t.Hp > 0 && t.Kind != Kind.Sheep ? Models.Job.Javelin : Models.Job.Knife : t.Kind == Kind.Berries ? Models.Job.Basket : Models.Job.Hoe;
             return e.Carry == Res.Wood ? Models.Job.Axe : e.Carry == Res.Stone || e.Carry == Res.Silver ? Models.Job.Pick : Models.Job.Hoe;
         }
 
@@ -197,7 +191,7 @@ namespace Grenzmark.Game
         public void Muzzle(int fx, int fy)
         {
             Visual gun = null; foreach (var v in visuals.Values) if (v.E.Kind == Kind.Cannon && v.E.X == fx && v.E.Y == fy) gun = v; if (gun == null) return;
-            var at = gun.Pose * new Vector3(0, .62f, -.75f); Burst(at, new Color(1, .85f, .5f, 1), new Color(1, .4f, .1f), 14, .22f, 2.4f, .5f, true); Burst(at, new Color(.86f, .85f, .82f, .9f), new Color(.7f, .7f, .7f), 26, 2.4f, 1.1f, .95f, false);
+            var at = gun.Pose * new Vector3(0, .6f, -.86f); Burst(at, new Color(1, .85f, .5f, 1), new Color(1, .4f, .1f), 14, .22f, 2.4f, .5f, true); Burst(at, new Color(.86f, .85f, .82f, .9f), new Color(.7f, .7f, .7f), 26, 2.4f, 1.1f, .95f, false);
         }
         public void Sparks(float x, float y, Kind k) { if (Distance < 30 && (Defs.Get(k).Tags & (Tag.Infantry | Tag.Mounted)) != 0 && k != Kind.Settler) Burst(Util.At(x, Land.Height(x, y) + .6f, y), new Color(1, .9f, .6f, 1), new Color(1, .5f, .15f), 6, .25f, 1.8f, .07f, true); }
         public void Chips(float x, float y, Kind k) { var c = k == Kind.Tree ? new Color(.85f, .66f, .42f, 1) : k == Kind.StoneRock ? new Color(.75f, .72f, .66f, 1) : k == Kind.SilverRock ? new Color(.85f, .92f, 1, 1) : new Color(0, 0, 0, 0); if (c.A > 0) Burst(Util.At(x, Land.Height(x, y) + .35f, y), c, c, 5, .5f, 1.5f, .075f, false); }
@@ -210,15 +204,14 @@ namespace Grenzmark.Game
             foreach (var v in visuals.Values)
             {
                 var e = v.E;
-                if (e.IsUnit) { v.Shown = Shown(e); if (v.Shown) { Animate(v, alpha, dt); Draw(v); } }
-                else if (e.IsAnimal) { v.Shown = Shown(e); if (v.Shown) { Creature(v, alpha, dt); Draw(v); } }
+                if (e.IsUnit || e.IsAnimal) { v.Shown = Shown(e); if (v.Shown) Animate(v, alpha, dt); }
                 else if (e.IsBuilding) Building(v, dt);
             }
             for (int i = dying.Count - 1; i >= 0; i--)
             {
                 var v = dying[i]; float t = now - v.DeadAt;
-                if (t > 1.6f) { v.Go?.QueueFree(); v.Scaffold?.QueueFree(); dying.RemoveAt(i); continue; }
-                if (v.E.IsUnit) { v.Pose = new Transform3D(Basis.FromEuler(Util.Yaw(v.Yaw)) * new Basis(Vector3.Back, Mathf.Min(1, t * 3) * 1.48f), v.Pose.Origin + (t > .8f ? Vector3.Down * (dt * .5f) : Vector3.Zero)); Draw(v); }
+                if (t > (v.E.IsUnit ? 11 : 1.6f)) { v.Go?.QueueFree(); v.Scaffold?.QueueFree(); dying.RemoveAt(i); continue; }
+                if (v.E.IsUnit) { if (t > 8.5f) v.Pose.Origin += Vector3.Down * (dt * .16f); if (!InView(v.Pose.Origin)) continue; v.Act.Dead = t; v.Act.Time = now; v.Act.Dt = dt; if (t < 2.2f || t < 11) v.Act.Step(v.Model.Source.Rig); Draw(v); }
                 else { v.Go.Position += Vector3.Down * (dt * (v.Model.Source.Height + .3f) / 1.5f); v.Go.Rotation = new Vector3(Mathf.Sin(t * 30) * .012f, v.Go.Rotation.Y, t * .05f); }
             }
             for (int i = falling.Count - 1; i >= 0; i--)
@@ -227,60 +220,25 @@ namespace Grenzmark.Game
                 float a = Mathf.Min(1.5f, 1.5f * t * t * .9f), bounce = t > 1.05f ? .06f * Mathf.Exp(-(t - 1.05f) * 5) * Mathf.Sin((t - 1.05f) * 18) : 0; go.Basis = new Basis(new Vector3(Mathf.Cos(dir), 0, Mathf.Sin(dir)), a - bounce) * new Basis(Vector3.Up, dir) * Basis.FromScale(Vector3.One); if (t > 2) go.Position += Vector3.Down * (dt * .55f);
             }
             critters.Tick(dt, Focus, Distance);
-            foreach (var b in batches.Values) b.Flush();
+            foreach (var b in batches.Values) b.Flush(); crowd.Flush();
             if (planted != Options.Detail) { planted = Options.Detail; scape.Plant(lit, leaf, planted == 0 ? 0 : planted == 1 ? 5 : 12); }
             Shots(alpha); Rings(alpha, selection);
         }
 
+        /// <summary>Überträgt den Zustand der Simulation auf die Figur; die Bewegung selbst rechnet <see cref="Act"/>.</summary>
         void Animate(Visual v, float alpha, float dt)
         {
-            var e = v.E; float dx = e.X - e.PX, dy = e.Y - e.PY, want = v.Yaw; bool moving = e.Moving && dx * dx + dy * dy > 60;
-            if (moving) want = Mathf.RadToDeg(Mathf.Atan2(dx, dy));
-            else if (e.Target != 0) { var t = W.Get(e.Target); if (t != null && (t.X != e.X || t.Y != e.Y)) want = Mathf.RadToDeg(Mathf.Atan2(t.X - e.X, t.Y - e.Y)); }
-            v.Yaw = Mathf.RadToDeg(Mathf.LerpAngle(Mathf.DegToRad(v.Yaw), Mathf.DegToRad(want), 1 - Mathf.Exp(-12 * dt)));
-            v.Pose = new Transform3D(Basis.FromEuler(Util.Yaw(v.Yaw)), PosOf(e, alpha) + Vector3.Up * (moving ? Mathf.Abs(Mathf.Cos(v.Phase)) * .025f : 0));
-            bool horse = (e.Def.Tags & Tag.Mounted) != 0; v.Phase += dt * (moving ? horse ? 15 : 11 : 0);
-            float swing = moving ? Mathf.Sin(v.Phase) * 38 : 0, since = W.Tick + alpha - e.LastAttackTick, strike = since < 9 ? Mathf.Sin(since / 9 * Mathf.Pi) : 0;
-            for (int i = 1; i < v.Swing.Length; i++)
-            {
-                float a = 0; var motion = v.Model.Source.Parts[i].Motion;
-                switch (motion)
-                {
-                    case Motion.LegA: a = swing; break;
-                    case Motion.LegB: a = -swing; break;
-                    case Motion.Slide: v.Swing[i] = new Vector3(0, 0, e.Kind == Kind.Ram ? -strike * .45f : strike * (e.Kind == Kind.Cannon ? .22f : .1f)); continue;
-                    case Motion.Tool:
-                    case Motion.Arm:
-                        a = e.Working ? e.Kind == Kind.Healer ? 12 * Mathf.Sin(now * 5) : -35 + 45 * Mathf.Sin(now * 9 + e.Id) : horse ? strike * 12 : e.Def.Pierce ? -strike * 25 : strike * 75 - swing * .3f; break;
-                    case Motion.Throw: a = strike * 85; break;
-                    case Motion.ArmL: a = e.Working ? -30 + 20 * Mathf.Sin(now * 9 + e.Id) : e.Kind == Kind.Archer || e.Kind == Kind.Stalker ? -55 : swing * -.7f; break;
-                }
-                v.Swing[i] = new Vector3(-Mathf.DegToRad(a), 0, 0);
-            }
-        }
-
-        /// <summary>Tiere: grasen, laufen, springen auf der Flucht, liegen erlegt auf der Seite.</summary>
-        void Creature(Visual v, float alpha, float dt)
-        {
-            var e = v.E; float dx = e.X - e.PX, dy = e.Y - e.PY; bool moving = e.Moving && dx * dx + dy * dy > 12, run = moving && e.Auto; float want = moving ? Mathf.Atan2(dx, dy) : Mathf.DegToRad(v.Yaw);
-            v.Yaw = Mathf.RadToDeg(Mathf.LerpAngle(Mathf.DegToRad(v.Yaw), want, 1 - Mathf.Exp(-8 * dt))); v.Run = Mathf.Lerp(v.Run, run ? 1 : 0, 1 - Mathf.Exp(-6 * dt)); v.Phase += dt * (run ? 17 : moving ? 8 : 0);
-            var basis = Basis.FromEuler(Util.Yaw(v.Yaw)); var pos = PosOf(e, alpha); float body = v.Model.Source.Height * .13f;
-            if (e.Hp <= 0)
-            {
-                v.Lying = Mathf.Min(1, v.Lying + dt * 2.6f); float k = Mathf.SmoothStep(0, 1, v.Lying); v.Pose = new Transform3D(basis * new Basis(Vector3.Back, k * 1.5f), pos + basis * new Vector3(k * v.Model.Source.Height * .32f, body * k, 0));
-                for (int i = 1; i < v.Swing.Length; i++) v.Swing[i] = v.Model.Source.Parts[i].Motion == Motion.Head ? new Vector3(-.35f * k, 0, 0) : new Vector3((v.Model.Source.Parts[i].Motion == Motion.LegA ? .4f : -.35f) * k, 0, 0); return;
-            }
-            bool deer = e.Kind == Kind.Deer; float hop = v.Run * (deer ? .17f : .05f) * Mathf.Abs(Mathf.Sin(v.Phase * .5f)), tilt = v.Run * (deer ? .16f : .07f) * Mathf.Cos(v.Phase * .5f), strike = W.Tick + alpha - e.LastAttackTick; strike = strike < 9 && e.LastAttackTick > 0 ? Mathf.Sin(strike / 9 * Mathf.Pi) : 0;
-            v.Pose = new Transform3D(basis * new Basis(Vector3.Right, tilt), pos + Vector3.Up * hop); float swing = moving ? Mathf.Sin(v.Phase) * (run ? .85f : .45f) : 0;
-            // Kopf senken und zupfen, zwischendurch sichern
-            float look = Mathf.Sin(now * .37f + e.Id * 1.9f), graze = moving || e.Target != 0 ? 0 : Mathf.SmoothStep(-.35f, .1f, look); v.Lying = Mathf.Lerp(v.Lying, graze, 1 - Mathf.Exp(-3 * dt)); float g = Mathf.Min(v.Lying, 1);
-            for (int i = 1; i < v.Swing.Length; i++)
-                switch (v.Model.Source.Parts[i].Motion)
-                {
-                    case Motion.LegA: v.Swing[i] = new Vector3(-swing, 0, 0); break;
-                    case Motion.LegB: v.Swing[i] = new Vector3(run && deer ? -swing * .7f : swing, 0, 0); break;
-                    case Motion.Head: v.Swing[i] = new Vector3(-g * (deer ? 1.75f : e.Kind == Kind.Sheep ? .95f : .5f) - g * .07f * Mathf.Sin(now * 6 + e.Id) + strike * .6f, (1 - g) * .5f * Mathf.Sin(now * .8f + e.Id), 0); break;
-                }
+            var e = v.E; var a = v.Act; const float Sec = 1f / 20; float dx = e.X - e.PX, dy = e.Y - e.PY, want = v.Yaw, step = Mathf.Sqrt(dx * dx + dy * dy); bool moving = e.Moving && step > (e.IsAnimal ? 3.5f : 7.7f); var target = e.Target != 0 ? W.Get(e.Target) : null;
+            if (moving) want = Mathf.RadToDeg(Mathf.Atan2(dx, dy)); else if (target != null && (target.X != e.X || target.Y != e.Y) && !(e.IsAnimal && e.Hp <= 0)) want = Mathf.RadToDeg(Mathf.Atan2(target.X - e.X, target.Y - e.Y));
+            bool horse = (e.Def.Tags & Tag.Mounted) != 0, siege = (e.Def.Tags & Tag.Siege) != 0; v.Yaw = Mathf.RadToDeg(Mathf.LerpAngle(Mathf.DegToRad(v.Yaw), Mathf.DegToRad(want), 1 - Mathf.Exp(-(siege ? 5 : horse ? 7 : e.IsAnimal ? 8 : 12) * dt)));
+            var pos = PosOf(e, alpha); float moved = new Vector2(pos.X - v.Last.X, pos.Z - v.Last.Z).Length(); v.Last = pos; if (moved > 1.5f) moved = 0; v.Pose = new Transform3D(Basis.FromEuler(Util.Yaw(v.Yaw)), pos);
+            if (e.Hp < v.Hp) v.HurtAt = now; v.Hp = e.Hp; if (!InView(pos)) return;
+            a.Time = now; a.Dt = dt; a.Moving = moving; a.Moved = moving ? moved : 0; a.Speed = Mathf.Lerp(a.Speed, moving ? step * Util.F * 20 : 0, 1 - Mathf.Exp(-10 * dt)); a.Hurt = Util.Clamp01(1 - (now - v.HurtAt) * 3.2f); a.Dead = -1;
+            if (e.IsAnimal) { a.Fleeing = moving && e.Auto; a.Combat = target != null; a.Since = e.LastAttackTick > 0 ? (W.Tick + alpha - e.LastAttackTick) * Sec : 99; if (e.Hp <= 0) { if (v.DeadAt == 0) v.DeadAt = now - (W.Tick < 5 ? 9 : 0); a.Dead = now - v.DeadAt + .0001f; } a.Step(v.Model.Source.Rig); Draw(v); return; }
+            float cool = e.Kind == Kind.Settler && target != null && target.IsAnimal ? 32 : Mathf.Max(8, W.CooldownOf(e)), since = W.Tick + alpha - e.LastAttackTick, until = e.NextAttack - W.Tick - alpha; a.Cool = cool * Sec; a.Since = e.LastAttackTick > 0 ? since * Sec : 99; bool foe = target != null && (target.Owner >= 0 && W.TeamOf(target.Owner) != W.TeamOf(e.Owner) || target.IsAnimal && target.Hp > 0);
+            float near = foe ? new Vector2(target.X - e.X, target.Y - e.Y).Length() * Util.F - (target.IsBuilding ? target.Size * .5f : 0) : 99; a.Combat = foe && (near < e.Def.Range * Util.F + 1.6f || since < cool + 6); a.Until = a.Combat && !moving && e.LastAttackTick > 0 && until > -1 ? Mathf.Max(0, until * Sec) : 99;
+            a.Working = e.Working && !moving; a.Loaded = e.CarryAmount >= 4 && e.Carry != Res.None; if (e.Kind == Kind.Settler) { a.Job = JobOf(e); int beat = e.Order == Order.Build ? 16 : 20; a.Beat = (((W.Tick + e.Id) % beat + alpha) / beat) % 1; if (a.Job == Models.Job.Knife && target != null && target.Hp > 0) a.Working = !moving && near < 1.6f; } else a.Beat = 0;
+            a.Step(v.Model.Source.Rig); Draw(v);
         }
 
         void Shots(float alpha)

@@ -1,0 +1,158 @@
+using System;
+using Grenzmark.Sim;
+
+namespace Grenzmark.Art
+{
+    /// <summary>Vierbeiner, Reiter und Belagerungsgeräte mit Mannschaft.</summary>
+    public sealed partial class Act
+    {
+        // ------------------------------------------------------------ Vierbeiner
+        void Limbs(Rig r, int o, in Xf root, in Quad q)
+        {
+            var J = r.Joint; var body = Xf.Move(q.Body) * Xf.Rot(q.Pitch, q.Yaw, q.Roll).Around(J[o]); var rump = body * Xf.Rot(q.Flex).Around((J[o] + J[o + 1]) * .5f); var neck = body * Xf.Rot(q.NeckP, q.NeckY).Around(J[o + Bones.Neck]); var tail = rump * Xf.Rot(q.TailP, q.TailY).Around(J[o + Bones.Tail]);
+            Skin[o] = body; Skin[o + 1] = rump; Skin[o + Bones.Neck] = neck; Skin[o + Bones.Skull] = neck * Xf.Rot(q.HeadP, q.HeadY, q.HeadR).Around(J[o + Bones.Skull]); Skin[o + Bones.Tail] = tail; Skin[o + Bones.Tail2] = tail * Xf.Rot(q.TailP * .4f + 4 * Sin(Time * .8f + Rnd(20)), q.TailY * .7f).Around(J[o + Bones.Tail2]);
+            for (int i = 0; i < 4; i++)
+            {
+                int l = o + Bones.Legs + i * 3; V3 off = i == 0 ? q.A : i == 1 ? q.B : i == 2 ? q.C : q.D; float toe = i == 0 ? q.Ta : i == 1 ? q.Tb : i == 2 ? q.Tc : q.Td; V3 a = (i < 2 ? body : rump).At(J[l]); bool front = i < 2; float side = i % 2 == 0 ? -1 : 1, fold = front ? q.FoldF : q.FoldH; var pole = body.Dir(front ? P(side * .35f * fold, 0, 1) : V3.Mix(P(0, 0, -1), P(side * .5f, .05f, 1), fold)); if (fold > 0) off = V3.Mix(off, P(side * .02f, J[l + 2].Y * -.4f, J[l].Z - J[l + 2].Z + .02f), fold);
+                Bend(a, J[l + 2] + off, (J[l + 1] - J[l]).Length(), (J[l + 2] - J[l + 1]).Length(), pole, out var k, out var f, out var ax); if (V3.Dot(ax, P(1, 0, 0)) < 0) ax *= -1; Skin[l] = Bone(a, k, ax, J[l], J[l + 1], P(1, 0, 0)); Skin[l + 1] = Bone(k, f, ax, J[l + 1], J[l + 2], P(1, 0, 0)); var h = Xf.Rot(toe); h.O = f; Skin[l + 2] = h * Xf.Move(J[l + 2] * -1);
+            }
+            for (int i = o; i < o + Bones.Quad; i++) Skin[i] = root * Skin[i];
+        }
+        static void Hoof(float p, float duty, float a, float lift, float h, out V3 off, out float toe)
+        {
+            p = Frac(p); if (p < duty) { float t = p / duty, u = Ramp(.72f, 1, t); off = P(0, h * .35f * u * u, a * (1 - 2 * t)); toe = 30 * u * u - 10 * (1 - Ramp(0, .15f, t)); }
+            else { float t = (p - duty) / (1 - duty), q = t * t * (3 - 2 * t), back = (1 - t) * (1 - t); off = P(0, h * .35f * back + lift * MathF.Sin(MathF.PI * MathF.Pow(t, .8f)), -a + 2 * a * q + a * .22f * MathF.Sin(MathF.PI * t) * t); toe = 30 * back + 55 * MathF.Sin(MathF.PI * MathF.Min(1, t * 1.35f)) * (1 - t) - 10 * t * t; }
+        }
+        static readonly float[] WalkAt = { .25f, .75f, 0, .5f }, TrotAt = { 0, .5f, .5f, 0 }, GallopAt = { .52f, .36f, .1f, 0 }, BoundAt = { .5f, .44f, .04f, 0 };
+        /// <summary>Beinfolge aus Schritt (g = 0), Trab (1) und Galopp (2).</summary>
+        static void Hooves(ref Quad q, float ph, float g, float w, float stride, float lift, float fet, bool bound)
+        {
+            float duty = g < 1 ? Lerp(.64f, .46f, g) : Lerp(.46f, .30f, g - 1), a = stride * duty / 2; for (int i = 0; i < 4; i++)
+            {
+                float fast = bound ? BoundAt[i] : GallopAt[i], at = g < 1 ? Lerp(WalkAt[i], TrotAt[i] + (i == 1 && g > .5f ? 0 : 0), g) : Lerp(TrotAt[i] + (i == 0 && !bound ? .5f : 0) * 0, fast, g - 1); Hoof(ph - at, duty, a, lift * (g < 1 ? Lerp(.45f, .75f, g) : Lerp(.75f, i < 2 ? 1.15f : .9f, g - 1)), fet, out var off, out float toe); off *= w; toe *= w;
+                if (i == 0) { q.A += off; q.Ta += toe; } else if (i == 1) { q.B += off; q.Tb += toe; } else if (i == 2) { q.C += off; q.Tc += toe; } else { q.D += off; q.Td += toe; }
+            }
+        }
+
+        // ------------------------------------------------------------ Reiterei
+        void Mounted(Rig r)
+        {
+            int h = r.Horse, o = r.Man;
+            if (Dead >= 0)
+            {
+                Limbs(r, h, Topple(Dead, .19f, out var d, r, h), d); float u = S01(.08f, .55f, Dead); var off = Xf.Move(P(.72f * u, Lerp(.405f, 0, u) + .14f * MathF.Sin(MathF.PI * u), .18f * u)) * Xf.Rot(0, 70 * u + 20 * (Seed % 3)); FallOver(r, o, off, MathF.Max(0, Dead - .12f), Seed % 2, StyleOf(Kind)); return;
+            }
+            float g = Lerp(S01(.35f, .9f, Speed), 2, S01(1.0f, 1.45f, Speed)), stride = g > 1 ? Lerp(.85f, r.Stride, g - 1) : Lerp(.62f, .85f, g); phase += Moved / stride; float gal = MathF.Max(0, g - 1) * go, trot = (g < 1 ? g : 2 - g) * go, idle = 1 - go; var q = new Quad(); Hooves(ref q, phase, g, go, stride, .15f, .066f, false);
+            q.Body = P(0, -.012f * go - .028f * gal + .034f * gal * Cos(phase - .87f) + .016f * trot * Cos(phase * 2 - .25f), 0); q.Pitch = -5.5f * gal * Cos(phase - .2f); q.Flex = -8 * gal * Cos(phase - .87f); q.Roll = 1.6f * (go - gal) * Sin(phase); q.NeckP = 10 * gal + 7 * gal * Cos(phase - .62f) + 3.5f * (go - gal) * Cos(phase * 2) - 2 * idle; q.HeadP = -5 * gal - 5 * gal * Cos(phase - .7f) - 2 * (go - gal) * Cos(phase * 2);
+            q.TailP = 6 + 34 * gal + 12 * trot + 6 * gal * Cos(phase); q.TailY = (3 + 9 * idle) * Sin(Time * .37f + Rnd(21)) + 22 * idle * MathF.Pow(MathF.Max(0, Sin(Time * .13f + Rnd(22))), 6) * Sin(Time * 1.6f);
+            // Ruhe: schnauben, nicken, umsehen, ein Hinterbein entlasten, scharren
+            float calm = idle * (1 - ready), nod = MathF.Pow(MathF.Max(0, Sin(Time * .071f + Rnd(23))), 10); q.Body.Y += .003f * Sin(Time * .3f + Rnd(24)) * idle; q.NeckP += idle * (4 * Sin(Time * .083f + Rnd(25)) + 9 * nod * Sin(Time * 1.4f)) + calm * 34 * S01(.55f, .95f, Sin(Time * .031f + Rnd(26))); q.NeckY += idle * 13 * MathF.Tanh(2 * Sin(Time * .047f + Rnd(27))); q.HeadY += idle * 8 * Sin(Time * .047f + Rnd(27)); q.HeadR = 6 * nod * Sin(Time * 1.4f) * idle;
+            float rest = idle * S01(.1f, .5f, Sin(Time * .037f + Rnd(28))); if (Seed % 2 == 0) { q.C += P(0, .018f, .035f) * rest; q.Tc += 34 * rest; } else { q.D += P(0, .018f, .035f) * rest; q.Td += 34 * rest; }
+            if (ready > .1f) { float paw = MathF.Max(0, Sin(Time * .9f + Rnd(29))) * S01(.3f, .7f, Sin(Time * .11f + Rnd(30))) * ready * idle; q.A += P(0, .07f * paw, .06f * paw * Cos(Time * .9f + Rnd(29))); q.Ta += 40 * paw; }
+            // Im Nahkampf wirft sich das Pferd in den Stoß
+            if (Kind != Kind.HorseArcher && Since < .7f) { float k = MathF.Sin(MathF.PI * MathF.Sqrt(Ramp(0, .7f, Since))) * idle; q.Pitch -= 9 * k; q.Body += P(0, .03f * k, .05f * k); q.A += P(0, .1f * k, .06f * k); q.B += P(0, .06f * k, .05f * k); q.Ta += 40 * k; q.Tb += 30 * k; q.NeckP -= 8 * k; } q.Pitch -= 5 * Hurt * Hurt * idle; q.NeckP -= 16 * Hurt * Hurt;
+            Limbs(r, h, Xf.Id, q);
+            // Reiter: sitzt im Sattel, geht federnd mit
+            var e = new Extra(); Breathe(ref e, idle); e.HipR = 0; e.Hip = P(0, .008f * trot * Cos(phase * 2 - .1f) + .012f * gal * (1 + Cos(phase - .8f)), 0); var s = Armed(r, true, ref e, out float two, out _); s.Hip = P(0, 0, 0); s.HipP = 7 * gal; s.HipY = s.HipR = 0; s.ChestP += 9 * gal + 3 * trot + 4 * gal * Cos(phase - .9f) - q.Pitch * .5f; s.HeadP -= 5 * gal;
+            if (V3.Dot(s.LU, s.LU) < .01f && ready < .4f) { s.L = P(-.045f, .54f, .24f); s.LD = P(.2f, .9f, .3f); }
+            s.FootR = P(r.FootX, .095f, .1f); s.FootL = P(-r.FootX, .095f, .1f); s.ToeR = s.ToeL = -8 + 6 * gal * Cos(phase); s.TurnR = 9; s.TurnL = -9; var seat = Skin[h] * Xf.Move(0, .405f, -.03f); var arm = StyleOf(Kind); flag = arm == Style.Lance || arm == Style.Banner ? P(0, -.5f, -1) : default; Man(r, o, seat, s, e, two, 24); Finish(r, seat);
+        }
+        /// <summary>Tier bricht vorn ein und rollt auf die Seite; thick = halbe Körperbreite.</summary>
+        static Xf Topple(float t, float thick, out Quad q, Rig r, int o)
+        {
+            float knees = S01(0, .28f, t) * (1 - S01(.35f, .8f, t)), roll = Ramp(.18f, .85f, t); roll *= roll; float wob = t > .85f ? MathF.Exp(-(t - .85f) * 6) * MathF.Sin((t - .85f) * 17) : 0, leg = r.Joint[o + Bones.Legs].Y, lie = S01(.4f, 1, t); q = new Quad { Pitch = 15 * knees, Body = P(0, -.24f * leg * knees, 0), NeckP = 24 * knees + 30 * lie, NeckY = -9 * lie, HeadP = -14 * lie, TailP = 6, TailY = -14 * lie };
+            q.A = P(-.05f, .10f * leg, .20f * leg) * lie; q.B = P(-.09f, .02f * leg, .38f * leg) * lie; q.C = P(-.04f, .06f * leg, -.16f * leg) * lie; q.D = P(-.09f, .12f * leg, .02f) * lie; q.Ta = 34 * lie; q.Tb = 20 * lie; q.Tc = 40 * lie; q.Td = 28 * lie; return Xf.Move(P(0, thick * roll, 0)) * Xf.Rot(0, 0, 87 * roll - 4 * wob);
+        }
+
+        // ------------------------------------------------------------ Wild und Vieh
+        void Beast(Rig r)
+        {
+            int o = r.Beast; bool deer = Kind == Kind.Deer, boar = Kind == Kind.Boar; float leg = r.Joint[o + Bones.Legs].Y; if (Dead >= 0) { Limbs(r, o, Topple(Dead, deer ? .1f : boar ? .13f : .15f, out var d, r, o), d); return; }
+            Ease(ref pull, Fleeing || boar && Combat ? go : 0, 6); float g = 2 * pull, stride = Lerp(r.Stride * (deer ? .55f : .52f), r.Stride, pull); phase += Moved / stride; float idle = 1 - go; var q = new Quad(); Hooves(ref q, phase, g, go, stride, leg * Lerp(.2f, .36f, pull), r.Joint[o + Bones.Legs + 2].Y, deer);
+            float hop = deer ? .12f : boar ? .03f : .035f, tilt = deer ? 10 : 6; q.Body = P(0, -.03f * leg * go - .07f * leg * pull + (hop * MathF.Max(-.25f, Cos(phase - .87f))) * pull * go + .006f * (1 - pull) * go * Cos(phase * 2), 0); q.Pitch = -tilt * pull * go * Cos(phase - .2f); q.Flex = -9 * pull * go * Cos(phase - .87f); q.Roll = 2.2f * go * (1 - pull) * Sin(phase); q.NeckP = go * (4 * Cos(phase * 2) * (1 - pull) + pull * (deer ? 16 + 9 * Cos(phase - .6f) : 6 * Cos(phase - .6f))); q.HeadP = -.7f * q.NeckP;
+            if (deer && pull > .1f) { float air = MathF.Max(0, Cos(phase - .87f)) * pull * go; q.A += P(0, .1f, .02f) * air; q.B += P(0, .1f, .0f) * air; q.C += P(0, .06f, -.09f) * air; q.D += P(0, .06f, -.11f) * air; q.Ta += 40 * air; q.Tb += 45 * air; }
+            // Ruhe: äsen, sichern, sich hinlegen
+            float look = Sin(Time * .059f + Rnd(31)), nap = Sin(Time * .0131f + Rnd(32)); bool calm = !Moving && !Combat && Hurt <= 0; Ease(ref lie, calm && !boar && nap > .62f ? 1 : 0, 1.6f); Ease(ref graze, calm && lie < .3f && (look > -.3f || Grazing) ? 1 : 0, 2.6f); float n = graze * (1 - go), nib = n * (1.6f * Sin(Time * 1.1f + Rnd(33)) + MathF.Max(0, Sin(Time * .23f + Rnd(34))) * 2.2f * Sin(Time * 2.3f));
+            if (deer) { q.NeckP += 118 * n + nib * 1.4f; q.HeadP += -34 * n + nib * 2; q.Pitch += 8 * n; q.Body.Y -= .06f * n; q.A.Z += .06f * n; q.B.Z -= .035f * n; } else if (boar) { q.NeckP += 26 * n + nib; q.HeadP += 13 * n + nib * 2.4f; q.HeadY += 7 * n * Sin(Time * .5f + Rnd(35)); q.Pitch += 5 * n; } else { q.NeckP += 92 * n + nib * 1.4f; q.HeadP += -46 * n + nib * 2; q.Pitch += 6 * n; q.Body.Y -= .022f * n; q.A.Z += .025f * n; }
+            float alert = (1 - n) * idle; q.NeckY += alert * 30 * MathF.Tanh(2.2f * Sin(Time * .09f + Rnd(36))); q.HeadY += alert * 22 * MathF.Tanh(3 * Sin(Time * .09f + Rnd(36) + .04f)); q.HeadR += alert * 5 * Sin(Time * .07f + Rnd(37)); q.HeadP += (idle * (1 - n)) * 2.5f * Sin(Time * .9f) * S01(.2f, .6f, Sin(Time * .05f + Rnd(38))); q.Body.Y += idle * .0025f * Sin(Time * .35f + Rnd(39));
+            q.TailY = 10 * Sin(Time * (.6f + go) + Rnd(40)) + 26 * MathF.Pow(MathF.Max(0, Sin(Time * .17f + Rnd(41))), 5) * Sin(Time * 3.4f); q.TailP = deer ? Lerp(2, 120, pull) : boar ? 10 + 60 * pull : 4 + 14 * pull;
+            if (lie > .01f) { float w = S01(0, 1, lie), drop = leg * (deer ? .74f : .6f); float front = S01(0, .6f, lie), hind = S01(.35f, 1, lie); q.Body.Y -= drop * (front + hind) / 2; q.Pitch += 13 * (front - hind); q.FoldF = front; q.FoldH = hind; q.Ta += 80 * front; q.Tb += 80 * front; q.Tc += 70 * hind; q.Td += 70 * hind; q.NeckP += 8 * w; q.HeadP += 3 * w * Sin(Time * .6f + Rnd(42)); }
+            if (Since < .5f && boar) { float k = MathF.Sin(MathF.PI * MathF.Sqrt(Ramp(0, .5f, Since))); q.Body += P(0, 0, .07f * k); q.NeckP += 22 * k - 58 * S01(.0f, .16f, Since) * (1 - S01(.2f, .5f, Since)); q.Pitch += 5 * k; } if (Hurt > 0) { q.Pitch -= 7 * Hurt * Hurt; q.NeckP -= 24 * Hurt * Hurt; q.Flex += 6 * Hurt; }
+            Limbs(r, o, Xf.Id, q);
+        }
+
+        // ------------------------------------------------------------ Geräte
+        /// <summary>Ein Mann der Bedienung geht zu seinem Platz und blickt dort in die Richtung yaw.</summary>
+        Xf Post(int i, V3 to, float yaw, float speed = 1.25f)
+        {
+            var w = crew[i]; if (!w.Set) { w.Set = true; w.Pos = to; w.Yaw = yaw; w.Phase = Rnd(50 + i); } var d = to - w.Pos; float len = d.Length(), step = MathF.Min(len, speed * Dt); bool walk = len > .02f; if (walk) { w.Pos += d * (step / len); if (len > .12f) yaw = MathF.Atan2(d.X, d.Z) * 180 / MathF.PI; }
+            float turn = yaw - w.Yaw; turn -= 360 * MathF.Round(turn / 360); w.Yaw += turn * (1 - MathF.Exp(-11 * Dt)); float moved = step; if (Moving) moved = MathF.Max(moved, Moved); w.Phase += moved / StrideOf(0); w.Go += ((walk && len > .03f || Moving ? 1 : 0) - w.Go) * (1 - MathF.Exp(-10 * Dt)); return Xf.Move(w.Pos) * Xf.Rot(0, w.Yaw);
+        }
+        void Crewman(Rig r, int i, in Xf at, Stance s, float two = 0)
+        {
+            var w = crew[i]; var e = new Extra(); float b = Sin(Time * .3f + Rnd(60 + i)); e.ChestP = 1.2f * b - 10 * Hurt * Hurt; e.HeadY = 14 * MathF.Tanh(2 * Sin(Time * .07f + Rnd(62 + i))) * (1 - w.Go); Gait(ref s, ref e, w.Phase, w.Go, 0, two != 0 ? .1f : .8f * w.Go); int o = i == 0 ? r.Man : r.Mate; float g = go; go = 0; Man(r, o, at, s, e, two); go = g;
+        }
+        /// <summary>Beide Hände an Punkten des Geräts.</summary>
+        static Stance Reach(in Xf at, V3 r, V3 l, V3 axis, float lean, float down = 0) { var inv = at.Inv(); var s = Stand(); s.R = inv.At(r); s.L = inv.At(l); s.RD = s.LD = inv.Dir(axis); s.ChestP = lean; s.HeadP = lean * .3f; s.Hip = P(0, -down, 0); s.FootL.Z += .07f; s.FootR.Z -= .07f; return s; }
+        void Machine(Rig r)
+        {
+            var J = r.Joint; if (Dead >= 0) { Wreck(r); return; }
+            wheel += Moved / r.WheelRadius * 57.3f; float t = Since / Cool, roll = go * .5f; var frame = Xf.Move(P(0, .005f * go * Sin(Time * 2.1f), 0)) * Xf.Rot(roll * Sin(Time * 1.3f + Rnd(70)), 0, roll * 1.4f * Sin(Time * 1.7f + Rnd(71))); float turnBack = 0;
+            if (Kind == Kind.Cannon) { float rec = Since < .07f ? Since / .07f : 1 - S01(.9f, 2.4f, Since); frame = Xf.Move(P(0, Since < .4f ? .025f * MathF.Sin(MathF.PI * Ramp(0, .4f, Since)) : 0, -.17f * rec)) * frame * Xf.Rot(Since < .5f ? -4 * MathF.Sin(MathF.PI * Ramp(0, .5f, Since)) : 0); turnBack = -.17f * rec / r.WheelRadius * 57.3f; }
+            for (int i = 0; i < Gears.Count; i++) Skin[i] = frame; foreach (int a in new[] { Gears.AxleA, Gears.AxleB }) Skin[a] = frame * Xf.Rot(wheel + turnBack).Around(J[a]);
+            switch (Kind) { case Kind.Catapult: Throw(r, frame, t); break; case Kind.BoltThrower: Loose(r, frame, t); break; case Kind.Cannon: Fire(r, frame, t); break; default: Batter(r, frame); break; }
+        }
+        void Throw(Rig r, in Xf f, float t)
+        {
+            var J = r.Joint; bool fresh = Since < 20 && t < 1; float wound = fresh ? S01(.12f, .56f, t) : 1, arm = fresh ? Since < .1f ? 64 * Ramp(0, .1f, Since) * Ramp(0, .1f, Since) : Lerp(64 - 9 * MathF.Exp(-5 * (Since - .1f)) * MathF.Abs(MathF.Sin((Since - .1f) * 15)), 0, wound) : 0, crank = wound * 1500; var jolt = Since < .6f ? f * Xf.Rot(3.2f * MathF.Exp(-6 * Since) * MathF.Sin(Since * 24)).Around(P(0, 0, .42f)) : f; Skin[0] = jolt;
+            Skin[Gears.Mover] = jolt * Xf.Rot(arm).Around(J[Gears.Mover]); Skin[Gears.Winch] = jolt * Xf.Rot(-crank).Around(J[Gears.Winch]); bool away = fresh && t < .6f, lifting = fresh && t >= .6f && t < .8f; if (Since < .085f) away = false;
+            // Erster dreht die Winde, zweiter legt den Stein ein; auf dem Marsch schieben beide
+            bool march = go > .3f; var pa = Post(0, march ? P(.2f, 0, -1.03f) : P(.58f, 0, -.64f), march ? 0 : -90); var pb = Post(1, march ? P(-.2f, 0, -1.03f) : t < .55f && fresh ? P(-.6f, 0, -.3f) : t < .85f && fresh ? P(-.36f, 0, -.93f) : P(-.62f, 0, -.45f), march ? 0 : t < .85f && fresh && t >= .55f ? 70 : 90);
+            Stance a, b; if (march) { a = Push(pa, .2f); b = Push(pb, -.2f); } else
+            {
+                float w = -crank / 57.3f; V3 c = J[Gears.Winch] + P(.37f, 0, 0), h1 = c + P(0, .12f * MathF.Cos(w), .12f * MathF.Sin(w)), h2 = c - P(0, .12f * MathF.Cos(w), .12f * MathF.Sin(w)); a = Reach(pa, h1.Z < h2.Z ? h2 : h1, h1.Z < h2.Z ? h1 : h2, P(1, 0, 0), 24, .05f); if (!fresh || t > .6f) { a = Stand(); a.L = P(-.1f, .43f, .12f); a.R = P(.22f, .4f, .05f); if (Until < .3f && Combat) { a.R = P(.12f, .8f, .2f); a.ChestP = -5; } } if (Since < .5f) { a.ChestP = -8; a.HeadP = -16; }
+                b = Stand(); if (lifting) { var inv = pb.Inv(); V3 cup = Skin[Gears.Mover].At(J[Gears.Shot]), st = V3.Mix(pb.At(P(0, .42f, .24f)), cup, S01(.68f, .79f, t)); b = Reach(pb, st + pb.Dir(P(.085f, -.02f, 0)), st + pb.Dir(P(-.085f, -.02f, 0)), P(0, 0, 1), 14 + 12 * S01(.68f, .79f, t), .03f); var sh = Xf.Move(st) * Xf.Rot(0, 40 * t); Skin[Gears.Shot] = sh * Xf.Move(J[Gears.Shot] * -1); } else if (Since < .6f) { b.HeadP = -18; b.R = P(.08f, .86f, .12f); b.RD = P(-1, .1f, 0); }
+            }
+            if (away) Skin[Gears.Shot] = jolt * Xf.Id.Scaled(.001f).Around(J[Gears.Shot]); else if (!lifting) Skin[Gears.Shot] = Skin[Gears.Mover]; Crewman(r, 0, pa, a); Crewman(r, 1, pb, b);
+        }
+        static Stance Push(in Xf at, float x) { var s = Reach(at, P(x + .13f, .5f, -.76f), P(x - .13f, .5f, -.76f), P(1, 0, 0), 27, .03f); s.HipP = 8; s.HeadP = -12; return s; }
+        void Loose(Rig r, in Xf f, float t)
+        {
+            var J = r.Joint; bool fresh = Since < 20 && t < 1; float set = fresh ? Since < .06f ? 1 - Ramp(0, .06f, Since) : S01(.14f, .58f, t) : 1; float quiver = Since < .5f ? MathF.Exp(-9 * Since) * MathF.Sin(Since * 60) : 0; var top = f * Xf.Move(P(0, 0, -.05f * (Since < .4f ? MathF.Sin(MathF.PI * MathF.Sqrt(Ramp(0, .4f, Since))) : 0))) * Xf.Rot(1.5f * quiver).Around(J[Gears.Mover]); Skin[Gears.Mover] = top;
+            Skin[Gears.Winch] = top * Xf.Rot(-set * 1100).Around(J[Gears.Winch]); float open = 21 * (1 - set) + 3 * quiver; Skin[Gears.BowR] = f * Xf.Rot(0, -open).Around(J[Gears.BowL]); Skin[Gears.BowL] = f * Xf.Rot(0, open).Around(J[Gears.BowR]); bool bolt = !fresh || t > .74f || Since < .03f; float ride = .27f * (1 - set); Skin[Gears.Shot] = top * Xf.Move(P(0, .012f * (1 - set), ride)) * Xf.Id.Scaled(bolt ? 1 : .001f).Around(J[Gears.Shot]);
+            bool march = go > .3f; var pa = Post(0, march ? P(.24f, 0, -1.0f) : P(.44f, 0, -.47f), march ? 0 : -88); var pb = Post(1, march ? P(-.24f, 0, -1.0f) : P(-.42f, 0, -.22f), march ? 0 : 72); Stance a, b;
+            if (march) { a = Reach(pa, P(.3f, .36f, -.66f), P(.17f, .33f, -.72f), P(1, 0, 0), 30, .05f); b = Reach(pb, P(-.17f, .33f, -.72f), P(-.3f, .36f, -.66f), P(1, 0, 0), 30, .05f); a.HeadP = b.HeadP = -14; }
+            else
+            {
+                float w = -set * 1100 / 57.3f; V3 c = J[Gears.Winch] + P(.17f, 0, 0), k = P(0, .115f * MathF.Cos(w), .115f * MathF.Sin(w)), h1 = c + k, h2 = c - k; if (h1.Z < h2.Z) { var q = h1; h1 = h2; h2 = q; } bool winding = fresh && t < .62f && Since > .3f; a = Reach(pa, h1, h2, P(1, 0, 0), 13); if (!winding) { a = Stand(); a.L = P(-.2f, .42f, .1f); a.HeadY = 60; if (Until < .35f && Combat) { a.R = P(.1f, .56f, .27f); a.ChestP = 10; } }
+                b = Stand(); b.HeadY = -50; if (fresh && t > .6f && t < .82f) { float g = S01(.64f, .74f, t) * (1 - S01(.76f, .82f, t)); var way = Reach(pb, P(-.02f, .72f, -.02f), P(-.03f, .72f, -.18f), P(0, 0, 1), 20); b = Stance.Mix(b, way, g); }
+            }
+            Crewman(r, 0, pa, a); Crewman(r, 1, pb, b);
+        }
+        void Fire(Rig r, in Xf f, float t)
+        {
+            var J = r.Joint; bool fresh = Since < 20 && t < 1, march = go > .3f; Skin[Gears.Mover] = f * Xf.Rot(Since < .5f ? -5 * MathF.Exp(-6 * Since) * MathF.Sin(Since * 20) : 0).Around(J[Gears.Mover]); Skin[Gears.Winch] = Xf.Id.Scaled(MathF.Max(.001f, 1 - go)).Around(J[Gears.Winch]);
+            // Wischer: nach dem Schuss zur Mündung, auswischen und laden, zurück ans Rad
+            bool swab = fresh && t > .12f && t < .74f; var pa = Post(0, march ? P(.24f, 0, -1.18f) : swab ? P(.17f, 0, 1.12f) : P(.62f, 0, -.32f), march ? 0 : swab ? 188 : 4, 1.5f); var pb = Post(1, march ? P(-.24f, 0, -1.18f) : P(-.42f, 0, -.42f), march ? 0 : 55); Stance a, b; float two = 0;
+            if (march) { a = Reach(pa, P(.3f, .3f, -.86f), P(.14f, .3f, -.9f), P(1, 0, 0), 32, .06f); b = Reach(pb, P(-.14f, .3f, -.9f), P(-.3f, .3f, -.86f), P(1, 0, 0), 32, .06f); a.HeadP = b.HeadP = -14; a.R = P(.17f, .56f, .1f); a.RD = P(.06f, .62f, -.78f); b.R = P(.17f, .56f, .1f); b.RD = P(.06f, .62f, -.78f); }
+            else
+            {
+                a = Stand(); a.R = P(.24f, .47f, .08f); a.RD = P(.02f, 1, .06f); bool there = swab && crew[0].Go < .35f && (crew[0].Pos - P(.17f, 0, 1.12f)).Length() < .06f;
+                if (there) { float k = t < .44f ? .5f - .5f * Cos((t - .2f) * 9) : S01(.46f, .6f, t); var inv = pa.Inv(); V3 bore = f.At(P(0, .61f, .74f)), dir = f.Dir(P(0, -.139f, -1)).Normalized(); a.R = inv.At(bore - dir * (.62f - .42f * k)); a.RD = inv.Dir(dir); two = .2f; a.ChestP = 10 + 16 * k; a.Hip = P(0, -.02f, .04f * k); a.HeadP = 8; }
+                b = Stand(); b.R = P(.17f, .62f, .13f); b.RD = P(-.1f, .92f, .4f); b.L = P(-.18f, .4f, .06f); b.HeadY = -20; if (Combat && Until < .55f && Since > 1) { float k = S01(.5f, .1f, Until); var inv = pb.Inv(); V3 hole = inv.At(f.At(P(0, .61f, -.21f))); var low = b; low.R = P(.08f, .64f, .2f); low.RD = (hole - low.R).Normalized(); low.ChestP = 9; b = Stance.Mix(b, low, k); }
+            }
+            if (Since < .8f) { float k = S01(0, .06f, Since) * (1 - S01(.4f, .8f, Since)); foreach (int i in new[] { 0, 1 }) { ref var s = ref (i == 0 ? ref a : ref b); if (two != 0 && i == 0) continue; s.ChestP += 15 * k; s.Hip.Y -= .05f * k; s.L = V3.Mix(s.L, P(-.12f, .8f, .04f), k); s.LD = Stance.Slerp(s.LD, P(.5f, .5f, .5f), k); s.HeadR += 12 * k; s.HeadP += 14 * k; } }
+            Crewman(r, 0, pa, a, two); Crewman(r, 1, pb, b); foreach (int o in new[] { r.Man, r.Mate }) Skin[o + Bones.Extra] = Skin[o + Bones.HandR];
+        }
+        void Batter(Rig r, in Xf f)
+        {
+            float z = Since < 2.6f ? .21f * MathF.Cos(Since * 4.6f) * MathF.Exp(-1.25f * Since) : 0; if (Combat && Until < .95f && Since > .3f) { float u = 1 - Until / .95f; z = Lerp(z, u < .72f ? -.36f * S01(0, .72f, u) : Lerp(-.36f, .21f, Ramp(.72f, 1, u) * Ramp(.72f, 1, u)), S01(0, .2f, u)); } z += .02f * go * Sin(Time * 1.1f); var log = f * Xf.Move(P(0, z * z * .5f, z)); Skin[Gears.Mover] = log;
+            var pa = Post(0, P(.225f, 0, -.42f), 0); var pb = Post(1, P(-.225f, 0, .02f), 0); for (int i = 0; i < 2; i++) { var at = i == 0 ? pa : pb; float hz = i == 0 ? -.28f : .16f, x = i == 0 ? 1 : -1; Stance s; if (go > .3f) { s = Reach(at, P(x * .225f + .12f, .46f, hz - .04f), P(x * .225f - .1f, .47f, hz), P(1, 0, 0), 22, .04f); if (i == 0) s.R = P(.12f, .5f, .22f); else s.L = P(-.12f, .5f, .22f); s.HeadP = -8; } else { s = Reach(at, log.At(P(x * .18f + .05f, .47f, hz)), log.At(P(x * .18f - .05f, .47f, hz)), P(1, 0, 0), 12 + 40 * z, .03f); s.Hip = P(0, -.03f, z * .45f); } Crewman(r, i, at, s); }
+        }
+        void Wreck(Rig r)
+        {
+            var J = r.Joint; float t = Dead, k = Ramp(0, .45f, t); k *= k; float w = t > .45f ? MathF.Exp(-(t - .45f) * 6) * MathF.Sin((t - .45f) * 19) : 0; float side = Seed % 2 == 0 ? 1 : -1; var f = Xf.Move(P(0, -.09f * k, 0)) * Xf.Rot(7 * k + 2 * w, 0, side * (15 * k - 3 * w)); for (int i = 0; i < Gears.Count; i++) Skin[i] = f; float off = S01(.05f, .8f, t); if (Kind == Kind.Catapult) { V3 s0 = J[Gears.Shot], s1 = P(side * .34f, .075f, -1.02f); float g = Ramp(.05f, .5f, t); Skin[Gears.Shot] = Xf.Move(P(Lerp(s0.X, s1.X, g), Lerp(s0.Y, s1.Y, g * g), Lerp(s0.Z, s1.Z, g))) * Xf.Rot(-260 * S01(0, .9f, t), 0, 60 * g) * Xf.Move(s0 * -1); } Skin[Gears.AxleA] = Xf.Move(P(side * .12f * off, -.05f * off, .16f * off)) * Xf.Rot(0, 24 * side * off, side * -13 * off).Around(J[Gears.AxleA]); Skin[Gears.Mover] = f * Xf.Rot(Kind == Kind.Catapult ? 22 * k : 5 * k).Around(J[Gears.Mover]);
+            for (int i = 0; i < 2; i++) { var c = crew[i]; float a = i == 0 ? .62f : -.62f; if (c.Set) { if (MathF.Abs(c.Pos.X) < .45f) c.Pos.X += (a - c.Pos.X) * (1 - MathF.Exp(-6 * Dt)); } else { c.Set = true; c.Pos = P(a, 0, -.4f); } FallOver(r, i == 0 ? r.Man : r.Mate, Xf.Move(c.Pos) * Xf.Rot(0, i == 0 ? 80 : -75), MathF.Max(0, t - .1f * i), i, Style.Tool); }
+        }
+    }
+}

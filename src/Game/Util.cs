@@ -16,15 +16,15 @@ namespace Grenzmark.Game
         public static Vector3 V(V3 v) => new Vector3(v.X, v.Y, -v.Z);
         public static Vector3 At(float x, float h, float y) => new Vector3(x, h, -y);
         public static Color C(Rgb c) => new Color(c.R, c.G, c.B);
-        public static Color Team(int owner) => owner < 0 ? new Color(.72f, .7f, .66f) : C(Models.PlayerColors[owner % 8]);
+        public static Color Team(int owner) => C(Models.TeamColor(owner));
         public static float Clamp01(float v) => Mathf.Clamp(v, 0f, 1f);
 
         /// <summary>Wandelt ein Modellnetz um: spiegelt Z, leitet fehlende Texturlagen aus der Fläche ab und berechnet Tangenten.</summary>
-        public static ArrayMesh ToMesh(MeshData d, Material mat = null)
+        public static ArrayMesh ToMesh(MeshData d, Material mat = null, bool skinned = false)
         {
             int n = d.Pos.Count; if (n == 0) return new ArrayMesh();
             var v = new Vector3[n]; var nn = new Vector3[n]; var c = new Color[n]; var uv = new Vector2[n]; var tan = new float[n * 4];
-            for (int i = 0; i < n; i++) { v[i] = V(d.Pos[i]); nn[i] = V(d.Nor[i]); var q = d.Col[i]; c[i] = new Color(q.R, q.G, q.B, (int)q.M * 8 / 255f); uv[i] = new Vector2(d.Uv[i].u, d.Uv[i].v); }
+            for (int i = 0; i < n; i++) { v[i] = V(d.Pos[i]); nn[i] = V(d.Nor[i]); var q = d.Col[i]; c[i] = new Color(q.R, q.G, q.B, ((int)q.M * 8 + (q.Team ? 1 : 0)) / 255f); uv[i] = new Vector2(d.Uv[i].u, d.Uv[i].v); }
             for (int i = 0; i < n; i += 3)
             {
                 Vector3 e1 = v[i + 1] - v[i], e2 = v[i + 2] - v[i], t, up;
@@ -46,6 +46,7 @@ namespace Grenzmark.Game
             }
             var arr = new GArray(); arr.Resize((int)Mesh.ArrayType.Max);
             arr[(int)Mesh.ArrayType.Vertex] = v; arr[(int)Mesh.ArrayType.Normal] = nn; arr[(int)Mesh.ArrayType.Color] = c; arr[(int)Mesh.ArrayType.TexUV] = uv; arr[(int)Mesh.ArrayType.Tangent] = tan;
+            if (skinned) { var sk = new Vector2[n]; for (int i = 0; i < n; i++) { var (a, b, w) = d.Skin[i]; sk[i] = new Vector2(a + 64 * b, w); } arr[(int)Mesh.ArrayType.TexUV2] = sk; }
             var r = new ArrayMesh(); r.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arr);
             if (mat != null) r.SurfaceSetMaterial(0, mat);
             return r;
@@ -94,24 +95,50 @@ namespace Grenzmark.Game
         public static Vector3 Yaw(float deg) => new Vector3(0, -Mathf.DegToRad(deg), 0);
     }
 
-    /// <summary>Erzeugt jedes Modell nur einmal je Farbe und Volk.</summary>
+    /// <summary>Erzeugt jedes Modell nur einmal je Farbe und Volk. Figuren haben ein Skelett: Meshes für die Nähe, Far für die Ferne, Still als Standbild.</summary>
     static class ModelCache
     {
-        public sealed class Baked { public ArrayMesh[] Meshes; public Model Source; }
+        public sealed class Baked
+        {
+            public ArrayMesh[] Meshes; public ArrayMesh Far; public Model Source; public Kind Kind; public int Owner, Variant; public Color Team; MeshData posed;
+            /// <summary>Figur in ruhiger Haltung als festes, eingefärbtes Netz (Symbole).</summary>
+            public MeshData Posed
+            {
+                get
+                {
+                    if (posed != null) return posed; var a = new Act { Kind = Kind, Seed = 1, Time = 3.1f, Dt = .05f }; for (int i = 0; i < 40; i++) { a.Time += .05f; a.Step(Source.Rig); }
+                    posed = Rig.Pose(Models.Build(Kind, Models.Dyeable, Faction.Talweber, Variant).Parts[0].Mesh, a.Skin); var by = Models.TeamColor(Owner); for (int i = 0; i < posed.Col.Count; i++) posed.Col[i] = posed.Col[i].Dyed(by); return posed;
+                }
+            }
+        }
         static readonly Dictionary<int, Baked> cache = new Dictionary<int, Baked>();
+        static readonly System.Collections.Concurrent.ConcurrentDictionary<int, (Model near, MeshData far)> ready = new System.Collections.Concurrent.ConcurrentDictionary<int, (Model, MeshData)>(); static System.Threading.Tasks.Task ahead;
+        static bool Moves(Kind k) => (byte)k < 20 || k >= Kind.Sheep;
+        /// <summary>Baut alle Figuren im Hintergrund vor, damit im Spiel nichts stockt, wenn eine Truppe zum ersten Mal erscheint.</summary>
+        public static void Prepare() => ahead ??= System.Threading.Tasks.Task.Run(() =>
+        {
+            System.Threading.Thread.CurrentThread.Priority = System.Threading.ThreadPriority.BelowNormal;
+            for (int v = 0; v < 9; v++) for (int k = (int)(v < 3 ? Kind.Settler : Kind.Sheep); k <= (int)Kind.Boar; k++) if (Moves((Kind)k) && System.Enum.IsDefined(typeof(Kind), (byte)k)) ready.TryAdd(k | v << 16, Shape((Kind)k, v));
+            System.Threading.Thread.CurrentThread.Priority = System.Threading.ThreadPriority.Normal;
+        });
+        static (Model, MeshData) Shape(Kind k, int v) { var near = Models.Build(k, Models.Dyeable, Faction.Talweber, v); MeshData.Coarse = true; var far = Models.Build(k, Models.Dyeable, Faction.Talweber, v).Parts[0].Mesh; MeshData.Coarse = false; return (near, far); }
         public static Baked Get(Kind k, int owner, Faction f, int variant)
         {
-            int var = k >= Kind.Tree && k != Kind.Marker ? variant % 9 : (byte)k < 20 || k == Kind.Wall || k == Kind.Hut || k == Kind.Field ? variant % 3 : 0;
-            int key = (int)k | (owner + 1) << 8 | (int)f << 12 | var << 16;
-            if (cache.TryGetValue(key, out var b)) return b;
-            var m = Models.Build(k, owner, f, var);
-            b = new Baked { Source = m, Meshes = new ArrayMesh[m.Parts.Count] };
-            for (int i = 0; i < b.Meshes.Length; i++) b.Meshes[i] = Util.ToMesh(m.Parts[i].Mesh);
+            bool moves = Moves(k); int var = k >= Kind.Tree && k != Kind.Marker ? variant % 9 : moves || k == Kind.Wall || k == Kind.Hut || k == Kind.Field ? variant % 3 : 0; if (moves) { f = 0; if (k >= Kind.Sheep) owner = -1; }
+            int key = (int)k | (owner + 1) << 8 | (int)f << 12 | var << 16; if (cache.TryGetValue(key, out var b)) return b;
+            if (moves)
+            {
+                // Netze einmal je Art, nur die Spielerfarbe unterscheidet sich
+                int shape = (int)k | var << 16 | 1 << 24; if (!cache.TryGetValue(shape, out var s)) { var (near, far) = ready.TryRemove((int)k | var << 16, out var r) ? r : Shape(k, var); s = cache[shape] = new Baked { Source = near, Meshes = new[] { Util.ToMesh(near.Parts[0].Mesh, null, true) }, Far = Util.ToMesh(far, null, true) }; near.Parts[0].Mesh = null; }
+                return cache[key] = new Baked { Source = s.Source, Meshes = s.Meshes, Far = s.Far, Kind = k, Owner = owner, Variant = var, Team = Util.Team(owner) };
+            }
+            var m = Models.Build(k, owner, f, var); b = new Baked { Source = m, Kind = k, Owner = owner, Variant = var, Team = Util.Team(owner), Meshes = new ArrayMesh[m.Parts.Count] }; for (int i = 0; i < b.Meshes.Length; i++) b.Meshes[i] = Util.ToMesh(m.Parts[i].Mesh);
             return cache[key] = b;
         }
         public static float Height(Entity e) => Get(e.Kind, e.Owner, Faction.Talweber, 0).Source.Height;
         public static MeshInstance3D[] Spawn(Baked b, Node3D root, Material mat)
         {
+            if (b.Source.Rig != null) { var one = new MeshInstance3D { Mesh = Util.ToMesh(b.Posed), MaterialOverride = mat }; root.AddChild(one); return new[] { one }; }
             var t = new MeshInstance3D[b.Meshes.Length];
             for (int i = 0; i < t.Length; i++)
             {
@@ -138,7 +165,7 @@ namespace Grenzmark.Game
             var root = new Node3D { Rotation = Util.Yaw(unit ? 205 : 180) }; vp.AddChild(root);
             ModelCache.Spawn(baked, root, Util.Lit());
             Vector3 lo = Vector3.Inf, hi = -Vector3.Inf;
-            foreach (var p in baked.Source.Parts) foreach (var v in p.Mesh.Pos) { var q = root.Basis * Util.V(v + p.Pivot); lo = lo.Min(q); hi = hi.Max(q); }
+            foreach (var p in baked.Source.Rig != null ? new System.Collections.Generic.List<Part> { new Part { Mesh = baked.Posed } } : baked.Source.Parts) foreach (var v in p.Mesh.Pos) { var q = root.Basis * Util.V(v + p.Pivot); lo = lo.Min(q); hi = hi.Max(q); }
             float yaw = unit ? 20 : 35; var rot = Basis.FromEuler(new Vector3(-Mathf.DegToRad(28), -Mathf.DegToRad(yaw), 0));
             var cam = new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal, Size = (hi - lo).Length() * .78f, Near = .1f, Far = 60 };
             vp.AddChild(cam); cam.Transform = new Transform3D(rot, (lo + hi) / 2 + rot.Z * 20); cam.Current = true;

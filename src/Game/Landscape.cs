@@ -137,10 +137,11 @@ namespace Grenzmark.Game
     /// <summary>Zeichnet viele gleiche Netze in einem Aufruf; Lagen werden jedes Bild neu gesammelt.</summary>
     sealed class Batch
     {
-        readonly MultiMesh mm; float[] buf = new float[12 * 8]; int count;
-        public Batch(Node3D parent, Mesh mesh, Material mat)
+        readonly MultiMesh mm; readonly int wide; float[] buf; int count;
+        /// <param name="rows">Mit Zusatzangaben je Stück: Zeile der Knochentextur und Spielerfarbe.</param>
+        public Batch(Node3D parent, Mesh mesh, Material mat, bool rows = false)
         {
-            mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = mesh, InstanceCount = 8, VisibleInstanceCount = 0 };
+            wide = rows ? 20 : 12; buf = new float[wide * 8]; mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = rows, UseCustomData = rows, Mesh = mesh, InstanceCount = 8, VisibleInstanceCount = 0 };
             parent.AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = mat, CustomAabb = new Aabb(new Vector3(-10, -10, -400), new Vector3(420, 40, 420)) });
         }
         public static void Write(float[] b, int o, in Transform3D t)
@@ -148,11 +149,11 @@ namespace Grenzmark.Game
             b[o] = t.Basis.X.X; b[o + 1] = t.Basis.Y.X; b[o + 2] = t.Basis.Z.X; b[o + 3] = t.Origin.X; b[o + 4] = t.Basis.X.Y; b[o + 5] = t.Basis.Y.Y; b[o + 6] = t.Basis.Z.Y; b[o + 7] = t.Origin.Y;
             b[o + 8] = t.Basis.X.Z; b[o + 9] = t.Basis.Y.Z; b[o + 10] = t.Basis.Z.Z; b[o + 11] = t.Origin.Z;
         }
-        public void Add(in Transform3D t) { if ((count + 1) * 12 > buf.Length) Array.Resize(ref buf, buf.Length * 2); Write(buf, count++ * 12, t); }
+        public void Add(in Transform3D t, int row = 0, Color team = default) { if ((count + 1) * wide > buf.Length) Array.Resize(ref buf, buf.Length * 2); int o = count++ * wide; Write(buf, o, t); if (wide > 12) { buf[o + 12] = buf[o + 13] = buf[o + 14] = buf[o + 15] = 1; buf[o + 16] = row; buf[o + 17] = team.R; buf[o + 18] = team.G; buf[o + 19] = team.B; } }
         public void Flush()
         {
             if (count == 0 && mm.VisibleInstanceCount == 0) return;
-            if (mm.InstanceCount * 12 != buf.Length) mm.InstanceCount = buf.Length / 12;
+            if (mm.InstanceCount * wide != buf.Length) mm.InstanceCount = buf.Length / wide;
             mm.Buffer = buf; mm.VisibleInstanceCount = count; count = 0;
         }
     }

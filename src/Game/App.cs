@@ -32,7 +32,7 @@ namespace Grenzmark.Game
         public override void _Ready()
         {
             I = this; joinHost = Options.LastHost; Icons.Host = this; Icons.Clear();
-            AddChild(new Sound());
+            AddChild(new Sound()); ModelCache.Prepare();
             cam = new Camera3D { Fov = 35, Near = .5f, Far = 260 }; AddChild(cam); cam.Current = true;
             Sun = Light(this, out Env);
             var layer = new CanvasLayer(); AddChild(layer);
@@ -59,7 +59,7 @@ namespace Grenzmark.Game
         {
             if (what == NotificationWMMouseEnter) MouseInside = true; else if (what == NotificationWMMouseExit) MouseInside = false;
         }
-        public override void _ExitTree() { Shutdown(); ModelCache.Clear(); Icons.Clear(); }
+        public override void _ExitTree() { Shutdown(); ModelCache.Clear(); Icons.Clear(); Crowd.Clear(); }
 
         static GameSetup Fresh(bool lan)
         {

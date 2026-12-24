@@ -1,0 +1,46 @@
+using System;
+using System.Diagnostics;
+using System.Linq;
+using Grenzmark.Art;
+using Grenzmark.Sim;
+
+static partial class Program
+{
+    /// <summary>Baut alle Figuren und spielt alle Bewegungen durch: gültige Knochen, fester Stand, Waffe in der Hand, Rechenzeit.</summary>
+    static void FigureTests()
+    {
+        Console.WriteLine("Figuren und Bewegungen"); var sw = Stopwatch.StartNew(); double near = 0, far = 0, worst = 0; string slow = ""; int n = 0, badBone = 0, badSkin = 0, thick = 0; long tn = 0, tf = 0;
+        var kinds = Enumerable.Range(1, 19).Select(i => (Kind)i).Where(k => Enum.IsDefined(typeof(Kind), k)).Concat(new[] { Kind.Sheep, Kind.Deer, Kind.Boar }).ToArray();
+        Models.Build(Kind.Settler, 0, Faction.Talweber, 0);
+        foreach (var k in kinds) for (int v = 0; v < 3; v++)
+            {
+                double t0 = sw.Elapsed.TotalMilliseconds; var m = Models.Build(k, 0, Faction.Talweber, v); double t1 = sw.Elapsed.TotalMilliseconds; MeshData.Coarse = true; var c = Models.Build(k, 0, Faction.Talweber, v); MeshData.Coarse = false; double t2 = sw.Elapsed.TotalMilliseconds; near += t1 - t0; far += t2 - t1; n++; if (t2 - t0 > worst) { worst = t2 - t0; slow = k + " " + v; }
+                foreach (var d in new[] { m.Parts[0].Mesh, c.Parts[0].Mesh }) { if (d.Skin.Count != d.Pos.Count) badSkin++; foreach (var (a, b, w) in d.Skin) if (a < 0 || b < 0 || a >= m.Rig.Count || b >= m.Rig.Count || !(w >= 0 && w <= 1)) badBone++; }
+                int a0 = m.Parts[0].Mesh.Pos.Count, a1 = c.Parts[0].Mesh.Pos.Count; tn += a0; tf += a1; if (a1 > a0 * .7f) thick++;
+            }
+        Console.WriteLine($"  Info: {n} Figuren, je {near / n:0.0} + {far / n:0.0} ms Bauzeit, längste {worst:0} ms ({slow}); Ecken nah {tn / n}, fern {tf / n}"); Check(badSkin == 0 && badBone == 0, "alle Ecken hängen an gültigen Knochen"); Check(thick == 0, "grobe Fassung deutlich leichter");
+        int broken = 0, steps = 0; double sum = 0; float slip = 0, deep = 0, lost = 0; string where = "", whereSlip = "", whereDeep = "", whereLost = "";
+        foreach (var k in kinds)
+        {
+            var rig = Models.Build(k, 0, Faction.Talweber, 0).Rig; for (int mode = 0; mode < 9; mode++) for (int seed = 0; seed < 4; seed++)
+                {
+                    var a = new Act { Kind = k, Seed = seed }; float speed = rig.Horse >= 0 ? (seed + 1) * .5f : .5f + .4f * seed; float[] px = new float[4], py = new float[4]; double w0 = sw.Elapsed.TotalMilliseconds;
+                    for (int i = 0; i < 160; i++)
+                    {
+                        const float h = 1 / 40f; float t = i * h; a.Time = 50 + t; a.Dt = h; a.Moving = mode == 1 || mode == 6; a.Speed = a.Moving ? speed : 0; a.Moved = a.Moving ? speed * h : 0; a.Combat = mode == 2 || mode == 6; a.Cool = 1.6f + .4f * seed; a.Since = a.Combat ? t % a.Cool : 99; a.Until = a.Combat && !a.Moving ? a.Cool - a.Since : 99; a.Working = mode == 3 || mode == 7; a.Job = (Models.Job)(mode == 7 ? 3 + seed : seed); a.Beat = t % 1; a.Loaded = mode == 5; a.Hurt = mode == 4 ? Math.Max(0, 1 - t % 1 * 3) : 0; a.Dead = mode == 8 ? t : -1; a.Fleeing = mode == 1 && seed > 1; a.Step(rig); steps++;
+                        for (int b = 0; b < rig.Count; b++) if (!a.Skin[b].Finite) { broken++; where = k + " " + mode; }
+                        // Fester Stand: ein Fuß am Boden darf unter dem Körper nur so schnell zurückwandern, wie der Körper vorankommt
+                        if (mode == 1 && i > 60 && rig.Engine < 0)
+                        {
+                            int feet = rig.Horse >= 0 || rig.Beast >= 0 ? 4 : 2, q = rig.Horse >= 0 ? rig.Horse : rig.Beast; for (int f = 0; f < feet; f++) { int b = feet == 4 ? q + Bones.Legs + f * 3 + 2 : rig.Man + (f == 0 ? Bones.FootR : Bones.FootL); var p = a.Skin[b].At(new V3(rig.Joint[b].X, 0, rig.Joint[b].Z)); if (p.Y < deep) { deep = p.Y; whereDeep = k + " " + speed; } if (i > 61 && p.Y < .006f && py[f] < .006f) { float s = Math.Abs(p.Z - px[f] + a.Moved) / h; if (s > slip) { slip = s; whereSlip = $"{k} {speed} Fuß {f}"; } } px[f] = p.Z; py[f] = p.Y; }
+                        }
+                        // Zweihandwaffen: beide Hände am Schaft
+                        if (mode == 2 && (k == Kind.Hammerer || k == Kind.Thresher)) { var hr = a.Skin[Bones.HandR]; var gl = a.Skin[Bones.HandL].At(new V3(-Bones.Grip.X, Bones.Grip.Y, Bones.Grip.Z)); var d = gl - hr.At(Bones.Grip); var ax = hr.Dir(new V3(0, 0, 1)); float o = (d - ax * V3.Dot(d, ax)).Length(); if (o > lost) { lost = o; whereLost = $"{k} {seed} {a.Since:0.00}"; } }
+                    }
+                    sum += sw.Elapsed.TotalMilliseconds - w0;
+                }
+        }
+        Console.WriteLine($"  Info: {steps} Schritte, je {sum / steps * 1000:0.0} Mikrosekunden; größtes Rutschen {slip:0.00} Felder/s ({whereSlip}), tiefster Fuß {deep:0.000} ({whereDeep}), Handabstand vom Schaft {lost:0.000} ({whereLost})");
+        Check(broken == 0, "alle Haltungen gültig " + where); Check(slip < .4f, "Füße rutschen nicht"); Check(deep > -.03f, "Füße bleiben über dem Boden"); Check(lost < .02f, "beide Hände bleiben an der Waffe");
+    }
+}

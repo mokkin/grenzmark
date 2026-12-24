@@ -41,11 +41,12 @@ namespace Grenzmark.Game
         async Task Run()
         {
             if (Part != "spaet" && Part != "schau" && Part != "nacht" && Part != "menue") Options.Detail = 0; if (Part == "partie") Options.Shadows = false;     // Rechner ohne Grafikkarte zeichnen das Gras sehr langsam
-            App.Bare = Part == "gastgeber" || Part == "gast" || Part == "nachzuegler" || Part == "galerie" || Part == "partie" || Part == "klang" || Part == "kampfklang"; lazy = Part == "menue" || Part == "partie" || App.Bare && Part != "galerie"; if (lazy) RenderingServer.RenderLoopEnabled = false;
+            App.Bare = Part == "bewegung" || Part == "gastgeber" || Part == "gast" || Part == "nachzuegler" || Part == "galerie" || Part == "partie" || Part == "klang" || Part == "kampfklang"; lazy = Part == "menue" || Part == "partie" || App.Bare && Part != "galerie" && Part != "bewegung"; if (lazy) RenderingServer.RenderLoopEnabled = false;
             await Frames(10); float cx = Ui.W / 2;
             switch (Part)
             {
                 case "galerie": await Gallery(); break;
+                case "bewegung": await Moves(); break;
                 case "menue": await Menus(cx); break;
                 case "tempo": await Start(cx); await Speed(); break;
                 case "partie": await Start(cx); await Play(cx); break;
@@ -70,13 +71,13 @@ namespace Grenzmark.Game
         {
             var vp = new SubViewport { Size = new Vector2I(1600, 900), OwnWorld3D = true, Msaa3D = Viewport.Msaa.Msaa4X, RenderTargetUpdateMode = SubViewport.UpdateMode.Always }; AddChild(vp);
             var cam = new Camera3D { Fov = 30 }; vp.AddChild(cam); cam.Current = true; App.Light(vp);
-            var root = new Node3D(); vp.AddChild(root); var lit = Util.Lit(); var leaf = Util.Shaded("foliage");
+            var crowd = new Crowd(); vp.AddChild(crowd); var root = new Node3D(); vp.AddChild(root); var lit = Util.Lit(); var leaf = Util.Shaded("foliage");
             async Task Take(string name, Vector3 look, float dist, float pitch, System.Collections.Generic.List<(Kind k, int owner, Faction f, int v, float x, float z, float yaw)> set)
             {
                 foreach (var c in root.GetChildren()) c.QueueFree();
                 var ground = new Art.MeshData(); ground.At(0, -.1f, 0).Box(40, .1f, 40, new Art.Rgb(0x86A552, Art.Mat.Grass)); root.AddChild(new MeshInstance3D { Mesh = Util.ToMesh(ground), MaterialOverride = lit });
-                foreach (var (k, o, f, v, x, z, yaw) in set) { var n = new Node3D { Position = Util.At(x, 0, z), Rotation = Util.Yaw(yaw) }; root.AddChild(n); ModelCache.Spawn(ModelCache.Get(k, o, f, v), n, k == Kind.Tree || k == Kind.Berries || k == Kind.Field ? leaf : lit); }
-                int tris = 0; foreach (var e in set) foreach (var me in ModelCache.Get(e.k, e.owner, e.f, e.v).Meshes) tris += me.SurfaceGetArrayLen(0) / 3; GD.Print($"  Info: {name} {tris / set.Count} Dreiecke je Modell");
+                foreach (var (k, o, f, v, x, z, yaw) in set) if (ModelCache.Get(k, o, f, v).Source.Rig != null) crowd.Draw(ModelCache.Get(k, o, f, v), new Transform3D(Basis.FromEuler(Util.Yaw(yaw)), Util.At(x, 0, z)), Until(k, v + 3, 1 + v, (a, t) => { a.Job = (Art.Models.Job)(v % 4); })); else { var n = new Node3D { Position = Util.At(x, 0, z), Rotation = Util.Yaw(yaw) }; root.AddChild(n); ModelCache.Spawn(ModelCache.Get(k, o, f, v), n, k == Kind.Tree || k == Kind.Berries || k == Kind.Field ? leaf : lit); }
+                int tris = 0; foreach (var e in set) foreach (var me in ModelCache.Get(e.k, e.owner, e.f, e.v).Meshes) tris += me.SurfaceGetArrayLen(0) / 3; GD.Print($"  Info: {name} {tris / set.Count} Dreiecke je Modell"); crowd.Flush();
                 cam.Position = look + new Vector3(0, Mathf.Sin(pitch), Mathf.Cos(pitch)) * dist; cam.LookAt(look); await Frames(4); await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); vp.GetTexture().GetImage().SavePng(Folder + "/" + name + ".png");
             }
             var l = new System.Collections.Generic.List<(Kind, int, Faction, int, float, float, float)>(); int i = 0;
@@ -96,9 +97,9 @@ namespace Grenzmark.Game
             l.Clear(); i = 0; foreach (var (k, v) in new[] { (Kind.Sheep, 0), (Kind.Sheep, 1), (Kind.Sheep, 4), (Kind.Deer, 0), (Kind.Deer, 1), (Kind.Deer, 2), (Kind.Boar, 0), (Kind.Boar, 1) }) l.Add((k, -1, Faction.Talweber, v, -2.5f + .72f * i++, 0, 115)); await Take("g8-tiere", new Vector3(0, .35f, 0), 5.4f, .22f, l);
             l.Clear(); i = 0; foreach (var k in new[] { Kind.Crossbow, Kind.Lancer, Kind.BoltThrower, Kind.Cannon, Kind.Rider, Kind.Catapult }) l.Add((k, i % 2, Faction.Talweber, i, -3.4f + new[] { 0, 1.15f, 2.6f, 4.15f, 5.6f, 6.9f }[i++], 0, 140)); await Take("g9-neue-truppen", new Vector3(0, .6f, 0), 7f, .3f, l);
             l.Clear(); l.Add((Kind.Fortress, 1, Faction.Talweber, 0, -4.4f, 0, 200)); l.Add((Kind.Fortress, 0, Faction.Eisenklamm, 0, .4f, 0, 200)); l.Add((Kind.Fortress, 3, Faction.Sonnenhof, 0, 5.2f, 0, 200)); await Take("g10-feste", new Vector3(.4f, 1.3f, 0), 17, .5f, l);
-            var many = new Node3D(); vp.AddChild(many); foreach (var c in root.GetChildren()) c.QueueFree(); var gd = new Art.MeshData(); gd.At(0, -.1f, 0).Box(40, .1f, 40, new Art.Rgb(0x86A552, Art.Mat.Grass)); many.AddChild(new MeshInstance3D { Mesh = Util.ToMesh(gd), MaterialOverride = lit }); int ix = 0;
+            var many = new Node3D(); vp.AddChild(many); foreach (var c in root.GetChildren()) c.QueueFree(); var gd = new Art.MeshData(); gd.At(0, -.1f, 0).Box(40, .1f, 40, new Art.Rgb(0x86A552, Art.Mat.Grass)); many.AddChild(new MeshInstance3D { Mesh = Util.ToMesh(gd), MaterialOverride = lit }); int ix = 0; crowd.Flush();
             void One(Art.MeshData d, float x, float yaw = 60) { many.AddChild(new MeshInstance3D { Mesh = Util.ToMesh(d), MaterialOverride = lit, Position = new Vector3(x, 0, 0), Rotation = Util.Yaw(yaw) }); ix++; }
-            for (i = 0; i < 3; i++) One(Art.Models.Hen(i), -1.35f + .22f * i, 100 + 30 * i); for (i = 0; i < 2; i++) One(Art.Models.Duck(i), -.6f + .28f * i); One(Art.Models.Stump(), .15f); for (i = 0; i < 4; i++) One(Art.Models.LoadOf(i), .5f + .42f * i, 200);
+            for (i = 0; i < 3; i++) One(Art.Models.Hen(i), -1.35f + .22f * i, 100 + 30 * i); for (i = 0; i < 2; i++) One(Art.Models.Duck(i), -.6f + .28f * i); One(Art.Models.Stump(), .15f); for (i = 0; i < 4; i++) crowd.Draw(ModelCache.Get(Kind.Settler, i, Faction.Talweber, i), new Transform3D(Basis.FromEuler(Util.Yaw(200)), new Vector3(.7f + .5f * i, 0, 0)), Until(Kind.Settler, i, 1, (a, t) => { a.Loaded = true; a.Job = (Art.Models.Job)(i + 3); }), false, i); crowd.Flush();
             cam.Position = new Vector3(.2f, .75f, 2.6f); cam.LookAt(new Vector3(.2f, .2f, 0)); await Frames(4); await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); vp.GetTexture().GetImage().SavePng(Folder + "/g11-kleines.png");
         }
         async Task Menus(float cx)
