@@ -22,7 +22,7 @@ namespace Grenzmark.Game
 crowd = new Crowd(); AddChild(crowd); int id = 0;
             Actor Cast(Kind k, float yaw, float speed, params float[] xy)
             {
-                var a = new Actor { Model = ModelCache.Get(k, k >= Kind.Sheep ? -1 : 0, Faction.Boehmen, id), Act = new Act { Kind = k, Seed = id * 5 + 2 }, Yaw = yaw, Speed = speed, Path = new Vector2[xy.Length / 2] }; id++; for (int i = 0; i < a.Path.Length; i++) a.Path[i] = new Vector2(xy[i * 2], xy[i * 2 + 1]); a.Pos = a.Path[0]; a.Act.Moving = a.Path.Length > 1; cast.Add(a); return a;
+                var a = new Actor { Model = ModelCache.Get(k, k.Beast() ? -1 : 0, Faction.Boehmen, id), Act = new Act { Kind = k, Seed = id * 5 + 2 }, Yaw = yaw, Speed = speed, Path = new Vector2[xy.Length / 2] }; id++; for (int i = 0; i < a.Path.Length; i++) a.Path[i] = new Vector2(xy[i * 2], xy[i * 2 + 1]); a.Pos = a.Path[0]; a.Act.Moving = a.Path.Length > 1; cast.Add(a); return a;
             }
             void Work(Models.Job j, float yaw, float x, float y, float beat = 1) { var a = Cast(Kind.Settler, yaw, 0, x, y); a.Act.Job = j; a.Act.Working = true; a.Beat = beat; }
             Work(Models.Job.Hoe, 40, 5.2f, .4f); Work(Models.Job.Hoe, 300, 6.3f, 2.5f, 1.1f); Work(Models.Job.Basket, -20, -6.1f, 4.1f); Work(Models.Job.Pick, 10, -3.3f, 4.5f); Work(Models.Job.Hammer, 60, 2.2f, 3.1f, .8f); Work(Models.Job.Axe, 210, -5.8f, -6.9f);

@@ -12,7 +12,7 @@ static partial class Program
         Console.WriteLine("Gebäude"); var worst = new System.Collections.Generic.SortedDictionary<string, (float over, string where)>(); int count = 0, broken = 0; string bad = "";
         foreach (Kind k in Enum.GetValues(typeof(Kind)))
         {
-            if (k < Kind.Hall || k > Kind.Brazier) continue; var d = Defs.Get(k); bool fits = Models.Fits(k); int forms = !fits ? 1 : k == Kind.Bastion ? 256 : k == Kind.Wall || k == Kind.Moat ? 256 : k == Kind.Cauldron ? 4096 : k == Kind.Pitch ? 128 : k == Kind.Palisade ? 48 : 16;
+            if (!k.Structure()) continue; var d = Defs.Get(k); bool fits = Models.Fits(k); int forms = !fits ? 1 : k == Kind.Bastion ? 256 : k == Kind.Wall || k == Kind.Moat ? 256 : k == Kind.Cauldron ? 4096 : k == Kind.Pitch ? 128 : k == Kind.Palisade ? 48 : 16;
             for (int f = 0; f < 6; f++) for (int v = 0; v < forms; v += forms > 1000 ? 73 : f > 0 && forms > 16 ? 37 : 1)
                 {
                     var m = Models.Build(k, 0, (Faction)f, v); count++; float half = d.Size * .5f, over = 0;
@@ -25,6 +25,10 @@ static partial class Program
                 }
         }
         foreach (var kv in worst) Console.WriteLine($"  Info: {kv.Key,-12} ragt {kv.Value.over:0.00} Felder über den Bauplatz ({kv.Value.where})");
+        for (int size = 1; size < 5; size++) for (int stuff = 0; stuff < 3; stuff++) for (int seed = 1; seed < 3; seed++)
+                {
+                    count++; foreach (var p in Models.Rubble(size, stuff, seed).Pos) if (!(Math.Abs(p.X) < size * .5f + .75f && Math.Abs(p.Z) < size * .5f + .75f && p.Y > -.4f && p.Y < .9f)) { broken++; bad = $"Schutt {size} {stuff}: {p.X:0.00} {p.Y:0.00} {p.Z:0.00}"; }
+                }
         Check(broken == 0, $"{count} Bauformen ohne ungültige Ecken {bad}"); Check(worst.Values.All(w => w.over < .55f), "kein Bauteil liegt neben dem Bauplatz");
     }
 
@@ -32,7 +36,7 @@ static partial class Program
     static void FigureTests()
     {
         Console.WriteLine("Figuren und Bewegungen"); var sw = Stopwatch.StartNew(); double near = 0, far = 0, worst = 0; string slow = ""; int n = 0, badBone = 0, badSkin = 0, thick = 0; long tn = 0, tf = 0;
-        var kinds = Enumerable.Range(1, 19).Select(i => (Kind)i).Where(k => Enum.IsDefined(typeof(Kind), k)).Concat(new[] { Kind.Sheep, Kind.Deer, Kind.Boar }).ToArray();
+        var kinds = ((Kind[])Enum.GetValues(typeof(Kind))).Where(k => k.Mobile() || k.Beast()).ToArray();
         Models.Build(Kind.Settler, 0, Faction.Boehmen, 0);
         foreach (var k in kinds) for (int v = 0; v < 3; v++)
             {
@@ -44,12 +48,12 @@ static partial class Program
         int broken = 0, steps = 0; double sum = 0; float slip = 0, deep = 0, lost = 0; string where = "", whereSlip = "", whereDeep = "", whereLost = "";
         foreach (var k in kinds)
         {
-            var rig = Models.Build(k, 0, Faction.Boehmen, 0).Rig; for (int mode = 0; mode < 9; mode++) for (int seed = 0; seed < 4; seed++)
+            var rig = Models.Build(k, 0, Faction.Boehmen, 0).Rig; for (int mode = 0; mode < (rig.Man >= 0 && rig.Horse < 0 && rig.Engine < 0 ? 10 : 9); mode++) for (int seed = 0; seed < 4; seed++)
                 {
                     var a = new Act { Kind = k, Seed = seed }; float speed = rig.Horse >= 0 ? (seed + 1) * .5f : .5f + .4f * seed; float[] px = new float[4], py = new float[4]; double w0 = sw.Elapsed.TotalMilliseconds;
                     for (int i = 0; i < 160; i++)
                     {
-                        const float h = 1 / 40f; float t = i * h; a.Time = 50 + t; a.Dt = h; a.Moving = mode == 1 || mode == 6; a.Speed = a.Moving ? speed : 0; a.Moved = a.Moving ? speed * h : 0; a.Combat = mode == 2 || mode == 6; a.Cool = 1.6f + .4f * seed; a.Since = a.Combat ? t % a.Cool : 99; a.Until = a.Combat && !a.Moving ? a.Cool - a.Since : 99; a.Working = mode == 3 || mode == 7; a.Job = (Models.Job)(mode == 7 ? 3 + seed : seed); a.Beat = t % 1; a.Loaded = mode == 5; a.Hurt = mode == 4 ? Math.Max(0, 1 - t % 1 * 3) : 0; a.Dead = mode == 8 ? t : -1; a.Fleeing = mode == 1 && seed > 1; a.Step(rig); steps++;
+                        const float h = 1 / 40f; float t = i * h; a.Time = 50 + t; a.Dt = h; a.Moving = mode == 1 || mode == 6; a.Speed = a.Moving ? speed : 0; a.Climbing = mode == 9; a.Moved = a.Moving || a.Climbing ? speed * h : 0; a.Combat = mode == 2 || mode == 6; a.Cool = 1.6f + .4f * seed; a.Since = a.Combat ? t % a.Cool : 99; a.Until = a.Combat && !a.Moving ? a.Cool - a.Since : 99; a.Working = mode == 3 || mode == 7; a.Job = (Models.Job)(mode == 7 ? 3 + seed : seed); a.Beat = t % 1; a.Loaded = mode == 5; a.Hurt = mode == 4 ? Math.Max(0, 1 - t % 1 * 3) : 0; a.Dead = mode == 8 ? t : -1; a.Fleeing = mode == 1 && seed > 1; a.Step(rig); steps++;
                         for (int b = 0; b < rig.Count; b++) if (!a.Skin[b].Finite) { broken++; where = k + " " + mode; }
                         // Fester Stand: ein Fuß am Boden darf unter dem Körper nur so schnell zurückwandern, wie der Körper vorankommt
                         if (mode == 1 && i > 60 && rig.Engine < 0)
@@ -57,7 +61,7 @@ static partial class Program
                             int feet = rig.Horse >= 0 || rig.Beast >= 0 ? 4 : 2, q = rig.Horse >= 0 ? rig.Horse : rig.Beast; for (int f = 0; f < feet; f++) { int b = feet == 4 ? q + Bones.Legs + f * 3 + 2 : rig.Man + (f == 0 ? Bones.FootR : Bones.FootL); var p = a.Skin[b].At(new V3(rig.Joint[b].X, feet == 2 ? -.086f : 0, rig.Joint[b].Z)); if (p.Y < deep) { deep = p.Y; whereDeep = k + " " + speed; } if (i > 61 && p.Y < .006f && py[f] < .006f) { float s = Math.Abs(p.Z - px[f] + a.Moved) / h; if (s > slip) { slip = s; whereSlip = $"{k} {speed} Fuß {f}"; } } px[f] = p.Z; py[f] = p.Y; }
                         }
                         // Zweihandwaffen: beide Hände am Schaft
-                        if (mode == 2 && (k == Kind.Hammerer || k == Kind.Thresher)) { var hr = a.Skin[Bones.HandR]; var gl = a.Skin[Bones.HandL].At(new V3(-Bones.Grip.X, Bones.Grip.Y, Bones.Grip.Z)); var d = gl - hr.At(Bones.Grip); var ax = hr.Dir(new V3(0, 0, 1)).Normalized(); float o = (d - ax * V3.Dot(d, ax)).Length(); if (o > lost) { lost = o; whereLost = $"{k} {seed} {a.Since:0.00}"; } }
+                        if (mode == 2 && (k == Kind.Hammerer || k == Kind.Thresher || k == Kind.Sapper)) { var hr = a.Skin[Bones.HandR]; var gl = a.Skin[Bones.HandL].At(new V3(-Bones.Grip.X, Bones.Grip.Y, Bones.Grip.Z)); var d = gl - hr.At(Bones.Grip); var ax = hr.Dir(new V3(0, 0, 1)).Normalized(); float o = (d - ax * V3.Dot(d, ax)).Length(); if (o > lost) { lost = o; whereLost = $"{k} {seed} {a.Since:0.00}"; } }
                     }
                     sum += sw.Elapsed.TotalMilliseconds - w0;
                 }

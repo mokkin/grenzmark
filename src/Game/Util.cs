@@ -113,7 +113,7 @@ namespace Grenzmark.Game
         }
         static readonly Dictionary<int, Baked> cache = new Dictionary<int, Baked>();
         static readonly System.Collections.Concurrent.ConcurrentDictionary<int, (Model near, MeshData far)> ready = new System.Collections.Concurrent.ConcurrentDictionary<int, (Model, MeshData)>(); static System.Threading.Tasks.Task ahead;
-        static bool Moves(Kind k) => (byte)k < 20 || k >= Kind.Sheep;
+        static bool Moves(Kind k) => k.Mobile() || k.Beast();
         /// <summary>Baut alle Figuren im Hintergrund vor, damit im Spiel nichts stockt, wenn eine Truppe zum ersten Mal erscheint.</summary>
         public static void Prepare() => ahead ??= System.Threading.Tasks.Task.Run(() =>
         {
@@ -124,7 +124,7 @@ namespace Grenzmark.Game
         static (Model, MeshData) Shape(Kind k, int v) { var near = Models.Build(k, Models.Dyeable, Faction.Boehmen, v); MeshData.Coarse = true; var far = Models.Build(k, Models.Dyeable, Faction.Boehmen, v).Parts[0].Mesh; MeshData.Coarse = false; return (near, far); }
         public static Baked Get(Kind k, int owner, Faction f, int variant)
         {
-            bool moves = Moves(k); int var = k >= Kind.Tree && k != Kind.Marker ? variant % 9 : Models.Fits(k) ? variant : moves || k == Kind.Hut || k == Kind.Field ? variant % 3 : 0; if (k == Kind.Wall || k == Kind.Palisade || k == Kind.Stair || k == Kind.Moat || k == Kind.Trap || k == Kind.Pitch || k == Kind.Brazier) { owner = -1; f = 0; } if (moves) { f = 0; if (k >= Kind.Sheep) owner = -1; }
+            bool moves = Moves(k); int var = k.Scenery() || k.Beast() ? variant % 9 : Models.Fits(k) ? variant : moves || k == Kind.Hut || k == Kind.Field ? variant % 3 : 0; if (k == Kind.Wall || k == Kind.Palisade || k == Kind.Stair || k == Kind.Moat || k == Kind.Trap || k == Kind.Pitch || k == Kind.Brazier) { owner = -1; f = 0; } if (moves) { f = 0; if (k >= Kind.Sheep) owner = -1; }
             int key = (int)k | (owner + 1) << 8 | (int)f << 12 | var << 16; if (cache.TryGetValue(key, out var b)) return b;
             if (moves)
             {
@@ -160,7 +160,7 @@ namespace Grenzmark.Game
             int key = (int)k | (owner + 1) << 8 | (int)f << 12;
             if (cache.TryGetValue(key, out var vp)) return vp.GetTexture();
             vp = new SubViewport { Size = new Vector2I(160, 160), TransparentBg = true, OwnWorld3D = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Once, Msaa3D = Viewport.Msaa.Msaa4X };
-            bool unit = (byte)k < 20 || k >= Kind.Sheep;
+            bool unit = k.Mobile() || k.Beast();
             var baked = ModelCache.Get(k, owner, f, 0);
             var root = new Node3D { Rotation = Util.Yaw(unit ? 205 : 180) }; vp.AddChild(root);
             ModelCache.Spawn(baked, root, Util.Lit());

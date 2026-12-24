@@ -51,6 +51,8 @@ namespace Grenzmark.Sim
                     if (best >= 0) { gates.Add((cells[best].x, cells[best].y)); gates.Add((cells[best + 1].x, cells[best + 1].y)); }
                 }
             if (gates.Count == 0) return;
+            // Vor und hinter den Toren bleibt der Weg frei
+            foreach (var c in cells) if (gates.Contains((c.x, c.y))) for (int s = -3; s <= 3; s++) { int x = c.x + c.dx * s, y = c.y + c.dy * s; if (w.InMap(x, y)) reserved.Add(y * n + x); }
             if (S.Castle > 1)
                 foreach (var (cx, cy, on) in new[] { (x0, y0, west && south), (x1 - 1, y0, east && south), (x1 - 1, y1 - 1, east && north), (x0, y1 - 1, west && north) })
                     if (on) corners.Add((cx, cy));
@@ -119,6 +121,8 @@ namespace Grenzmark.Sim
             foreach (var c in ring)
             {
                 if (gates.Contains((c.x, c.y)) || posterns.Contains((c.x, c.y)) || Corner(c.x, c.y) || !w.CanPlace(P.Id, Kind.Wall, c.x, c.y)) continue;
+                // Eine Lücke im Dickicht, in die niemand hineinkommt, braucht keine Mauer; fällt ein Baum, wird sie nachgeholt
+                if (w.RegionAt(c.x, c.y) != home) continue;
                 if (stone) ringStone += 6; Put(stone ? Kind.Wall : Kind.Palisade, c.x, c.y);
             }
             foreach (var (x, y) in corners) if (w.CanPlace(P.Id, Kind.Bastion, x, y)) { ringStone += 170; if (ringStone == 170) Put(Kind.Bastion, x, y); }

@@ -100,7 +100,7 @@ namespace Grenzmark.Art
             wheel += Moved / r.WheelRadius * 57.3f; float t = Since / Cool, roll = go * .5f; var frame = Xf.Move(P(0, .005f * go * Sin(Time * 2.1f), 0)) * Xf.Rot(roll * Sin(Time * 1.3f + Rnd(70)), 0, roll * 1.4f * Sin(Time * 1.7f + Rnd(71))); float turnBack = 0;
             if (Kind == Kind.Cannon) { float rec = Since < .07f ? Since / .07f : 1 - S01(.9f, 2.4f, Since); frame = Xf.Move(P(0, Since < .4f ? .025f * MathF.Sin(MathF.PI * Ramp(0, .4f, Since)) : 0, -.17f * rec)) * frame * Xf.Rot(Since < .5f ? -4 * MathF.Sin(MathF.PI * Ramp(0, .5f, Since)) : 0); turnBack = -.17f * rec / r.WheelRadius * 57.3f; }
             for (int i = 0; i < Gears.Count; i++) Skin[i] = frame; foreach (int a in new[] { Gears.AxleA, Gears.AxleB }) Skin[a] = frame * Xf.Rot(wheel + turnBack).Around(J[a]);
-            switch (Kind) { case Kind.Catapult: Throw(r, frame, t); break; case Kind.BoltThrower: Loose(r, frame, t); break; case Kind.Cannon: Fire(r, frame, t); break; default: Batter(r, frame); break; }
+            switch (Kind) { case Kind.Catapult: Throw(r, frame, t); break; case Kind.BoltThrower: Loose(r, frame, t); break; case Kind.Cannon: Fire(r, frame, t); break; case Kind.SiegeTower: Roll(r, frame); break; default: Batter(r, frame); break; }
         }
         void Throw(Rig r, in Xf f, float t)
         {
@@ -149,8 +149,31 @@ namespace Grenzmark.Art
             float z = Since < 2.6f ? .21f * MathF.Cos(Since * 4.6f) * MathF.Exp(-1.25f * Since) : 0; if (Combat && Until < .95f && Since > .3f) { float u = 1 - Until / .95f; z = Lerp(z, u < .72f ? -.36f * S01(0, .72f, u) : Lerp(-.36f, .21f, Ramp(.72f, 1, u) * Ramp(.72f, 1, u)), S01(0, .2f, u)); } z += .02f * go * Sin(Time * 1.1f); var log = f * Xf.Move(P(0, z * z * .5f, z)); Skin[Gears.Mover] = log;
             var pa = Post(0, P(.225f, 0, -.42f), 0); var pb = Post(1, P(-.225f, 0, .02f), 0); for (int i = 0; i < 2; i++) { var at = i == 0 ? pa : pb; float hz = i == 0 ? -.28f : .16f, x = i == 0 ? 1 : -1; Stance s; if (go > .3f) { s = Reach(at, P(x * .225f + .12f, .46f, hz - .04f), P(x * .225f - .1f, .47f, hz), P(1, 0, 0), 22, .04f); if (i == 0) s.R = P(.12f, .5f, .22f); else s.L = P(-.12f, .5f, .22f); s.HeadP = -8; } else { s = Reach(at, log.At(P(x * .18f + .05f, .47f, hz)), log.At(P(x * .18f - .05f, .47f, hz)), P(1, 0, 0), 12 + 40 * z, .03f); s.Hip = P(0, -.03f, z * .45f); } Crewman(r, i, at, s); }
         }
+        /// <summary>Belagerungsturm: zwei Mann schieben. Die Brücke fällt mit eigener Wucht und zittert nach, hinauf geht sie gleichmäßig an der Winde.</summary>
+        void Roll(Rig r, in Xf f)
+        {
+            var J = r.Joint; float k = Bridge * Bridge; if (Bridge < 1) landed = 99; else landed = landed > 90 ? 0 : landed + Dt; float jolt = landed < 1.2f ? MathF.Exp(-6 * landed) * MathF.Sin(landed * 34) : 0; var body = f * Xf.Rot(-.7f * jolt); for (int i = 0; i < Gears.Count; i++) if (i != Gears.AxleA && i != Gears.AxleB) Skin[i] = body;
+            Skin[Gears.Mover] = body * Xf.Move(0, Rise / Models.Size(Kind) * k, 0) * Xf.Rot(98 * k - 5 * MathF.Abs(jolt)).Around(J[Gears.Mover]); Skin[Gears.Winch] = body * Xf.Rot(-900 * k).Around(J[Gears.Winch]);
+            bool march = go > .3f; var pa = Post(0, march ? P(.18f, 0, -.8f) : P(.64f, 0, -.34f), march ? 0 : -24); var pb = Post(1, march ? P(-.18f, 0, -.8f) : P(-.2f, 0, -.84f), 0); Stance a, b; V3 bar = P(0, .54f, -.5f);
+            if (march) { a = Reach(pa, bar + P(.31f, 0, 0), bar + P(.05f, 0, 0), P(1, 0, 0), 27, .03f); b = Reach(pb, bar - P(.05f, 0, 0), bar - P(.31f, 0, 0), P(1, 0, 0), 27, .03f); a.HipP = b.HipP = 8; a.HeadP = b.HeadP = -12; }
+            else
+            {
+                // Einer blickt hinauf und weist ein, der andere hält den Turm an seinem Platz
+                a = Stand(); a.HeadP = -20; a.L = P(-.19f, .37f, .06f); if (Bridge > .02f && Bridge < 1) { a.R = P(.16f, .86f, .16f); a.RD = P(-.2f, 1, .2f); a.ChestP = -7; } b = Reach(pb, bar + P(-.06f, 0, 0), bar + P(-.32f, 0, 0), P(1, 0, 0), 14, .02f); b.HeadP = -16;
+            }
+            Crewman(r, 0, pa, a); Crewman(r, 1, pb, b);
+        }
+        /// <summary>Ein Turm kippt auf die Seite, schlägt auf und bricht in sich zusammen.</summary>
+        void Collapse(Rig r)
+        {
+            var J = r.Joint; float t = Dead, side = Seed % 2 == 0 ? 1 : -1, k = Ramp(.1f, 1.25f, t); k = k * k * (.35f + .65f * k); float hit = t - 1.25f, jump = hit > 0 ? MathF.Exp(-5 * hit) * MathF.Abs(MathF.Sin(hit * 11)) : 0, flat = 1 - .52f * S01(0, .5f, hit);
+            var f = Xf.Rot(3 * S01(0, .3f, t) * (1 - k), 0, -side * (88 * k - 5 * jump)).Around(P(side * .43f, 0, 0)); f.X.Y *= flat; f.Y.Y *= flat; f.Z.Y *= flat; f.O.Y *= flat; f.O.Y -= .03f * k; for (int i = 0; i < Gears.Count; i++) Skin[i] = f;
+            float off = S01(0, .7f, hit); Skin[Gears.Mover] = Xf.Move(P(side * .16f * off, 0, .3f * off)) * f * Xf.Rot(46 * S01(.2f, 1.2f, t)).Around(J[Gears.Mover]); Skin[Gears.AxleA] = Xf.Move(P(-side * .2f * off, 0, .24f * off)) * f; Skin[Gears.AxleB] = Xf.Move(P(-side * .1f * off, 0, -.2f * off)) * f;
+            for (int i = 0; i < 2; i++) { var c = crew[i]; if (!c.Set) { c.Set = true; c.Pos = P(i == 0 ? .6f : -.6f, 0, -.8f); } float away = -side * .75f; if (MathF.Abs(c.Pos.X - away) > .3f && c.Pos.X * side > -.3f) c.Pos.X += (away - c.Pos.X) * (1 - MathF.Exp(-4 * Dt)); FallOver(r, i == 0 ? r.Man : r.Mate, Xf.Move(c.Pos) * Xf.Rot(0, i == 0 ? 60 : -40), MathF.Max(0, t - .25f - .2f * i), i, Style.Tool); }
+        }
         void Wreck(Rig r)
         {
+            if (Kind == Kind.SiegeTower) { Collapse(r); return; }
             var J = r.Joint; float t = Dead, k = Ramp(0, .45f, t); k *= k; float w = t > .45f ? MathF.Exp(-(t - .45f) * 6) * MathF.Sin((t - .45f) * 19) : 0; float side = Seed % 2 == 0 ? 1 : -1; var f = Xf.Move(P(0, -.09f * k, 0)) * Xf.Rot(7 * k + 2 * w, 0, side * (15 * k - 3 * w)); for (int i = 0; i < Gears.Count; i++) Skin[i] = f; float off = S01(.05f, .8f, t); if (Kind == Kind.Catapult) { V3 s0 = J[Gears.Shot], s1 = P(side * .34f, .075f, -1.02f); float g = Ramp(.05f, .5f, t); Skin[Gears.Shot] = Xf.Move(P(Lerp(s0.X, s1.X, g), Lerp(s0.Y, s1.Y, g * g), Lerp(s0.Z, s1.Z, g))) * Xf.Rot(-260 * S01(0, .9f, t), 0, 60 * g) * Xf.Move(s0 * -1); } Skin[Gears.AxleA] = Xf.Move(P(side * .12f * off, -.05f * off, .16f * off)) * Xf.Rot(0, 24 * side * off, side * -13 * off).Around(J[Gears.AxleA]); Skin[Gears.Mover] = f * Xf.Rot(Kind == Kind.Catapult ? 22 * k : 5 * k).Around(J[Gears.Mover]);
             for (int i = 0; i < 2; i++) { var c = crew[i]; float a = i == 0 ? .62f : -.62f; if (c.Set) { if (MathF.Abs(c.Pos.X) < .45f) c.Pos.X += (a - c.Pos.X) * (1 - MathF.Exp(-6 * Dt)); } else { c.Set = true; c.Pos = P(a, 0, -.4f); } FallOver(r, i == 0 ? r.Man : r.Mate, Xf.Move(c.Pos) * Xf.Rot(0, i == 0 ? 80 : -75), MathF.Max(0, t - .1f * i), i, Style.Tool); }
         }

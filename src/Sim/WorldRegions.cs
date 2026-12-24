@@ -49,6 +49,16 @@ namespace Grenzmark.Sim
             for (int y = ty - 1; y <= ty + size; y++) for (int x = tx - 1; x <= tx + size; x++) if (InMap(x, y) && region[y * Size + x] == id) return true;
             return false;
         }
+        /// <summary>
+        /// Fläche, auf der Neue das Gebäude verlassen: die des Sammelpunkts, wenn sie angrenzt, sonst die größte ringsum.
+        /// So landet niemand in einer Nische zwischen Wald, Wasser und Mauer. 0: ringsum ist alles zu.
+        /// </summary>
+        int WayOut(Entity b)
+        {
+            int best = b.HasRally ? RegionAt(b.RallyX >> 10, b.RallyY >> 10) : 0; if (best != 0 && Borders(b.TX, b.TY, b.Size, best)) return best;
+            best = 0; for (int y = b.TY - 1; y <= b.TY + b.Size; y++) for (int x = b.TX - 1; x <= b.TX + b.Size; x++) if (InMap(x, y)) { int id = region[y * Size + x]; if (regionSize[id] > regionSize[best]) best = id; }
+            return best;
+        }
         bool Reachable(Entity n, int id) => n.Kind == Kind.Field ? RegionAt(n.X >> 10, n.Y >> 10) == id : n.IsAnimal ? Borders(n.X >> 10, n.Y >> 10, 1, id) : Borders(n.TX, n.TY, 1, id);
     }
 }

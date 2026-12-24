@@ -296,6 +296,8 @@ namespace Grenzmark.Art
                     On(b, o + Bones.Head); b.At(0, .802f, -.004f).Lathe(18, Iron, 1, 1.04f, (.088f, -.02f), (.142f, -.044f), (.144f, -.036f), (.095f, .0f), (.087f, .04f), (.056f, .085f), (0, .1f)); b.At(0, .802f, -.004f).Lathe(16, Iron * .7f, 1, 1.04f, (.09f, .0f), (.0985f, .002f), (.096f, .014f), (.085f, .016f)); Coif(b, o, mail); On(b, o + Bones.Head); b.At(0, 0, 0).Beam(P(0, .81f, .102f), P(0, .905f, .0f), .012f, .012f, Iron * 1.15f); b.Beam(P(0, .81f, -.11f), P(0, .905f, 0), .012f, .012f, Iron * 1.15f); for (int i = 0; i < 10; i++) { float a = i * .628f; b.At(MathF.Cos(a) * .126f, .774f, MathF.Sin(a) * .131f).Blob(.005f, .005f, .005f, Iron * 1.2f, 0, 0, 5); } b.At(0, 0, 0); foreach (int q in new[] { -1, 1 }) b.Beam(P(q * .088f, .772f, .02f), P(q * .04f, .665f, .06f), .012f, .008f, Leather);
                     On(b, o + Bones.Chest); for (int i = 0; i < 5; i++) { float x = (i - 2) * .066f, dz = -.018f * MathF.Abs(i - 2); b.At(x, .2f + .012f * MathF.Abs(i - 2), -.155f - dz).Box(.064f, .47f - .03f * MathF.Abs(i - 2), .022f, i == 2 ? Linen.As(Mat.Planks) : paint); } b.At(0, .43f, -.172f).Blob(.03f, .03f, .015f, Brass, 1, 0, 8); foreach (float y in new[] { .25f, .6f }) b.At(0, y, -.17f).Box(.3f, .022f, .012f, Iron * .7f); On(b, o + Bones.Hips); Quiver(b, .13f, .3f, -.02f, team); CrossbowIn(m, o, team); break;
 
+                case Kind.Sapper: Miner(m, b, team, v); break;
+
                 // ---------------------------------------------------- Berittene
                 case Kind.Scout:
                     o = Person(m, team, Leather, v, arms: Linen); On(b, o + Bones.Head); b.At(0, .795f, -.02f).Lathe(14, Leather, 1, 1, (.09f, -.004f), (.17f, 0), (.168f, .013f), (.1f, .025f), (.088f, .08f), (.05f, .1f), (0, .105f)); b.At(0, .815f, -.02f).Lathe(14, team, 1, 1, (.09f, 0), (.102f, .002f), (.1f, .018f), (.088f, .02f)); b.At(0, 0, 0).Limb(P(.09f, .83f, -.04f), P(.15f, .93f, -.14f), .012f, .004f, new Rgb(0xE8E2D4, Mat.Fur), 6); Mantle(b, o, team * .8f, team * .5f, .42f, .25f); Gear(b, o, v);
@@ -320,6 +322,7 @@ namespace Grenzmark.Art
 
                 case Kind.Catapult: Catapult(m, b, team, v); return;
                 case Kind.Ram: Ram(m, b, team, v); return;
+                case Kind.SiegeTower: Belfry(m, b, team, v); return;
                 case Kind.BoltThrower: BoltThrower(m, b, team, v); return;
                 case Kind.Cannon: Cannon(m, b, team, v); return;
             }

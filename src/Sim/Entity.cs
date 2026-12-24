@@ -2,7 +2,12 @@ using System.Collections.Generic;
 
 namespace Grenzmark.Sim
 {
-    public enum Order : byte { Idle, Move, AttackMove, Attack, Gather, Return, Build, Heal }
+    public enum Order : byte
+    {
+        Idle, Move, AttackMove, Attack, Gather, Return, Build, Heal,
+        /// <summary>Einsteigen (Turm, Stollen), Anlegen und Aussteigen lassen (Turm), Stollen anlegen (Mineur).</summary>
+        Board, Dock, Unload, Mine
+    }
 
     public sealed class QueueItem { public Kind Kind; public Tech Tech; public int Left, Total; public Cost Paid; }
 
@@ -34,8 +39,18 @@ namespace Grenzmark.Sim
         public int Fails;
         /// <summary>Steht oben auf Mauer oder Treppe; Climb zählt die Ticks auf der Sturmleiter.</summary>
         public bool Up; public int Climb;
-        public bool Moving;
+        public bool Moving; public int Way;    // geht gerade, Hauptrichtung +x, −x, +y, −y
         public bool Working;
+        /// <summary>Nummer des Turms oder Stollens, in dem jemand steckt; solange steht er nicht in World.Units.</summary>
+        public int Inside;
+        /// <summary>Insassen eines Turms oder Stollens.</summary>
+        public List<Entity> Crew;
+        /// <summary>Feld, an dem ein Turm anlegt oder ein Stollen beginnen soll.</summary>
+        public int SpotX, SpotY;
+        /// <summary>Turm: Stand der Fallbrücke (0 oben, World.BridgeTicks liegt auf), Feld, von dem aus er gerade Aufgang ist, und ob auch die Schützen hinaus sollen.</summary>
+        public int Bridge, RampAt = -1; public bool Empty;
+        /// <summary>Stand der Durchlässe beim letzten Anlauf, siehe World.gaps.</summary>
+        public int Seen;
 
         // Gebäude
         public bool Built = true;
@@ -43,7 +58,7 @@ namespace Grenzmark.Sim
         public List<QueueItem> Queue;
         public int RallyX, RallyY, RallyTarget; public bool HasRally;
         public int FieldWorker;
-        /// <summary>Treppe: Richtung des Anstiegs (0 +x, 1 −x, 2 +y, 3 −y). Pech: verbleibende Brenndauer.</summary>
+        /// <summary>Treppe: Richtung des Anstiegs (0 +x, 1 −x, 2 +y, 3 −y), ebenso Fahrtrichtung des Belagerungsturms und Grabrichtung des Stollens. Pech: verbleibende Brenndauer.</summary>
         public int Facing, Burn;
 
         // Umgebung
@@ -64,6 +79,7 @@ namespace Grenzmark.Sim
         public int Id, X0, Y0, X1, Y1, Target, Owner, Born, Lands, Damage, Splash;
         public Kind Source;
         public bool Fire;              // am Feuerkorb entzündet
+        public bool High;              // von der Plattform eines Belagerungsturms
     }
 
     public sealed class Player
@@ -82,6 +98,8 @@ namespace Grenzmark.Sim
         public bool Has(Tech t) => Techs[(int)t];
     }
 
-    public enum Ev : byte { Hit, Shot, Death, Collapse, Built, Trained, Researched, Captured, Attacked, Chop, Info, Trapped, Fire, Pour }
+    public enum Ev : byte { Hit, Shot, Death, Collapse, Built, Trained, Researched, Captured, Attacked, Chop, Info, Trapped, Fire, Pour,
+        /// <summary>Fallbrücke schlägt auf; Erschütterung über einem Stollen (Player: wem das Bauwerk gehört); Stollen bricht ein; Stollen läuft voll.</summary>
+        Bridge, Rumble, CaveIn, Flood }
     public struct SimEvent { public Ev Type; public int X, Y, Player; public Kind Kind; public string Text; }
 }

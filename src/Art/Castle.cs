@@ -15,7 +15,7 @@ namespace Grenzmark.Art
         static readonly int[] DX = { 1, -1, 0, 0 }, DY = { 0, 0, 1, -1 };
         public const float WallTop = 1.22f, GateTop = 1.62f, BastionTop = 1.78f, PitDepth = .62f;
 
-        public static bool Fits(Kind k) => k == Kind.Wall || k == Kind.Gate || k >= Kind.Palisade && k <= Kind.Brazier;
+        public static bool Fits(Kind k) => k == Kind.Wall || k == Kind.Gate || k >= Kind.Palisade && k <= Kind.Tunnel;
         /// <summary>Höhe des Wehrgangs.</summary>
         public static float DeckOf(Kind k) => k == Kind.Gate ? GateTop : k == Kind.Bastion ? BastionTop : WallTop;
 
@@ -95,6 +95,7 @@ namespace Grenzmark.Art
                     for (int d = 0; d < 4; d++) { var o = At(w, x + DX[d], y + DY[d]); if (o != null && o.Kind == Kind.Pitch) f |= 1 << d; }
                     // Die Mitte zwischen vier Pechfeldern füllt das südwestliche
                     if ((f & 5) == 5 && At(w, x + 1, y + 1) is { Kind: Kind.Pitch }) f |= 64; return (f | e.Id % 3 << 4, 0);
+                case Kind.Tunnel: return (0, FaceYaw[e.Facing]);
                 default: return (0, 0);
             }
         }
@@ -219,6 +220,7 @@ namespace Grenzmark.Art
                         b.At(0, 0, 0); Fire(0, .5f, 0); m.Height = 1.25f; break;
                     }
                 case Kind.Moat: Pit(b, v & 15, v >> 4 & 15, false); m.Height = .3f; break;
+                case Kind.Tunnel: Adit(m, b, team); break;
                 case Kind.Drawbridge:
                     {
                         Pit(b, 3, 0, false); foreach (int z in new[] { -1, 1 }) for (int i = 0; i < 4; i++) b.At(-.36f + i * .24f, -.12f, z * .5f).Block(.235f, .19f, .16f, Rock, i + z * 5 + 9, .07f);

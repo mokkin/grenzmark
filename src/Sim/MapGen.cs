@@ -92,16 +92,20 @@ namespace Grenzmark.Sim
                 Blob(hx - 3, sy + 9, 32, t => { if (ground[t] != Sim.Ground.Water && obj[t] == Kind.None) obj[t] = Kind.Tree; });
                 Blob(hx + 11, sy - 7, 22, t => { if (ground[t] != Sim.Ground.Water && obj[t] == Kind.None) obj[t] = Kind.Tree; });
             }
-            // Tiere: je ein Schwarm Schafe am Start, Wild und Schweine weiter draußen
-            var herd = new List<(Kind, int)>();
+            // Tiere: je ein Schwarm Schafe am Start, Wild und Schweine weiter draußen; keins am Ufer, keins im anderen
+            var herd = new List<(Kind, int)>(); var spoken = new HashSet<int>();
+            bool Pasture(int x, int y)
+            {
+                for (int b = y - 1; b <= y + 1; b++) for (int a = x - 1; a <= x + 1; a++) if (a >= 0 && b >= 0 && a < n && b < n && (ground[b * n + a] == Sim.Ground.Water || spoken.Contains(b * n + a) && (a == x || b == y))) return false; return true;
+            }
             void Herd(Kind k, int cx, int cy, int count)
             {
                 for (int r = 0; r < 5 && count > 0; r++)
                     for (int y = cy - r; y <= cy + r && count > 0; y++) for (int x = cx - r; x <= cx + r && count > 0; x++)
                         {
                             if (Math.Max(Math.Abs(x - cx), Math.Abs(y - cy)) != r || x < 1 || y < 1 || x >= n - 1 || y >= n - 1) continue;
-                            if (obj[y * n + x] != Kind.None || ground[y * n + x] == Sim.Ground.Water || (x + y) % 2 != 0) continue;
-                            Set4(x, y, t => herd.Add((k, t))); count--;
+                            if (obj[y * n + x] != Kind.None || (x + y) % 2 != 0 || !Pasture(x, y)) continue;
+                            Set4(x, y, t => { if (Pasture(t % n, t / n)) { spoken.Add(t); herd.Add((k, t)); } }); count--;
                         }
             }
             Home(sx);

@@ -92,6 +92,13 @@ static partial class Program
         // Bauen durch Siedler, Palisade, Rüstung
         Fresh(); smith = U(Kind.Settler, 9, 9); foreach (var (k, x) in new[] { (Kind.Palisade, 5), (Kind.Wall, 7), (Kind.Trap, 9), (Kind.Pitch, 11), (Kind.Moat, 13), (Kind.Bastion, 15), (Kind.Cauldron, 18) }) w.Execute(new Command { Type = Cmd.Build, Player = 0, Ids = new[] { smith.Id }, X = ox + x, Y = oy + 11, Arg = (byte)k, Append = true });
         w.Execute(new Command { Type = Cmd.Build, Player = 0, Ids = new[] { smith.Id }, X = ox + 2, Y = oy + 2, Arg = (byte)Kind.Stair }); Check(!w.Buildings.Exists(b => b.Kind == Kind.Stair), "Treppe ohne Mauer wird abgelehnt"); Check(Step(5000, () => w.Buildings.Count(b => b.Owner == 0 && b.Built && b.TY == oy + 11) == 7), "Siedler errichten alle Teile nacheinander");
+        // Neue Leute kommen dort heraus, wo es weitergeht: südlich der Kaserne liegt nur eine ummauerte Nische
+        bool Niche(bool rally)
+        {
+            Fresh(); var yard = B(Kind.Barracks, 9, 9); for (int x = 8; x <= 12; x++) B(Kind.Wall, x, 7); B(Kind.Wall, 8, 8); B(Kind.Wall, 12, 8); B(Kind.Hut, 1, 20); B(Kind.Hut, 4, 20); if (rally) { yard.HasRally = true; yard.RallyX = (ox + 10) * F + 512; yard.RallyY = (oy + 8) * F + 512; }
+            w.Execute(new Command { Type = Cmd.Train, Player = 0, Ids = new[] { yard.Id }, Arg = (byte)Kind.Spearman }); Entity fresh = null; Step(1200, () => (fresh = w.Units.Find(u => u.Owner == 0 && u.Kind == Kind.Spearman)) != null); return fresh != null && fresh.Y >> 10 == oy + 8 && fresh.X >> 10 > ox + 8 && fresh.X >> 10 < ox + 12;
+        }
+        Check(!Niche(false), "neue Leute verlassen die Kaserne ins Freie, nicht in eine Nische"); Check(Niche(true), "liegt der Sammelpunkt in der Nische, kommen sie dort heraus");
         // Wiederholbarkeit: gleicher Ablauf, gleiche Prüfsumme
         uint Play() { Fresh(true); Ring(Kind.Wall); B(Kind.Stair, 9, 13); for (int i = 5; i < 14; i++) B(Kind.Pitch, i, 17); for (int i = 0; i < 6; i++) Go(U(Kind.Archer, 7 + i, 9), Cmd.Move, 7 + i, 14); for (int i = 0; i < 14; i++) Go(U(i % 3 == 0 ? Kind.Ram : Kind.Swordsman, 4 + i, 21, 1), Cmd.AttackMove, 9, 9); Step(1500); return w.Checksum(); }
         Check(Play() == Play(), "Sturm auf die Burg läuft auf jedem Rechner gleich ab");

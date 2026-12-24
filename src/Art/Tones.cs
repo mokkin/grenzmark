@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Grenzmark.Art
 {
-    public enum Sfx { Click, Order, Chop, Dig, Clash, Bow, Boulder, Death, Collapse, Built, Ready, Research, Alarm, Capture, Win, Lose, Denied, Chat, Cannon, Bleat, Grunt, Chirp, Cricket, Trap, Ignite, Pour }
+    public enum Sfx { Click, Order, Chop, Dig, Clash, Bow, Boulder, Death, Collapse, Built, Ready, Research, Alarm, Capture, Win, Lose, Denied, Chat, Cannon, Bleat, Grunt, Chirp, Cricket, Trap, Ignite, Pour, Creak, Slam, Rumble, CaveIn, Flood }
 
     /// <summary>Eine Eigenschwingung eines Körpers: Frequenz, Nachklingzeit bis -60 dB, Stärke.</summary>
     struct Mode { public float F, T60, A; public Mode(float f, float t60, float a) { F = f; T60 = t60; A = a; } }
@@ -289,7 +289,7 @@ namespace Grenzmark.Art
             switch (s)
             {
                 case Sfx.Clash: return 9; case Sfx.Chop: case Sfx.Dig: case Sfx.Bow: case Sfx.Death: case Sfx.Chirp: return 7; case Sfx.Click: case Sfx.Order: return 5;
-                case Sfx.Boulder: case Sfx.Bleat: case Sfx.Grunt: case Sfx.Cricket: return 4; case Sfx.Cannon: case Sfx.Collapse: case Sfx.Ready: case Sfx.Trap: case Sfx.Pour: return 3; case Sfx.Ignite: case Sfx.Built: return 2; default: return 1;
+                case Sfx.Creak: return 5; case Sfx.Boulder: case Sfx.Bleat: case Sfx.Grunt: case Sfx.Cricket: case Sfx.Rumble: return 4; case Sfx.Cannon: case Sfx.Collapse: case Sfx.Ready: case Sfx.Trap: case Sfx.Pour: case Sfx.Slam: return 3; case Sfx.Ignite: case Sfx.Built: case Sfx.CaveIn: case Sfx.Flood: return 2; default: return 1;
             }
         }
         const float D3 = 146.83f, E3 = 164.81f, Fis3 = 185, F3 = 174.61f, G3 = 196, A3 = 220, H3 = 246.94f, Cis4 = 277.18f, D4 = 293.66f, Fis4 = 369.99f, A4 = 440, A2 = 110, C3 = 130.81f, B2 = 116.54f, G2 = 98, D2 = 73.42f;
@@ -371,6 +371,34 @@ namespace Grenzmark.Art
                     // Schwerer Guss, dann Zischen und Dampf
                     t = new Track(3, seed); t.Strike(0, .3f, 1.4f, .5f, t.Iron(t.Between(210, 260), 9, .35f)); t.Hiss(.1f, .9f, 1, u => Track.Smooth(u / .1f) * MathF.Exp(-u / .28f) * (.7f + .3f * MathF.Sin(u * 41 + 4 * MathF.Sin(u * 13))), At(150), At(900)); t.Boom(.3f, 130, 62, .07f, .5f);
                     t.Hiss(.32f, 2.4f, .5f, u => Track.Smooth(u / .05f) * MathF.Exp(-u / .55f), At(1400), At(6200)); t.Grains(.34f, 1.8f, 30, 1.4f, (a, g) => t.Hiss(a, .03f, g * .22f, Fall(.007f), At(1800), At(5200))); t.Dull(6600); t.Space(.8f, .32f, 2800); return t.Finish(-19);
+                // ------------------------------------------------ Belagerung
+                case Sfx.Creak:
+                    // Schwere Räder auf weichem Boden, dazu hakt und löst sich die trockene Achse im Holz
+                    {
+                        t = new Track(2.6f, seed); float hub = t.Between(6, 9), to = t.Between(1.6f, 1.9f); t.Hiss(0, to + .3f, 1.5f, u => Track.Smooth(u / .25f) * Track.Smooth((to + .3f - u) / .5f) * (.62f + .38f * MathF.Sin(u * hub + MathF.Sin(u * 2.3f))), At(42), u => 210 + 60 * MathF.Sin(u * 5)); t.Grains(.1f, to, 14, 1, (a, g) => t.Strike(a, g * .16f, 2.2f, .7f, t.Wood(t.Between(90, 240), 7, .07f)));
+                        for (int c = 0; c < 2 + v % 2; c++)
+                        {
+                            float at = .12f + c * t.Between(.5f, .7f), len = t.Between(.26f, .48f), low = t.Between(26, 40), high = low * t.Between(1.5f, 2.2f), loud = t.Between(.5f, 1); var axle = t.Wood(t.Between(190, 330), 14, .055f); t.Pan = t.Between(-.25f, .25f);
+                            for (float u = 0; u < len;) { float q = u / len; t.Strike(at + u, loud * .15f * MathF.Sin(MathF.PI * MathF.Pow(q, .7f)) * t.Between(.7f, 1), .9f, .5f, axle); u += t.Between(.88f, 1.12f) / (low + (high - low) * MathF.Sin(MathF.PI * .8f * q)); }
+                        }
+                        t.Pan = 0; t.Dull(3600); t.Space(.6f, .3f, 2300); return t.Finish(-24);
+                    }
+                case Sfx.Slam:
+                    // Seile rauschen aus, dann schlagen die Bohlen auf die Mauerkrone
+                    t = new Track(2.6f, seed); t.Hiss(0, .16f, .4f, u => Track.Smooth(u / .12f), At(500), At(2600)); t.Strike(.13f, 1, 2.6f, .6f, t.Wood(t.Between(72, 92), 14, .3f)); t.Strike(.131f, .7f, 1.2f, .6f, t.Wood(t.Between(170, 230), 10, .14f)); t.Boom(.13f, 112, 47, .12f, .9f); t.Strike(.133f, .4f, 1, .6f, t.Stone(300, 3200, 14, .05f)); t.Strike(.14f, .16f, .6f, .3f, t.Iron(t.Between(300, 380), 10, .16f));
+                    t.Strike(.29f, .34f, 2.2f, .6f, t.Wood(t.Between(80, 100), 10, .2f)); t.Grains(.16f, .9f, 16, 1.6f, (a, g) => t.Strike(a, g * .13f, .8f, .6f, t.Stone(t.Between(500, 1300), 3600, 6, .02f))); t.Dull(5200); t.Space(.9f, .36f, 2400); return t.Finish(-16.5f);
+                case Sfx.Rumble:
+                    // Grollen im Boden: dumpfe Schläge tief unten, Erde rieselt nach
+                    t = new Track(2.4f, seed); t.Hiss(0, 1.9f, 1.6f, u => Track.Smooth(u / .35f) * MathF.Exp(-u / .7f) * (.7f + .3f * MathF.Sin(u * 21 + 2 * MathF.Sin(u * 7))), At(46), At(260)); for (int i = 0; i < 3 + v % 2; i++) { float at = .08f + i * t.Between(.3f, .42f); t.Boom(at, 104, t.Between(48, 60), .07f, t.Between(.25f, .45f)); t.Strike(at, .5f, 3, .7f, t.Stone(t.Between(170, 220), 1200, 10, .08f)); }
+                    t.Dull(1500); t.Grains(.25f, 1.5f, 20, 1.2f, (a, g) => t.Hiss(a, .05f, g * .1f, Fall(.012f, .003f), At(500), At(2100))); t.Space(1, .4f, 1300); return t.Finish(-20);
+                case Sfx.CaveIn:
+                    // Der Boden gibt nach: tiefer Stoß, die Mauer rutscht nach, Steine poltern
+                    t = new Track(5, seed); t.Hiss(0, 4.2f, 2, u => Track.Smooth(u / .3f) * MathF.Exp(-u / 1.05f) * (.75f + .25f * MathF.Sin(u * 15 + 3 * MathF.Sin(u * 4))), At(32), u => 110 + 300 * MathF.Exp(-MathF.Abs(u - .45f) / .5f)); t.Boom(.3f, 92, 30, .34f, 1.3f, .12f); t.Boom(.55f, 120, 44, .16f, .8f); t.Boom(.98f, 100, 40, .15f, .6f); t.Hiss(.35f, 3.8f, .4f, u => Track.Smooth(u / .25f) * MathF.Exp(-u / .95f), At(380), At(2400));
+                    t.Grains(.32f, 2.6f, 58, 1.7f, (a, g) => t.Strike(a, g * .5f, 1.8f, .7f, t.Stone(t.Between(170, 620), 3000, 10, .06f))); t.Grains(.25f, .8f, 7, 1, (a, g) => t.Strike(a, g * .6f, 1.4f, .8f, t.Wood(t.Between(95, 230), 10, .16f))); t.Dull(5600); t.Space(1.4f, .44f, 2000); return t.Finish(-14.5f);
+                case Sfx.Flood:
+                    // Wasser schießt aus dem Mundloch, gluckert und läuft ab
+                    t = new Track(4.2f, seed); t.Boom(0, 130, 58, .1f, .6f); t.Hiss(0, 3.6f, 1, u => Track.Smooth(u / .09f) * (.35f + .65f * MathF.Exp(-u / .7f)) * Track.Smooth((3.6f - u) / 1.6f) * (.75f + .25f * MathF.Sin(u * 19 + 4 * MathF.Sin(u * 6.3f))), u => 190 + 60 * MathF.Sin(u * 9), u => 1500 + 2300 * MathF.Exp(-u / .5f)); t.Hiss(.02f, 1.6f, .3f, u => Track.Smooth(u / .04f) * MathF.Exp(-u / .4f), At(1700), At(6000));
+                    t.Grains(.12f, 3.1f, 46, .9f, (a, g) => { float f = t.Between(230, 820), up = t.Between(1.25f, 1.8f); t.Whistle(a, t.Between(.03f, .075f), g * .16f, u => f * (1 + (up - 1) * u), .03f); }); t.Dull(6200); t.Space(.8f, .34f, 2600); return t.Finish(-18);
                 case Sfx.Built:
                     t = new Track(3, seed); foreach (var (a, g) in new[] { (0f, .8f), (.2f, 1f) }) { t.Strike(a, g, 1.3f, .4f, t.Wood(t.Between(235, 275), 9, .1f)); t.Strike(a, g * .12f, .5f, .2f, t.Iron(880, 6, .06f)); }
                     { float[] c = v == 0 ? new[] { D3, A3, D4, Fis4 } : new[] { G3, D4, H3 * 2, D4 * 2 }; for (int i = 0; i < c.Length; i++) { t.Pan = -.3f + i * .2f; t.Pluck(.44f + i * .042f, c[i], .6f, 2.1f, .5f); } } t.Space(.9f, .34f, 3000); return t.Finish(-20);

@@ -32,7 +32,7 @@ Spielstände und Einstellungen: Linux `~/.local/share/godot/app_userdata/Grenzma
 ## Spiel
 
 - Rohstoffe: Nahrung, Holz, Stein, Silber. Drei Epochen: Siedlung, Mark, Reich.
-- Sechs Völker des 11. bis 15. Jahrhunderts mit eigener Bauweise, dazu 13 gemeinsame Einheiten, 14 Gebäude, 9 Burgteile, 20 Forschungen, Teams:
+- Sechs Völker des 11. bis 15. Jahrhunderts mit eigener Bauweise, dazu 15 gemeinsame Einheiten, 14 Gebäude, 9 Burgteile, 20 Forschungen, Teams:
 
   | Volk | Vorteil | Spezialtruppe |
   |---|---|---|
@@ -44,9 +44,11 @@ Spielstände und Einstellungen: Linux `~/.local/share/godot/app_userdata/Grenzma
   | Schotten | Gebäude kosten 15 % weniger Holz | Dickichtjäger |
 
 - **Burgbau:** begehbare Mauern mit Treppen, Toren und Bastionen, Palisaden, Wassergräben mit Zugbrücke, Fallgruben, Pechfelder und Pechkessel. Feuerkörbe geben Schützen, Türmen und Bastionen Brandpfeile. Angreifer brechen Mauern, schütten Gräben zu oder steigen mit Sturmleitern hinauf.
-- Schwierigkeitsgrad je Computergegner: *friedlich*, *leicht*, *mittel*, *schwer*, *meisterlich*. Bis *schwer* spielt der Computer nach denselben Regeln wie Menschen, nur *meisterlich* sammelt 20 % mehr. Ab *mittel* umgibt er sein Dorf mit einer Palisade, ab *schwer* mit einer Steinmauer samt Bastion und Wachen. Werte in `src/Sim/Skill.cs`.
-- Heer: Fußvolk, Schützen (Bogen, Armbrust), Reiterei (Lanzenreiter, Panzerreiter), Belagerung (Rammbock, Bolzenwerfer, Steinwerfer, Donnerrohr nach *Schießpulver*) und die Feste als stärkstes Bollwerk.
-- Tiere: Schafe sind zahm, Rotwild flieht, Wildschweine wehren sich. Siedler jagen sie per Rechtsklick; Erlegtes verdirbt langsam.
+- **Belagerungstürme** fassen acht Fußsoldaten. An der Mauer fällt die Brücke, die Besatzung stürmt den Wehrgang, drei Schützen geben von der Plattform Deckung. Ein angelegter Turm bleibt Aufgang für alle eigenen Fußtruppen. Gräben halten ihn auf.
+- **Mineure** graben sich drei bis acht Felder vor der Mauer ein und bringen sie von unten zum Einsturz. Wer das Beben bemerkt, zerstört den Eingang oder gräbt einen Wassergraben über den Stollen: Dann läuft er voll.
+- Schwierigkeitsgrad je Computergegner: *friedlich*, *leicht*, *mittel*, *schwer*, *meisterlich*. Bis *schwer* spielt der Computer nach denselben Regeln wie Menschen, nur *meisterlich* sammelt 20 % mehr. Ab *mittel* umgibt er sein Dorf mit einer Palisade, ab *schwer* mit einer Steinmauer samt Bastion und Wachen und greift Burgen mit Belagerungstürmen und Mineuren an. Werte in `src/Sim/Skill.cs`.
+- Heer: Fußvolk, Schützen (Bogen, Armbrust), Reiterei (Lanzenreiter, Panzerreiter), Belagerung (Rammbock, Belagerungsturm, Mineur, Bolzenwerfer, Steinwerfer, Donnerrohr nach *Schießpulver*) und die Feste als stärkstes Bollwerk.
+- Tiere: Schafe sind zahm, Rotwild flieht, Wildschweine wehren sich. Siedler jagen sie per Rechtsklick; Erlegtes verdirbt langsam. Herden halten Abstand voneinander und vom Wasser.
 - Tag und Nacht wechseln etwa alle 14 Minuten, nur fürs Auge; abschaltbar unter *Optionen*.
 - Vier Kartentypen; *Freiland* ist die große offene Karte mit reichen Vorkommen in der Mitte.
 - Sieg durch Eroberung oder durch **Marksteine**: fünf Steine auf der Karte bringen dem Halter laufend Silber und Siegpunkte.
@@ -59,7 +61,7 @@ Spielstände und Einstellungen: Linux `~/.local/share/godot/app_userdata/Grenzma
 |---|---|
 | `src/Sim` | Deterministische Simulation (nur Ganzzahlen, ohne Engine): Regeln, Wegsuche, Karten, KI. Werte in `Defs.cs`. |
 | `src/Net` | TCP-Lockstep, Warteraum, LAN-Suche, Spielstände (ohne Engine) |
-| `src/Art` | Modelle (`Models.cs`, `Figures.cs`, `Machines.cs`, `Animals.cs`), Skelett und Bewegungen (`Rig.cs`, `Motion*.cs`), Geräusche (`Tones.cs`), Musik (`Songs.cs`), bewegte Gebäudeteile (`Moving.cs`), Bauteile und Bauweise der Völker (`Kit.cs`), Oberflächentexturen (`Textures.cs`), Gelände (ohne Engine) |
+| `src/Art` | Modelle (`Models.cs`, `Figures.cs`, `Machines.cs`, `Siege.cs`, `Ruins.cs`, `Animals.cs`), Skelett und Bewegungen (`Rig.cs`, `Motion*.cs`), Geräusche (`Tones.cs`), Musik (`Songs.cs`), bewegte Gebäudeteile (`Moving.cs`), Bauteile und Bauweise der Völker (`Kit.cs`), Oberflächentexturen (`Textures.cs`), Gelände (ohne Engine) |
 | `src/Game` | Godot: Darstellung, Landschaft, Tageslauf, Kleingetier, Eingabe, Oberfläche, Ton |
 | `shaders` | Oberflächen, Laub, Boden, Gras, Wasser |
 | `Starter` | Symbol und Einrichtungsskript für Linux |
@@ -74,18 +76,17 @@ In `Sim` niemals Gleitkommazahlen, Uhrzeit, Zufall der Engine oder die Reihenfol
     dotnet run -c Release -- net     # nur Netzwerk und Spielstände
     dotnet run -c Release -- musik ORDNER   # Musik als WAV ablegen, ebenso: toene ORDNER
 
-Einzelne Gruppen: `net`, `regeln`, `burg`, `figuren`, `bauten`, `toene`, `musik`, `kiburg1` bis `kiburg4` (Computergegner baut eine Burg), `stufen1` bis `stufen4` (Zweikämpfe der Schwierigkeitsgrade), `sim1` bis `sim7`. `duell 2 3 5` zeigt einen Zweikampf Minute für Minute (niedrigere Stufe, höhere Stufe, Partie).
+Einzelne Gruppen: `net`, `regeln`, `burg`, `belagerung`, `kisturm` (Computergegner erobern eine Burg), `tiere`, `figuren`, `bauten`, `toene`, `musik`, `kiburg1` bis `kiburg8` (Computergegner baut eine Burg), `stufen1` bis `stufen4` (Zweikämpfe der Schwierigkeitsgrade), `sim1` bis `sim7`. `duell 2 3 5` zeigt einen Zweikampf Minute für Minute (niedrigere Stufe, höhere Stufe, Partie).
 
 Probelauf des echten Programms mit Maus- und Tastatureingaben, legt Bildschirmfotos ab:
 
     Grenzmark.x86_64 -- --probelauf=ORDNER --abschnitt=partie
 
-Abschnitte: `menue`, `partie`, `spaet`, `schau`, `nacht`, `burg`, `kiburg`, `sturm`, `leitern`, `galerie`, `bewegung`, `klang`, `kampfklang`, `musik`, `tempo`; zusammen gestartet: `gastgeber`, `gast`, `nachzuegler`.
+Abschnitte: `menue`, `partie`, `spaet`, `schau`, `nacht`, `burg`, `kiburg`, `sturm`, `leitern`, `turm`, `mineure`, `ufer`, `galerie`, `bewegung`, `klang`, `kampfklang`, `musik`, `tempo`; zusammen gestartet: `gastgeber`, `gast`, `nachzuegler`.
 
 ## Geplant
 
-1. Belagerungstürme und Mineure, die Mauern untergraben
-2. Stimmung der Siedler mit Steuern und Rationen
-3. Warenketten: Weizen, Mühle, Bäcker
-4. Schiffe, Häfen und Fischerei
-5. Reliquien, Handelskarren zwischen Verbündeten und Wunder als weiterer Weg zum Sieg
+1. Stimmung der Siedler mit Steuern und Rationen
+2. Warenketten: Weizen, Mühle, Bäcker
+3. Schiffe, Häfen und Fischerei
+4. Reliquien, Handelskarren zwischen Verbündeten und Wunder als weiterer Weg zum Sieg

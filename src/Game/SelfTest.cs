@@ -41,8 +41,8 @@ namespace Grenzmark.Game
 
         async Task Run()
         {
-            if (Part != "spaet" && Part != "schau" && Part != "nacht" && Part != "burg" && Part != "kiburg" && Part != "menue") Options.Detail = 0; if (Part == "partie") Options.Shadows = false;     // Rechner ohne Grafikkarte zeichnen das Gras sehr langsam
-            App.Bare = Part == "bewegung" || Part == "gastgeber" || Part == "gast" || Part == "nachzuegler" || Part == "galerie" || Part == "partie" || Part == "klang" || Part == "musik" || Part == "kampfklang" || Part == "burg" || Part == "kiburg" || Part == "sturm" || Part == "leitern"; lazy = Part == "menue" || Part == "partie" || App.Bare && Part != "galerie" && Part != "bewegung"; if (lazy) RenderingServer.RenderLoopEnabled = false;
+            if (Part != "spaet" && Part != "schau" && Part != "nacht" && Part != "burg" && Part != "kiburg" && Part != "menue" && Part != "ufer" && Part != "turm" && Part != "mineure") Options.Detail = 0; if (Part == "partie") Options.Shadows = false;     // Rechner ohne Grafikkarte zeichnen das Gras sehr langsam
+            App.Bare = Part == "bewegung" || Part == "gastgeber" || Part == "gast" || Part == "nachzuegler" || Part == "galerie" || Part == "partie" || Part == "klang" || Part == "musik" || Part == "kampfklang" || Part == "burg" || Part == "kiburg" || Part == "sturm" || Part == "leitern" || Part == "ufer" || Part == "turm" || Part == "mineure"; lazy = Part == "menue" || Part == "partie" || App.Bare && Part != "galerie" && Part != "bewegung"; if (lazy) RenderingServer.RenderLoopEnabled = false;
             await Frames(10); float cx = Ui.W / 2;
             switch (Part)
             {
@@ -57,6 +57,9 @@ namespace Grenzmark.Game
                 case "kampfklang": await Start(cx); await BattleSound(); break;
                 case "schau": case "nacht": await Start(cx); await Scene(Part == "nacht"); break;
                 case "burg": case "sturm": case "leitern": await Start(cx); await CastleScene(); break;
+                case "ufer": await Start(cx); await Shore(); break;
+                case "turm": await Start(cx); await SiegeScene(false); break;
+                case "mineure": await Start(cx); await SiegeScene(true); break;
                 case "kiburg": await AiCastle(); break;
                 case "gastgeber": case "gast": case "nachzuegler": await Online(cx); break;
                 default: Check(false, "unbekannter Abschnitt " + Part); break;
@@ -80,7 +83,7 @@ namespace Grenzmark.Game
             {
                 foreach (var c in root.GetChildren()) c.QueueFree();
                 var ground = new Art.MeshData(); ground.At(0, -.1f, 0).Box(40, .1f, 40, new Art.Rgb(0x86A552, Art.Mat.Grass)); root.AddChild(new MeshInstance3D { Mesh = Util.ToMesh(ground), MaterialOverride = lit });
-                foreach (var (k, o, f, v, x, z, yaw) in set) if (ModelCache.Get(k, o, f, v).Source.Rig != null) crowd.Draw(ModelCache.Get(k, o, f, v), new Transform3D(Basis.FromEuler(Util.Yaw(yaw)), Util.At(x, 0, z)), Until(k, v + 3, 1 + v, (a, t) => { a.Job = (Art.Models.Job)(v % 4); })); else { var n = new Node3D { Position = Util.At(x, 0, z), Rotation = Util.Yaw(yaw) }; root.AddChild(n); ModelCache.Spawn(ModelCache.Get(k, o, f, v), n, k == Kind.Tree || k == Kind.Berries || k == Kind.Field ? leaf : lit); }
+                foreach (var (k, o, f, v, x, z, yaw) in set) if (ModelCache.Get(k, o, f, v).Source.Rig != null) crowd.Draw(ModelCache.Get(k, o, f, v), new Transform3D(Basis.FromEuler(Util.Yaw(yaw)), Util.At(x, 0, z)), Until(k, v + 3, 1 + v, (a, t) => { a.Job = (Art.Models.Job)(v % 4); a.Bridge = v == 1 ? 1 : 0; })); else { var n = new Node3D { Position = Util.At(x, 0, z), Rotation = Util.Yaw(yaw) }; root.AddChild(n); ModelCache.Spawn(ModelCache.Get(k, o, f, v), n, k == Kind.Tree || k == Kind.Berries || k == Kind.Field ? leaf : lit); }
                 int tris = 0; foreach (var e in set) foreach (var me in ModelCache.Get(e.k, e.owner, e.f, e.v).Meshes) tris += me.SurfaceGetArrayLen(0) / 3; GD.Print($"  Info: {name} {tris / set.Count} Dreiecke je Modell"); crowd.Flush();
                 cam.Position = look + new Vector3(0, Mathf.Sin(pitch), Mathf.Cos(pitch)) * dist; cam.LookAt(look); await Frames(4); await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); vp.GetTexture().GetImage().SavePng(Folder + "/" + name + ".png");
             }
@@ -104,6 +107,8 @@ namespace Grenzmark.Game
             l.Clear(); i = 0; foreach (var k in new[] { Kind.Smithy, Kind.Workshop, Kind.Depot }) l.Add((k, i, (Faction)i, 0, (i++ - 1) * 3.2f, 0, 180)); await Take("g12-handwerk", new Vector3(0, .6f, 0), 9.5f, .5f, l);
             l.Clear(); i = 0; foreach (var k in new[] { Kind.Barracks, Kind.Market, Kind.Stable }) l.Add((k, i + 3, (Faction)i, 0, (i++ - 1) * 3.3f, 0, 180)); await Take("g13-hof", new Vector3(0, .6f, 0), 9.5f, .5f, l);
             l.Clear(); for (i = 0; i < 3; i++) l.Add((Kind.Hut, i, (Faction)i, i, (i - 1) * 2.4f, 0, 20)); await Take("g14-huetten", new Vector3(0, .5f, 0), 6.6f, .5f, l);
+            l.Clear(); foreach (var (k, o, v, x, yaw) in new[] { (Kind.SiegeTower, 1, 0, -2.6f, 150f), (Kind.SiegeTower, 0, 1, -.6f, 110f), (Kind.SiegeTower, 4, 2, 1.3f, -25f), (Kind.Tunnel, 1, 0, 2.7f, 15f), (Kind.Sapper, 1, 0, 3.5f, 160f), (Kind.Sapper, 0, 1, 4.1f, 200f), (Kind.Swordsman, 1, 1, -3.6f, 170f) }) l.Add((k, o, Faction.Boehmen, v, x, 0, yaw)); await Take("g15-belagerung", new Vector3(.3f, 1.2f, 0), 10.2f, .3f, l);
+            l.Clear(); for (i = 0; i < 3; i++) l.Add((Kind.Sapper, i, Faction.Boehmen, i, -1.4f + .75f * i, 0, new[] { 160f, 100, 10 }[i])); l.Add((Kind.Tunnel, 1, Faction.Boehmen, 0, 1f, 0, 20)); l.Add((Kind.Tunnel, 0, Faction.Boehmen, 0, 2.1f, 0, 200)); await Take("g16-mineure", new Vector3(.3f, .4f, 0), 4.2f, .35f, l);
             var many = new Node3D(); vp.AddChild(many); foreach (var c in root.GetChildren()) c.QueueFree(); var gd = new Art.MeshData(); gd.At(0, -.1f, 0).Box(40, .1f, 40, new Art.Rgb(0x86A552, Art.Mat.Grass)); many.AddChild(new MeshInstance3D { Mesh = Util.ToMesh(gd), MaterialOverride = lit }); int ix = 0; crowd.Flush();
             void One(Art.MeshData d, float x, float yaw = 60) { many.AddChild(new MeshInstance3D { Mesh = Util.ToMesh(d), MaterialOverride = lit, Position = new Vector3(x, 0, 0), Rotation = Util.Yaw(yaw) }); ix++; }
             for (i = 0; i < 3; i++) One(Art.Models.Hen(i), -1.35f + .22f * i, 100 + 30 * i); for (i = 0; i < 2; i++) One(Art.Models.Duck(i), -.6f + .28f * i); One(Art.Models.Stump(), .15f); for (i = 0; i < 4; i++) crowd.Draw(ModelCache.Get(Kind.Settler, i, Faction.Boehmen, i), new Transform3D(Basis.FromEuler(Util.Yaw(200)), new Vector3(.7f + .5f * i, 0, 0)), Until(Kind.Settler, i, 1, (a, t) => { a.Loaded = true; a.Job = (Art.Models.Job)(i + 3); }), false, i); crowd.Flush();
@@ -112,7 +117,7 @@ namespace Grenzmark.Game
         async Task Menus(float cx)
         {
             await Shot("01-hauptmenue");
-            await Gui(cx, 253 + 58 * 4); await Shot("02-hilfe"); for (int i = 1; i < 4; i++) { await Gui(cx - 305 + 203 * i, Ui.H / 2 - 285); await Frames(4); await Shot("02-hilfe" + (i + 1)); } await Gui(cx, Ui.H / 2 + 360 - 35);
+            await Gui(cx, 253 + 58 * 4); await Shot("02-hilfe"); for (int i = 1; i < 5; i++) { await Gui(cx - 324 + 162 * i, Ui.H / 2 - 285); await Frames(4); await Shot("02-hilfe" + (i + 1)); } await Gui(cx, Ui.H / 2 + 360 - 35);
             await Gui(cx, 253 + 58 * 3); await Shot("03-optionen"); await Gui(cx, 195 + 558 - 35);
             await Gui(cx, 253 + 58); await Shot("04-mehrspieler"); await Gui(cx - 430 + 114, 195 + 500 - 40);
             await Gui(cx, 253); await Shot("05-einzelspiel"); await Gui(cx - 430 + 114, 195 + 530 - 40);

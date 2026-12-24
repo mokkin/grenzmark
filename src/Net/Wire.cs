@@ -15,7 +15,7 @@ namespace Grenzmark.Net
 
     public static class Protocol
     {
-        public const int Version = 5;
+        public const int Version = 6;
         public const int Magic = 0x475A4D4B;
         public const int DefaultPort = 47811;
         public const int DiscoveryPort = 47810;

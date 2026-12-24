@@ -12,15 +12,26 @@ namespace Grenzmark.Sim
         // Einheiten
         Settler = 1, Scout, Spearman, Swordsman, Archer, Rider, Catapult,
         Healer, Ram, Thresher, Hammerer, HorseArcher, Harpooner, Cataphract, Stalker,
-        Crossbow, Lancer, BoltThrower, Cannon,
+        Crossbow, Lancer, BoltThrower, Cannon, SiegeTower, Sapper,
         // Gebäude
-        Hall = 20, Hut, Depot, Field, Barracks, Range, Stable, Workshop, Smithy, Tower, Wall, Gate, Market, Fortress,
+        Hall = 40, Hut, Depot, Field, Barracks, Range, Stable, Workshop, Smithy, Tower, Wall, Gate, Market, Fortress,
         // Burgbau
         Palisade, Stair, Bastion, Cauldron, Moat, Drawbridge, Trap, Pitch, Brazier,
+        // Belagerung: legen Mineure an, nicht im Baumenü
+        Tunnel,
         // Umgebung
-        Tree = 50, Berries, StoneRock, SilverRock, Marker,
+        Tree = 80, Berries, StoneRock, SilverRock, Marker,
         // Tiere
         Sheep, Deer, Boar
+    }
+
+    /// <summary>Zu welcher Gruppe eine Art gehört; so stehen die Zahlenwerte nur in der Aufzählung.</summary>
+    public static class Kinds
+    {
+        public static bool Mobile(this Kind k) => k > Kind.None && k < Kind.Hall;
+        public static bool Structure(this Kind k) => k >= Kind.Hall && k < Kind.Tree;
+        public static bool Scenery(this Kind k) => k >= Kind.Tree && k < Kind.Marker;
+        public static bool Beast(this Kind k) => k >= Kind.Sheep;
     }
 
     /// <summary>Sechs Völker des 11. bis 15. Jahrhunderts.</summary>
@@ -65,6 +76,7 @@ namespace Grenzmark.Sim
         public bool Skewer;        // Bolzen trifft alle Feinde auf seiner Bahn
         public int Penetrate = 1;  // Teiler für die Rüstung des Ziels
         public int Volley = 1;     // Pfeile je Salve
+        public int Crew;           // so viele Leute passen hinein (Belagerungsturm, Stollen)
         public Tech Needs;         // zusätzlich nötige Forschung
         public int Food;           // Nahrung, die ein erlegtes Tier liefert
         public int Pop;            // Bevölkerungsverbrauch
@@ -73,8 +85,8 @@ namespace Grenzmark.Sim
         public Kind[] Trains = Array.Empty<Kind>();
         public Tech[] Techs = Array.Empty<Tech>();
         public bool IsBuilding => (Tags & Tag.Building) != 0;
-        public bool IsUnit => (byte)Kind > 0 && (byte)Kind < 20;
-        public bool IsAnimal => Kind >= Kind.Sheep;
+        public bool IsUnit => Kind.Mobile();
+        public bool IsAnimal => Kind.Beast();
         public bool IsDropOff;
         public bool Deck;          // oben begehbar: Mauer, Tor, Bastion, Pechkessel
         public bool Work;          // Erdwerk ohne Aufbau: kein Ziel für Geschosse, versperrt höchstens den Weg
@@ -153,6 +165,8 @@ namespace Grenzmark.Sim
 
             Add(new Def { Kind = Kind.Healer, Name = "Heilkundige", Info = "Versorgt verletzte Verbündete in der Nähe, kämpft nicht.", Tags = Tag.Healer, Cost = new Cost(40, 0, 0, 60), BuildTicks = Sec(24), Hp = 35, Era = 2, Range = Tiles(30), Cooldown = 10, Speed = 58, Pop = 1, Sight = 8 });
             Add(new Def { Kind = Kind.Ram, Name = "Rammbock", Info = "Kaum von Pfeilen zu stoppen, reißt Tore und Mauern ein. Wehrlos gegen Nahkämpfer.", Tags = Tag.Siege, Cost = new Cost(0, 140, 0, 50), BuildTicks = Sec(30), Hp = 190, Era = 2, Attack = 3, PierceArmor = 60, Range = Tiles(8), Cooldown = 70, Speed = 36, Pop = 3, BonusVs = Tag.Building, Bonus = 75 });
+            Add(new Def { Kind = Kind.SiegeTower, Name = "Belagerungsturm", Info = "Bringt bis zu 8 Fußsoldaten geschützt an die Mauer: Fallbrücke hinab, und sie stürmen den Wehrgang. Danach dient er allen eigenen Fußtruppen als Aufgang. Bis zu 3 Schützen feuern von der Plattform. Gräben halten ihn auf.", Tags = Tag.Siege, Cost = new Cost(0, 180, 0, 60), BuildTicks = Sec(36), Hp = 280, Era = 2, PierceArmor = 60, Speed = 28, Pop = 3, Sight = 8, Crew = 8 });
+            Add(new Def { Kind = Kind.Sapper, Name = "Mineur", Info = "Gräbt 3 bis 8 Felder vor Mauern, Toren und Türmen einen Stollen und bringt sie von unten zum Einsturz. Mehrere graben schneller. Ein Graben oder Wasser auf dem Weg flutet den Stollen.", Tags = Tag.Infantry, Cost = new Cost(45, 30, 0, 20), BuildTicks = Sec(18), Hp = 50, Era = 2, Attack = 4, Range = Tiles(6), Cooldown = 36, Speed = 58, Pop = 1, BonusVs = Tag.Building, Bonus = 8 });
             // Je Volk eine Spezialtruppe
             Add(new Def { Kind = Kind.Thresher, Only = (int)Faction.Boehmen, Name = "Dreschflegler", Info = "Bauernaufgebot mit weit ausholendem Kriegsflegel: trifft mehrere Gegner zugleich.", Tags = Tag.Infantry, Cost = new Cost(60, 30), BuildTicks = Sec(16), Hp = 65, Era = 2, Attack = 6, Range = Tiles(9), Cooldown = 40, Speed = 62, Splash = Tiles(9), Pop = 1 });
             Add(new Def { Kind = Kind.Hammerer, Only = (int)Faction.Sachsen, Name = "Hammerträger", Info = "Gepanzerter Bergmann, zertrümmert Rüstungen und Gebäude. Langsam.", Tags = Tag.Infantry, Cost = new Cost(75, 0, 0, 50), BuildTicks = Sec(24), Hp = 115, Era = 2, Attack = 14, Armor = 4, PierceArmor = 2, Range = Tiles(7), Cooldown = 52, Speed = 46, Pop = 1, BonusVs = Tag.Building, Bonus = 14 });
@@ -169,7 +183,7 @@ namespace Grenzmark.Sim
             Add(new Def { Kind = Kind.Barracks, Name = "Kaserne", Info = "Bildet Fußtruppen aus.", Tags = Tag.Building, Cost = new Cost(0, 150), BuildTicks = Sec(35), Hp = 1000, PierceArmor = 7, Size = 3, Trains = new[] { Kind.Spearman, Kind.Swordsman, Kind.Thresher, Kind.Hammerer }, Techs = new[] { Tech.Pikes, Tech.Drill } });
             Add(new Def { Kind = Kind.Range, Name = "Schießstand", Info = "Bildet Bogen- und Armbrustschützen aus.", Tags = Tag.Building, Cost = new Cost(0, 160), BuildTicks = Sec(35), Hp = 900, PierceArmor = 7, Size = 3, Trains = new[] { Kind.Archer, Kind.Crossbow, Kind.Harpooner, Kind.Stalker }, Techs = new[] { Tech.Windlass } });
             Add(new Def { Kind = Kind.Stable, Name = "Reiterhof", Info = "Bildet Berittene aus.", Tags = Tag.Building, Cost = new Cost(0, 175), BuildTicks = Sec(38), Hp = 1000, Era = 2, PierceArmor = 7, Size = 3, Trains = new[] { Kind.Scout, Kind.Rider, Kind.Lancer, Kind.HorseArcher, Kind.Cataphract }, Techs = new[] { Tech.Horseshoes, Tech.Breeding } });
-            Add(new Def { Kind = Kind.Workshop, Name = "Werkhof", Info = "Baut Belagerungsgerät und Geschütze.", Tags = Tag.Building, Cost = new Cost(0, 200, 0, 80), BuildTicks = Sec(45), Hp = 1000, Era = 2, PierceArmor = 7, Size = 3, Trains = new[] { Kind.Ram, Kind.BoltThrower, Kind.Catapult, Kind.Cannon }, Techs = new[] { Tech.Ladders, Tech.Frames, Tech.Powder } });
+            Add(new Def { Kind = Kind.Workshop, Name = "Werkhof", Info = "Baut Belagerungsgerät und Geschütze, bildet Mineure aus.", Tags = Tag.Building, Cost = new Cost(0, 200, 0, 80), BuildTicks = Sec(45), Hp = 1000, Era = 2, PierceArmor = 7, Size = 3, Trains = new[] { Kind.Ram, Kind.SiegeTower, Kind.Sapper, Kind.BoltThrower, Kind.Catapult, Kind.Cannon }, Techs = new[] { Tech.Ladders, Tech.Frames, Tech.Powder } });
             Add(new Def { Kind = Kind.Market, Name = "Handelsplatz", Info = "Tauscht Rohstoffe gegen Silber und umgekehrt.", Tags = Tag.Building, Cost = new Cost(0, 150), BuildTicks = Sec(32), Hp = 700, Era = 2, PierceArmor = 6, Size = 3 });
             Add(new Def { Kind = Kind.Smithy, Name = "Schmiede", Info = "Verbessert Waffen und Rüstungen.", Tags = Tag.Building, Cost = new Cost(0, 140), BuildTicks = Sec(32), Hp = 900, PierceArmor = 7, Size = 2, Techs = new[] { Tech.Blades1, Tech.Blades2, Tech.Armor1, Tech.Armor2, Tech.Arrows1, Tech.Arrows2, Tech.Masonry } });
             Add(new Def { Kind = Kind.Tower, Name = "Wachturm", Info = "Beschießt Feinde in Reichweite.", Tags = Tag.Building, Cost = new Cost(0, 40, 110), BuildTicks = Sec(38), Hp = 800, Era = 2, Attack = 8, Pierce = true, Range = Tiles(75), Cooldown = 36, Armor = 2, PierceArmor = 9, Size = 1, Sight = 10 });
@@ -189,8 +203,10 @@ namespace Grenzmark.Sim
             Add(new Def { Kind = Kind.Pitch, Name = "Pechfeld", Info = "Mit Pech getränkter Boden. Brennt auf Befehl, oder von selbst, wenn mindestens drei Feinde darauf vorrücken und Schützen, Türme oder Bastionen in der Nähe sind. Feuer trifft auch eigene Leute.", Tags = Tag.Building, Cost = new Cost(0, 10, 0, 3), BuildTicks = Sec(5), Hp = 60, Era = 2, Attack = 7, Size = 1, Sight = 1, Work = true, Line = true });
             Add(new Def { Kind = Kind.Brazier, Name = "Feuerkorb", Info = "Bogen- und Armbrustschützen, Bolzenwerfer, Türme und Bastionen im Umkreis von 4 Feldern verschießen Brandpfeile: stärker gegen Belagerungsgerät und Bauten aus Holz. Mit Rechtsklick auf ein Pechfeld schießen sie es in Brand.", Tags = Tag.Building, Cost = new Cost(0, 15, 5), BuildTicks = Sec(7), Hp = 140, Armor = 1, PierceArmor = 8, Era = 2, Size = 1, Sight = 4 });
 
+            Add(new Def { Kind = Kind.Tunnel, Name = "Stolleneingang", Info = "Von hier graben Mineure unter die Mauer. Wird der Eingang zerstört, ist der Stollen verloren.", Tags = Tag.Building, BuildTicks = 1, Hp = 160, PierceArmor = 6, Size = 1, Sight = 3, Crew = 5 });
+
             foreach (var k in new[] { Kind.Archer, Kind.Crossbow, Kind.HorseArcher, Kind.BoltThrower, Kind.Hall, Kind.Tower, Kind.Bastion, Kind.Fortress }) map[k].Arrows = true;
-            foreach (var k in new[] { Kind.Hut, Kind.Depot, Kind.Barracks, Kind.Range, Kind.Stable, Kind.Workshop, Kind.Market, Kind.Palisade, Kind.Drawbridge }) map[k].Wooden = true;
+            foreach (var k in new[] { Kind.Hut, Kind.Depot, Kind.Barracks, Kind.Range, Kind.Stable, Kind.Workshop, Kind.Market, Kind.Palisade, Kind.Drawbridge, Kind.Tunnel }) map[k].Wooden = true;
 
             // ---- Tiere ----
             Add(new Def { Kind = Kind.Sheep, Name = "Schaf", Info = "Zahm. Siedler holen sich hier schnell Nahrung.", Hp = 8, Food = 100, Speed = 40 });

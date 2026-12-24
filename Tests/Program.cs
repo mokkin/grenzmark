@@ -19,11 +19,14 @@ static partial class Program
         string only = args.Length > 0 ? args[0] : "";
         if (only == "" || only == "net") NetTests();
         if (only == "" || only == "regeln") RuleTests();
+        if (only == "" || only == "tiere") AnimalTests();
         if (only == "" || only == "figuren") FigureTests();
         if (only == "" || only == "bauten") BuildingTests();
         if (only == "" || only == "toene") ToneTests(args.Length > 1 ? args[1] : null);
         if (only == "" || only == "musik") SongTests(args.Length > 1 ? args[1] : null);
         if (only == "" || only == "burg") CastleTests();
+        if (only == "" || only == "belagerung") SiegeTests();
+        if (only == "" || only == "kisturm") AiSiegeTests();
         if (only == "" || only.StartsWith("kiburg")) AiCastleTests(only.Length > 6 ? only[6] - '1' : -1);
         if (only == "" || only.StartsWith("stufen")) SkillTests(only.Length > 6 ? only[6] - '1' : -1);
         if (only == "duell") { DuelLog(int.Parse(args[1]), int.Parse(args[2]), int.Parse(args[3])); return 0; }
@@ -39,12 +42,13 @@ static partial class Program
         {
             if (pick >= 0 && index++ != pick) continue;
             var a = new World(Setup(n, seed, map)); var b = new World(Setup(n, seed, map));
-            var sw = Stopwatch.StartNew(); long worst = 0;
+            var sw = Stopwatch.StartNew(); long worst = 0; int effort = 0;
             bool same = true; var seen = new System.Collections.Generic.SortedSet<Kind>();
             Console.WriteLine($"Partie: {n} KI, Karte {map}, Seed {seed}, {a.Nodes.Count} Vorkommen");
             while (!a.Over && a.Tick < 20 * 60 * 60)
             {
-                long t0 = sw.ElapsedTicks; a.Step(null); worst = Math.Max(worst, sw.ElapsedTicks - t0); b.Step(null); a.Events.Clear(); b.Events.Clear();
+                // Der kürzere von zwei gleichen Takten zählt, sonst mäße man vor allem Pausen des Rechners
+                long t0 = sw.ElapsedTicks; a.Step(null); long t1 = sw.ElapsedTicks; b.Step(null); worst = Math.Max(worst, Math.Min(t1 - t0, sw.ElapsedTicks - t1)); a.Events.Clear(); b.Events.Clear(); effort = Math.Max(effort, a.Paths.Effort);
                 if (a.Tick % 100 == 0 && a.Checksum() != b.Checksum()) { same = false; break; }
                 foreach (var u in a.Units) seen.Add(u.Kind);
                 if (a.Tick % 6000 == 0 && Environment.GetEnvironmentVariable("LAUT") != null)
@@ -63,7 +67,8 @@ static partial class Program
             int e3 = 0, forts = 0, powder = 0; foreach (var p in a.Players) if (p.Active) { if (p.Era == 3) e3++; if (p.Has(Tech.Powder)) powder++; } foreach (var x in a.Buildings) if (x.Kind == Kind.Fortress) forts++;
             Console.WriteLine($"   Epoche Reich: {e3}, Schießpulver: {powder}, Festen am Ende: {forts}, Tiere übrig: {a.Animals.Count}");
             Check(a.Over, $"Sieger Team {a.WinnerTeam} nach {a.Tick / 1200.0:F1} min");
-            Console.WriteLine($"   {sw.Elapsed.TotalMilliseconds / a.Tick / 2:F3} ms/Tick, längster {worst * 1000.0 / Stopwatch.Frequency:F1} ms");
+            Console.WriteLine($"   {sw.Elapsed.TotalMilliseconds / a.Tick / 2:F3} ms/Tick, längster {worst * 1000.0 / Stopwatch.Frequency:F1} ms, größter Aufwand der Wegsuche {effort} Felder");
+            Check(effort < 30000 + 5 * a.Size * a.Size, "Wegsuche hält ihr Maß je Takt ein");
         }
     }
 }

@@ -3,17 +3,18 @@ using System.Collections.Generic;
 
 namespace Grenzmark.Sim
 {
-    /// <summary>Wie eine Einheit auf Mauern gelangt: gar nicht (Reiter, Geräte), über Treppen, auch mit Sturmleitern.</summary>
-    [System.Flags] public enum Climb { None = 0, Stairs = 1, Ladders = 2 }
+    /// <summary>Wie eine Einheit auf Mauern gelangt: gar nicht (Reiter, Geräte), über Treppen und Belagerungstürme, auch mit Sturmleitern; am Seil nur hinunter.</summary>
+    [System.Flags] public enum Climb { None = 0, Stairs = 1, Ladders = 2, Rope = 4 }
 
     /// <summary>
     /// A* auf dem Feldraster. Ausschließlich Ganzzahlen, damit alle Rechner identisch rechnen.
-    /// Zwei Ebenen: Boden (Feldnummer) und Wehrgang (Feldnummer + <see cref="Area"/>), verbunden durch Treppen und Sturmleitern.
+    /// Zwei Ebenen: Boden (Feldnummer) und Wehrgang (Feldnummer + <see cref="Area"/>), verbunden durch Treppen, Sturmleitern und
+    /// angelegte Belagerungstürme. Krieger zu Fuß lassen sich notfalls am Seil hinunter.
     /// </summary>
     public sealed class Pathfinder
     {
         readonly int n;
-        readonly byte[] block, deck;
+        readonly byte[] block, deck, ramp, queue;
         readonly int[] g, parent, stamp, closed;
         int run;
         long[] heap = new long[1024];
@@ -22,13 +23,20 @@ namespace Grenzmark.Sim
 
         /// <summary>Felder je Ebene.</summary>
         public int Area => n * n;
-        const int LadderCost = 170;
+        const int LadderCost = 170, RopeCost = 200, RampCost = 40, LadderWait = 19, RopeWait = 10, RampWait = 5;
 
-        /// <summary>deck: 0 nichts, 1 Wehrgang, 2..5 Treppe, die nach +x, −x, +y, −y ansteigt.</summary>
-        public Pathfinder(int size, byte[] block, byte[] deck)
-        { n = size; this.block = block; this.deck = deck; int m = n * n * 2; g = new int[m]; parent = new int[m]; stamp = new int[m]; closed = new int[m]; }
+        /// <summary>
+        /// deck: 0 nichts, 1 Wehrgang, 2..5 Treppe, die nach +x, −x, +y, −y ansteigt.
+        /// ramp: 0 nichts, sonst steht hier ein angelegter Belagerungsturm: 1 + Richtung zur Mauer + 4 · Team.
+        /// queue: wie viele am Aufgang auf diesem Bodenfeld anstehen. Je mehr, desto eher lohnt eine Leiter daneben.
+        /// </summary>
+        public Pathfinder(int size, byte[] block, byte[] deck, byte[] ramp, byte[] queue)
+        { n = size; this.block = block; this.deck = deck; this.ramp = ramp; this.queue = queue; int m = n * n * 2; g = new int[m]; parent = new int[m]; stamp = new int[m]; closed = new int[m]; }
 
         public int Deck(int x, int y) => x < 0 || y < 0 || x >= n || y >= n ? 0 : deck[y * n + x];
+
+        /// <summary>Führt von diesem Bodenfeld ein Belagerungsturm des Teams in Richtung d auf die Mauer?</summary>
+        public bool Ramp(int x, int y, int d, int team) => team >= 0 && x >= 0 && y >= 0 && x < n && y < n && ramp[y * n + x] == 1 + d + 4 * team;
 
         /// <summary>block: 0 frei, 1 gesperrt, 10+Team: Tor dieses Teams.</summary>
         public bool Passable(int x, int y, int team)
@@ -43,6 +51,9 @@ namespace Grenzmark.Sim
             int dx = Math.Max(0, Math.Max(x0 - x, x - x1) - reach), dy = Math.Max(0, Math.Max(y0 - y, y - y1) - reach);
             return dx > dy ? 10 * dx + 4 * dy : 10 * dy + 4 * dx;
         }
+
+        /// <summary>Besuchte Felder seit Beginn des Takts. Ohne Weg zum Ziel durchsucht eine einzige Suche die ganze Karte.</summary>
+        public int Effort;
 
         /// <summary>
         /// Weg zum Rechteck (reach = erlaubter Feldabstand). Unerreichbar: Weg zum nächstgelegenen Feld, complete=false.
@@ -59,7 +70,7 @@ namespace Grenzmark.Sim
             {
                 int cur = (int)(Pop() & 0xffffffff);
                 if (closed[cur] == run) continue;
-                closed[cur] = run;
+                closed[cur] = run; Effort++;
                 int level = cur >= area ? 1 : 0, at = cur - level * area, cx = at % n, cy = at / n, h = Rest(cx, cy, level);
                 if (h < bestH) { bestH = h; best = cur; }
                 if (h == 0) { end = cur; break; }
@@ -80,7 +91,7 @@ namespace Grenzmark.Sim
                         if (d < 4 && climb != Climb.None)
                         {
                             int k = Deck(x, y);
-                            if (k == 2 + d) Go(x, y, 1, 14); else if (k == 1 && (climb & Climb.Ladders) != 0) Go(x, y, 1, LadderCost);
+                            if (k == 2 + d) Go(x, y, 1, 14); else if (k == 1 && Ramp(cx, cy, d, team)) Go(x, y, 1, RampCost + RampWait * queue[at]); else if (k == 1 && (climb & Climb.Ladders) != 0) Go(x, y, 1, LadderCost + LadderWait * queue[at]);
                         }
                         if (!Passable(x, y, team)) continue;
                         if (d > 3 && (!Passable(cx, y, team) || !Passable(x, cy, team))) continue;
@@ -100,7 +111,11 @@ namespace Grenzmark.Sim
                     int x = cx + DX[d], y = cy + DY[d], k = Deck(x, y);
                     if (k == 1 && (d < 4 || Deck(cx, y) == 1 && Deck(x, cy) == 1)) Go(x, y, 1, d > 3 ? 14 : 10);
                     else if (d < 4 && k == 2 + (d ^ 1)) Go(x, y, 1, 14);
-                    else if (d < 4 && k == 0 && (climb & Climb.Ladders) != 0 && Passable(x, y, team)) Go(x, y, 0, LadderCost);
+                    else if (d < 4 && k == 0 && climb != Climb.None && Passable(x, y, team))
+                    {
+                        int wait = queue[y * n + x];
+                        if (Ramp(x, y, d ^ 1, team)) Go(x, y, 0, RampCost + RampWait * wait); else if ((climb & Climb.Ladders) != 0) Go(x, y, 0, LadderCost + RopeWait * wait); else if ((climb & Climb.Rope) != 0) Go(x, y, 0, RopeCost + RopeWait * wait);
+                    }
                 }
             }
             complete = end >= 0;

@@ -56,6 +56,8 @@ crowd.Draw(baked, new Transform3D(Basis.FromEuler(Util.Yaw(yaw)), new Vector3(c 
             await Sheet("b10-tiere-ruhe", 1.0f, 105, (Kind.Sheep, 1, 0, 40, (a, t) => { }), (Kind.Sheep, 2, 0, 60, (a, t) => { }), (Kind.Deer, 0, 0, 60, (a, t) => { }), (Kind.Boar, 0, 0, 20, (a, t) => { }), (Kind.Deer, 0, 0, 1.1f, Fall()));
             await Sheet("b11-katapult", 2.3f, 120, (Kind.Catapult, 1, 0, 7.4f, Hit(7.5f, 0)), (Kind.BoltThrower, 1, 0, 3.4f, Hit(3.5f, 0)), (Kind.Cannon, 1, 0, 6.9f, Hit(7, 0)));
             await Sheet("b12-geraete", 2.3f, 120, (Kind.Catapult, 1, 0, .9f, Walk(.66f)), (Kind.Cannon, 1, 0, .9f, Walk(.8f)), (Kind.Ram, 1, 0, 3, Hit(3, 1)), (Kind.Catapult, 2, 0, 1.4f, Fall()));
+            await Sheet("b15-turm", 2.9f, 105, (Kind.SiegeTower, 1, 0, 2.2f, (a, t) => { a.Bridge = Math.Clamp(t / 1.5f, 0, 1); }), (Kind.SiegeTower, 2, 0, 2.1f, Fall()));
+            await Sheet("b16-mineur", 1.05f, 118, (Kind.Sapper, 1, 0, .6f, Walk(1.1f)), (Kind.Sapper, 2, 0, 1, Hit(2, .55f)), (Kind.Sapper, 3, 0, 9, (a, t) => { }), (Kind.Sapper, 4, 0, 1.3f, Fall()));
             Check(broken == 0, "alle Knochenlagen gültig");
         }
     }

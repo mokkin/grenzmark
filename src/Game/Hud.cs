@@ -62,7 +62,13 @@ namespace Grenzmark.Game
             {
                 cards.Add(new Card { Label = "Angriffs-\nmarsch", Info = "Zum Ziel ziehen und unterwegs jeden Feind bekämpfen.", Do = () => m.AttackMode = true });
                 cards.Add(new Card { Label = "Halt", Info = "Stehen bleiben.", Do = () => m.Issue(Cmd.Stop) });
+                if (sel.Exists(e => e.Kind == Kind.SiegeTower))
+                {
+                    cards.Add(new Card { Label = "Be-\nmannen", Info = "Fußvolk aus der Nähe einsteigen lassen: drei Schützen für die Plattform, sonst Nahkämpfer. Einzelne schickst du mit Rechtsklick auf den Turm hinein.", Enabled = sel.Exists(e => e.Crew != null && World.Room(e) > 0), Do = m.ManTowers });
+                    cards.Add(new Card { Label = "Aus-\nsteigen", Info = "Alle verlassen den Turm. Liegt er an der Mauer an, stürmen auch die Schützen hinaus.", Enabled = sel.Exists(e => e.Crew != null && e.Crew.Count > 0), Do = () => m.Issue(Cmd.Unload, who: e => e.Kind == Kind.SiegeTower) });
+                }
             }
+            else if (sel[0].Kind == Kind.Tunnel) cards.Add(new Card { Label = "Auf-\ngeben", Info = "Den Stollen aufgeben. Die Mineure kommen wieder heraus.", Do = () => m.Issue(Cmd.Delete) });
             else if (sel[0].Built)
             {
                 var b = sel[0]; if (b.Kind == Kind.Pitch && b.Burn == 0) cards.Add(new Card { Label = "An-\nzünden", Info = "Das Pech in Brand stecken. Das Feuer springt auf angrenzende Pechfelder über und trifft alle, die darin stehen.", Do = () => m.Issue(Cmd.Ignite) });
@@ -240,11 +246,17 @@ namespace Grenzmark.Game
                 if (s.Def.Attack > 0) t += $"   Angriff {W.AttackOf(s)}   Rüstung {W.ArmorOf(s, false)}/{W.ArmorOf(s, true)}" + (s.Def.Pierce || s.Def.Lob ? $"   Reichweite {W.RangeOf(s) / 1024f:0.#}" : "");
                 if (s.CarryAmount > 0) t += $"\nTrägt {s.CarryAmount} {Defs.ResNames[(int)s.Carry]}";
                 if (s.Up) t += "\nSteht auf dem Wehrgang.";
+                if (s.Crew != null && s.Owner == m.Me)
+                {
+                    t += $"\n{(s.Kind == Kind.Tunnel ? "Mineure" : "Besatzung")} {s.Crew.Count}/{s.Def.Crew}"; if (s.Kind == Kind.SiegeTower && s.RampAt >= 0) t += "   Liegt an: eigenes Fußvolk kann hier hinauf.";
+                    if (s.Kind == Kind.Tunnel) { var wall = W.Get(s.Target); t += $"   Stollen zu {Math.Min(100, 100L * s.WorkAcc / Math.Max(1, s.Amount))} % unter: {wall?.Def.Name}\nEinsturz in etwa {World.Remaining(s) / 20 + 1} Sekunden"; }
+                }
                 if (W.Lit(s)) t += "\nVerschießt Brandpfeile (Feuerkorb in der Nähe).";
                 if (s.Kind == Kind.Pitch && s.Burn > 0) t += "\nBrennt!";
                 if (!s.Built) t += $"\nIm Bau: {100 * s.Progress / s.Def.BuildTicks} %";
             }
             Ui.Label(new Rect(x + 102, y + 30, 640, 80), t, Ui.Text);
+            if (s.Crew != null && s.Owner == m.Me) for (int i = 0; i < s.Def.Crew; i++) { var r = new Rect(x + i * 46, y + 116, 44, 44); Ui.Fill_(r, new Color(0, 0, 0, .3f)); if (i < s.Crew.Count) Ui.Image(new Rect(r.x + 3, r.y + 3, 38, 38), Icons.Get(s.Crew[i].Kind, m.Me, f)); }
             if (s.Queue != null && s.Owner == m.Me && s.Queue.Count > 0)
             {
                 for (int i = 0; i < s.Queue.Count; i++)
@@ -330,12 +342,12 @@ namespace Grenzmark.Game
             foreach (var p in W.Players) if (p.Active) Row(p.Name + (p.Defeated ? " (besiegt)" : ""), Defs.EraNames[p.Era], p.Kills.ToString(), p.Losses.ToString(), W.TeamPoints[p.Team].ToString(), Util.Team(p.Id));
             if (Ui.Btn(new Rect(r.x + 130, r.yMax - 60, 230, 40), "Weiter zusehen")) ShowEnd = false; if (Ui.Btn(new Rect(r.x + 400, r.yMax - 60, 230, 40), "Zum Hauptmenü")) App.I.Leave();
         }
-        static readonly string[] helpTabs = { "Steuerung", "Regeln", "Burgbau", "Völker" }; static int helpPage;
+        static readonly string[] helpTabs = { "Steuerung", "Regeln", "Burgbau", "Belagerung", "Völker" }; static int helpPage;
         static readonly Kind[] folk = { Kind.Thresher, Kind.Hammerer, Kind.HorseArcher, Kind.Harpooner, Kind.Cataphract, Kind.Stalker };
         public static void Help(Action close)
         {
             var r = Window(860, 720); Ui.Label(new Rect(r.x + 30, r.y + 16, 700, 34), "Hilfe", Ui.Head);
-            for (int i = 0; i < helpTabs.Length; i++) if (Ui.Btn(new Rect(r.x + 30 + i * 203, r.y + 58, 191, 34), helpTabs[i], i != helpPage)) helpPage = i;
+            for (int i = 0; i < helpTabs.Length; i++) if (Ui.Btn(new Rect(r.x + 30 + i * 162, r.y + 58, 152, 34), helpTabs[i], i != helpPage)) helpPage = i;
             // Absätze, die mit # beginnen, haben eine Überschrift
             void Column(float x, string text)
             {
@@ -351,10 +363,13 @@ namespace Grenzmark.Game
                 "#Bauen\nSiedler auswählen, Gebäude anklicken, Platz wählen. Das Feld „Burg“ wechselt zu Mauern, Gräben und Fallen.\n\nMauer, Palisade, Graben und Pechfeld ziehst du mit gedrückter linker Maustaste als Linie. Mit gehaltener Umschalttaste baust du mehrere Gebäude nacheinander.\n\n#Auf die Mauer\nSchützen auswählen und mit rechts auf ein Mauerstück klicken: Sie nehmen die nächste Treppe.\n\n#Nur im Einzelspiel\nP – Pause\n+ / − – Tempo\nF5 – speichern");
             else if (helpPage == 1) Columns(
                 "#Ziel\nJeder gegen jeden oder in Teams: Besiege alle Gegner oder erreiche mit Marksteinen die nötigen Siegpunkte. Einen Markstein nimmst du ein, indem nur deine Krieger in seiner Nähe stehen.\n\n#Wirtschaft\nSiedler sammeln Nahrung, Holz, Stein und Silber und bringen alles zur Markhalle oder zum Lagerhaus. Kurze Wege lohnen sich. Schafe, Rotwild und Wildschweine liefern viel Nahrung – Schweine wehren sich. Beeren sind schnell, aber endlich; Äcker bleiben. Hütten schaffen Wohnraum.\n\n#Handel\nDer Handelsplatz tauscht Rohstoffe gegen Silber und zurück.\n\n#Epochen\nIn der Markhalle steigst du von der Siedlung zur Mark und zum Reich auf.",
-                "#Kampf\nSpeerträger schlagen Berittene, Berittene schlagen Schützen, Schützen und Schildkämpfer schlagen Speerträger.\n\nArmbrüste durchschlagen Rüstung, Panzerreiter überrennen Fußvolk. Bolzenwerfer lichten Reihen.\n\nRammbock, Steinwerfer und Donnerrohr brechen Mauern. Das Donnerrohr braucht die Forschung Schießpulver im Werkhof.\n\nHeilkundige aus der Markhalle versorgen Verletzte.\n\n#Forschung\nDie Schmiede verbessert Waffen und Rüstungen, das Lagerhaus die Werkzeuge der Siedler. Kaserne, Schießstand, Reiterhof und Werkhof stärken ihre eigenen Truppen.");
+                "#Kampf\nSpeerträger schlagen Berittene, Berittene schlagen Schützen, Schützen und Schildkämpfer schlagen Speerträger.\n\nArmbrüste durchschlagen Rüstung, Panzerreiter überrennen Fußvolk. Bolzenwerfer lichten Reihen.\n\nRammbock, Steinwerfer und Donnerrohr brechen Mauern, Belagerungsturm und Mineure gehen darüber und darunter hinweg: siehe „Belagerung“. Das Donnerrohr braucht die Forschung Schießpulver im Werkhof.\n\nHeilkundige aus der Markhalle versorgen Verletzte.\n\n#Forschung\nDie Schmiede verbessert Waffen und Rüstungen, das Lagerhaus die Werkzeuge der Siedler. Kaserne, Schießstand, Reiterhof und Werkhof stärken ihre eigenen Truppen.");
             else if (helpPage == 2) Columns(
                 "#Mauer\nFußtruppen steigen über eine Mauertreppe hinauf. Oben schießen Schützen weiter und sind besser gedeckt. Bricht die Mauer, stürzen sie ab.\n\n#Palisade\nSchnell und billig, aber nicht begehbar.\n\n#Tor und Zugbrücke\nLassen nur dich und Verbündete durch. Die Zugbrücke kommt auf ein fertiges Grabenstück.\n\n#Wassergraben\nHält alle auf, auch Reiter und Rammböcke. Kostet nur Arbeit. Fußtruppen können ihn zuschütten.\n\n#Bastion\nBreiter Turm für die Mauerlinie, oben begehbar.",
-                "#Feuerkorb\nSchützen, Türme und Bastionen im Umkreis von vier Feldern verschießen Brandpfeile: stark gegen Belagerungsgerät und Holzbauten.\n\n#Pech\nEin Pechfeld brennt auf Befehl, durch Brandpfeile oder von selbst, wenn genug Feinde darauf vorrücken. Vorsicht: Feuer trifft auch eigene Leute. Der Pechkessel in der Mauer gießt siedendes Pech auf alle, die davorstehen.\n\n#Fallgrube\nFür Gegner unsichtbar, nur Späher erkennen sie.\n\n#Eine Burg stürmen\nRammbock und Geschütze brechen Mauern. Mit der Forschung Sturmleitern im Werkhof klettert Fußvolk von außen hinauf.");
+                "#Feuerkorb\nSchützen, Türme und Bastionen im Umkreis von vier Feldern verschießen Brandpfeile: stark gegen Belagerungsgerät und Holzbauten.\n\n#Pech\nEin Pechfeld brennt auf Befehl, durch Brandpfeile oder von selbst, wenn genug Feinde darauf vorrücken. Vorsicht: Feuer trifft auch eigene Leute. Der Pechkessel in der Mauer gießt siedendes Pech auf alle, die davorstehen.\n\n#Fallgrube\nFür Gegner unsichtbar, nur Späher erkennen sie.");
+            else if (helpPage == 3) Columns(
+                "#Belagerungsturm\nFasst acht Fußsoldaten: mit rechts auf den Turm klicken oder „Bemannen“. Dann mit dem Turm rechts auf die Mauer: Er legt an, die Brücke fällt, und die Besatzung stürmt den Wehrgang. Drei Schützen feuern währenddessen von der Plattform.\n\nEin angelegter Turm bleibt Aufgang für dein ganzes Fußvolk und das deiner Verbündeten. Pfeile richten kaum etwas aus, Gräben halten ihn auf.\n\n#Mineure\nRechtsklick auf Mauer, Tor, Turm oder Feste: Sie heben drei bis acht Felder davor einen Eingang aus und graben sich darunter. Am Ende bricht der Stollen ein und reißt das Mauerstück samt Nachbarn mit. Fünf graben knapp dreimal so schnell wie einer. Schütze den Eingang, bis sie fertig sind.",
+                "#Sturmleitern\nForschung im Werkhof. Nahkämpfer zu Fuß steigen damit von außen auf jede Mauer. Das dauert, und unterwegs können sie sich nicht wehren.\n\n#Mauern brechen\nDer Rammbock muss heran, Steinwerfer und Donnerrohr treffen aus der Ferne.\n\n#Gräben zuschütten\nFußvolk mit rechts auf ein Grabenstück schicken. Erst dann kommen Türme und Rammböcke hinüber.\n\n#Gegenwehr\nEin Wassergraben hält Türme fern und flutet Stollen. Brandpfeile, Pech und Ausfälle setzen Türmen zu. Bebt der Boden, suche den Eingang des Stollens und zerstöre ihn: Dann ist die ganze Arbeit verloren.");
             else
                 for (int i = 0; i < folk.Length; i++)
                 {

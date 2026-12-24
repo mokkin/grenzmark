@@ -45,6 +45,18 @@ namespace Grenzmark.Game
                 }
             Skirt();
         }
+        /// <summary>Lache um eine Stelle: Am Rand läuft sie flach aus, Hügel ragen heraus.</summary>
+        public ArrayMesh Puddle(float x, float y, float radius, float deep)
+        {
+            const int Rings = 9, Parts = 30; var v = new Vector3[1 + Rings * Parts]; var nn = new Vector3[v.Length]; var tan = new float[v.Length * 4]; var uv = new Vector2[v.Length]; var idx = new List<int>(); float mid = land.Height(x, y);
+            for (int i = 0; i < v.Length; i++)
+            {
+                int ring = i == 0 ? 0 : 1 + (i - 1) / Parts, part = i == 0 ? 0 : (i - 1) % Parts; float a = part * Mathf.Tau / Parts, wide = radius * (1 + .13f * Mathf.Sin(a * 2 + x) + .1f * Mathf.Sin(a * 3 + y) + .05f * Mathf.Sin(a * 7 + x * 3)), r = ring / (float)Rings, dx = Mathf.Cos(a) * wide * r, dy = Mathf.Sin(a) * wide * r;
+                v[i] = new Vector3(dx, 0, -dy); nn[i] = Vector3.Up; tan[i * 4] = 1; tan[i * 4 + 3] = 1; uv[i] = new Vector2(Mathf.Min(mid + deep - land.Height(x + dx, y + dy), deep * 1.6f * (1 - r)), 1);
+                if (ring == 0) continue; int next = i - part + (part + 1) % Parts; if (ring == 1) { idx.Add(0); idx.Add(next); idx.Add(i); } else { idx.Add(i - Parts); idx.Add(next - Parts); idx.Add(next); idx.Add(i - Parts); idx.Add(next); idx.Add(i); }
+            }
+            return Build(v, nn, tan, uv, idx);
+        }
         static ArrayMesh Build(Vector3[] v, Vector3[] nn, float[] tan, Vector2[] uv, List<int> idx)
         {
             var a = new GArray(); a.Resize((int)Mesh.ArrayType.Max); a[(int)Mesh.ArrayType.Vertex] = v; a[(int)Mesh.ArrayType.Normal] = nn; a[(int)Mesh.ArrayType.Tangent] = tan;

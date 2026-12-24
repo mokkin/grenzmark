@@ -6,7 +6,9 @@ namespace Grenzmark.Game
     sealed class CameraRig
     {
         public Camera3D Cam; public Vector2 Focus; public float Yaw = 45, Distance = 24, Limit = 72;
-        float want = 24; Vector2 anchor; bool dragging;
+        float want = 24, shake, time; Vector2 anchor; bool dragging;
+        /// <summary>Kurze Erschütterung, 0 bis 1.</summary>
+        public void Shake(float force) => shake = Mathf.Max(shake, Util.Clamp01(force));
 
         public void JumpTo(float x, float y) => Focus = new Vector2(x, y);
         public void Zoom(float d) { want = Distance = d; }
@@ -22,7 +24,7 @@ namespace Grenzmark.Game
 
         public void Tick(float dt, bool keys, bool mouseFree)
         {
-            var move = Vector2.Zero; var size = Cam.GetViewport().GetVisibleRect().Size; var m = In.Mouse;
+            shake = Mathf.MoveToward(shake, 0, dt * 1.1f); time += dt; var move = Vector2.Zero; var size = Cam.GetViewport().GetVisibleRect().Size; var m = In.Mouse;
             if (keys)
             {
                 if (In.Held(Key.Left)) move.X--; if (In.Held(Key.Right)) move.X++; if (In.Held(Key.Down)) move.Y--; if (In.Held(Key.Up)) move.Y++;
@@ -46,7 +48,8 @@ namespace Grenzmark.Game
         {
             float pitch = Mathf.Lerp(42, 56, (Distance - 9) / 51);
             var b = Basis.FromEuler(new Vector3(-Mathf.DegToRad(pitch), -Mathf.DegToRad(Yaw), 0));
-            Cam.Transform = new Transform3D(b, Util.At(Focus.X, 0, Focus.Y) + b.Z * Distance);
+            float q = shake * shake * Distance * .006f; var jolt = q > 0 ? b.X * (q * Mathf.Sin(time * 47)) + b.Y * (q * Mathf.Sin(time * 61 + 1)) : Vector3.Zero;
+            Cam.Transform = new Transform3D(b, Util.At(Focus.X, 0, Focus.Y) + b.Z * Distance + jolt);
         }
     }
 }

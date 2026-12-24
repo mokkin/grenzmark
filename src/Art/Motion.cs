@@ -47,16 +47,20 @@ namespace Grenzmark.Art
         /// <summary>In diesem Bild zurückgelegter Weg und Geschwindigkeit in Feldern je Sekunde.</summary>
         public float Moved, Speed;
         public bool Moving, Combat, Working, Fleeing, Loaded, Grazing;
+        /// <summary>Steigt an Leiter oder Seil; Moved ist dann der Weg nach oben oder unten.</summary>
+        public bool Climbing;
         /// <summary>Sekunden seit dem letzten Angriff, bis zum nächsten und dazwischen.</summary>
         public float Since = 99, Until = 99, Cool = 2;
         /// <summary>Arbeitstakt 0..1; bei 0 trifft das Werkzeug (und ertönt das Geräusch).</summary>
         public float Beat; public Models.Job Job;
         /// <summary>Frischer Treffer 1 → 0; Dead: Sekunden seit dem Tod, sonst negativ.</summary>
         public float Hurt, Dead = -1;
+        /// <summary>Belagerungsturm: Fallbrücke 0 = oben, 1 = liegt auf; Rise = um so viel liegt die Mauer höher als eine gewöhnliche.</summary>
+        public float Bridge, Rise;
         // ---- Ergebnis
         public readonly Xf[] Skin = new Xf[Rig.Most]; public bool HideTool;
         // ---- eigener Zustand
-        float go, run, ready, goV, runV, readyV, cock, hips, phase, pull, lie, graze, cape, capeV, wheel, lastSince = 99, carry; int blow; bool begun; V3 tip, tipOld, flag; readonly Walker[] crew = { new Walker(), new Walker() };
+        float go, run, ready, goV, runV, readyV, cock, hips, phase, pull, lie, graze, cape, capeV, wheel, lastSince = 99, carry, climb, landed = 99; int blow; bool begun; V3 tip, tipOld, flag; readonly Walker[] crew = { new Walker(), new Walker() };
         sealed class Walker { public V3 Pos; public float Yaw, Go, Phase; public bool Set; }
 
         // ------------------------------------------------------------ Rechenhilfen
@@ -157,7 +161,7 @@ namespace Grenzmark.Art
         {
             switch (k)
             {
-                case Kind.Spearman: return Style.Spear; case Kind.Swordsman: return Style.Sword; case Kind.Archer: case Kind.HorseArcher: return Style.Bow; case Kind.Stalker: case Kind.Crossbow: return Style.Cross; case Kind.Thresher: return Style.Flail; case Kind.Hammerer: return Style.Hammer;
+                case Kind.Spearman: return Style.Spear; case Kind.Swordsman: return Style.Sword; case Kind.Archer: case Kind.HorseArcher: return Style.Bow; case Kind.Stalker: case Kind.Crossbow: return Style.Cross; case Kind.Thresher: return Style.Flail; case Kind.Hammerer: case Kind.Sapper: return Style.Hammer;
                 case Kind.Harpooner: return Style.Harpoon; case Kind.Healer: return Style.Staff; case Kind.Rider: case Kind.Lancer: return Style.Lance; case Kind.Cataphract: return Style.Mace; case Kind.Scout: return Style.Banner; default: return Style.Tool;
             }
         }
@@ -240,10 +244,21 @@ namespace Grenzmark.Art
         void OnFoot(Rig r)
         {
             if (Dead >= 0) { FallOver(r, r.Man, Xf.Id, Dead, Seed % 3, StyleOf(Kind)); return; }
-            phase += Moved / StrideOf(run); var e = new Extra(); Breathe(ref e, 1);
+            Ease(ref climb, Climbing ? 1 : 0, 11); phase += Moved / (Climbing ? .38f : StrideOf(run)); var e = new Extra(); Breathe(ref e, 1 - climb);
             // Jeder hält sich anders; der Aufprall des Hiebs geht durch den ganzen Körper
             e.ChestP += 4 * Rnd(16) - 1; e.HipY += 3 * (Rnd(17) - .5f); if (Combat && Since < .8f && StyleOf(Kind) != Style.Bow) { float q = MathF.Exp(-7 * Since), w = MathF.Sin(Since * 26); e.Hip += P(0, -.012f * q * MathF.Abs(w), .008f * q * w); e.ChestP += 3.5f * q * w; e.HeadP += 5 * q * MathF.Sin(Since * 26 - .8f); } var s = Armed(r, false, ref e, out float two, out float arms); if (Working && Kind == Kind.Settler) s = Labour(s, ref two); if (Loaded) { e.ChestP += 9 + 7 * go; e.HeadP -= 7; s.L = V3.Mix(s.L, P(-.1f, .6f, .12f), .85f); s.LD = Stance.Slerp(s.LD, P(.3f, .8f, .4f), .85f); }
-            Gait(ref s, ref e, phase, go, run, arms); Man(r, r.Man, Xf.Id, s, e, two); Finish(r, Xf.Id);
+            if (climb > .01f) { s = Stance.Mix(s, Rungs(StyleOf(Kind)), climb); if (climb > .4f) two = 0; }
+            Gait(ref s, ref e, phase, go * (1 - climb), run, arms); Man(r, r.Man, Xf.Id, s, e, two, 3, Lerp(.74f, 1, climb)); Finish(r, Xf.Id);
+        }
+        /// <summary>Hand über Hand: Die Linke greift nach oben und zieht, die Füße treten abwechselnd eine Sprosse höher, die Waffe bleibt an der Seite. Wer einen Schild trägt, hält ihn über den Kopf.</summary>
+        Stance Rungs(Style st)
+        {
+            float a = .5f + .5f * Sin(phase), up = a * a * (3 - 2 * a), low = 1 - up; bool shield = st == Style.Spear || st == Style.Sword || st == Style.Harpoon;
+            var s = new Stance { Hip = P(.012f * (up - low), .015f, -.02f), HipP = 6, HipR = 3.5f * (up - low), ChestP = 7, ChestY = 7 * (up - low), HeadP = -20, FootR = P(.062f, Sole + .02f + .19f * up, .12f), FootL = P(-.062f, Sole + .02f + .19f * low, .12f), ToeR = 6, ToeL = 6, TurnR = 6, TurnL = -6 };
+            // Die Waffenhand stützt sich auf die Sprosse, lange Schäfte liegen über der Schulter
+            bool bow = st == Style.Bow; s.R = P(.15f, .56f + .12f * low, .15f); s.RD = bow ? P(-1, 0, .1f) : st == Style.Cross ? P(.1f, .35f, -1) : P(.14f, .74f, -.66f);
+            if (shield) Guarded(ref s, P(-.07f, .83f + .025f * up, .13f), P(.05f, .86f, .5f)); else { s.L = P(-.1f, .62f + .2f * up, .19f - .02f * up); s.LD = bow ? P(.2f, .9f, -.4f) : P(1, 0, 0); }
+            return s;
         }
         void Breathe(ref Extra e, float k)
         {

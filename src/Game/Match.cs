@@ -40,12 +40,12 @@ namespace Grenzmark.Game
         void OnTick()
         {
             if (Client.CatchingUp) return;
+            // Räder knarren, im Stollen wird gegraben
+            foreach (var u in W.Units) if (u.Moving && (u.Def.Tags & Tag.Siege) != 0 && (W.Tick + u.Id * 17) % 46 == 0 && View.Vision.Visible(u.X, u.Y)) From(u.X, u.Y, Sfx.Creak, u.Kind == Kind.SiegeTower ? .55f : .3f);
+            foreach (var b in W.Buildings) if (b.Kind == Kind.Tunnel && (W.Tick + b.Id * 7) % 27 == 0 && View.Vision.Visible(b.X, b.Y)) From(b.X, b.Y, Sfx.Dig, b.WorkAcc < 100 * World.MineStart ? .4f : .16f);
             foreach (var e in W.Events)
             {
-                float x = e.X * Util.F, z = e.Y * Util.F;
-                float vol = Util.Clamp01(1.25f - (new Vector2(x, z) - Rig.Focus).Length() / 26) * Util.Clamp01(26 / Rig.Distance);
-                bool seen = View.Vision.Visible(e.X, e.Y), mine = e.Player == Me;
-                float side = 0; if (vol > 0 && Rig.Project(new Vector3(x, 0, -z), out var on)) side = on.X / GetViewport().GetVisibleRect().Size.X * 2 - 1;
+                float x = e.X * Util.F, z = e.Y * Util.F, vol = Loud(x, z, out float side); bool seen = View.Vision.Visible(e.X, e.Y), mine = e.Player == Me;
                 void Hear(Sfx s, float v) => Sound.I.Play(s, v, side, true);
                 if (seen && vol > .1f && e.Player >= 0 && e.Kind != Kind.Settler && (e.Type == Ev.Hit || e.Type == Ev.Shot)) Music.I.Fight(.03f);
                 switch (e.Type)
@@ -63,6 +63,11 @@ namespace Grenzmark.Game
                     case Ev.Trapped: View.Sprung(e.X, e.Y); if (seen) Hear(Sfx.Trap, vol); if (mine) Note("Eine Fallgrube hat zugeschnappt!", new Color(1, .85f, .5f)); break;
                     case Ev.Fire: if (seen && App.Now - fireAt > .9f) { fireAt = App.Now; Hear(Sfx.Ignite, vol); if (mine) Note("Das Pech brennt!", new Color(1, .7f, .3f)); } break;
                     case Ev.Pour: if (seen) { Hear(Sfx.Pour, vol); View.Poured(x, z); } break;
+                    case Ev.Bridge: View.Landed(e.X, e.Y); if (seen) Hear(Sfx.Slam, vol); break;
+                    case Ev.Rumble:
+                        if (seen) { Hear(Sfx.Rumble, vol * .7f); View.Tremor(x, z); } if (!mine || App.Now - tremorAt < 24) break; tremorAt = App.Now; Note("Der Boden unter deiner Mauer bebt: Feinde graben einen Stollen! (Leertaste)", new Color(1, .5f, .35f)); Sound.I.Play(Sfx.Alarm, .7f); alarmAt = new Vector2(x, z); hasAlarm = true; alarmTime = App.Now; break;
+                    case Ev.CaveIn: if (seen) { Hear(Sfx.CaveIn, vol); View.CavedIn(x, z); Rig.Shake(vol); } if (mine) Note("Ein Stollen ist unter deiner Mauer eingestürzt!", new Color(1, .5f, .35f)); break;
+                    case Ev.Flood: if (seen) { Hear(Sfx.Flood, vol); View.Flooded(x, z); } if (mine) Note("Wasser bricht in deinen Stollen! Die Mineure retten sich hinaus.", new Color(.6f, .85f, 1)); break;
                     case Ev.Attacked:
                         if (mine) Music.I.Fight(e.Kind == Kind.Settler ? .06f : .15f);
                         if (!mine || Mathf.Abs(x - Rig.Focus.X) < 14 && Mathf.Abs(z - Rig.Focus.Y) < 14) break;
@@ -73,7 +78,14 @@ namespace Grenzmark.Game
                 }
             }
         }
-        float alarmTime = -99, fireAt = -9;
+        float alarmTime = -99, fireAt = -9, tremorAt = -99;
+        /// <summary>Wie laut etwas an diesem Ort klingt und von welcher Seite.</summary>
+        float Loud(float x, float z, out float side)
+        {
+            float vol = Util.Clamp01(1.25f - (new Vector2(x, z) - Rig.Focus).Length() / 26) * Util.Clamp01(26 / Rig.Distance);
+            side = 0; if (vol > 0 && Rig.Project(new Vector3(x, 0, -z), out var on)) side = on.X / GetViewport().GetVisibleRect().Size.X * 2 - 1; return vol;
+        }
+        void From(int x, int y, Sfx s, float v) { float vol = Loud(x * Util.F, y * Util.F, out float side); if (vol > 0) Sound.I.Play(s, vol * v, side, true); }
 
         /// <summary>Ein Bild: Eingaben auswerten, Darstellung nachführen.</summary>
         public void Frame(float dt)
@@ -152,7 +164,7 @@ namespace Grenzmark.Game
                 else
                 {
                     if (!Shift) Selection.Clear();
-                    foreach (int id in groups[i]) { var e = W.Get(id); if (e != null && !Selection.Contains(e)) Selection.Add(e); }
+                    foreach (int id in groups[i]) { var e = W.Get(id); if (e != null && e.Inside != 0) e = W.Get(e.Inside); if (e != null && !Selection.Contains(e)) Selection.Add(e); }     // Insassen: ihr Turm
                     if (lastGroup == i && App.Now - lastGroupAt < .35f && Selection.Count > 0) Rig.JumpTo(Selection[0].X * Util.F, Selection[0].Y * Util.F);
                     lastGroup = i; lastGroupAt = App.Now;
                 }
@@ -183,7 +195,7 @@ namespace Grenzmark.Game
             foreach (var u in W.Units)
             {
                 if (!View.Shown(u) || !Rig.Project(View.PosOf(u, Client.Alpha) + Vector3.Up * .45f, out var s)) continue;
-                float d = (s - m).Length();
+                float d = (s - m).Length(); if (u.Kind == Kind.SiegeTower && Rig.Project(View.PosOf(u, Client.Alpha) + Vector3.Up * 2.3f, out var top)) { var axis = top - s; d = (s + axis * Util.Clamp01((m - s).Dot(axis) / axis.LengthSquared()) - m).Length() * .7f; }     // der Turm auf ganzer Höhe
                 if (d < reach && d < bd) { bd = d; best = u; }
             }
             foreach (var a in W.Animals)
@@ -240,10 +252,16 @@ namespace Grenzmark.Game
             if (Selection.Count == 0 || Selection[0].Owner != Me) return;
             if (Selection.TrueForAll(e => e.IsBuilding)) { Issue(Cmd.Rally, t != null ? t.Id : 0, Fix(g.X), Fix(g.Y)); View.Ping(g, false); return; }
             Predicate<Entity> settler = e => e.Kind == Kind.Settler, rest = e => e.IsUnit && e.Kind != Kind.Settler;
+            // In den eigenen Turm oder Stollen
+            if (t != null && t.Owner == Me && t.Def.Crew > 0 && Selection.Exists(e => W.Boards(e, t)))
+            {
+                if (World.Room(t) <= 0) Note(t.Kind == Kind.Tunnel ? "Im Stollen ist kein Platz mehr." : "Der Turm ist voll besetzt.", new Color(1, .8f, .4f)); Issue(Cmd.Board, t.Id, who: e => W.Boards(e, t)); Issue(Cmd.Move, 0, Fix(g.X), Fix(g.Y), who: e => e.IsUnit && e != t && !W.Boards(e, t));
+                View.Ping(g, false); Sound.I.Play(Sfx.Order, .45f); return;
+            }
             bool hostile = t != null && W.Hostile(Me, t.Owner) && t.Kind != Kind.Marker && t.Kind != Kind.Trap && t.Kind != Kind.Pitch;
             // Brandpfeile auf ein Pechfeld: Schützen am Feuerkorb schießen, alle anderen gehen hin
             if (t != null && t.Kind == Kind.Pitch && t.Built && t.Burn == 0 && Selection.Exists(e => e.IsUnit && W.Lit(e))) { Issue(Cmd.Attack, t.Id, who: e => W.Lit(e)); hostile = true; }
-            else if (hostile) Issue(Cmd.Attack, t.Id);
+            else if (hostile) { Issue(Cmd.Attack, t.Id); Advise(t); }
             else
             {
                 bool work = true;
@@ -255,6 +273,26 @@ namespace Grenzmark.Game
                 if (work) Issue(Cmd.Move, 0, Fix(g.X), Fix(g.Y), who: rest); else Issue(Cmd.Move, 0, Fix(g.X), Fix(g.Y), who: e => e.IsUnit);
             }
             View.Ping(g, hostile); Sound.I.Play(Sfx.Order, .45f);
+        }
+
+        /// <summary>Sagt, warum ein Turm hier nicht anlegen oder ein Stollen hier nicht beginnen kann.</summary>
+        void Advise(Entity t)
+        {
+            if (!t.Built) return; var tower = Selection.Find(e => e.Kind == Kind.SiegeTower); var miner = Selection.Find(e => e.Kind == Kind.Sapper);
+            if (tower != null && t.Def.Deck && !W.DockSpot(tower, t, out _, out _, out _)) Note("Hier kommt der Turm nicht an die Mauer. Gräben davor müssen erst zugeschüttet werden.", new Color(1, .8f, .4f));
+            if (miner != null && World.Undermines(t.Kind) && !W.MineSpot(miner, t, out _, out _)) Note("Hier lässt sich kein Stollen graben: Wasser davor oder kein freier Platz. Die Mineure greifen zur Hacke.", new Color(1, .8f, .4f));
+        }
+        /// <summary>Ruft Fußvolk aus der Nähe in die ausgewählten Türme: drei Schützen für die Plattform, sonst Nahkämpfer.</summary>
+        public void ManTowers()
+        {
+            var called = new HashSet<int>(); foreach (var t in Selection.FindAll(e => e.Owner == Me && e.Kind == Kind.SiegeTower))
+            {
+                int room = World.Room(t), bows = World.Platform; foreach (var c in t.Crew) if (c.Def.Pierce) bows--; foreach (var u in W.Units) if (u.Order == Order.Board && u.Target == t.Id) { room--; if (u.Def.Pierce) bows--; }
+                var men = W.Units.FindAll(u => W.Boards(u, t) && u.Order != Order.Board && u.Order != Order.Mine && u.Kind != Kind.Sapper && u.Kind != Kind.Healer && !called.Contains(u.Id) && FMath.Dist(u.X, u.Y, t.X, t.Y) < 16 * Defs.One); men.Sort((a, b) => FMath.Dist(a.X, a.Y, t.X, t.Y).CompareTo(FMath.Dist(b.X, b.Y, t.X, t.Y)));
+                var ids = new List<int>(); foreach (var u in men) { if (ids.Count >= room) break; if (u.Def.Pierce && bows-- <= 0) continue; ids.Add(u.Id); called.Add(u.Id); }
+                if (ids.Count > 0) Client.Issue(new Command { Type = Cmd.Board, Ids = ids.ToArray(), Target = t.Id });
+            }
+            if (called.Count == 0) Denied("Kein freies Fußvolk in der Nähe oder kein Platz im Turm."); else Sound.I.Play(Sfx.Order, .5f);
         }
 
         void ClickSelect(Vector2 m)

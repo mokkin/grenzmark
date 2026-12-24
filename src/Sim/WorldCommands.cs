@@ -28,7 +28,7 @@ namespace Grenzmark.Sim
             if (c.Type != Cmd.Build) { c.X = FMath.Clamp(c.X, 0, max); c.Y = FMath.Clamp(c.Y, 0, max); }
             var target = Get(c.Target);
             var group = new List<Entity>();
-            foreach (int id in c.Ids) { var e = Get(id); if (e != null && !e.Dead && e.Owner == p.Id && !group.Contains(e)) group.Add(e); }
+            foreach (int id in c.Ids) { var e = Get(id); if (e != null && !e.Dead && e.Inside == 0 && e.Owner == p.Id && !group.Contains(e)) group.Add(e); }
             if (group.Count == 0) return;
 
             switch (c.Type)
@@ -53,7 +53,20 @@ namespace Grenzmark.Sim
                     // Pech in Brand schießen: eigenes wie fremdes, nur mit Brandpfeilen
                     if (target != null && target.Kind == Kind.Pitch) { foreach (var e in group) if (e.IsUnit && Lit(e)) SetOrder(e, Order.Attack, target.Id, target.X, target.Y); return; }
                     if (target == null || !Hostile(p.Id, target.Owner) || target.Kind == Kind.Marker || target.Kind == Kind.Trap) return;
-                    foreach (var e in group) if (e.IsUnit && e.Def.Attack > 0) SetOrder(e, Order.Attack, target.Id, target.X, target.Y);
+                    if (target.Inside != 0) return;
+                    if (!Undermine(group.FindAll(e => e.Kind == Kind.Sapper), target, false)) foreach (var e in group) if (e.Kind == Kind.Sapper) SetOrder(e, Order.Attack, target.Id, target.X, target.Y);
+                    // Türme legen an der Mauer an oder suchen sich im Angriffsmarsch den Weg
+                    foreach (var e in group) if (e.Kind == Kind.SiegeTower && !(target.Def.Deck && Dock(e, target, false))) SetOrder(e, Order.AttackMove, 0, target.X, target.Y);
+                    foreach (var e in group) if (e.IsUnit && e.Def.Attack > 0 && e.Kind != Kind.Sapper) SetOrder(e, Order.Attack, target.Id, target.X, target.Y);
+                    break;
+                case Cmd.Board:
+                    if (target == null || target.Owner != p.Id || target.Crew == null) return;
+                    if (target.Kind == Kind.Tunnel) { var goal = Get(target.Target); if (goal != null) Undermine(group.FindAll(e => e.Kind == Kind.Sapper), goal, false); return; }
+                    Board(group, target);
+                    break;
+                case Cmd.Unload:
+                    foreach (var e in group)
+                        if (e.Kind == Kind.SiegeTower && e.Crew.Count > 0) { if (e.RampAt >= 0 && e.Order == Order.Dock) e.Empty = true; else SetOrder(e, Order.Unload, 0, e.X, e.Y); }
                     break;
                 case Cmd.Gather:
                     if (target == null || target.Yields == Res.None || target.Kind == Kind.Field && (target.Owner != p.Id || !target.Built)) return;
@@ -163,7 +176,7 @@ namespace Grenzmark.Sim
         {
             if (!auto) { e.ResumeAttackMove = false; e.HomeX = o == Order.Attack ? e.X : x; e.HomeY = o == Order.Attack ? e.Y : y; }
             e.Order = o; e.Target = target; e.DestX = x; e.DestY = y; e.Auto = auto;
-            e.Path = null; e.PathGoal = -1; e.RepathAt = 0; e.Fails = 0;
+            e.Path = null; e.PathGoal = -1; e.RepathAt = 0; e.Fails = 0; e.Empty = false;
         }
         void StartGather(Entity e, Entity node)
         {

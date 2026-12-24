@@ -84,6 +84,13 @@ namespace Grenzmark.Art
         }
         void Put(V3 p, V3 n, Rgb c, (float, float) uv) { Pos.Add(p); Nor.Add(n); Col.Add(c); Uv.Add(uv); Hold(p); }
         public void Raw(V3 a, V3 b, V3 c, V3 n, Rgb ca, Rgb cb, Rgb cc) { Put(a, n, ca, Auto); Put(b, n, cb, Auto); Put(c, n, cc, Auto); }
+        /// <summary>Weich schattiertes Höhenfeld über nx × nz Feldern; f und c mit u, v von 0 bis 1 liefern Lage und Farbe.</summary>
+        public MeshData Relief(int nx, int nz, Func<float, float, V3> f, Func<float, float, Rgb> c)
+        {
+            if (Coarse) { nx = (nx + 1) / 2; nz = (nz + 1) / 2; } const float e = .02f; V3 N(float u, float v) { var n = V3.Cross(f(u, v + e) - f(u, v - e), f(u + e, v) - f(u - e, v)); return (n.Y < 0 ? n * -1 : n).Normalized(); }
+            for (int i = 0; i < nx; i++) for (int j = 0; j < nz; j++) { float u = i / (float)nx, v = j / (float)nz, u2 = (i + 1f) / nx, v2 = (j + 1f) / nz; void Corner(float a, float b) => Put(T(f(a, b)), Dir(N(a, b)), c(a, b), Auto); Corner(u, v); Corner(u, v2); Corner(u2, v2); Corner(u, v); Corner(u2, v2); Corner(u2, v); }
+            return this;
+        }
         void Quad(V3 a, V3 b, V3 c, V3 d, V3 inside, Rgb col) { Tri(a, b, c, inside, col); Tri(a, c, d, inside, col); }
         /// <summary>Fügt ein anderes Netz verschoben an.</summary>
         public void Add(MeshData o, V3 by) { for (int i = 0; i < o.Pos.Count; i++) Put(o.Pos[i] + by, o.Nor[i], o.Col[i], o.Uv[i]); }

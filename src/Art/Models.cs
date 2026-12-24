@@ -35,7 +35,7 @@ namespace Grenzmark.Art
         {
             var team = (owner == Dyeable ? new Rgb(Rgb.Full, Rgb.Full, Rgb.Full) { Team = true } : TeamColor(owner)).As(Mat.Cloth);
             var m = new Model(); m.Parts.Add(new Part());
-            if ((byte)k < 20) { Unit(m, k, team, variant); Natural(m); } else if (k >= Kind.Sheep) Animal(m, k, variant); else if (k >= Kind.Tree && k != Kind.Marker) Nature(m, k, variant); else if (Fits(k)) Raise(m, k, team, Of((int)faction), variant); else { House(m, k, team, (int)faction, variant); Moving(m, k, team, (int)faction, variant); }
+            if (k.Mobile()) { Unit(m, k, team, variant); Natural(m); } else if (k.Beast()) Animal(m, k, variant); else if (k.Scenery()) Nature(m, k, variant); else if (Fits(k)) Raise(m, k, team, Of((int)faction), variant); else { House(m, k, team, (int)faction, variant); Moving(m, k, team, (int)faction, variant); }
             return m;
         }
 
@@ -243,27 +243,28 @@ namespace Grenzmark.Art
     /// <summary>Geländenetz und Geländehöhen; rein optisch.</summary>
     public sealed class Terrain
     {
-        readonly World w; readonly float[] h;
+        readonly World w; readonly float[] h; readonly int m;
         public const float WaterLevel = -.16f;
+        /// <summary>Höhe der Uferkante und Tiefe des Grunds. Die Kante bleibt trocken: Wasser steht nur auf Wasserfeldern, sonst liefe jeder am Ufer durchs Nasse.</summary>
+        const float Bank = -.09f, Bed = -.42f, Deep = -.55f;
 
         public Terrain(World world)
         {
-            w = world; int n = w.Size; h = new float[(n + 1) * (n + 1)];
-            for (int y = 0; y <= n; y++) for (int x = 0; x <= n; x++)
+            // Stützpunkte im halben Feldabstand: Feldecken, Kanten und Feldmitten
+            w = world; int n = w.Size; m = 2 * n + 1; h = new float[m * m]; float Land(int x, int y) => .07f * MathF.Sin(x * .55f) * MathF.Cos(y * .47f) + .05f * MeshData.Hash(x, y);
+            for (int j = 0; j < m; j++) for (int i = 0; i < m; i++)
                 {
-                    bool water = Is(x, y) || Is(x - 1, y) || Is(x, y - 1) || Is(x - 1, y - 1);
-                    h[y * (n + 1) + x] = water ? -.4f : .07f * MathF.Sin(x * .55f) * MathF.Cos(y * .47f) + .05f * MeshData.Hash(x, y);
+                    int wet = 0, all = 0; for (int y = (j - 1) >> 1; y <= j >> 1; y++) for (int x = (i - 1) >> 1; x <= i >> 1; x++) if (w.InMap(x, y)) { all++; if (Is(x, y)) wet++; }
+                    bool open = wet == all; if (open) for (int y = (j - 2) >> 1; y <= (j + 1) >> 1; y++) for (int x = (i - 2) >> 1; x <= (i + 1) >> 1; x++) if (w.InMap(x, y) && !Is(x, y)) open = false;
+                    int a = i >> 1, b = j >> 1, c = (i + 1) >> 1, d = (j + 1) >> 1; h[j * m + i] = open ? Deep : wet == all ? Bed : wet > 0 ? Bank : (Land(a, b) + Land(c, b) + Land(a, d) + Land(c, d)) / 4;
                 }
-            // Vorkommen, die allein zwischen Wasserfeldern liegen, bekommen eine kleine Insel
-            foreach (var e in w.Nodes)
-                for (int j = 0; j < 2; j++) for (int i = 0; i < 2; i++) { ref float c = ref h[(e.TY + j) * (n + 1) + e.TX + i]; if (c < 0) c = MathF.Max(c, .03f + .04f * MeshData.Hash(e.TX + i, e.TY + j)); }
         }
         bool Is(int x, int y) => w.InMap(x, y) && w.Ground[y * w.Size + x] == Ground.Water;
-        float C(int x, int y) => h[Math.Clamp(y, 0, w.Size) * (w.Size + 1) + Math.Clamp(x, 0, w.Size)];
-        /// <summary>Geländehöhe an beliebiger Stelle: weich zwischen den Feldecken, Uferlinien leicht verschlungen.</summary>
+        float C(int x, int y) => h[Math.Clamp(y, 0, m - 1) * m + Math.Clamp(x, 0, m - 1)];
+        /// <summary>Geländehöhe an beliebiger Stelle: weich zwischen den Stützpunkten, Uferlinien leicht verschlungen.</summary>
         public float Height(float x, float z)
         {
-            float wx = x + .22f * MathF.Sin(z * 2.3f + x * .7f) + .1f * MathF.Sin(z * 5.1f), wz = z + .22f * MathF.Sin(x * 2.1f - z * .6f) + .1f * MathF.Sin(x * 4.7f);
+            float wx = 2 * (x + .1f * MathF.Sin(z * 2.3f + x * .7f) + .04f * MathF.Sin(z * 5.1f)), wz = 2 * (z + .1f * MathF.Sin(x * 2.1f - z * .6f) + .04f * MathF.Sin(x * 4.7f));
             int ix = (int)MathF.Floor(wx), iz = (int)MathF.Floor(wz); float fx = wx - ix, fz = wz - iz; fx = fx * fx * (3 - 2 * fx); fz = fz * fz * (3 - 2 * fz);
             return (C(ix, iz) * (1 - fx) + C(ix + 1, iz) * fx) * (1 - fz) + (C(ix, iz + 1) * (1 - fx) + C(ix + 1, iz + 1) * fx) * fz;
         }

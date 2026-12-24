@@ -71,7 +71,7 @@ namespace Grenzmark.Game
             until = (float)GD.RandRange(dark ? 2.2 : 4, dark ? 4.5 : 12); Play(dark ? Sfx.Cricket : Sfx.Chirp, Util.Clamp01(18 / distance), (float)GD.RandRange(-.9, .9), true);
         }
 
-        static int Most(Sfx s) => s switch { Sfx.Clash => 6, Sfx.Bow => 5, Sfx.Chop or Sfx.Dig => 4, Sfx.Boulder or Sfx.Cannon or Sfx.Death => 4, _ => 2 };
+        static int Most(Sfx s) => s switch { Sfx.Clash => 6, Sfx.Bow => 5, Sfx.Chop or Sfx.Dig => 4, Sfx.Boulder or Sfx.Cannon or Sfx.Death => 4, Sfx.Creak => 3, _ => 2 };
         /// <summary>side: -1 links bis 1 rechts; world: Geschehen auf der Karte statt Meldung.</summary>
         public void Play(Sfx s, float volume = 1, float side = 0, bool world = false)
         {

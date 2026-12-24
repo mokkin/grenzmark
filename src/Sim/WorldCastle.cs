@@ -13,7 +13,7 @@ namespace Grenzmark.Sim
         public Climb ClimbOf(Entity e)
         {
             if (!e.IsUnit || (e.Def.Tags & (Tag.Mounted | Tag.Siege)) != 0) return Climb.None;
-            return (e.Def.Tags & Tag.Infantry) != 0 && Players[e.Owner].Has(Tech.Ladders) ? Climb.Stairs | Climb.Ladders : Climb.Stairs;
+            var c = e.IsMilitary ? Climb.Stairs | Climb.Rope : Climb.Stairs; return (e.Def.Tags & Tag.Infantry) != 0 && Players[e.Owner].Has(Tech.Ladders) ? c | Climb.Ladders : c;
         }
         /// <summary>Nahkämpfer erreichen nur Gegner auf ihrer eigenen Ebene.</summary>
         static bool Reaches(Entity e, Entity t) => !t.IsUnit || e.Def.Pierce || e.Def.Lob || e.Up == t.Up;
@@ -42,7 +42,7 @@ namespace Grenzmark.Sim
         }
 
         // ------------------------------------------------------------ Auf- und Abstieg
-        /// <summary>Schritt zwischen den Ebenen: über die Treppe laufend, sonst an der Sturmleiter. true, sobald er getan ist.</summary>
+        /// <summary>Schritt zwischen den Ebenen: über die Treppe laufend, durch den Belagerungsturm, sonst an der Sturmleiter oder am Seil. true, sobald er getan ist.</summary>
         bool ChangeLevel(Entity e, int wx, int wy, bool up)
         {
             int tx = wx * One + 512, ty = wy * One + 512, cx = e.X >> 10, cy = e.Y >> 10;
@@ -52,19 +52,60 @@ namespace Grenzmark.Sim
                 if ((e.X >> 10) == wx && (e.Y >> 10) == wy) e.Up = up;
                 return e.Up == up && e.X == tx && e.Y == ty;
             }
-            int dx = Math.Sign(wx - cx), dy = Math.Sign(wy - cy), ex = cx * One + 512 + dx * 440, ey = cy * One + 512 + dy * 440;
-            if (e.Climb == 0 && (e.X != ex || e.Y != ey)) { Glide(e, ex, ey, SpeedOf(e)); return false; }
-            if (up)
+            // Aufgang: unten das Bodenfeld, dahinter in Richtung d die Mauer
+            int from = e.PathPos > 0 ? e.Path[e.PathPos - 1] % Paths.Area : cy * Size + cx, dx = wx - from % Size, dy = wy - from / Size;
+            if (Math.Abs(dx) + Math.Abs(dy) != 1) { e.Path = null; e.RepathAt = Tick + 3; return false; }
+            int d = dx > 0 ? 0 : dx < 0 ? 1 : dy > 0 ? 2 : 3, foot = up ? from : wy * Size + wx; if (!up) d ^= 1;
+            var tower = TowerAt(foot, d, e); int ex = (from % Size) * One + 512 + dx * 440, ey = (from / Size) * One + 512 + dy * 440;
+            if (up && tower == null && (ClimbOf(e) & Climb.Ladders) == 0) { e.Climb = 0; e.Path = null; e.RepathAt = Tick + 5; return false; }      // der Turm ist fort
+            if (e.Climb == 0)
             {
-                if (++e.Climb < ClimbTicks) return false;
-                e.Climb = 0; e.Up = true; e.X = ex + dx * 150; e.Y = ey + dy * 150; return false;
+                // Am Turm steht man hinten an, sonst am Fuß der Leiter. Nah heran genügt, dann geht es einer nach dem anderen
+                if (tower != null && up && Paths.Passable(from % Size - dx, from / Size - dy, TeamOf(e.Owner))) { ex = tower.X - dx * 700; ey = tower.Y - dy * 700; }
+                bool near = FMath.Dist(e.X, e.Y, ex, ey) < 700 && (tower != null && up || cy * Size + cx == from);
+                if (!near) { if (tower != null && up) MoveTo(e, ex, ey); else Glide(e, ex, ey, SpeedOf(e)); return false; }
+                if (Tick < free[foot]) return false; free[foot] = Tick + (tower != null ? ExitTicks : up ? LadderGap : RopeGap);
             }
-            // Hinab: erst übersteigen, dann läuft der Zähler rückwärts bis zum Boden
-            e.Up = false; e.Climb = ClimbTicks; e.X = ex + dx * 150; e.Y = ey + dy * 150; return false;
+            e.Facing = d;
+            if (!up)
+            {
+                // Hinab: erst übersteigen, dann läuft der Zähler rückwärts bis zum Boden
+                e.Up = false; e.Climb = tower != null ? TowerTicks : ClimbTicks; e.X = tower != null ? tower.X : ex + dx * 150; e.Y = tower != null ? tower.Y : ey + dy * 150; e.PX = e.X; e.PY = e.Y; return false;
+            }
+            if (tower != null)
+            {
+                // Im Turm über Leitern hinauf und über die Fallbrücke hinaus
+                Glide(e, tower.X, tower.Y, SpeedOf(e)); if (e.Climb < TowerTicks - 1) { e.Climb++; return false; }
+                if (Tick < tower.NextAttack) { e.Climb = TowerTicks - 1; e.Working = true; return false; }
+                tower.NextAttack = Tick + ExitTicks; Cross(e, tower); return false;
+            }
+            Glide(e, ex, ey, SpeedOf(e)); if (++e.Climb < ClimbTicks) return false;
+            e.Climb = 0; e.Up = true; e.X = ex + dx * 150; e.Y = ey + dy * 150; return false;
+        }
+        /// <summary>Abstand zweier Leute an derselben Leiter und am selben Seil in Ticks.</summary>
+        const int LadderGap = 34, RopeGap = 18;
+        readonly byte[] queue; readonly int[] free;
+        /// <summary>Merkt sich, wo dieser Weg über Leiter, Seil oder Turm führt, damit sich viele auf mehrere Aufgänge verteilen.</summary>
+        void Queue(Entity e, int add)
+        {
+            if (e.Path == null || ClimbOf(e) == Climb.None) return;
+            int area = Paths.Area, a = e.PathPos > 0 ? e.Path[e.PathPos - 1] : (e.Y >> 10) * Size + (e.X >> 10) + (e.Up ? area : 0);
+            for (int i = e.PathPos; i < e.Path.Count; i++)
+            {
+                int b = e.Path[i]; if (a >= area != b >= area && Deck[(a >= area ? a : b) - area] == 1) { int t = a >= area ? b : a; queue[t] = (byte)FMath.Clamp(queue[t] + add, 0, 200); }
+                a = b;
+            }
+        }
+        void CountQueues() { Array.Clear(queue, 0, queue.Length); foreach (var u in Units) Queue(u, 1); }
+        /// <summary>Der angelegte eigene Turm auf diesem Feld, dessen Brücke in Richtung d auf der Mauer liegt.</summary>
+        Entity TowerAt(int tile, int d, Entity e)
+        {
+            if (!Paths.Ramp(tile % Size, tile / Size, d, TeamOf(e.Owner))) return null;
+            foreach (var u in Units) if (u.RampAt == tile && !u.Dead) return u; return null;
         }
         void Glide(Entity e, int x, int y, int s)
         {
-            int dx = x - e.X, dy = y - e.Y, d = FMath.Dist(0, 0, dx, dy); e.Moving = d > 0;
+            int dx = x - e.X, dy = y - e.Y, d = FMath.Dist(0, 0, dx, dy); e.Moving = d > 0; if (d > 0) e.Way = Toward(dx, dy);
             if (d <= s) { e.X = x; e.Y = y; } else { e.X += (int)((long)dx * s / d); e.Y += (int)((long)dy * s / d); }
         }
         /// <summary>Das Bauwerk unter den Füßen ist fort: Wer darauf stand, stürzt ab.</summary>
@@ -92,7 +133,7 @@ namespace Grenzmark.Sim
         {
             int cx = x >> 12, cy = y >> 12;
             for (int gy = Math.Max(0, cy - 1); gy <= Math.Min(cellN - 1, cy + 1); gy++) for (int gx = Math.Max(0, cx - 1); gx <= Math.Min(cellN - 1, cx + 1); gx++)
-                    foreach (var u in cells[gy * cellN + gx]) if (!u.Dead && !u.Up && FMath.Dist(u.X, u.Y, x, y) <= range) yield return u;
+                    foreach (var u in cells[gy * cellN + gx]) if (!u.Dead && !u.Up && u.Inside == 0 && FMath.Dist(u.X, u.Y, x, y) <= range) yield return u;
         }
         /// <summary>Kennt dieses Team die Fallgrube? Eigene immer, fremde nur mit einem Späher in der Nähe.</summary>
         public bool Spotted(Entity trap, int team)
