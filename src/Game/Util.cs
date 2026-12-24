@@ -19,23 +19,60 @@ namespace Grenzmark.Game
         public static Color Team(int owner) => owner < 0 ? new Color(.72f, .7f, .66f) : C(Models.PlayerColors[owner % 8]);
         public static float Clamp01(float v) => Mathf.Clamp(v, 0f, 1f);
 
-        public static ArrayMesh ToMesh(MeshData d, Material mat)
+        /// <summary>Wandelt ein Modellnetz um: spiegelt Z, leitet fehlende Texturlagen aus der Fläche ab und berechnet Tangenten.</summary>
+        public static ArrayMesh ToMesh(MeshData d, Material mat = null)
         {
-            int n = d.Pos.Count;
-            var v = new Vector3[n]; var nn = new Vector3[n]; var c = new Color[n];
-            for (int i = 0; i < n; i++) { v[i] = V(d.Pos[i]); nn[i] = V(d.Nor[i]); c[i] = C(d.Col[i]); }
-            var a = new GArray(); a.Resize((int)Mesh.ArrayType.Max);
-            a[(int)Mesh.ArrayType.Vertex] = v; a[(int)Mesh.ArrayType.Normal] = nn; a[(int)Mesh.ArrayType.Color] = c;
-            var m = new ArrayMesh(); m.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, a);
-            if (mat != null) m.SurfaceSetMaterial(0, mat);
-            return m;
+            int n = d.Pos.Count; if (n == 0) return new ArrayMesh();
+            var v = new Vector3[n]; var nn = new Vector3[n]; var c = new Color[n]; var uv = new Vector2[n]; var tan = new float[n * 4];
+            for (int i = 0; i < n; i++) { v[i] = V(d.Pos[i]); nn[i] = V(d.Nor[i]); var q = d.Col[i]; c[i] = new Color(q.R, q.G, q.B, (int)q.M * 8 / 255f); uv[i] = new Vector2(d.Uv[i].u, d.Uv[i].v); }
+            for (int i = 0; i < n; i += 3)
+            {
+                Vector3 e1 = v[i + 1] - v[i], e2 = v[i + 2] - v[i], t, up;
+                if (float.IsNaN(uv[i].X))
+                {
+                    var f = e2.Cross(e1).Normalized(); t = Mathf.Abs(f.Y) > .97f ? Vector3.Right : Vector3.Up.Cross(f).Normalized(); up = f.Cross(t);
+                    for (int k = 0; k < 3; k++) uv[i + k] = new Vector2(v[i + k].Dot(t), -v[i + k].Dot(up));
+                }
+                else
+                {
+                    Vector2 a = uv[i + 1] - uv[i], b = uv[i + 2] - uv[i]; float det = a.X * b.Y - b.X * a.Y;
+                    if (Mathf.Abs(det) < 1e-9f) { t = e1.Normalized(); up = nn[i].Cross(t); } else { t = (e1 * b.Y - e2 * a.Y) / det; up = -(e2 * a.X - e1 * b.X) / det; }
+                }
+                for (int k = 0; k < 3; k++)
+                {
+                    var m = nn[i + k]; var q = (t - m * m.Dot(t)); q = q.LengthSquared() < 1e-9f ? (Mathf.Abs(m.Y) < .9f ? Vector3.Up.Cross(m) : Vector3.Right).Normalized() : q.Normalized(); int o = (i + k) * 4;
+                    tan[o] = q.X; tan[o + 1] = q.Y; tan[o + 2] = q.Z; tan[o + 3] = m.Cross(q).Dot(up) < 0 ? -1 : 1;
+                }
+            }
+            var arr = new GArray(); arr.Resize((int)Mesh.ArrayType.Max);
+            arr[(int)Mesh.ArrayType.Vertex] = v; arr[(int)Mesh.ArrayType.Normal] = nn; arr[(int)Mesh.ArrayType.Color] = c; arr[(int)Mesh.ArrayType.TexUV] = uv; arr[(int)Mesh.ArrayType.Tangent] = tan;
+            var r = new ArrayMesh(); r.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arr);
+            if (mat != null) r.SurfaceSetMaterial(0, mat);
+            return r;
         }
 
-        static Shader lit;
+        static Texture2DArray detail;
+        /// <summary>Alle Oberflächentexturen als Ebenen eines Bildstapels; einmal beim Start berechnet.</summary>
+        public static Texture2DArray Detail
+        {
+            get
+            {
+                if (detail != null) return detail;
+                var imgs = new Godot.Collections.Array<Image>();
+                foreach (var px in Textures.All()) { var im = Image.CreateFromData(Textures.Size, Textures.Size, false, Image.Format.Rgba8, px); im.GenerateMipmaps(); imgs.Add(im); }
+                detail = new Texture2DArray(); detail.CreateFromImages(imgs);
+                return detail;
+            }
+        }
+        public static ShaderMaterial Shaded(string name)
+        {
+            var m = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/" + name + ".gdshader") };
+            m.SetShaderParameter("detail", Detail);
+            return m;
+        }
         public static ShaderMaterial Lit(Color? tint = null)
         {
-            lit ??= GD.Load<Shader>("res://shaders/lit.gdshader");
-            var m = new ShaderMaterial { Shader = lit };
+            var m = Shaded("lit");
             if (tint is Color t) m.SetShaderParameter("tint", new Vector3(t.R, t.G, t.B));
             return m;
         }
@@ -64,13 +101,12 @@ namespace Grenzmark.Game
         static readonly Dictionary<int, Baked> cache = new Dictionary<int, Baked>();
         public static Baked Get(Kind k, int owner, Faction f, int variant)
         {
-            bool varied = k >= Kind.Tree && k != Kind.Marker || k == Kind.Wall;
-            int var = varied ? variant % 9 : 0;
+            int var = k >= Kind.Tree && k != Kind.Marker ? variant % 9 : (byte)k < 20 || k == Kind.Wall || k == Kind.Hut || k == Kind.Field ? variant % 3 : 0;
             int key = (int)k | (owner + 1) << 8 | (int)f << 12 | var << 16;
             if (cache.TryGetValue(key, out var b)) return b;
             var m = Models.Build(k, owner, f, var);
             b = new Baked { Source = m, Meshes = new ArrayMesh[m.Parts.Count] };
-            for (int i = 0; i < b.Meshes.Length; i++) b.Meshes[i] = Util.ToMesh(m.Parts[i].Mesh, null);
+            for (int i = 0; i < b.Meshes.Length; i++) b.Meshes[i] = Util.ToMesh(m.Parts[i].Mesh);
             return cache[key] = b;
         }
         public static float Height(Entity e) => Get(e.Kind, e.Owner, Faction.Talweber, 0).Source.Height;
@@ -96,7 +132,7 @@ namespace Grenzmark.Game
         {
             int key = (int)k | (owner + 1) << 8 | (int)f << 12;
             if (cache.TryGetValue(key, out var vp)) return vp.GetTexture();
-            vp = new SubViewport { Size = new Vector2I(128, 128), TransparentBg = true, OwnWorld3D = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Once, Msaa3D = Viewport.Msaa.Msaa4X };
+            vp = new SubViewport { Size = new Vector2I(160, 160), TransparentBg = true, OwnWorld3D = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Once, Msaa3D = Viewport.Msaa.Msaa4X };
             bool unit = (byte)k < 20;
             var baked = ModelCache.Get(k, owner, f, 0);
             var root = new Node3D { Rotation = Util.Yaw(unit ? 205 : 180) }; vp.AddChild(root);
@@ -128,6 +164,8 @@ namespace Grenzmark.Game
         public static float UiScale { get => Get("ui", 1f); set => Set("ui", value); }
         public static float Scroll { get => Get("scroll", 1f); set => Set("scroll", value); }
         public static bool Edge { get => Get("edge", true); set => Set("edge", value); }
+        /// <summary>0 = niedrig (ohne Gras), 1 = mittel, 2 = hoch.</summary>
+        public static int Detail { get => Get("detail", 2); set => Set("detail", value); }
         public static bool Shadows { get => Get("shadow", true); set => Set("shadow", value); }
         public static void Apply()
         {

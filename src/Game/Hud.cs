@@ -116,7 +116,7 @@ namespace Grenzmark.Game
 
         void TopBar()
         {
-            Ui.Fill_(new Rect(0, 0, Ui.W, 34), new Color(.1f, .09f, .08f, .92f));
+            Ui.Panel(new Rect(-6, -6, Ui.W + 12, 42));
             var p = m.P; var dots = new[] { new Color(.9f, .35f, .45f), new Color(.6f, .42f, .25f), new Color(.72f, .7f, .64f), new Color(.8f, .9f, 1f) };
             float x = 12;
             for (int i = 0; i < 4; i++)
@@ -250,7 +250,7 @@ namespace Grenzmark.Game
         {
             if (App.Now - mapAt > .3f) { mapAt = App.Now; PaintMap(); }
             var c = MapCenter; float side = MapR * 1.41f;
-            Ui.Fill_(new Rect(Ui.W - MapR * 2 - 24, Bottom.y, MapR * 2 + 24, BottomH), new Color(.13f, .12f, .11f));
+            Ui.Panel(new Rect(Ui.W - MapR * 2 - 24, Bottom.y, MapR * 2 + 24, BottomH));
             Ui.ImageTurned(c, side, -m.Rig.Yaw, map, new Color(.45f, .38f, .26f));
             // Sichtausschnitt bleibt am Bildschirm ausgerichtet
             var f = m.Rig.Focus / W.Size - new Vector2(.5f, .5f); float w = m.Rig.Distance * 1.1f / W.Size * side, h = w * .6f;

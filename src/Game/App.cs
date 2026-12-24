@@ -14,12 +14,14 @@ namespace Grenzmark.Game
     sealed partial class App : Node3D
     {
         public static App I; public DirectionalLight3D Sun;
+        /// <summary>Aufsummierte Rechenzeit der Darstellung in Millisekunden, für den Probelauf.</summary>
+        public static double ViewMs;
         public static float Now { get; private set; }
         public static Vector2 Size { get; private set; } = new Vector2(1280, 720);
         public static bool MouseInside { get; private set; }
         enum Page { Main, Solo, Multi, Lobby, Load, Options, Help, Match }
         Page page; string error = "", joinHost, joinPort = Protocol.DefaultPort.ToString(), chat = "";
-        GameServer server; GameClient client; public GameClient Client => client; public Match Match => match; LanBrowser browser; Match match; Camera3D cam; Ui.Canvas canvas; bool solo, starting; float scroll;
+        GameServer server; GameClient client; public GameClient Client => client; public Match Match => match; LanBrowser browser; Match match; Camera3D cam; Ui.Canvas canvas; Backdrop scene; bool solo, starting; float scroll;
         GameSetup setup = Fresh(false);
         string[] saves = Array.Empty<string>();
         static readonly string[] Maps = { "Flusstal", "Hochwald", "Heide", "Freiland" }, Levels = { "leicht", "mittel", "schwer" }, Teams = { "Team 1", "Team 2", "Team 3", "Team 4", "Team 5", "Team 6", "Team 7", "Team 8" }, Limits = { "nur Eroberung", "600 Punkte", "1000 Punkte", "2000 Punkte" };
@@ -30,13 +32,7 @@ namespace Grenzmark.Game
             I = this; joinHost = Options.LastHost; Icons.Host = this; Icons.Clear();
             AddChild(new Sound());
             cam = new Camera3D { Fov = 35, Near = .5f, Far = 260 }; AddChild(cam); cam.Current = true;
-            Sun = new DirectionalLight3D { LightColor = new Color(1, .95f, .85f), LightEnergy = .78f, ShadowEnabled = true, ShadowOpacity = .7f, DirectionalShadowMaxDistance = 90, DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits, ShadowBias = .08f, ShadowNormalBias = 2.5f };
-            Sun.Rotation = new Vector3(-Mathf.DegToRad(50), -Mathf.DegToRad(80), 0); AddChild(Sun);
-            AddChild(new WorldEnvironment { Environment = new Godot.Environment
-            {
-                BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new Color(.05f, .06f, .07f),
-                AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new Color(.72f, .78f, .9f), AmbientLightEnergy = .33f
-            } });
+            Sun = Light(this);
             var layer = new CanvasLayer(); AddChild(layer);
             canvas = new Ui.Canvas { MouseFilter = Control.MouseFilterEnum.Ignore }; canvas.SetAnchorsPreset(Control.LayoutPreset.FullRect); layer.AddChild(canvas);
             GetWindow().MinSize = new Vector2I(960, 600);
@@ -45,6 +41,14 @@ namespace Grenzmark.Game
             string folder = null, part = "menue";
             foreach (var a in args) { if (a.StartsWith("--probelauf=")) folder = a.Substring(12); if (a.StartsWith("--abschnitt=")) part = a.Substring(12); }
             if (folder != null) AddChild(new SelfTest { Folder = folder, Part = part });
+        }
+        /// <summary>Warme Sonne und kühles Himmelslicht; gibt die Sonne zurück.</summary>
+        public static DirectionalLight3D Light(Node parent)
+        {
+            var sun = new DirectionalLight3D { LightColor = new Color(1, .94f, .82f), LightEnergy = .7f, ShadowEnabled = true, ShadowOpacity = .82f, DirectionalShadowMaxDistance = 80, DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel4Splits, DirectionalShadowBlendSplits = true, ShadowBias = .04f, ShadowNormalBias = 1.2f, ShadowBlur = 1.3f, Rotation = new Vector3(-Mathf.DegToRad(47), -Mathf.DegToRad(80), 0) };
+            parent.AddChild(sun);
+            parent.AddChild(new WorldEnvironment { Environment = new Godot.Environment { BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new Color(.05f, .06f, .07f), AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new Color(.66f, .76f, .95f), AmbientLightEnergy = .37f } });
+            return sun;
         }
         public override void _Input(InputEvent e) => In.Feed(e);
         public override void _Notification(int what)
@@ -122,6 +126,7 @@ namespace Grenzmark.Game
             Ui.Begin(Size);
             Network(delta);
             if (match != null) match.Frame((float)delta);
+            if (match == null) { if (scene == null) { scene = new Backdrop { Cam = cam }; AddChild(scene); } scene.Turn((float)delta); } else if (scene != null) { scene.QueueFree(); scene = null; }
             Draw();
             canvas.QueueRedraw(); In.EndFrame();
         }
@@ -145,8 +150,8 @@ namespace Grenzmark.Game
         void Draw()
         {
             if (page == Page.Match) { if (match != null && match.Hud != null) match.Hud.Draw(); return; }
-            float cx = Ui.W / 2;
-            Ui.Label(new Rect(cx - 400, 50, 800, 80), "GRENZMARK", Ui.Title); Ui.Label(new Rect(cx - 400, 128, 800, 24), "Siedeln · Aufsteigen · Marksteine halten", Ui.Center);
+            float cx = Ui.W / 2; if (page != Page.Main) Ui.Fill_(new Rect(0, 0, Ui.W, Ui.H), new Color(.04f, .04f, .05f, .45f));
+            for (int i = 3; i >= 1; i--) Ui.Label(new Rect(cx - 400, 50 + i * 2, 800, 80), "GRENZMARK", Ui.Title, new Color(.12f, .07f, .03f, .75f)); Ui.Label(new Rect(cx - 400, 50, 800, 80), "GRENZMARK", Ui.Title); Ui.Shadow(new Rect(cx - 400, 130, 800, 24), "Siedeln · Aufsteigen · Marksteine halten", Ui.Center, new Color(1, .95f, .85f));
             if (error != "") Ui.Shadow(new Rect(cx - 400, 158, 800, 26), error, Ui.Center, new Color(1, .55f, .45f));
             switch (page)
             {
@@ -155,21 +160,21 @@ namespace Grenzmark.Game
                 case Page.Multi: Multi(cx); break;
                 case Page.Lobby: Lobby(cx); break;
                 case Page.Load: Load(cx); break;
-                case Page.Options: { var r = Box(cx, 560, 420); DrawOptions(new Rect(r.x + 30, r.y + 20, 500, 330)); if (Ui.Btn(new Rect(cx - 100, r.yMax - 54, 200, 38), "Zurück")) Go(Page.Main); break; }
+                case Page.Options: { var r = Box(cx, 560, 466); DrawOptions(new Rect(r.x + 30, r.y + 20, 500, 376)); if (Ui.Btn(new Rect(cx - 100, r.yMax - 54, 200, 38), "Zurück")) Go(Page.Main); break; }
                 case Page.Help: Hud.Help(() => Go(Page.Main)); break;
             }
         }
         static Rect Box(float cx, float w, float h) { var r = new Rect(cx - w / 2, 195, w, h); Ui.Panel(r); return r; }
         void Main(float cx)
         {
-            float y = 230; bool B(string s) { bool h = Ui.Btn(new Rect(cx - 150, y, 300, 46), s); y += 58; return h; }
+            float y = 230; Ui.Panel(new Rect(cx - 180, 205, 360, 382)); bool B(string s) { bool h = Ui.Btn(new Rect(cx - 150, y, 300, 46), s); y += 58; return h; }
             if (B("Einzelspiel")) { setup = Fresh(false); Go(Page.Solo); }
             if (B("Mehrspieler")) Go(Page.Multi);
             if (B("Spiel laden")) Go(Page.Load);
             if (B("Optionen")) Go(Page.Options);
             if (B("Steuerung und Regeln")) Go(Page.Help);
             if (B("Beenden")) GetTree().Quit();
-            Ui.Label(new Rect(cx - 150, y + 10, 300, 20), "Version " + ProjectSettings.GetSetting("application/config/version").AsString(), Ui.Small);
+            Ui.Shadow(new Rect(cx - 150, y + 14, 300, 20), "Version " + ProjectSettings.GetSetting("application/config/version").AsString(), Ui.Small, Ui.Small.Color);
         }
 
         /// <summary>Tabelle der vier Plätze. Gibt true zurück, wenn etwas geändert wurde.</summary>
@@ -282,6 +287,7 @@ namespace Grenzmark.Game
             Ui.Label(new Rect(r.x, r.y, 300, 30), "Optionen", Ui.Head); float y = r.y + 48; Rect L() { var q = new Rect(r.x, y, r.width, 32); y += 46; return q; }
             Options.Volume = Ui.Slider(L(), "Lautstärke", Options.Volume, 0, 1); Options.UiScale = Mathf.Round(Ui.Slider(L(), $"Größe der Oberfläche ({Options.UiScale:0.00})", Options.UiScale, .75f, 1.25f) * 20) / 20; Options.Scroll = Ui.Slider(L(), "Kameratempo", Options.Scroll, .4f, 2);
             Options.Edge = Ui.Toggle(L(), "Kamera am Bildrand bewegen", Options.Edge); Options.Shadows = Ui.Toggle(L(), "Schatten", Options.Shadows);
+            Options.Detail = Ui.Next(L(), new[] { "Grafik: niedrig (ohne Gras)", "Grafik: mittel", "Grafik: hoch" }, Options.Detail);
             bool full = DisplayServer.WindowGetMode() == DisplayServer.WindowMode.Fullscreen;
             if (Ui.Btn(L(), full ? "Zum Fenstermodus" : "Zum Vollbild")) DisplayServer.WindowSetMode(full ? DisplayServer.WindowMode.Windowed : DisplayServer.WindowMode.Fullscreen);
             Options.Apply();

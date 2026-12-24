@@ -34,7 +34,7 @@ namespace Grenzmark.Game
             Note("Willkommen in der Grenzmark! F1 zeigt die Steuerung.", Colors.White);
         }
         public override void _ExitTree() { if (Client != null) Client.Ticked -= OnTick; }
-        public void Note(string s, Color c) { if (c.Luminance < .45f) c = c.Lerp(Colors.White, .45f); Log.Add((s, App.Now, c)); if (Log.Count > 8) Log.RemoveAt(0); }
+        public void Note(string s, Color c) { if (c.Luminance < .45f) c = c.Lerp(Colors.White, .45f); Log.Add((s, App.Now, c)); if (Log.Count > 5) Log.RemoveAt(0); }
 
         void OnTick()
         {
@@ -85,7 +85,7 @@ namespace Grenzmark.Game
             if (!typing) Keys(modal);
             if (!modal) Mouse(over);
             Ghost(over || modal);
-            View.Tick(dt, Client.Alpha, Selection);
+            ulong began = Time.GetTicksUsec(); View.Tick(dt, Client.Alpha, Selection); App.ViewMs += (Time.GetTicksUsec() - began) / 1000.0;
         }
 
         // ------------------------------------------------------------ Befehle

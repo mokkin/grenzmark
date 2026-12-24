@@ -17,7 +17,6 @@ static partial class Program
     static int Main(string[] args)
     {
         string only = args.Length > 0 ? args[0] : "";
-        if (only == "bilder") { Preview.Run(); return 0; }
         if (only == "" || only == "net") NetTests();
         if (only == "" || only == "regeln") RuleTests();
         if (only == "" || only.StartsWith("sim")) SimTests(only.Length > 3 ? only[3] - '1' : -1);

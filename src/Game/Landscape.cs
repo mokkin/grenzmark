@@ -1,0 +1,150 @@
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using Godot;
+using Grenzmark.Art;
+using Grenzmark.Sim;
+using GArray = Godot.Collections.Array;
+
+namespace Grenzmark.Game
+{
+    /// <summary>Gelände, Wasser und Bewuchs in Stücken von 12 × 12 Feldern, damit nur Sichtbares gezeichnet wird.</summary>
+    sealed partial class Landscape : Node3D
+    {
+        const int Chunk = 12, Fine = 4;
+        readonly World w; readonly Terrain land; readonly int n; readonly List<GeometryInstance3D> plants = new List<GeometryInstance3D>();
+        public readonly ShaderMaterial Ground, Water, Grass;
+
+        public Landscape(World world, Terrain terrain, Texture2D fog)
+        {
+            w = world; land = terrain; n = w.Size;
+            var splat = ImageTexture.CreateFromImage(Image.CreateFromData(n, n, false, Image.Format.Rgba8, land.Splat()));
+            Ground = Util.Shaded("terrain"); Water = Util.Shaded("water"); Grass = Util.Shaded("grass");
+            foreach (var m in new[] { Ground, Water, Grass }) { m.SetShaderParameter("fog_map", fog); m.SetShaderParameter("fog_scale", 1f / n); if (m != Water) { m.SetShaderParameter("splat", splat); m.SetShaderParameter("map_size", (float)n); } }
+
+            // Höhen und Neigungen einmal im feinen Raster
+            int f = n * Fine + 1; var h = new float[f * f]; var nor = new Vector3[f * f];
+            Parallel.For(0, f, y => { for (int x = 0; x < f; x++) { float px = x / (float)Fine, py = y / (float)Fine; h[y * f + x] = land.Height(px, py); nor[y * f + x] = Util.V(land.Normal(px, py)); } });
+            for (int cy = 0; cy < n; cy += Chunk) for (int cx = 0; cx < n; cx += Chunk)
+                {
+                    int sx = Math.Min(Chunk, n - cx) * Fine, sy = Math.Min(Chunk, n - cy) * Fine; int row = sx + 1, count = row * (sy + 1);
+                    var v = new Vector3[count]; var nn = new Vector3[count]; var tan = new float[count * 4]; var idx = new List<int>(); bool wet = false;
+                    var wv = new Vector3[count]; var wn = new Vector3[count]; var wu = new Vector2[count]; var wi = new List<int>();
+                    for (int y = 0; y <= sy; y++) for (int x = 0; x <= sx; x++)
+                        {
+                            int gx = cx * Fine + x, gy = cy * Fine + y, i = y * row + x; float hh = h[gy * f + gx], px = gx / (float)Fine, py = gy / (float)Fine;
+                            v[i] = Util.At(px, hh, py); nn[i] = nor[gy * f + gx]; tan[i * 4] = 1; tan[i * 4 + 3] = 1;
+                            wv[i] = Util.At(px, Terrain.WaterLevel, py); wn[i] = Vector3.Up; wu[i] = new Vector2(Terrain.WaterLevel - hh, 0);
+                            if (x == sx || y == sy) continue;
+                            int a = i, b = i + row, c = b + 1, d = i + 1; idx.Add(a); idx.Add(b); idx.Add(c); idx.Add(a); idx.Add(c); idx.Add(d);
+                            float low = Mathf.Min(Mathf.Min(hh, h[(gy + 1) * f + gx]), Mathf.Min(h[(gy + 1) * f + gx + 1], h[gy * f + gx + 1]));
+                            if (low < Terrain.WaterLevel) { wet = true; wi.Add(a); wi.Add(b); wi.Add(c); wi.Add(a); wi.Add(c); wi.Add(d); }
+                        }
+                    AddChild(new MeshInstance3D { Mesh = Build(v, nn, tan, null, idx), MaterialOverride = Ground });
+                    if (wet) AddChild(new MeshInstance3D { Mesh = Build(wv, wn, tan, wu, wi), MaterialOverride = Water, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+                }
+            Skirt();
+        }
+        static ArrayMesh Build(Vector3[] v, Vector3[] nn, float[] tan, Vector2[] uv, List<int> idx)
+        {
+            var a = new GArray(); a.Resize((int)Mesh.ArrayType.Max); a[(int)Mesh.ArrayType.Vertex] = v; a[(int)Mesh.ArrayType.Normal] = nn; a[(int)Mesh.ArrayType.Tangent] = tan;
+            if (uv != null) a[(int)Mesh.ArrayType.TexUV] = uv;
+            a[(int)Mesh.ArrayType.Index] = idx.ToArray(); var m = new ArrayMesh(); m.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, a); return m;
+        }
+        /// <summary>Abbruchkante am Kartenrand.</summary>
+        void Skirt()
+        {
+            var v = new List<Vector3>(); var nn = new List<Vector3>(); var idx = new List<int>();
+            void Side(Func<float, Vector2> at, Vector3 normal, bool flip)
+            {
+                int m = n * 2; for (int i = 0; i <= m; i++) { var p = at(i / 2f); float h = land.Height(p.X, p.Y); v.Add(Util.At(p.X, h, p.Y)); v.Add(Util.At(p.X, -2.6f - .5f * MeshData.Hash(i, 3), p.Y)); nn.Add(normal); nn.Add(normal); if (i == 0) continue; int a = v.Count - 4; if (flip) { idx.Add(a); idx.Add(a + 1); idx.Add(a + 2); idx.Add(a + 2); idx.Add(a + 1); idx.Add(a + 3); } else { idx.Add(a); idx.Add(a + 2); idx.Add(a + 1); idx.Add(a + 2); idx.Add(a + 3); idx.Add(a + 1); } }
+            }
+            Side(t => new Vector2(t, 0), Vector3.Back, false); Side(t => new Vector2(t, n), Vector3.Forward, true); Side(t => new Vector2(0, t), Vector3.Left, true); Side(t => new Vector2(n, t), Vector3.Right, false);
+            var tan = new float[v.Count * 4]; for (int i = 0; i < v.Count; i++) { tan[i * 4 + 1] = 1; tan[i * 4 + 3] = 1; }
+            AddChild(new MeshInstance3D { Mesh = Build(v.ToArray(), nn.ToArray(), tan, null, idx), MaterialOverride = Ground });
+        }
+
+        // ------------------------------------------------------------ Bewuchs
+        static ArrayMesh tuft, flower, pebble, reed;
+        static ArrayMesh Blades(int blades, float height, float spread, float width)
+        {
+            var v = new List<Vector3>(); var u = new List<Vector2>(); var nn = new List<Vector3>();
+            for (int i = 0; i < blades; i++)
+            {
+                float a = i * 2.4f, r = spread * Mathf.Sqrt(MeshData.Hash(i, 71)), lean = .35f + .5f * MeshData.Hash(i, 72), h = height * (.6f + .5f * MeshData.Hash(i, 73)); var root = new Vector3(Mathf.Cos(a) * r, -.02f, Mathf.Sin(a) * r); var o = new Vector3(Mathf.Cos(a + .8f), 0, Mathf.Sin(a + .8f)); var s = new Vector3(-o.Z, 0, o.X) * width;
+                Vector3 mid = root + o * (lean * h * .25f) + Vector3.Up * h * .6f, tip = root + o * (lean * h * .8f) + Vector3.Up * h;
+                void P(Vector3 p, float k) { v.Add(p); u.Add(new Vector2(k, 0)); nn.Add(Vector3.Up); }
+                P(root - s, 0); P(mid - s * .7f, .6f); P(root + s, 0); P(root + s, 0); P(mid - s * .7f, .6f); P(mid + s * .7f, .6f); P(mid - s * .7f, .6f); P(tip, 1); P(mid + s * .7f, .6f);
+            }
+            var arr = new GArray(); arr.Resize((int)Mesh.ArrayType.Max); arr[(int)Mesh.ArrayType.Vertex] = v.ToArray(); arr[(int)Mesh.ArrayType.TexUV] = u.ToArray(); arr[(int)Mesh.ArrayType.Normal] = nn.ToArray();
+            var m = new ArrayMesh(); m.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arr); return m;
+        }
+        /// <summary>Verteilt Gras, Blumen, Steinchen und Schilf. density: Büschel je Feld.</summary>
+        public void Plant(ShaderMaterial lit, ShaderMaterial leaf, int density)
+        {
+            foreach (var p in plants) p.QueueFree(); plants.Clear(); if (density <= 0) return;
+            tuft ??= Blades(7, .14f, .14f, .013f);
+            if (flower == null)
+            {
+                var f = new MeshData(); var white = new Rgb(1, 1, 1); for (int i = 0; i < 3; i++) { float x = -.05f + .05f * i, z = .04f * (i % 2), h = .1f + .035f * i; f.At(0, 0, 0).Limb(new V3(x, -.02f, z), new V3(x, h, z), .005f, .004f, new Rgb(0x5E8A3C), 3); for (int j = 0; j < 5; j++) { float a = j * 1.257f; f.At(x + MathF.Cos(a) * .017f, h + .004f, z + MathF.Sin(a) * .017f).Blob(.014f, .006f, .014f, white, 0, 0, 5); } f.At(x, h + .008f, z).Blob(.009f, .008f, .009f, new Rgb(0xF2C840), 0, 0, 5); }
+                flower = Util.ToMesh(f); var st = new MeshData(); st.At(0, -.012f, 0).Block(.09f, .055f, .07f, new Rgb(0xB0A998, Mat.Rock), 4, .25f); st.At(.08f, -.01f, .03f, 40).Block(.05f, .035f, .045f, new Rgb(0xA39C8C, Mat.Rock), 7, .25f); pebble = Util.ToMesh(st);
+                var rd = new MeshData(); for (int i = 0; i < 9; i++) { float a = i * 2.4f, r = .13f * MathF.Sqrt(MeshData.Hash(i, 81)), h = .34f + .22f * MeshData.Hash(i, 82); V3 p = new V3(MathF.Cos(a) * r, -.1f, MathF.Sin(a) * r), q = new V3(p.X * 1.5f, h, p.Z * 1.5f); rd.At(0, 0, 0).Limb(p, q, .009f, .005f, new Rgb(0x8EA34E), 4); if (i % 3 == 0) rd.Limb(V3.Mix(p, q, .82f), V3.Mix(p, q, .98f), .016f, .014f, new Rgb(0x6E4A30), 5); }
+                reed = Util.ToMesh(rd);
+            }
+            var rng = new Random(7); float Rnd() => (float)rng.NextDouble();
+            for (int cy = 0; cy < n; cy += Chunk) for (int cx = 0; cx < n; cx += Chunk)
+                {
+                    var g = new List<Transform3D>(); var fl = new[] { new List<Transform3D>(), new List<Transform3D>(), new List<Transform3D>() }; var pb = new List<Transform3D>(); var rs = new List<Transform3D>();
+                    var origin = Util.At(cx, 0, cy);
+                    for (int y = cy; y < Math.Min(n, cy + Chunk); y++) for (int x = cx; x < Math.Min(n, cx + Chunk); x++)
+                        {
+                            var kind = w.Ground[y * n + x];
+                            Transform3D At(float s) { float px = x + Rnd(), py = y + Rnd(), h = land.Height(px, py); return new Transform3D(new Basis(Vector3.Up, Rnd() * 6.28f).Scaled(new Vector3(s, s * (.8f + .5f * Rnd()), s)), Util.At(px, h, py)); }
+                            if (kind == Sim.Ground.Water)
+                            {
+                                bool shore = !land.Water(x - 1, y) || !land.Water(x + 1, y) || !land.Water(x, y - 1) || !land.Water(x, y + 1);
+                                if (shore && MeshData.Hash(x / 2, y / 2) > .5f) for (int i = 0; i < 3; i++) { var t = At(.8f + .5f * Rnd()); if (t.Origin.Y > -.27f && t.Origin.Y < -.08f) rs.Add(t); }
+                                continue;
+                            }
+                            int num = kind == Sim.Ground.Dirt ? density / 3 : density;
+                            for (int i = 0; i < num; i++) { var t = At(.75f + .6f * Rnd()); if (t.Origin.Y > -.06f) g.Add(t); }
+                            // Blumen wachsen in Gruppen
+                            float patch = MeshData.Hash(x / 3 + 90, y / 3); if (kind != Sim.Ground.Dirt && patch > .72f && Rnd() < .75f) { var t = At(1.3f + .7f * Rnd()); if (t.Origin.Y > -.05f && w.Occ[y * n + x] == 0) fl[(int)(patch * 97) % 3].Add(t); }
+                            if (Rnd() < (kind == Sim.Ground.Dirt ? .6f : .07f)) { var t = At(.6f + 1.1f * Rnd()); pb.Add(t); }
+                        }
+                    void Emit(List<Transform3D> l, ArrayMesh mesh, Material mat, float range)
+                    {
+                        if (l.Count == 0) return; var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = mesh, InstanceCount = l.Count }; var buf = new float[l.Count * 12];
+                        for (int i = 0; i < l.Count; i++) Batch.Write(buf, i * 12, new Transform3D(l[i].Basis, l[i].Origin - origin)); mm.Buffer = buf;
+                        var node = new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = mat, Position = origin, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeEnd = range, VisibilityRangeEndMargin = 4 }; AddChild(node); plants.Add(node);
+                    }
+                    Emit(g, tuft, Grass, 52); for (int i = 0; i < 3; i++) Emit(fl[i], flower, petals[i] ??= Petal(leaf, i), 48); Emit(pb, pebble, lit, 48); Emit(rs, reed, leaf, 70);
+                }
+        }
+        readonly ShaderMaterial[] petals = new ShaderMaterial[3];
+        static ShaderMaterial Petal(ShaderMaterial leaf, int i) { var m = (ShaderMaterial)leaf.Duplicate(); m.SetShaderParameter("tint", i == 0 ? new Vector3(1, .97f, .9f) : i == 1 ? new Vector3(.98f, .72f, .3f) : new Vector3(.75f, .62f, .98f)); return m; }
+    }
+
+    /// <summary>Zeichnet viele gleiche Netze in einem Aufruf; Lagen werden jedes Bild neu gesammelt.</summary>
+    sealed class Batch
+    {
+        readonly MultiMesh mm; float[] buf = new float[12 * 8]; int count;
+        public Batch(Node3D parent, Mesh mesh, Material mat)
+        {
+            mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = mesh, InstanceCount = 8, VisibleInstanceCount = 0 };
+            parent.AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = mat, CustomAabb = new Aabb(new Vector3(-10, -10, -400), new Vector3(420, 40, 420)) });
+        }
+        public static void Write(float[] b, int o, in Transform3D t)
+        {
+            b[o] = t.Basis.X.X; b[o + 1] = t.Basis.Y.X; b[o + 2] = t.Basis.Z.X; b[o + 3] = t.Origin.X; b[o + 4] = t.Basis.X.Y; b[o + 5] = t.Basis.Y.Y; b[o + 6] = t.Basis.Z.Y; b[o + 7] = t.Origin.Y;
+            b[o + 8] = t.Basis.X.Z; b[o + 9] = t.Basis.Y.Z; b[o + 10] = t.Basis.Z.Z; b[o + 11] = t.Origin.Z;
+        }
+        public void Add(in Transform3D t) { if ((count + 1) * 12 > buf.Length) Array.Resize(ref buf, buf.Length * 2); Write(buf, count++ * 12, t); }
+        public void Flush()
+        {
+            if (count == 0 && mm.VisibleInstanceCount == 0) return;
+            if (mm.InstanceCount * 12 != buf.Length) mm.InstanceCount = buf.Length / 12;
+            mm.Buffer = buf; mm.VisibleInstanceCount = count; count = 0;
+        }
+    }
+}

@@ -9,6 +9,7 @@ namespace Grenzmark.Game
         float want = 24; Vector2 anchor; bool dragging;
 
         public void JumpTo(float x, float y) => Focus = new Vector2(x, y);
+        public void Zoom(float d) { want = Distance = d; }
         /// <summary>Kartenpunkt in Höhe h unter einem Bildpunkt.</summary>
         public bool Ground(Vector2 screen, out Vector2 p, float h = 0)
         {

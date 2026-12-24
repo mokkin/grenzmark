@@ -93,7 +93,31 @@ namespace Grenzmark.Game
 
         public static void Fill_(Rect r, Color c) { var q = S(r); cmds.Add(k => k.DrawRect(q, c)); }
         static void Frame(Rect r, Color fill, Color line) { var q = S(r); float w = Mathf.Max(1, Mathf.Round(Scale)); cmds.Add(k => { k.DrawRect(q, fill); k.DrawRect(q, line, false, w); }); }
-        public static void Panel(Rect r) => Frame(r, Fill, Line);
+        /// <summary>Holztafel mit Messingrahmen und Eckbeschlägen.</summary>
+        public static void Panel(Rect r)
+        {
+            var q = S(r); float w = Mathf.Max(1, Mathf.Round(Scale)), e = Mathf.Min(q.Size.X, q.Size.Y) > 60 * Scale ? 13 * Scale : 0; Color brass = new Color(.62f, .49f, .27f), dark = new Color(.07f, .05f, .04f);
+            cmds.Add(k =>
+            {
+                k.DrawRect(q.Grow(w * 2), dark); k.DrawTextureRect(Wood, q, true); k.DrawRect(q.Grow(-w * 3), new Color(.05f, .04f, .03f, .22f));
+                k.DrawRect(q.Grow(-w), brass, false, w * 2); k.DrawRect(q.Grow(-w * 4), new Color(0, 0, 0, .45f), false, w);
+                if (e == 0) return;
+                foreach (var p in new[] { q.Position, new Vector2(q.End.X, q.Position.Y), new Vector2(q.Position.X, q.End.Y), q.End })
+                {
+                    float sx = p.X == q.Position.X ? 1 : -1, sy = p.Y == q.Position.Y ? 1 : -1; k.DrawColoredPolygon(new[] { p, p + new Vector2(e * 1.6f * sx, 0), p + new Vector2(e * .5f * sx, e * .5f * sy), p + new Vector2(0, e * 1.6f * sy) }, brass); k.DrawCircle(p + new Vector2(e * .36f * sx, e * .36f * sy), e * .17f, new Color(.95f, .82f, .52f));
+                }
+            });
+        }
+        static ImageTexture wood;
+        static ImageTexture Wood
+        {
+            get
+            {
+                if (wood != null) return wood; const int n = Art.Textures.Size; var t = Art.Textures.All()[(int)Art.Mat.Planks]; var px = new byte[n * n * 4];
+                for (int i = 0; i < n * n; i++) { float v = t[i * 4] / 255f * .75f + .08f + (t[i * 4 + 2] / 255f - .5f) * .25f; px[i * 4] = (byte)(Mathf.Clamp(v * .47f, 0, 1) * 255); px[i * 4 + 1] = (byte)(Mathf.Clamp(v * .345f, 0, 1) * 255); px[i * 4 + 2] = (byte)(Mathf.Clamp(v * .25f, 0, 1) * 255); px[i * 4 + 3] = 255; }
+                return wood = ImageTexture.CreateFromImage(Godot.Image.CreateFromData(n, n, false, Godot.Image.Format.Rgba8, px));
+            }
+        }
         public static void Image(Rect r, Texture2D t, Color? tint = null) { var q = S(r); var c = tint ?? Colors.White; cmds.Add(k => k.DrawTextureRect(t, q, false, c)); }
         /// <summary>Bild um seine Mitte gedreht (Übersichtskarte), Winkel in Grad im Uhrzeigersinn.</summary>
         public static void ImageTurned(Vector2 center, float side, float deg, Texture2D t, Color line)
@@ -124,7 +148,13 @@ namespace Grenzmark.Game
         static bool Face(Rect r, bool enabled)
         {
             bool h = enabled && Hover(r), a = h && In.Hold(MouseButton.Left) && r.Contains(press);
-            Frame(r, a ? new Color(.17f, .35f, .33f) : h ? new Color(.36f, .31f, .23f) : enabled ? new Color(.25f, .22f, .18f) : new Color(.17f, .16f, .15f), h ? Gold : Line);
+            var c = a ? new Color(.16f, .34f, .32f) : h ? new Color(.46f, .36f, .22f) : enabled ? new Color(.33f, .25f, .165f) : new Color(.2f, .17f, .145f); var q = S(r); float w = Mathf.Max(1, Mathf.Round(Scale));
+            cmds.Add(k =>
+            {
+                // Leicht gewölbte Fläche: oben hell, unten dunkel
+                k.DrawRect(q.Grow(w), new Color(.05f, .035f, .025f)); Color hi = c.Lightened(a ? 0 : .13f), lo = c.Darkened(.28f); k.DrawPolygon(new[] { q.Position, new Vector2(q.End.X, q.Position.Y), q.End, new Vector2(q.Position.X, q.End.Y) }, new[] { hi, hi, lo, lo });
+                k.DrawRect(q.Grow(-w * .5f), h ? Gold : new Color(.55f, .43f, .25f, enabled ? 1 : .5f), false, w); k.DrawLine(q.Position + new Vector2(w * 2, w * 1.5f), new Vector2(q.End.X - w * 2, q.Position.Y + w * 1.5f), new Color(1, .92f, .75f, enabled ? .22f : .08f), w);
+            });
             return enabled && Clicked(r);
         }
         public static bool Btn(Rect r, string s, bool enabled = true)

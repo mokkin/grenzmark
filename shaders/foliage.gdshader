@@ -1,0 +1,30 @@
+shader_type spatial;
+render_mode diffuse_lambert, specular_disabled;
+#include "common.gdshaderinc"
+varying vec3 world;
+varying flat int id;
+varying float shade;
+
+void vertex() {
+	id = int(COLOR.a * 255.0 / 8.0 + 0.5);
+	vec3 base = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float g = gust(base, TIME), k = max(VERTEX.y, 0.0);
+	VERTEX.x += g * k * k * 0.013;
+	VERTEX.z += g * k * k * 0.008;
+	if (id == LEAF || id == NEEDLE) VERTEX += NORMAL * sin(TIME * 3.7 + dot(base, vec3(7.0, 5.0, 6.0))) * 0.012;
+	shade = smoothstep(-0.05, 1.1, VERTEX.y);
+	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
+void fragment() {
+	vec2 f = fog_at(world);
+	float seen = f.r * f.r;
+	vec4 t = texture(detail, vec3(UV * SCALE[id], float(id)));
+	bool leaf = id == LEAF || id == NEEDLE;
+	if (leaf && t.a < 0.42) discard;
+	vec3 c = COLOR.rgb * tint * (0.2 + t.r * 1.6) * (0.72 + 0.34 * shade);
+	if (!leaf && id > 0) { NORMAL_MAP = vec3(t.gb, 1.0); NORMAL_MAP_DEPTH = BUMP[id]; }
+	ALBEDO = c * seen;
+	if (leaf) BACKLIGHT = c * seen * vec3(0.35, 0.38, 0.12);
+	ROUGHNESS = 1.0;
+}

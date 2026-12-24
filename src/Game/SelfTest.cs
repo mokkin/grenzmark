@@ -38,9 +38,11 @@ namespace Grenzmark.Game
 
         async Task Run()
         {
+            if (Part != "spaet" && Part != "menue" && Part != "partie") Options.Detail = 0; if (Part == "partie") Options.Detail = 1;     // Rechner ohne Grafikkarte zeichnen das Gras sehr langsam
             await Frames(10); float cx = Ui.W / 2;
             switch (Part)
             {
+                case "galerie": await Gallery(); break;
                 case "menue": await Menus(cx); break;
                 case "partie": await Start(cx); await Play(cx); break;
                 case "spaet": await Start(cx); await Late(); break;
@@ -48,11 +50,39 @@ namespace Grenzmark.Game
                 default: Check(false, "unbekannter Abschnitt " + Part); break;
             }
         }
+        /// <summary>Alle Modelle aus der Nähe, unabhängig von einer Partie.</summary>
+        async Task Gallery()
+        {
+            var vp = new SubViewport { Size = new Vector2I(1600, 900), OwnWorld3D = true, Msaa3D = Viewport.Msaa.Msaa4X, RenderTargetUpdateMode = SubViewport.UpdateMode.Always }; AddChild(vp);
+            var cam = new Camera3D { Fov = 30 }; vp.AddChild(cam); cam.Current = true; App.Light(vp);
+            var root = new Node3D(); vp.AddChild(root); var lit = Util.Lit(); var leaf = Util.Shaded("foliage");
+            async Task Take(string name, Vector3 look, float dist, float pitch, System.Collections.Generic.List<(Kind k, int owner, Faction f, int v, float x, float z, float yaw)> set)
+            {
+                foreach (var c in root.GetChildren()) c.QueueFree();
+                var ground = new Art.MeshData(); ground.At(0, -.1f, 0).Box(40, .1f, 40, new Art.Rgb(0x86A552, Art.Mat.Grass)); root.AddChild(new MeshInstance3D { Mesh = Util.ToMesh(ground), MaterialOverride = lit });
+                foreach (var (k, o, f, v, x, z, yaw) in set) { var n = new Node3D { Position = Util.At(x, 0, z), Rotation = Util.Yaw(yaw) }; root.AddChild(n); ModelCache.Spawn(ModelCache.Get(k, o, f, v), n, k == Kind.Tree || k == Kind.Berries || k == Kind.Field ? leaf : lit); }
+                int tris = 0; foreach (var e in set) foreach (var me in ModelCache.Get(e.k, e.owner, e.f, e.v).Meshes) tris += me.SurfaceGetArrayLen(0) / 3; GD.Print($"  Info: {name} {tris / set.Count} Dreiecke je Modell");
+                cam.Position = look + new Vector3(0, Mathf.Sin(pitch), Mathf.Cos(pitch)) * dist; cam.LookAt(look); await Frames(4); await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); vp.GetTexture().GetImage().SavePng(Folder + "/" + name + ".png");
+            }
+            var l = new System.Collections.Generic.List<(Kind, int, Faction, int, float, float, float)>(); int i = 0;
+            foreach (var k in new[] { Kind.Settler, Kind.Spearman, Kind.Swordsman, Kind.Archer, Kind.Healer, Kind.Thresher, Kind.Hammerer, Kind.Harpooner, Kind.Stalker }) l.Add((k, i % 8, Faction.Talweber, i, -3.2f + .8f * i++, 0, 165 + 8 * (i % 3)));
+            await Take("g1-fusstruppen", new Vector3(0, .42f, 0), 6.6f, .22f, l);
+            l.Clear(); i = 0; foreach (var k in new[] { Kind.Scout, Kind.Rider, Kind.HorseArcher, Kind.SunRider, Kind.Ram, Kind.Catapult }) l.Add((k, i, Faction.Talweber, i, -3.6f + 1.45f * i++, 0, 140));
+            await Take("g2-reiter", new Vector3(0, .6f, 0), 7.6f, .3f, l);
+            l.Clear(); for (i = 0; i < 6; i++) { l.Add((Kind.Hall, i, (Faction)i, 0, (i % 3 - 1) * 5f, i < 3 ? 2.6f : -2.4f, 200)); }
+            await Take("g3-hallen", new Vector3(0, .6f, .3f), 23, .6f, l);
+            l.Clear(); i = 0; foreach (var k in new[] { Kind.Barracks, Kind.Range, Kind.Stable, Kind.Workshop, Kind.Market, Kind.Smithy, Kind.Hut, Kind.Depot }) { l.Add((k, 2, Faction.Talweber, 1, (i % 4 - 1.5f) * 3.7f, i < 4 ? 2.1f : -1.9f, 200)); i++; }
+            await Take("g4-gebaeude", new Vector3(0, .5f, 0), 21, .62f, l);
+            l.Clear(); for (i = 0; i < 6; i++) l.Add((Kind.Hut, i, (Faction)i, i, (i - 2.5f) * 2.3f, 1.8f, 200)); l.Add((Kind.Tower, 1, Faction.Sonnenhof, 0, -5, -1, 180)); for (i = 0; i < 4; i++) l.Add((i == 2 ? Kind.Gate : Kind.Wall, 1, Faction.Sonnenhof, i, -4 + i, -1, 180)); l.Add((Kind.Field, 0, Faction.Talweber, 0, 1.6f, -1, 180)); l.Add((Kind.Marker, 4, Faction.Talweber, 0, 4, -1, 180));
+            await Take("g5-klein", new Vector3(0, .5f, .2f), 17, .5f, l);
+            l.Clear(); for (i = 0; i < 6; i++) l.Add((Kind.Tree, -1, Faction.Talweber, i, (i - 2.5f) * 1.5f, .8f, 0)); for (i = 0; i < 2; i++) { l.Add((Kind.Berries, -1, Faction.Talweber, i, -3 + i * 1.1f, -1, 0)); l.Add((Kind.StoneRock, -1, Faction.Talweber, i, -.6f + i * 1.1f, -1, 0)); l.Add((Kind.SilverRock, -1, Faction.Talweber, i, 1.8f + i * 1.1f, -1, 0)); }
+            await Take("g6-natur", new Vector3(0, .7f, 0), 11, .35f, l);
+        }
         async Task Menus(float cx)
         {
             await Shot("01-hauptmenue");
             await Gui(cx, 253 + 58 * 4); await Shot("02-hilfe"); await Gui(cx, Ui.H / 2 + 360 - 35);
-            await Gui(cx, 253 + 58 * 3); await Shot("03-optionen"); await Gui(cx, 195 + 420 - 35);
+            await Gui(cx, 253 + 58 * 3); await Shot("03-optionen"); await Gui(cx, 195 + 466 - 35);
             await Gui(cx, 253 + 58); await Shot("04-mehrspieler"); await Gui(cx - 430 + 114, 195 + 500 - 40);
             await Gui(cx, 253); await Shot("05-einzelspiel"); await Gui(cx - 430 + 114, 195 + 490 - 40);
             await Gui(cx, 253 + 58 * 2); await Shot("06-laden-leer");
@@ -99,11 +129,12 @@ namespace Grenzmark.Game
         async Task Late()
         {
             var m = App.I.Match; var w = m.W; m.View.Vision.RevealAll = true; RenderingServer.RenderLoopEnabled = false;
-            await Until(() => { m.Client.Speed = 60; return w.Tick > 13000 || w.Over; }, 75); m.Client.Speed = 1; RenderingServer.RenderLoopEnabled = true; m.Hud.ShowEnd = false;
+            float t0 = App.Now; int f0 = 0; await Until(() => { m.Client.Speed = 60; f0++; return w.Tick > 13000 || w.Over; }, 60); GD.Print($"  Info: {(App.Now - t0) * 1000 / f0:0.0} ms je Bild ohne Zeichnen, davon Darstellung {App.ViewMs / f0:0.0} ms, Tick {w.Tick}"); m.Client.Speed = 1; RenderingServer.RenderLoopEnabled = true; m.Hud.ShowEnd = false;
             int busy = 1; foreach (var p in w.Players) if (p.Pop > w.Players[busy].Pop) busy = p.Id;
-            m.Rig.JumpTo(w.Players[busy].StartX, w.Players[busy].StartY); await Frames(20); await Shot("11-siedlung");
+            m.Rig.JumpTo(w.Players[busy].StartX, w.Players[busy].StartY); await Frames(4); await Shot("11-siedlung"); m.Rig.Zoom(12); await Frames(3); await Shot("13-nah"); m.Rig.Zoom(24);
+            for (int i = 0; i < w.Size * w.Size; i++) if (w.Ground[i] == Ground.Water && i % w.Size > 12 && i / w.Size > 12 && w.Ground[i + 3] == Ground.Water && w.Ground[i + 3 * w.Size] == Ground.Water) { m.Rig.JumpTo(i % w.Size, i / w.Size); m.Rig.Zoom(17); await Frames(3); await Shot("14-wasser"); m.Rig.Zoom(24); break; }
             var fight = w.Units.Find(u => u.Target != 0 && w.Get(u.Target) is Entity t && t.Owner >= 0 && w.Hostile(u.Owner, t.Owner));
-            if (fight != null) { m.Rig.JumpTo(fight.X * Util.F, fight.Y * Util.F); await Frames(10); await Shot("12-kampf"); }
+            if (fight != null) { m.Rig.JumpTo(fight.X * Util.F, fight.Y * Util.F); await Frames(3); await Shot("12-kampf"); }
             Check(w.Tick > 6000, "Schnelldurchlauf bis Tick " + w.Tick);
             GD.Print($"  Info: {w.Units.Count} Einheiten, {w.Buildings.Count} Gebäude, {Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame)} Zeichenaufrufe, Kampf im Bild: {fight != null}");
         }
