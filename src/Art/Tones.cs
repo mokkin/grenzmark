@@ -126,6 +126,39 @@ namespace Grenzmark.Art
             for (int i = 0; i < n; i++) { float x = sum[i], y = .55f * air.Low(x); for (int k = 0; k < 4; k++) y += w[k] * body[k].Band(x); Add(start + i, gain * y * MathF.Min(1, i / 40f) * MathF.Min(1, (n - i) / 2000f)); }
         }
 
+        // ---------------------------------------------------------------- Fidel
+        /// <summary>
+        /// Gestrichene Darmsaite: Der Bogen zieht die Saite mit und lässt sie los (Sägezahnschwingung), das Rosshaar rauscht im Takt der Schwingung,
+        /// der Holzkorpus hebt einige Lagen hervor. from = Ton, aus dem herübergeglitten wird (0 = neuer Bogenstrich).
+        /// </summary>
+        public void Bow(float at, float len, float f, float gain, float from = 0, float vibrato = 1, float bite = 1)
+        {
+            Aim(); int start = (int)(at * Rate), n = (int)((len + .1f) * Rate); float ph = U(), rate = Between(4.7f, 5.5f), drift = 0, aim = 0, press = 0, want = 0, hair = 0; var body = new[] { new Svf(275, 4.5f), new Svf(450, 5), new Svf(560, 4), new Svf(980, 3), new Svf(2350, 1.6f) }; float[] w = { .75f, .8f, .5f, .42f, .3f }; var top = new Svf(3600, .6f); var top2 = new Svf(4600, .6f); var rub = new Svf(2600, .7f); var low = new Svf(150, .7f);
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)Rate; if ((i & 2047) == 0) { aim = N(); want = N(); } drift += (aim - drift) * .0003f; press += (want - press) * .0002f;
+                float env = (from > 0 ? .55f + .45f * Smooth(t / .05f) : Smooth(t / (.05f + .05f * U0(len)))) * Smooth((len + .07f - t) / .13f) * (1 + .10f * press) * (.86f + .14f * MathF.Sin(MathF.PI * Math.Clamp(t / len, 0, 1))); if (env <= 0) continue;
+                float cents = drift * 7 + vibrato * 15 * Smooth((t - .16f) / .4f) * MathF.Sin(6.2832f * rate * t) - (from > 0 ? 0 : 18 * MathF.Exp(-t / .02f)), g = f * MathF.Pow(2, cents / 1200); if (from > 0) g += (from - f) * MathF.Exp(-t / .016f);
+                float d = g / Rate; ph += d; if (ph >= 1) ph -= 1; float saw = 2 * ph - 1; if (ph < d) { float x = ph / d; saw -= x + x - x * x - 1; } else if (ph > 1 - d) { float x = (ph - 1) / d; saw -= x * x + x + x + 1; }
+                hair += (N() - hair) * .6f; float slip = ph < .16f ? 1 : .25f, src = low.High(saw) * .5f + rub.Band(hair) * slip * (.05f + .22f * MathF.Exp(-t / .035f) * (from > 0 ? .3f : 1)) * bite, y = .3f * src; for (int k = 0; k < 5; k++) y += w[k] * body[k].Band(src); Add(start + i, gain * env * top2.Low(top.Low(y)));
+            }
+        }
+        static float U0(float len) => len > .6f ? 1 : 0;
+
+        // ---------------------------------------------------------------- Blockflöte
+        /// <summary>Holzflöte: weicher Grundton mit wenigen Obertönen, Anblasgeräusch, hörbarer Atem; das Beben kommt aus dem Luftdruck, kaum aus der Tonhöhe.</summary>
+        public void Flute(float at, float len, float f, float gain, float from = 0)
+        {
+            Aim(); int start = (int)(at * Rate), n = (int)((len + .08f) * Rate); float ph = U() * 6.28f, rate = Between(4.4f, 5.2f), drift = 0, aim = 0; var a1 = new Svf(f * 1.05f, 3); var a2 = new Svf(MathF.Min(9000, f * 3.1f), 1.2f);
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)Rate; if ((i & 2047) == 0) aim = N(); drift += (aim - drift) * .0003f; float env = (from > 0 ? .7f + .3f * Smooth(t / .03f) : Smooth(t / .045f)) * Smooth((len + .045f - t) / .07f); if (env <= 0) continue;
+                float beat = Smooth((t - .22f) / .5f) * MathF.Sin(6.2832f * rate * t), air = env * (1 + .13f * beat + .05f * drift), cents = drift * 5 + 5 * beat - (from > 0 ? 0 : 22 * MathF.Exp(-t / .018f)), g = f * MathF.Pow(2, cents / 1200); if (from > 0) g += (from - f) * MathF.Exp(-t / .009f);
+                ph += 6.2832f * g / Rate; if (ph > 6.2832f) ph -= 6.2832f; float hot = air * air, chiff = from > 0 ? 0 : MathF.Exp(-t / .022f), noise = N();
+                float y = MathF.Sin(ph) + (.17f * hot + .25f * chiff) * MathF.Sin(2 * ph + .4f) + .10f * hot * MathF.Sin(3 * ph + 1.1f) + .03f * hot * MathF.Sin(4 * ph) + .02f * hot * MathF.Sin(5 * ph + .7f); Add(start + i, gain * (air * .8f * y + env * (a1.Band(noise) * (.10f + .5f * chiff) + a2.Band(noise) * (.030f + .14f * chiff))));
+            }
+        }
+
         // ---------------------------------------------------------------- Horn
         /// <summary>Drei Bläser, leicht verstimmt. Lauter heißt heller, der Ansatz rutscht von unten hinein, dazu Atem.</summary>
         public void Horn(float at, float len, float f, float gain, float force = 1, float fall = 0)
@@ -178,7 +211,8 @@ namespace Grenzmark.Art
         /// </summary>
         public void Space(float t60, float wet, float damp = 3200)
         {
-            int n = L.Length, len = Math.Min(n, (int)(t60 * 1.15f * Rate)), size = 1; while (size < n + len) size <<= 1; var hr = new float[size]; var hi = new float[size]; double energy = 0;
+            // Lange Stücke werden abschnittsweise gefaltet, kurze am Stück
+            int n = L.Length, len = Math.Min(n, (int)(t60 * 1.15f * Rate)), size = 1; while (size < n + len && size < 262144) size <<= 1; int hop = size >= n + len ? n : size - len; var hr = new float[size]; var hi = new float[size]; double energy = 0;
             for (int side = 0; side < 2; side++)
             {
                 var h = side == 0 ? hr : hi; var lp = new Svf(); var hp = new Svf(140, .6f);
@@ -186,14 +220,19 @@ namespace Grenzmark.Art
                 for (int k = 0; k < 6; k++) { int at = (int)(Rate * (.007f + .008f * k + .006f * U())); float g = (U() < .5f ? -1 : 1) * 3.2f / (1 + k * .5f); for (int i = 0; i < 40; i++) if (at + i < len) h[at + i] += g * .06f * (1 - MathF.Cos(6.2832f * i / 40)); }     // Boden, Wände, Bäume in der Nähe
                 for (int i = 0; i < len; i++) energy += h[i] * h[i];
             }
-            float norm = 1.15f * wet * MathF.Sqrt(damp / (Rate * .5f)) / MathF.Sqrt((float)energy * .5f); var xr = new float[size]; var xi = new float[size]; for (int i = 0; i < n; i++) { xr[i] = L[i] * .72f + R[i] * .28f; xi[i] = R[i] * .72f + L[i] * .28f; }
-            Fft(xr, xi, false); Fft(hr, hi, false); var yr = new float[size]; var yi = new float[size];
-            for (int k = 0; k < size; k++)
-            {   // zwei reelle Signale stecken in einer komplexen Folge: trennen, je Seite falten, wieder zusammensetzen
-                int m = (size - k) & size - 1; float ar = (xr[k] + xr[m]) * .5f, ai = (xi[k] - xi[m]) * .5f, br = (xi[k] + xi[m]) * .5f, bi = (xr[m] - xr[k]) * .5f, cr = (hr[k] + hr[m]) * .5f, ci = (hi[k] - hi[m]) * .5f, dr = (hi[k] + hi[m]) * .5f, di = (hr[m] - hr[k]) * .5f;
-                float pr = ar * cr - ai * ci, pi = ar * ci + ai * cr, qr = br * dr - bi * di, qi = br * di + bi * dr; yr[k] = pr - qi; yi[k] = pi + qr;
+            float norm = 1.15f * wet * MathF.Sqrt(damp / (Rate * .5f)) / MathF.Sqrt((float)energy * .5f); Fft(hr, hi, false); var outL = new float[n]; var outR = new float[n]; var xr = new float[size]; var xi = new float[size]; var yr = new float[size]; var yi = new float[size];
+            for (int from = 0; from < n; from += hop)
+            {
+                int part = Math.Min(hop, n - from); Array.Clear(xr, 0, size); Array.Clear(xi, 0, size); for (int i = 0; i < part; i++) { float l = L[from + i], r = R[from + i]; xr[i] = l * .72f + r * .28f; xi[i] = r * .72f + l * .28f; }
+                Fft(xr, xi, false);
+                for (int k = 0; k < size; k++)
+                {   // zwei reelle Signale stecken in einer komplexen Folge: trennen, je Seite falten, wieder zusammensetzen
+                    int m = (size - k) & size - 1; float ar = (xr[k] + xr[m]) * .5f, ai = (xi[k] - xi[m]) * .5f, br = (xi[k] + xi[m]) * .5f, bi = (xr[m] - xr[k]) * .5f, cr = (hr[k] + hr[m]) * .5f, ci = (hi[k] - hi[m]) * .5f, dr = (hi[k] + hi[m]) * .5f, di = (hr[m] - hr[k]) * .5f;
+                    float pr = ar * cr - ai * ci, pi = ar * ci + ai * cr, qr = br * dr - bi * di, qi = br * di + bi * dr; yr[k] = pr - qi; yi[k] = pi + qr;
+                }
+                Fft(yr, yi, true); for (int i = 0; i < size && from + i < n; i++) { outL[from + i] += yr[i]; outR[from + i] += yi[i]; }
             }
-            Fft(yr, yi, true); for (int i = 0; i < n; i++) { L[i] += norm * yr[i]; R[i] += norm * yi[i]; }
+            for (int i = 0; i < n; i++) { L[i] += norm * outL[i]; R[i] += norm * outR[i]; }
         }
         static void Fft(float[] re, float[] im, bool back)
         {

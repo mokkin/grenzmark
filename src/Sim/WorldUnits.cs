@@ -411,7 +411,7 @@ namespace Grenzmark.Sim
                 if (Approach(e, d) && ++e.Fails > 3) e.Order = Order.Idle;
                 return;
             }
-            if (e.Carry != Res.None) Players[e.Owner].Stock[(int)e.Carry] += e.CarryAmount;
+            if (e.Carry != Res.None) { var p = Players[e.Owner]; p.Stock[(int)e.Carry] += p.IsAi ? e.CarryAmount * (100 + Skill.Of(p.AiLevel).Bonus) / 100 : e.CarryAmount; }
             e.CarryAmount = 0;
             if (e.LastNode == 0) { e.Order = Order.Idle; e.Target = 0; return; }
             var n = Get(e.LastNode);

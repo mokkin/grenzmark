@@ -26,13 +26,13 @@ namespace Grenzmark.Game
         GameServer server; GameClient client; public GameClient Client => client; public Match Match => match; LanBrowser browser; Match match; Camera3D cam; Ui.Canvas canvas; Backdrop scene; bool solo, starting; float scroll;
         GameSetup setup = Fresh(false);
         string[] saves = Array.Empty<string>();
-        static readonly string[] Maps = { "Flusstal", "Hochwald", "Heide", "Freiland" }, Levels = { "leicht", "mittel", "schwer" }, Teams = { "Team 1", "Team 2", "Team 3", "Team 4", "Team 5", "Team 6", "Team 7", "Team 8" }, Limits = { "nur Eroberung", "600 Punkte", "1000 Punkte", "2000 Punkte" };
+        static readonly string[] Maps = { "Flusstal", "Hochwald", "Heide", "Freiland" }, Teams = { "Team 1", "Team 2", "Team 3", "Team 4", "Team 5", "Team 6", "Team 7", "Team 8" }, Limits = { "nur Eroberung", "600 Punkte", "1000 Punkte", "2000 Punkte" };
         static readonly int[] LimitValues = { 0, 600, 1000, 2000 };
 
         public override void _Ready()
         {
             I = this; joinHost = Options.LastHost; Icons.Host = this; Icons.Clear();
-            AddChild(new Sound()); ModelCache.Prepare();
+            AddChild(new Sound()); AddChild(new Music()); ModelCache.Prepare();
             cam = new Camera3D { Fov = 35, Near = .5f, Far = 260 }; AddChild(cam); cam.Current = true;
             Sun = Light(this, out Env);
             var layer = new CanvasLayer(); AddChild(layer);
@@ -65,7 +65,7 @@ namespace Grenzmark.Game
         {
             var s = new GameSetup { Seed = (uint)System.Environment.TickCount };
             s.Slots[0] = new Slot { Type = SlotType.Human };
-            s.Slots[1] = lan ? new Slot { Type = SlotType.Open, Team = 1, Faction = Faction.Eisenklamm } : new Slot { Type = SlotType.Ai, Name = "Computer 2", Team = 1, Faction = Faction.Eisenklamm };
+            s.Slots[1] = lan ? new Slot { Type = SlotType.Open, Team = 1, Faction = Faction.Eisenklamm } : new Slot { Type = SlotType.Ai, Name = "Computer 2", Team = 1, Faction = Faction.Eisenklamm, AiLevel = (byte)Options.AiLevel };
             // Vorgabe: jeder gegen jeden; im Netz bleiben alle Plätze offen
             s.Map = MapType.Freiland;
             for (int i = 2; i < GameSetup.MaxPlayers; i++) s.Slots[i] = new Slot { Type = lan ? SlotType.Open : SlotType.Closed, Team = (byte)i, Faction = (Faction)(i % 6) };
@@ -167,7 +167,7 @@ namespace Grenzmark.Game
                 case Page.Multi: Multi(cx); break;
                 case Page.Lobby: Lobby(cx); break;
                 case Page.Load: Load(cx); break;
-                case Page.Options: { var r = Box(cx, 560, 512); DrawOptions(new Rect(r.x + 30, r.y + 20, 500, 422)); if (Ui.Btn(new Rect(cx - 100, r.yMax - 54, 200, 38), "Zurück")) Go(Page.Main); break; }
+                case Page.Options: { var r = Box(cx, 560, 558); DrawOptions(new Rect(r.x + 30, r.y + 20, 500, 468)); if (Ui.Btn(new Rect(cx - 100, r.yMax - 54, 200, 38), "Zurück")) Go(Page.Main); break; }
                 case Page.Help: Hud.Help(() => Go(Page.Main)); break;
             }
         }
@@ -197,11 +197,10 @@ namespace Grenzmark.Game
                 else if (human) { Ui.Label(new Rect(r.x + 30, y + 7, 130, 30), p.Name + (client.Ready[i] ? "  (bereit)" : ""), Ui.Text); if (Ui.Btn(new Rect(r.x + 160, y + 2, 60, 32), "raus")) { p.Type = SlotType.Open; changed = true; } }
                 else
                 {
-                    // Geschlossen, (Offen), Computer in drei Stärken
-                    var opts = new List<string> { "geschlossen" }; if (lobby) opts.Add("offen"); foreach (var l in Levels) opts.Add("Computer (" + l + ")");
-                    int ai = lobby ? 2 : 1, cur = p.Type == SlotType.Closed ? 0 : p.Type == SlotType.Open ? 1 : ai + p.AiLevel;
-                    int n = Ui.Next(new Rect(r.x + 30, y + 2, 190, 32), opts.ToArray(), cur, host);
-                    if (n != cur) { changed = true; p.Type = n == 0 ? SlotType.Closed : lobby && n == 1 ? SlotType.Open : SlotType.Ai; p.AiLevel = (byte)Mathf.Clamp(n - ai, 0, 2); p.Name = p.Type == SlotType.Ai ? "Computer " + (i + 1) : ""; }
+                    // Geschlossen, (Offen), Computer; daneben seine Stärke
+                    var opts = lobby ? new[] { "geschlossen", "offen", "Computer" } : new[] { "geschlossen", "Computer" }; bool ai = p.Type == SlotType.Ai; int cur = ai ? opts.Length - 1 : p.Type == SlotType.Open && lobby ? 1 : 0;
+                    int n = Ui.Next(new Rect(r.x + 30, y + 2, ai ? 94 : 190, 32), opts, cur, host); if (n != cur) { changed = true; if (n == opts.Length - 1) Computer(p, i); else { p.Type = n == 0 ? SlotType.Closed : SlotType.Open; p.Name = ""; } }
+                    else if (ai) { int l = Ui.Next(new Rect(r.x + 126, y + 2, 94, 32), Skill.Names, p.AiLevel, host); if (l != p.AiLevel) { p.AiLevel = (byte)l; changed = true; } }
                 }
                 if (p.Type == SlotType.Closed) continue;
                 bool edit = i == mine || host && !human;
@@ -213,14 +212,20 @@ namespace Grenzmark.Game
             int m = Ui.Next(new Rect(r.x + 30, yy, 190, 34), Maps, (int)s.Map, host); if (m != (int)s.Map) { s.Map = (MapType)m; changed = true; }
             int li = Array.IndexOf(LimitValues, s.PointLimit), l2 = Ui.Next(new Rect(r.x + 230, yy, 250, 34), Limits, Mathf.Max(0, li), host); if (l2 != li && host && li >= 0) { s.PointLimit = LimitValues[l2]; changed = true; }
             if (Ui.Btn(new Rect(r.x + 492, yy, 200, 34), "Karte Nr. " + s.Seed % 100000, host)) { s.Seed = (uint)GD.RandRange(1, int.MaxValue); changed = true; }
+            // Stärke aller Gegner auf einmal; einzeln geht es oben in der Zeile
+            int all = -1, count = 0; foreach (var p in s.Slots) if (p.Type == SlotType.Ai) { all = count++ == 0 ? p.AiLevel : all == p.AiLevel ? all : -2; }
+            int show = all >= 0 ? all : Options.AiLevel, pick = Ui.Next(new Rect(r.x + 30, yy + 42, 250, 34), Array.ConvertAll(Skill.Names, x => all == -2 ? "Gegner: gemischt" : "Alle Gegner: " + x), show, host);
+            if (pick != show) { Options.AiLevel = pick; foreach (var p in s.Slots) if (p.Type == SlotType.Ai) { p.AiLevel = (byte)pick; changed = true; } }
+            Ui.Label(new Rect(r.x + 292, yy + 41, 510, 40), all == -2 ? "Gemischte Stufen: Jeder Gegner spielt mit der Stärke, die in seiner Zeile steht." : Skill.Infos[show], Ui.Small);
             return changed;
         }
+        static void Computer(Slot p, int i) { p.Type = SlotType.Ai; p.AiLevel = (byte)Options.AiLevel; p.Name = "Computer " + (i + 1); }
         void Solo(float cx)
         {
-            var r = Box(cx, 860, 490); Ui.Label(new Rect(r.x + 24, r.y + 14, 400, 30), "Einzelspiel", Ui.Head);
+            var r = Box(cx, 860, 530); Ui.Label(new Rect(r.x + 24, r.y + 14, 400, 30), "Einzelspiel", Ui.Head);
             Slots(new Rect(r.x + 24, r.y + 60, 810, 250), setup, 0, true, false);
             if (Ui.Btn(new Rect(r.x + 24, r.yMax - 60, 180, 42), "Zurück")) Go(Page.Main);
-            if (Ui.Btn(new Rect(r.x + 230, r.yMax - 60, 250, 42), "Alle Plätze: Computer")) for (int i = 1; i < GameSetup.MaxPlayers; i++) if (setup.Slots[i].Type != SlotType.Ai) { setup.Slots[i].Type = SlotType.Ai; setup.Slots[i].Name = "Computer " + (i + 1); }
+            if (Ui.Btn(new Rect(r.x + 230, r.yMax - 60, 250, 42), "Alle Plätze: Computer")) for (int i = 1; i < GameSetup.MaxPlayers; i++) if (setup.Slots[i].Type != SlotType.Ai) Computer(setup.Slots[i], i);
             if (Ui.Btn(new Rect(r.xMax - 234, r.yMax - 60, 210, 42), "Spiel starten")) StartSolo(setup);
         }
         void Multi(float cx)
@@ -254,22 +259,22 @@ namespace Grenzmark.Game
         }
         void Lobby(float cx)
         {
-            var r = Box(cx, 860, 645);
+            var r = Box(cx, 860, 685);
             if (client == null || client.State == ClientState.Connecting || client.Setup == null || solo) { Ui.Label(new Rect(r.x, r.y + 200, r.width, 40), solo ? "Welt wird erzeugt …" : "Verbinde …", Ui.Center); if (Ui.Btn(new Rect(cx - 90, r.yMax - 60, 180, 42), "Abbrechen")) Leave(); return; }
             Ui.Label(new Rect(r.x + 24, r.y + 14, 500, 30), "Warteraum", Ui.Head);
             if (client.IsHost) Ui.Label(new Rect(r.x + 200, r.y + 20, 636, 24), $"Deine Adresse: {Addresses()}   Port {server.Port}", Ui.Small);
             var s = Copy(client.Setup);
             if (Slots(new Rect(r.x + 24, r.y + 60, 810, 250), s, client.Slot, client.IsHost, true))
             { if (client.IsHost) client.Configure(s); else client.SetSlot(s.Slots[client.Slot].Faction, s.Slots[client.Slot].Team); }
-            float y = r.y + 418;
+            float y = r.y + 460;
             for (int i = Mathf.Max(0, client.Chat.Count - 4); i < client.Chat.Count; i++) { var (sl, t) = client.Chat[i]; Ui.Shadow(new Rect(r.x + 24, y, 810, 22), (sl < 8 ? client.Setup.Slots[sl].Name + ": " : "") + t, Ui.Text, sl < 8 ? Util.Team(sl) : Ui.Gold); y += 22; }
-            chat = Ui.TextField(new Rect(r.x + 24, r.y + 520, 640, 32), "lobbychat", chat, 160, out bool send);
-            if ((Ui.Btn(new Rect(r.x + 676, r.y + 520, 160, 32), "Senden") || send) && chat.Trim() != "") { client.Say(chat); chat = ""; }
+            chat = Ui.TextField(new Rect(r.x + 24, r.y + 562, 640, 32), "lobbychat", chat, 160, out bool send);
+            if ((Ui.Btn(new Rect(r.x + 676, r.y + 562, 160, 32), "Senden") || send) && chat.Trim() != "") { client.Say(chat); chat = ""; }
             if (Ui.Btn(new Rect(r.x + 24, r.yMax - 60, 180, 42), "Verlassen")) { Leave(); return; }
             if (client.IsHost && Ui.Btn(new Rect(r.x + 230, r.yMax - 60, 250, 42), "Offene Plätze: Computer"))
             {
                 // Computerplätze können Nachzügler später in der laufenden Partie übernehmen
-                for (int i = 0; i < s.Slots.Length; i++) if (s.Slots[i].Type == SlotType.Open) { s.Slots[i].Type = SlotType.Ai; s.Slots[i].AiLevel = 1; s.Slots[i].Name = "Computer " + (i + 1); }
+                for (int i = 0; i < s.Slots.Length; i++) if (s.Slots[i].Type == SlotType.Open) Computer(s.Slots[i], i);
                 client.Configure(s);
             }
             if (client.IsHost) { if (Ui.Btn(new Rect(r.xMax - 234, r.yMax - 60, 210, 42), "Spiel starten")) client.StartGame(); }
@@ -292,7 +297,7 @@ namespace Grenzmark.Game
         public static void DrawOptions(Rect r)
         {
             Ui.Label(new Rect(r.x, r.y, 300, 30), "Optionen", Ui.Head); float y = r.y + 48; Rect L() { var q = new Rect(r.x, y, r.width, 32); y += 46; return q; }
-            Options.Volume = Ui.Slider(L(), "Lautstärke", Options.Volume, 0, 1); Options.UiScale = Mathf.Round(Ui.Slider(L(), $"Größe der Oberfläche ({Options.UiScale:0.00})", Options.UiScale, .75f, 1.25f) * 20) / 20; Options.Scroll = Ui.Slider(L(), "Kameratempo", Options.Scroll, .4f, 2);
+            Options.Volume = Ui.Slider(L(), "Lautstärke", Options.Volume, 0, 1); Options.Music = Ui.Slider(L(), Options.Music <= .001f ? "Musik (aus)" : "Musik", Options.Music, 0, 1); Options.UiScale = Mathf.Round(Ui.Slider(L(), $"Größe der Oberfläche ({Options.UiScale:0.00})", Options.UiScale, .75f, 1.25f) * 20) / 20; Options.Scroll = Ui.Slider(L(), "Kameratempo", Options.Scroll, .4f, 2);
             Options.Edge = Ui.Toggle(L(), "Kamera am Bildrand bewegen", Options.Edge); Options.Shadows = Ui.Toggle(L(), "Schatten", Options.Shadows); Options.Daytime = Ui.Toggle(L(), "Tag und Nacht", Options.Daytime);
             Options.Detail = Ui.Next(L(), new[] { "Grafik: niedrig (ohne Gras)", "Grafik: mittel", "Grafik: hoch" }, Options.Detail);
             bool full = DisplayServer.WindowGetMode() == DisplayServer.WindowMode.Fullscreen;

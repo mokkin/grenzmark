@@ -1,1 +1,37 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128"><rect width="128" height="128" rx="22" fill="#23302c"/><path d="M16 104h96l-14-14H30z" fill="#7fa650"/><path d="M46 94l6-62h24l6 62z" fill="#9a9da2"/><path d="M52 32l12-18 12 18z" fill="#17a398"/><path d="M49.500 58h29l1 12H48.300z" fill="#17a398"/><path d="M64 32h12l6 62H64z" fill="#000" opacity=".16"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="rand" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6dd97"/><stop offset=".45" stop-color="#c8963c"/><stop offset="1" stop-color="#7a5118"/></linearGradient>
+    <linearGradient id="himmel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#123c46"/><stop offset=".55" stop-color="#1f7f7c"/><stop offset="1" stop-color="#f0b45e"/></linearGradient>
+    <linearGradient id="stein" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f1e6cf"/><stop offset=".55" stop-color="#cdbd9f"/><stop offset="1" stop-color="#86775f"/></linearGradient>
+    <linearGradient id="dach" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#d9553b"/><stop offset="1" stop-color="#7e2319"/></linearGradient>
+    <clipPath id="feld"><path d="M256 44C200 78 132 92 66 88V250c0 114 78 186 190 232 112-46 190-118 190-232V88C380 92 312 78 256 44Z"/></clipPath>
+  </defs>
+  <path d="M256 12C196 52 120 68 38 62V252c0 132 92 212 218 260 126-48 218-128 218-260V62C392 68 316 52 256 12Z" fill="#2a1c0c"/>
+  <path d="M256 20C196 58 122 74 46 69V251c0 126 88 204 210 251 122-47 210-125 210-251V69C390 74 316 58 256 20Z" fill="url(#rand)"/>
+  <path d="M256 44C200 78 132 92 66 88V250c0 114 78 186 190 232 112-46 190-118 190-232V88C380 92 312 78 256 44Z" fill="#2a1c0c"/>
+  <g clip-path="url(#feld)">
+    <path d="M0 0H512V512H0Z" fill="url(#himmel)"/>
+    <circle cx="372" cy="196" r="40" fill="#ffe9b0"/>
+    <path d="M0 330C90 262 150 300 230 288S400 250 512 318V512H0Z" fill="#2f6a4a"/>
+    <!-- Mauern -->
+    <path d="M84 268h20v18h20v-18h22v18h22v-18h20v18h136v-18h20v18h22v-18h22v18h20v-18h20V400H84Z" fill="url(#stein)"/>
+    <path d="M84 312H428" stroke="#6d5f49" stroke-width="5" opacity=".45"/>
+    <!-- Bergfried -->
+    <path d="M190 178h132V404H190Z" fill="url(#stein)"/>
+    <path d="M178 150h24v20h24v-20h24v20h12v-20h24v20h24v-20h24v52H178Z" fill="url(#stein)"/>
+    <path d="M178 202H334" stroke="#6d5f49" stroke-width="7" opacity=".6"/>
+    <path d="M256 66V152" stroke="#3b2813" stroke-width="9" stroke-linecap="round"/>
+    <path d="M260 70C292 62 312 92 350 78C340 96 340 104 352 122C314 134 292 106 260 118Z" fill="url(#dach)"/>
+    <path d="M244 232h24v44h-24Z" fill="#2a1c0c"/>
+    <path d="M222 404V340a34 34 0 0 1 68 0V404Z" fill="#2a1c0c"/>
+    <path d="M239 316V404M256 308V404M273 316V404M222 350H290M222 376H290" stroke="#b98a3a" stroke-width="5"/>
+    <!-- Mark: Wiese und Weg -->
+    <path d="M0 392C120 372 180 398 256 396S420 372 512 396V512H0Z" fill="#7fa650"/>
+    <path d="M222 398h68C296 440 316 462 340 500H172C196 462 216 440 222 398Z" fill="#d8bd82"/>
+    <!-- Grenzstein -->
+    <path d="M314 436V372c0-20 12-32 28-32s28 12 28 32v64Z" fill="#8d939b"/>
+    <path d="M342 340c16 0 28 12 28 32v64h-18V364c0-12-4-20-10-24Z" fill="#5f656e"/>
+    <path d="M340 364l13 18-13 18-13-18Z" fill="#f6dd97"/><path d="M322 414h38" stroke="#4a4f57" stroke-width="6" stroke-linecap="round"/>
+  </g>
+  <path d="M256 44C200 78 132 92 66 88V250c0 114 78 186 190 232" fill="none" stroke="#fff3cf" stroke-width="4" opacity=".45"/>
+</svg>

@@ -299,7 +299,7 @@ namespace Grenzmark.Game
         static Rect Window(float w, float h) { Ui.Fill_(new Rect(0, 0, Ui.W, Ui.H), new Color(0, 0, 0, .5f)); var r = new Rect((Ui.W - w) / 2, (Ui.H - h) / 2, w, h); Ui.Panel(r); return r; }
         void Menu()
         {
-            if (options) { var o = Window(560, 512); App.DrawOptions(new Rect(o.x + 30, o.y + 20, 500, 422)); if (Ui.Btn(new Rect(o.x + 180, o.yMax - 54, 200, 38), "Zurück")) options = false; return; }
+            if (options) { var o = Window(560, 558); App.DrawOptions(new Rect(o.x + 30, o.y + 20, 500, 468)); if (Ui.Btn(new Rect(o.x + 180, o.yMax - 54, 200, 38), "Zurück")) options = false; return; }
             var r = Window(340, 380); Ui.Label(new Rect(r.x, r.y + 14, r.width, 34), "Pause", Ui.CenterHead); float y = r.y + 62;
             bool B(string s, bool on = true) { bool h = Ui.Btn(new Rect(r.x + 40, y, 260, 40), s, on); y += 50; return h; }
             if (B("Weiterspielen")) ToggleMenu();

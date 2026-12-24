@@ -306,6 +306,7 @@ namespace Grenzmark.Sim
                 int lead = -1, teams = 0;
                 foreach (var u in Units)
                     if (u.IsMilitary && u.Kind != Kind.Scout && u.Kind != Kind.Healer && FMath.Dist(u.X, u.Y, m.X, m.Y) < 4 * One)
+                        if (!(Players[u.Owner].IsAi && Skill.Of(Players[u.Owner].AiLevel).Peaceful))   // friedliche Gegner lassen Marksteine frei
                     { if (strength[TeamOf(u.Owner)]++ == 0) { teams++; lead = u.Owner; } }
                 if (teams == 1 && TeamOf(lead) != TeamOf(m.Owner))
                 {

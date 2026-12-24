@@ -7,7 +7,7 @@ static partial class Program
     static int failed;
     static void Check(bool ok, string what) { Console.WriteLine((ok ? "  ok      " : "  FEHLER  ") + what); if (!ok) failed++; }
 
-    public static GameSetup Setup(int players, uint seed, MapType map, byte level = 2)
+    public static GameSetup Setup(int players, uint seed, MapType map, byte level = 3)
     {
         var s = new GameSetup { Seed = seed, Map = map };
         for (int i = 0; i < players; i++) s.Slots[i] = new Slot { Type = SlotType.Ai, Name = "KI " + (i + 1), Faction = (Faction)((i + seed) % 6), Team = (byte)i, AiLevel = level };
@@ -21,6 +21,8 @@ static partial class Program
         if (only == "" || only == "regeln") RuleTests();
         if (only == "" || only == "figuren") FigureTests();
         if (only == "" || only == "toene") ToneTests(args.Length > 1 ? args[1] : null);
+        if (only == "" || only == "musik") SongTests(args.Length > 1 ? args[1] : null);
+        if (only == "" || only.StartsWith("stufen")) SkillTests(only.Length > 6 ? only[6] - '1' : -1);
         if (only == "" || only.StartsWith("sim")) SimTests(only.Length > 3 ? only[3] - '1' : -1);
         Console.WriteLine(failed == 0 ? "ALLE TESTS BESTANDEN" : failed + " TEST(S) FEHLGESCHLAGEN");
         return failed == 0 ? 0 : 1;

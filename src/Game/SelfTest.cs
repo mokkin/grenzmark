@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Godot;
+using Grenzmark.Art;
 using Grenzmark.Sim;
 
 namespace Grenzmark.Game
@@ -41,7 +42,7 @@ namespace Grenzmark.Game
         async Task Run()
         {
             if (Part != "spaet" && Part != "schau" && Part != "nacht" && Part != "menue") Options.Detail = 0; if (Part == "partie") Options.Shadows = false;     // Rechner ohne Grafikkarte zeichnen das Gras sehr langsam
-            App.Bare = Part == "bewegung" || Part == "gastgeber" || Part == "gast" || Part == "nachzuegler" || Part == "galerie" || Part == "partie" || Part == "klang" || Part == "kampfklang"; lazy = Part == "menue" || Part == "partie" || App.Bare && Part != "galerie" && Part != "bewegung"; if (lazy) RenderingServer.RenderLoopEnabled = false;
+            App.Bare = Part == "bewegung" || Part == "gastgeber" || Part == "gast" || Part == "nachzuegler" || Part == "galerie" || Part == "partie" || Part == "klang" || Part == "musik" || Part == "kampfklang"; lazy = Part == "menue" || Part == "partie" || App.Bare && Part != "galerie" && Part != "bewegung"; if (lazy) RenderingServer.RenderLoopEnabled = false;
             await Frames(10); float cx = Ui.W / 2;
             switch (Part)
             {
@@ -52,6 +53,7 @@ namespace Grenzmark.Game
                 case "partie": await Start(cx); await Play(cx); break;
                 case "spaet": await Start(cx); await Late(); break;
                 case "klang": await Sounds(); break;
+                case "musik": await MusicCheck(cx); break;
                 case "kampfklang": await Start(cx); await BattleSound(); break;
                 case "schau": case "nacht": await Start(cx); await Scene(Part == "nacht"); break;
                 case "gastgeber": case "gast": case "nachzuegler": await Online(cx); break;
@@ -106,14 +108,14 @@ namespace Grenzmark.Game
         {
             await Shot("01-hauptmenue");
             await Gui(cx, 253 + 58 * 4); await Shot("02-hilfe"); await Gui(cx, Ui.H / 2 + 360 - 35);
-            await Gui(cx, 253 + 58 * 3); await Shot("03-optionen"); await Gui(cx, 195 + 466 - 35);
+            await Gui(cx, 253 + 58 * 3); await Shot("03-optionen"); await Gui(cx, 195 + 558 - 35);
             await Gui(cx, 253 + 58); await Shot("04-mehrspieler"); await Gui(cx - 430 + 114, 195 + 500 - 40);
-            await Gui(cx, 253); await Shot("05-einzelspiel"); await Gui(cx - 430 + 114, 195 + 490 - 40);
+            await Gui(cx, 253); await Shot("05-einzelspiel"); await Gui(cx - 430 + 114, 195 + 530 - 40);
             await Gui(cx, 253 + 58 * 2); await Shot("06-laden-leer");
         }
         async Task Start(float cx)
         {
-            await Gui(cx, 253); await Gui(cx - 430 + 355, 195 + 490 - 40); await Gui(cx + 430 - 130, 195 + 490 - 40);
+            await Gui(cx, 253); await Gui(cx - 430 + 355, 195 + 530 - 40); await Gui(cx + 430 - 130, 195 + 530 - 40);
             Check(await Until(() => App.I.Match != null, 20), "Einzelspiel mit sieben Computergegnern gestartet");
         }
         async Task Play(float cx)
@@ -178,7 +180,15 @@ namespace Grenzmark.Game
             GD.Print($"  Info: {name}: {all.Count / (float)rate:0.0} s, Spitze {peak:0.00}, übersteuerte Abtastwerte {over}");
             Check(all.Count > rate && peak > .02f, "Ton aufgenommen: " + name); Check(over == 0, "keine Übersteuerung");
         }
-        async Task Sounds() { Check(await Until(() => Sound.I.Complete, 40), "alle Geräusche errechnet"); await Record("klang", async () =>
+        async Task MusicCheck(float cx)
+        {
+            async Task Hear(Songs.Mood mood, string what) { bool ok = await Until(() => Music.I.Playing >= 0 && Songs.List[Music.I.Playing].mood == mood, 75); Check(ok, $"{what}: {Music.I.Title}"); }
+            Options.Music = .55f; Options.Apply(); await Hear(Songs.Mood.Title, "Musik im Menü"); await Record("musik-menue", () => Wait(4)); await Start(cx); await Hear(Songs.Mood.Day, "Musik am Tag"); float t0 = App.Now;
+            while (App.Now - t0 < 6) { Music.I.Fight(.3f); await Frames(2); } var fight = Hear(Songs.Mood.Battle, "Musik im Kampf"); while (!fight.IsCompleted) { Music.I.Fight(.05f); await Frames(2); } await fight; await Record("musik-kampf", () => Wait(6));
+            await Hear(Songs.Mood.Day, "danach wieder ruhige Musik"); Options.Music = 0; await Frames(5); Check(Music.I.Playing < 0, "Regler auf null schaltet die Musik ab"); Options.Music = .55f;
+        }
+        async Task Wait(float s) { float t = App.Now; await Until(() => App.Now - t > s, s + 5); }
+        async Task Sounds() { Options.Music = 0; Check(await Until(() => Sound.I.Complete, 40), "alle Geräusche errechnet"); await Record("klang", async () =>
         {
             foreach (Sfx s in Enum.GetValues(typeof(Sfx))) { GD.Print($"  Info: {s}"); Sound.I.Play(s, .7f); float t = App.Now; await Until(() => App.Now - t > (s == Sfx.Win || s == Sfx.Lose || s == Sfx.Cannon || s == Sfx.Collapse ? 3.2f : 1.5f), 5); }
         }); }
@@ -227,9 +237,9 @@ namespace Grenzmark.Game
                 {
                     System.IO.File.WriteAllText(F("offen"), ""); int guest = -1;
                     Check(await Until(() => { for (int i = 1; i < 8; i++) if (App.I.Client.Setup.Slots[i].Type == SlotType.Human && App.I.Client.Ready[i]) guest = i; return guest > 0; }, 60), "Gast beigetreten und bereit");
-                    await Gui(cx - 430 + 355, 195 + 645 - 39); Check(await Until(() => System.Array.TrueForAll(App.I.Client.Setup.Slots, s => s.Type != SlotType.Open), 5), "offene Plätze an Computer vergeben"); await Shot("20-warteraum"); await Gui(cx + 430 - 129, 195 + 645 - 39);
+                    await Gui(cx - 430 + 355, 195 + 685 - 39); Check(await Until(() => System.Array.TrueForAll(App.I.Client.Setup.Slots, s => s.Type != SlotType.Open), 5), "offene Plätze an Computer vergeben"); await Shot("20-warteraum"); await Gui(cx + 430 - 129, 195 + 685 - 39);
                 }
-                else await Gui(cx + 430 - 129, 195 + 645 - 39);
+                else await Gui(cx + 430 - 129, 195 + 685 - 39);
             }
             Check(await Until(() => App.I.Match != null, 60), "Partie gestartet"); var m = App.I.Match; var w = m.W; uint sum = 0;
             void Tick() { if (w.Tick == 700) sum = w.Checksum(); if (host && w.Tick == 200) System.IO.File.WriteAllText(F("laeuft"), ""); }

@@ -188,16 +188,20 @@ namespace Grenzmark.Game
         public static string Name { get => Get("name", "Spieler"); set => Set("name", value); }
         public static string LastHost { get => Get("host", ""); set => Set("host", value); }
         public static float Volume { get => Get("vol", .6f); set => Set("vol", value); }
+        public static float Music { get => Get("music", .55f); set => Set("music", value); }
         public static float UiScale { get => Get("ui", 1f); set => Set("ui", value); }
         public static float Scroll { get => Get("scroll", 1f); set => Set("scroll", value); }
         public static bool Edge { get => Get("edge", true); set => Set("edge", value); }
         /// <summary>0 = niedrig (ohne Gras), 1 = mittel, 2 = hoch.</summary>
         public static int Detail { get => Get("detail", 2); set => Set("detail", value); }
+        /// <summary>Zuletzt gewählte Stärke für alle Computergegner.</summary>
+        public static int AiLevel { get => Mathf.Clamp(Get("ailevel", Skill.Normal), 0, Skill.Count - 1); set => Set("ailevel", value); }
         public static bool Daytime { get => Get("day", true); set => Set("day", value); }
         public static bool Shadows { get => Get("shadow", true); set => Set("shadow", value); }
         public static void Apply()
         {
             AudioServer.SetBusVolumeDb(0, Mathf.LinearToDb(Mathf.Max(.0001f, Volume)));
+            int music = AudioServer.GetBusIndex("Musik"); if (music > 0) AudioServer.SetBusVolumeDb(music, Mathf.LinearToDb(Mathf.Max(.0001f, Music)));
             if (App.I?.Sun != null) { App.I.Sun.ShadowEnabled = Shadows; App.I.Env.GlowEnabled = Detail > 1; }
         }
     }

@@ -46,6 +46,7 @@ namespace Grenzmark.Game
                 bool seen = View.Vision.Visible(e.X, e.Y), mine = e.Player == Me;
                 float side = 0; if (vol > 0 && Rig.Project(new Vector3(x, 0, -z), out var on)) side = on.X / GetViewport().GetVisibleRect().Size.X * 2 - 1;
                 void Hear(Sfx s, float v) => Sound.I.Play(s, v, side, true);
+                if (seen && vol > .1f && e.Player >= 0 && e.Kind != Kind.Settler && (e.Type == Ev.Hit || e.Type == Ev.Shot)) Music.I.Fight(.03f);
                 switch (e.Type)
                 {
                     case Ev.Hit: if (seen) { Hear(Defs.Get(e.Kind).Lob ? Sfx.Boulder : Sfx.Clash, vol * .7f); if (Defs.Get(e.Kind).Lob) View.Impact(x, z, e.Kind == Kind.Cannon); else View.Sparks(x, z, e.Kind); } break;
@@ -59,6 +60,7 @@ namespace Grenzmark.Game
                     case Ev.Captured: Sound.I.Play(Sfx.Capture, .9f); Note(e.Text, Util.Team(e.Player)); break;
                     case Ev.Info: Note(e.Text, Util.Team(e.Player)); break;
                     case Ev.Attacked:
+                        if (mine) Music.I.Fight(e.Kind == Kind.Settler ? .06f : .15f);
                         if (!mine || Mathf.Abs(x - Rig.Focus.X) < 14 && Mathf.Abs(z - Rig.Focus.Y) < 14) break;
                         if (!hasAlarm || (alarmAt - new Vector2(x, z)).Length() > 12 || App.Now - alarmTime > 15)
                         { Note((Defs.Get(e.Kind).IsBuilding ? "Deine Siedlung" : "Deine Leute") + " werden angegriffen! (Leertaste)", new Color(1, .5f, .35f)); Sound.I.Play(Sfx.Alarm, .7f); }

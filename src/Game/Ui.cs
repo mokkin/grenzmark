@@ -174,7 +174,12 @@ namespace Grenzmark.Game
         }
         public static bool Toggle(Rect r, string label, bool v) => Btn(r, label + ": " + (v ? "an" : "aus")) ? !v : v;
         /// <summary>Knopf, der reihum durch Möglichkeiten schaltet.</summary>
-        public static int Next(Rect r, string[] options, int v, bool enabled = true) => Btn(r, options[Mathf.Clamp(v, 0, options.Length - 1)], enabled) ? (v + 1) % options.Length : v;
+        /// <summary>Auswahlknopf: Linksklick weiter, Rechtsklick zurück.</summary>
+        public static int Next(Rect r, string[] options, int v, bool enabled = true)
+        {
+            int n = options.Length; if (Btn(r, options[Mathf.Clamp(v, 0, n - 1)], enabled)) return (v + 1) % n;
+            return enabled && Live && In.Down(MouseButton.Right) && r.Contains(Mouse) ? (v + n - 1) % n : v;
+        }
 
         public static void Focus(string id) => focus = id;
         public static void Unfocus() => focus = null;

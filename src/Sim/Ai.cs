@@ -8,6 +8,7 @@ namespace Grenzmark.Sim
     {
         const int One = Defs.One;
         public readonly Player P;
+        Skill S => Skill.Of(P.AiLevel);
         readonly World w;
         int wave = 0, nextAttack, trainTurn;
         bool attacking;
@@ -19,7 +20,7 @@ namespace Grenzmark.Sim
 
         public void Think()
         {
-            int interval = P.AiLevel == 0 ? 60 : P.AiLevel == 1 ? 30 : 15;
+            int interval = S.Interval;
             if ((w.Tick + P.Id * 5) % interval != 0) return;
             workers.Clear(); army.Clear(); mine.Clear();
             foreach (var u in w.Units) if (u.Owner == P.Id && !u.Dead) { if (u.Kind == Kind.Settler) workers.Add(u); else if (u.Kind != Kind.Scout) army.Add(u); }
@@ -41,7 +42,7 @@ namespace Grenzmark.Sim
         // ---------------------------------------------------- Wirtschaft
         void Economy()
         {
-            int target = P.AiLevel == 0 ? 16 : P.AiLevel == 1 ? 28 : 40;
+            int target = S.Workers;
             foreach (var h in mine)
                 if (h.Kind == Kind.Hall && h.Built && h.Queue.Count < 2 && workers.Count + h.Queue.Count < target) { Do(Cmd.Train, h, 0, 0, 0, (byte)Kind.Settler); }
 
@@ -108,7 +109,7 @@ namespace Grenzmark.Sim
                 foreach (var u in workers) if (u.Order == Order.Build && u.Target == b.Id) { manned = true; break; }
                 if (!manned) { var u = Builder(b.X, b.Y); if (u != null) Do(Cmd.Assist, u, b.Id); }
             }
-            if (open >= (P.AiLevel == 0 ? 1 : 3)) return;
+            if (open >= S.Sites) return;
 
             int cx = hall != null ? hall.X >> 10 : P.StartX, cy = hall != null ? hall.Y >> 10 : P.StartY;
             if (hall == null && P.Era >= 2 && !Pending(Kind.Hall)) { if (Place(Kind.Hall, cx, cy, 3)) return; }
@@ -131,18 +132,19 @@ namespace Grenzmark.Sim
 
             if (n >= 9 && Count(Kind.Barracks) == 0) { Place(Kind.Barracks, cx, cy, 6); return; }
             if (n >= 14 && Count(Kind.Range) == 0) { Place(Kind.Range, cx, cy, 6); return; }
-            if (n >= 16 && P.Era == 1) { Research(hall, Tech.Era2); if (P.AiLevel > 0) return; }
+            if (n >= 16 && P.Era == 1) { Research(hall, Tech.Era2); if (S.Learns) return; }
             if (n >= 16 && Count(Kind.Smithy) == 0) { Place(Kind.Smithy, cx, cy, 6); return; }
             if (P.Era >= 2 && Count(Kind.Stable) == 0) { Place(Kind.Stable, cx, cy, 7); return; }
-            if (P.Era >= 2 && Count(Kind.Tower) < P.AiLevel + 1 && P.Stock[2] > 150) { Place(Kind.Tower, cx + (w.Size / 2 - cx) / 4, cy + (w.Size / 2 - cy) / 4, 1); return; }
-            if (P.Era == 2 && army.Count >= 8 && P.AiLevel > 0) Research(hall, Tech.Era3);
+            if (P.Era >= 2 && Count(Kind.Tower) < S.Towers && P.Stock[2] > 150) { Place(Kind.Tower, cx + (w.Size / 2 - cx) / 4, cy + (w.Size / 2 - cy) / 4, 1); return; }
+            if (P.Era == 2 && army.Count >= 8 && S.Era >= 3) Research(hall, Tech.Era3);
+            if (P.Era >= 2 && n >= 22 && Count(Kind.Hall) < S.Halls && !Pending(Kind.Hall) && !danger) { var spot = Near(Kind.SilverRock, 40) ?? Near(Kind.Tree, 40); if (spot != null && Place(Kind.Hall, spot.X >> 10, spot.Y >> 10, 3)) return; }
             if (P.Era >= 2 && army.Count >= 8 && Count(Kind.Workshop) == 0) { Place(Kind.Workshop, cx, cy, 7); return; }
             if (P.Era >= 2 && n >= 24 && Count(Kind.Market) == 0) { Place(Kind.Market, cx, cy, 7); return; }
-            if (P.Era >= 3 && n >= 20 && Count(Kind.Fortress) == 0 && P.AiLevel > 0) { if (Place(Kind.Fortress, cx + (w.Size / 2 - cx) / 6, cy + (w.Size / 2 - cy) / 6, 2)) return; }
-            if (P.Stock[1] > 500 && Count(Kind.Barracks) < 2) { Place(Kind.Barracks, cx, cy, 7); return; }
-            if (P.Stock[1] > 600 && Count(Kind.Range) < 2) { Place(Kind.Range, cx, cy, 7); return; }
+            if (P.Era >= 3 && n >= 20 && Count(Kind.Fortress) == 0) { if (Place(Kind.Fortress, cx + (w.Size / 2 - cx) / 6, cy + (w.Size / 2 - cy) / 6, 2)) return; }
+            int plenty = S.Clever ? 320 : 500;
+            foreach (var k in new[] { Kind.Barracks, Kind.Range, Kind.Stable }) if (P.Stock[1] > plenty && Count(k) < (S.Learns ? Math.Max(S.Camps, k == Kind.Stable ? 1 : 2) : 1) && !Pending(k)) { Place(k, cx, cy, 7); return; }
 
-            if (P.AiLevel > 0)
+            if (S.Learns)
             {
                 Research(First(Kind.Depot), Tech.Tools1); Research(First(Kind.Depot), Tech.Tools2);
                 if (army.Count > 5)
@@ -164,7 +166,7 @@ namespace Grenzmark.Sim
         void Save()
         {
             Array.Clear(keep, 0, 4);
-            if (P.AiLevel == 0 || danger || army.Count < 8 || w.Tick / 1200 % 3 == 2) return;
+            if (!S.Learns || danger || army.Count < 8 || w.Tick / 1200 % 3 == 2) return;
             void Need(Cost c) { for (int i = 0; i < 4; i++) keep[i] = Math.Max(keep[i], c[i]); }
             if (P.Era == 2 && workers.Count >= 18) Need(Defs.Get(Tech.Era3).Cost);
             if (P.Era == 3)
@@ -220,8 +222,8 @@ namespace Grenzmark.Sim
         void Military()
         {
             // Für den Epochenwechsel sparen
-            bool saving = P.Era == 1 && workers.Count >= 16 && army.Count >= 5 && P.AiLevel > 0;
-            if (!saving)
+            bool saving = P.Era == 1 && workers.Count >= 16 && army.Count >= 5 && S.Learns;
+            if (!saving && army.Count < S.Army)
                 foreach (var b in mine)
                 {
                     if (!b.Built || b.Queue == null || b.Queue.Count > 1 || b.Kind == Kind.Hall || b.Def.Trains.Length == 0) continue;
@@ -229,7 +231,7 @@ namespace Grenzmark.Sim
                     var can = new List<Kind>();
                     foreach (var t in b.Def.Trains) if (t != Kind.Scout && w.Knows(P.Id, t) && w.Learned(P.Id, t) && Defs.Get(t).Era <= P.Era) can.Add(t);
                     if (can.Count == 0) continue;
-                    var k = can[trainTurn++ % can.Count];
+                    var k = S.Clever && ++trainTurn % 4 != 0 ? Best(can) : can[trainTurn++ % can.Count];
                     if ((Defs.Get(k).Tags & Tag.Siege) != 0) { int c = 0, all = 0; foreach (var u in army) if ((u.Def.Tags & Tag.Siege) != 0) { all++; if (u.Kind == k) c++; } if (c >= 2 || all >= 5) continue; }
                     if (!Spare(w.CostOf(P.Id, k))) continue;
                     Do(Cmd.Train, b, 0, 0, 0, (byte)k);
@@ -255,7 +257,7 @@ namespace Grenzmark.Sim
                 if (!w.Hostile(P.Id, u.Owner) || u.Kind == Kind.Scout) continue;
                 foreach (var b in mine) { int d = w.DistTo(u.X, u.Y, b); if (d < 7 * One && d < td) { td = d; threat = u; } }
             }
-            danger = threat != null;
+            danger = threat != null; if (S.Peaceful && threat == null) { attacking = false; Gather(); return; }
             if (threat != null)
             {
                 foreach (var u in army) if (u.Order == Order.Idle || u.Order == Order.Move || u.Order == Order.AttackMove && FMath.Dist(u.X, u.Y, threat.X, threat.Y) > 12 * One) Do(Cmd.AttackMove, u, 0, threat.X, threat.Y);
@@ -263,9 +265,9 @@ namespace Grenzmark.Sim
                 return;
             }
 
-            int need = P.AiLevel == 0 ? 6 + wave * 2 : P.AiLevel == 1 ? 8 + wave * 3 : 10 + wave * 4;
-            if (!attacking && army.Count >= Math.Min(need, 40) && w.Tick >= nextAttack) { attacking = true; wave++; attackTarget = 0; }
-            if (attacking && army.Count <= need / 4) { attacking = false; nextAttack = w.Tick + 20 * 60; Gather(); return; }
+            int need = Math.Min(S.Wave + wave * S.Growth, Math.Min(40, S.Army - 2));
+            if (!attacking && army.Count >= need && w.Tick >= nextAttack && w.Tick >= S.Calm * 1200) { attacking = true; wave++; attackTarget = 0; }
+            if (attacking && (army.Count <= need / 4 || S.Clever && Outmatched())) { attacking = false; nextAttack = w.Tick + 20 * 60; Gather(); return; }
             if (!attacking) { Gather(); return; }
 
             // Abwechselnd Marksteine sichern und gegnerische Siedlungen angreifen
@@ -275,6 +277,30 @@ namespace Grenzmark.Sim
             if (goal == null) { attacking = false; return; }
             foreach (var u in army)
                 if (u.Order == Order.Idle && FMath.Dist(u.X, u.Y, goal.X, goal.Y) > 3 * One || done && u.Order != Order.Attack) Do(Cmd.AttackMove, u, 0, goal.X, goal.Y);
+        }
+        /// <summary>Truppe mit den besten Aussichten gegen das, was die Feinde im Feld haben.</summary>
+        Kind Best(List<Kind> can)
+        {
+            Kind best = can[0]; int bs = int.MinValue;
+            foreach (var k in can)
+            {
+                var d = Defs.Get(k); int score = 0, foes = 0;
+                foreach (var u in w.Units)
+                {
+                    if (!w.Hostile(P.Id, u.Owner) || u.Kind == Kind.Settler || u.Kind == Kind.Scout) continue; foes++;
+                    if ((d.BonusVs & u.Def.Tags) != 0) score += 100 + d.Bonus * 6; if ((u.Def.BonusVs & d.Tags) != 0) score -= 60 + u.Def.Bonus * 5; if (d.Penetrate > 1 && u.Def.Armor >= 2) score += 80;
+                }
+                if (foes > 0) score /= foes; int have = 0; foreach (var u in army) if (u.Kind == k) have++;
+                score += d.Hp * d.Attack / Math.Max(10, d.Cooldown) + d.Armor * 8 - have * 100 / Math.Max(8, army.Count); if (score > bs) { bs = score; best = k; }
+            }
+            return best;
+        }
+        /// <summary>Steht dem Heer im Feld eine deutliche Übermacht gegenüber?</summary>
+        bool Outmatched()
+        {
+            int ax = 0, ay = 0; foreach (var u in army) { ax += u.X; ay += u.Y; } ax /= army.Count; ay /= army.Count; int us = 0, them = 0;
+            foreach (var u in w.Units) if (!u.Dead && u.Kind != Kind.Settler && u.Kind != Kind.Scout && FMath.Dist(u.X, u.Y, ax, ay) < 11 * One) { int v = u.Def.Pop * (20 + u.Hp * 80 / Math.Max(1, u.Def.Hp)); if (w.Hostile(P.Id, u.Owner)) them += v; else if (w.TeamOf(u.Owner) == P.Team) us += v; }
+            return them > 300 && them * 10 > us * 17;
         }
         Entity PickGoal()
         {
@@ -298,7 +324,7 @@ namespace Grenzmark.Sim
         }
         bool Guarding(Entity u)
         {
-            foreach (var m in w.Markers) if (m.Owner == P.Id && FMath.Dist(u.X, u.Y, m.X, m.Y) < 5 * One) return P.AiLevel > 0 && u.Id % 4 == 0;
+            foreach (var m in w.Markers) if (m.Owner == P.Id && FMath.Dist(u.X, u.Y, m.X, m.Y) < 5 * One) return S.Learns && u.Id % 4 == 0;
             return false;
         }
 

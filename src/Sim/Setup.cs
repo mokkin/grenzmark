@@ -12,13 +12,13 @@ namespace Grenzmark.Sim
         public string Name = "";
         public Faction Faction;
         public byte Team;
-        public byte AiLevel = 1;   // 0 leicht, 1 mittel, 2 schwer
+        public byte AiLevel = Skill.Normal;   // siehe Skill
         public void Write(BinaryWriter w)
         { w.Write((byte)Type); w.Write(Name); w.Write((byte)Faction); w.Write(Team); w.Write(AiLevel); }
         public static Slot Read(BinaryReader r)
         {
             var s = new Slot { Type = (SlotType)r.ReadByte(), Name = r.ReadString(), Faction = (Faction)r.ReadByte(), Team = r.ReadByte(), AiLevel = r.ReadByte() };
-            if (s.Type > SlotType.Ai || (int)s.Faction > 5 || s.Team >= GameSetup.MaxPlayers || s.AiLevel > 2 || s.Name.Length > 32) throw new InvalidDataException("Ungültiger Spielerplatz");
+            if (s.Type > SlotType.Ai || (int)s.Faction > 5 || s.Team >= GameSetup.MaxPlayers || s.AiLevel >= Skill.Count || s.Name.Length > 32) throw new InvalidDataException("Ungültiger Spielerplatz");
             return s;
         }
     }
