@@ -1,6 +1,0 @@
-{
-  "name": "Grenzmark.Game",
-  "references": ["Grenzmark.Sim","Grenzmark.Net","Grenzmark.Art"],
-  "noEngineReferences": false,
-  "autoReferenced": true
-}

@@ -1,5 +1,0 @@
-{
-  "name": "Grenzmark.Editor",
-  "references": ["Grenzmark.Game"],
-  "includePlatforms": ["Editor"]
-}

@@ -1,0 +1,331 @@
+using System;
+using System.Collections.Generic;
+using Grenzmark.Net;
+using Grenzmark.Sim;
+using Godot;
+
+namespace Grenzmark.Game
+{
+    /// <summary>Eine laufende Partie: Auswahl, Eingaben und Befehle des lokalen Spielers.</summary>
+    sealed partial class Match : Node3D
+    {
+        public GameClient Client; public World W; public WorldView View; public CameraRig Rig; public Hud Hud;
+        public int Me; public bool Solo;
+        public readonly List<Entity> Selection = new List<Entity>();
+        public Kind Placing = Kind.None; public bool AttackMode;
+        public Vector2 DragStart; public bool Dragging;
+        public readonly List<(string text, float at, Color color)> Log = new List<(string, float, Color)>();
+        public Player P => W.Players[Me];
+        readonly List<int>[] groups = new List<int>[10];
+        readonly List<Node3D> ghosts = new List<Node3D>();
+        ShaderMaterial ghostOk, ghostBad; Kind ghostKind;
+        Vector2 alarmAt; bool hasAlarm; float lastClick = -1; int lastClickId, lastGroup = -1; float lastGroupAt;
+        Vector2I wallFrom; bool wallDrag; int idleIndex, hallIndex, chatSeen; bool wasOver, wasDefeated, desyncTold;
+
+        public void Init(GameClient c, bool solo, Camera3D cam)
+        {
+            Client = c; W = c.World; Me = c.Slot; Solo = solo;
+            View = new WorldView(); AddChild(View); View.Init(c);
+            Rig = new CameraRig { Cam = cam }; Rig.Limit = W.Size; Rig.JumpTo(P.StartX, P.StartY);
+            Hud = new Hud(this);
+            ghostOk = Util.Lit(new Color(.6f, 1.4f, .75f)); ghostBad = Util.Lit(new Color(1.6f, .3f, .25f));
+            for (int i = 0; i < 10; i++) groups[i] = new List<int>();
+            c.Ticked += OnTick;
+            Note("Willkommen in der Grenzmark! F1 zeigt die Steuerung.", Colors.White);
+        }
+        public override void _ExitTree() { if (Client != null) Client.Ticked -= OnTick; }
+        public void Note(string s, Color c) { if (c.Luminance < .45f) c = c.Lerp(Colors.White, .45f); Log.Add((s, App.Now, c)); if (Log.Count > 8) Log.RemoveAt(0); }
+
+        void OnTick()
+        {
+            if (Client.CatchingUp) return;
+            foreach (var e in W.Events)
+            {
+                float x = e.X * Util.F, z = e.Y * Util.F;
+                float vol = Util.Clamp01(1.25f - (new Vector2(x, z) - Rig.Focus).Length() / 26) * Util.Clamp01(26 / Rig.Distance);
+                bool seen = View.Vision.Visible(e.X, e.Y), mine = e.Player == Me;
+                switch (e.Type)
+                {
+                    case Ev.Hit: if (seen) Sound.I.Play(e.Kind == Kind.Catapult ? Sfx.Boulder : Sfx.Clash, vol * .7f); break;
+                    case Ev.Shot: if (seen) Sound.I.Play(Sfx.Bow, vol * .6f); break;
+                    case Ev.Death: if (seen) Sound.I.Play(Sfx.Death, vol * .7f); break;
+                    case Ev.Collapse: if (seen) Sound.I.Play(Sfx.Collapse, vol); break;
+                    case Ev.Chop: if (seen) Sound.I.Play(e.Kind == Kind.StoneRock || e.Kind == Kind.SilverRock ? Sfx.Dig : Sfx.Chop, vol * .35f); break;
+                    case Ev.Built: if (mine) { Sound.I.Play(Sfx.Built, .7f); if (e.Kind != Kind.Wall) Note(Defs.Get(e.Kind).Name + " fertiggestellt.", Colors.White); } break;
+                    case Ev.Trained: if (mine) Sound.I.Play(Sfx.Ready, .5f); break;
+                    case Ev.Researched: if (mine) { Sound.I.Play(Sfx.Research, .9f); Note(e.Text, new Color(.7f, 1, .8f)); } break;
+                    case Ev.Captured: Sound.I.Play(Sfx.Capture, .9f); Note(e.Text, Util.Team(e.Player)); break;
+                    case Ev.Info: Note(e.Text, Util.Team(e.Player)); break;
+                    case Ev.Attacked:
+                        if (!mine || Mathf.Abs(x - Rig.Focus.X) < 14 && Mathf.Abs(z - Rig.Focus.Y) < 14) break;
+                        if (!hasAlarm || (alarmAt - new Vector2(x, z)).Length() > 12 || App.Now - alarmTime > 15)
+                        { Note((Defs.Get(e.Kind).IsBuilding ? "Deine Siedlung" : "Deine Leute") + " werden angegriffen! (Leertaste)", new Color(1, .5f, .35f)); Sound.I.Play(Sfx.Alarm, .7f); }
+                        alarmAt = new Vector2(x, z); hasAlarm = true; alarmTime = App.Now;
+                        break;
+                }
+            }
+        }
+        float alarmTime = -99;
+
+        /// <summary>Ein Bild: Eingaben auswerten, Darstellung nachführen.</summary>
+        public void Frame(float dt)
+        {
+            if (W == null) return;
+            Selection.RemoveAll(e => e.Dead || !View.Shown(e));
+            if (Client.Chat.Count > chatSeen)
+                for (; chatSeen < Client.Chat.Count; chatSeen++)
+                { var (s, t) = Client.Chat[chatSeen]; if (s < 8) { Note(W.Players[s].Name + ": " + t, Util.Team(s)); Sound.I.Play(Sfx.Chat); } }
+            if (Client.Desync && !desyncTold) { desyncTold = true; Note("Die Spielstände weichen voneinander ab. Diese Partie ist nicht mehr zuverlässig.", new Color(1, .35f, .3f)); }
+            if (W.Over && !wasOver) { wasOver = true; View.Vision.RevealAll = true; Hud.ShowEnd = true; Sound.I.Play(W.WinnerTeam == P.Team ? Sfx.Win : Sfx.Lose); }
+            if (P.Defeated && !wasDefeated && !W.Over) { wasDefeated = true; View.Vision.RevealAll = true; Hud.ShowEnd = true; Sound.I.Play(Sfx.Lose); }
+
+            if (Client.CatchingUp) { View.Vision.Update(); return; }
+            bool typing = Hud.Typing, over = Hud.MouseOver, modal = Hud.Modal;
+            Rig.Tick(dt, !typing && !modal, !over && !modal);
+            if (!typing) Keys(modal);
+            if (!modal) Mouse(over);
+            Ghost(over || modal);
+            View.Tick(dt, Client.Alpha, Selection);
+        }
+
+        // ------------------------------------------------------------ Befehle
+        public void Issue(Cmd t, int target = 0, int x = 0, int y = 0, byte arg = 0, bool append = false, Predicate<Entity> who = null)
+        {
+            var ids = new List<int>();
+            foreach (var e in Selection) if (e.Owner == Me && (who == null || who(e))) ids.Add(e.Id);
+            if (ids.Count == 0) return;
+            Client.Issue(new Command { Type = t, Ids = ids.ToArray(), Target = target, X = x, Y = y, Arg = arg, Append = append });
+        }
+        public void Train(Kind k)
+        {
+            var c = W.CostOf(Me, k);
+            if (!W.CanPay(Me, c)) { Denied("Nicht genug Rohstoffe."); return; }
+            if (P.Pop + Defs.Get(k).Pop > P.PopCap) Note(P.PopCap >= Defs.MaxPop ? "Bevölkerungsgrenze erreicht." : "Es fehlt Wohnraum: Baue Hütten.", new Color(1, .8f, .4f));
+            Issue(Cmd.Train, arg: (byte)k); Sound.I.Play(Sfx.Click);
+        }
+        public void Research(Tech t)
+        {
+            if (!W.CanPay(Me, Defs.Get(t).Cost)) { Denied("Nicht genug Rohstoffe."); return; }
+            Issue(Cmd.Research, arg: (byte)t); Sound.I.Play(Sfx.Click);
+        }
+        public void Trade(int from, int to)
+        {
+            if (P.Stock[from] < World.TradeLot) { Denied("Dafür brauchst du " + World.TradeLot + " " + Defs.ResNames[from] + "."); return; }
+            Issue(Cmd.Trade, arg: (byte)(from * 4 + to)); Sound.I.Play(Sfx.Click);
+        }
+        public void BeginPlace(Kind k)
+        {
+            if (!W.CanPay(Me, W.CostOf(Me, k))) { Denied("Nicht genug Rohstoffe."); return; }
+            Placing = k; AttackMode = false; Sound.I.Play(Sfx.Click);
+        }
+        public void Denied(string why) { Note(why, new Color(1, .6f, .5f)); Sound.I.Play(Sfx.Denied); }
+
+        void Keys(bool modal)
+        {
+            if (In.Pressed(Key.Escape)) { if (Placing != Kind.None || AttackMode) { Placing = Kind.None; AttackMode = false; wallDrag = false; } else Hud.ToggleMenu(); return; }
+            if (In.Pressed(Key.F1)) Hud.ShowHelp = !Hud.ShowHelp;
+            if (modal) return;
+            if (In.Pressed(Key.Enter) || In.Pressed(Key.KpEnter)) { Hud.OpenChat(); return; }
+            if (Solo)
+            {
+                if (In.Pressed(Key.P) || In.Pressed(Key.Pause)) Client.Paused = !Client.Paused;
+                if (In.Pressed(Key.KpAdd) || In.Pressed(Key.Plus)) Client.Speed = Mathf.Min(4, Client.Speed * 2);
+                if (In.Pressed(Key.KpSubtract) || In.Pressed(Key.Minus)) Client.Speed = Mathf.Max(.5f, Client.Speed / 2);
+                if (In.Pressed(Key.F5)) App.I.SaveGame();
+            }
+            if (In.Pressed(Key.Space) && hasAlarm) Rig.JumpTo(alarmAt.X, alarmAt.Y);
+            if (In.Pressed(Key.Tab)) SelectIdle();
+            if (In.Pressed(Key.H)) Cycle(W.Buildings.FindAll(b => b.Owner == Me && b.Kind == Kind.Hall), ref hallIndex);
+            if (In.Pressed(Key.Delete)) DeleteSelected();
+            for (int i = 0; i < 10; i++)
+            {
+                if (!In.Pressed(Key.Key0 + i)) continue;
+                if (In.Ctrl) { groups[i].Clear(); foreach (var e in Selection) if (e.Owner == Me) groups[i].Add(e.Id); if (groups[i].Count > 0) Note("Gruppe " + i + " gesetzt.", Colors.White); }
+                else
+                {
+                    if (!Shift) Selection.Clear();
+                    foreach (int id in groups[i]) { var e = W.Get(id); if (e != null && !Selection.Contains(e)) Selection.Add(e); }
+                    if (lastGroup == i && App.Now - lastGroupAt < .35f && Selection.Count > 0) Rig.JumpTo(Selection[0].X * Util.F, Selection[0].Y * Util.F);
+                    lastGroup = i; lastGroupAt = App.Now;
+                }
+            }
+            Hud.Hotkeys();
+        }
+        static bool Shift => In.Shift;
+        public int IdleCount { get { int n = 0; foreach (var u in W.Units) if (u.Owner == Me && u.Kind == Kind.Settler && u.Order == Order.Idle) n++; return n; } }
+        public void SelectIdle() => Cycle(W.Units.FindAll(u => u.Owner == Me && u.Kind == Kind.Settler && u.Order == Order.Idle), ref idleIndex);
+        void Cycle(List<Entity> l, ref int i)
+        {
+            if (l.Count == 0) return;
+            var e = l[i++ % l.Count]; Selection.Clear(); Selection.Add(e); Rig.JumpTo(e.X * Util.F, e.Y * Util.F);
+        }
+        public void DeleteSelected()
+        {
+            // Zur Sicherheit immer nur eines auf einmal, außer mit Umschalt
+            var own = Selection.FindAll(e => e.Owner == Me);
+            if (own.Count == 0) return;
+            if (Shift) Issue(Cmd.Delete); else { int id = own[0].Id; Issue(Cmd.Delete, who: e => e.Id == id); }
+        }
+
+        // ------------------------------------------------------------ Maus
+        /// <summary>Was liegt unter dem Zeiger? Einheiten nach Bildschirmabstand, Gebäude über die Sichtlinie.</summary>
+        Entity Pick(Vector2 m)
+        {
+            Entity best = null; float bd = 1e9f, reach = Mathf.Max(18, App.Size.Y * .9f / Rig.Distance);
+            foreach (var u in W.Units)
+            {
+                if (!View.Shown(u) || !Rig.Project(View.PosOf(u, Client.Alpha) + Vector3.Up * .45f, out var s)) continue;
+                float d = (s - m).Length();
+                if (d < reach && d < bd) { bd = d; best = u; }
+            }
+            if (best != null) return best;
+            for (float h = 3.2f; h >= 0; h -= .2f)
+            {
+                if (!Rig.Ground(m, out var p, h)) continue;
+                int x = Mathf.FloorToInt(p.X), z = Mathf.FloorToInt(p.Y);
+                if (!W.InMap(x, z)) continue;
+                var e = W.Get(W.Occ[z * W.Size + x]);
+                if (e != null && ModelCache.Height(e) * .85f >= h && View.Vision.Explored(x, z) && View.Shown(e)) return e;
+            }
+            return null;
+        }
+
+        void Mouse(bool over)
+        {
+            var m = In.Mouse; bool left = In.Down(MouseButton.Left), up = In.Up(MouseButton.Left);
+            if (left && !over)
+            {
+                if (Placing != Kind.None) StartPlace(m);
+                else if (AttackMode)
+                {
+                    AttackMode = false;
+                    if (Rig.Ground(m, out var g)) { var t = Pick(m); if (t != null && W.Hostile(Me, t.Owner)) Issue(Cmd.Attack, t.Id); else Issue(Cmd.AttackMove, 0, Fix(g.X), Fix(g.Y)); View.Ping(g, true); Sound.I.Play(Sfx.Order, .5f); }
+                    return;
+                }
+                else { Dragging = true; DragStart = m; }
+            }
+            if (wallDrag && up) { FinishWall(m); return; }
+            if (Dragging && up) { Dragging = false; if ((m - DragStart).Length() > 8) BoxSelect(DragStart, m); else ClickSelect(m); }
+            if (In.Down(MouseButton.Right) && !over)
+            {
+                if (Placing != Kind.None || AttackMode) { Placing = Kind.None; AttackMode = false; wallDrag = false; return; }
+                if (Rig.Ground(m, out var g)) Context(g, Pick(m));
+            }
+        }
+        static int Fix(float v) => Mathf.RoundToInt(v * Defs.One);
+
+        /// <summary>Rechtsklick auf Ort oder Ziel; auch von der Übersichtskarte aufgerufen.</summary>
+        public void Context(Vector2 g, Entity t)
+        {
+            if (Selection.Count == 0 || Selection[0].Owner != Me) return;
+            if (Selection.TrueForAll(e => e.IsBuilding)) { Issue(Cmd.Rally, t != null ? t.Id : 0, Fix(g.X), Fix(g.Y)); View.Ping(g, false); return; }
+            Predicate<Entity> settler = e => e.Kind == Kind.Settler, rest = e => e.IsUnit && e.Kind != Kind.Settler;
+            bool hostile = t != null && W.Hostile(Me, t.Owner) && t.Kind != Kind.Marker;
+            if (hostile) Issue(Cmd.Attack, t.Id);
+            else
+            {
+                bool work = true;
+                if (t != null && t.Yields != Res.None && t.Owner < 0) Issue(Cmd.Gather, t.Id, who: settler);
+                else if (t != null && t.IsBuilding && t.Built && t.Kind == Kind.Field && t.Owner == Me && t.Hp >= t.MaxHp) Issue(Cmd.Gather, t.Id, who: settler);
+                else if (t != null && t.IsBuilding && t.Kind != Kind.Gate | !t.Built) Issue(Cmd.Assist, t.Id, who: settler);
+                else if (t != null && t.IsUnit && W.TeamOf(t.Owner) == P.Team && Selection.Exists(e => e.Kind == Kind.Healer)) { Issue(Cmd.Assist, t.Id, who: e => e.Kind == Kind.Healer); rest = e => e.IsUnit && e.Kind != Kind.Healer; }
+                else work = false;
+                if (work) Issue(Cmd.Move, 0, Fix(g.X), Fix(g.Y), who: rest); else Issue(Cmd.Move, 0, Fix(g.X), Fix(g.Y), who: e => e.IsUnit);
+            }
+            View.Ping(g, hostile); Sound.I.Play(Sfx.Order, .45f);
+        }
+
+        void ClickSelect(Vector2 m)
+        {
+            var e = Pick(m);
+            bool twice = e != null && e.Id == lastClickId && App.Now - lastClick < .35f;
+            lastClick = App.Now; lastClickId = e == null ? 0 : e.Id;
+            if (twice && e.Owner == Me)
+            {
+                Selection.Clear();
+                foreach (var o in e.IsUnit ? W.Units : W.Buildings)
+                {
+                    if (o.Owner != Me || o.Kind != e.Kind) continue;
+                    if (Rig.Project(View.PosOf(o, 1), out var s) && s.X > 0 && s.Y > 0 && s.X < App.Size.X && s.Y < App.Size.Y) Selection.Add(o);
+                }
+                return;
+            }
+            if (Shift && e != null && e.Owner == Me && Selection.TrueForAll(o => o.Owner == Me && o.IsUnit == e.IsUnit)) { if (!Selection.Remove(e)) Selection.Add(e); return; }
+            Selection.Clear();
+            if (e != null) { Selection.Add(e); Sound.I.Play(Sfx.Click, .5f); }
+        }
+        void BoxSelect(Vector2 a, Vector2 b)
+        {
+            var r = Rect.MinMax(a, b);
+            if (!Shift) Selection.Clear(); else Selection.RemoveAll(e => e.Owner != Me || !e.IsUnit);
+            foreach (var u in W.Units)
+            {
+                if (u.Owner != Me || Selection.Contains(u)) continue;
+                if (Rig.Project(View.PosOf(u, Client.Alpha) + Vector3.Up * .4f, out var s) && r.Contains(s)) Selection.Add(u);
+            }
+        }
+
+        // ------------------------------------------------------------ Bauplatz
+        bool Tile(Vector2 m, Kind k, out Vector2I t)
+        {
+            t = default; if (!Rig.Ground(m, out var g)) return false;
+            float o = (Defs.Get(k).Size - 1) * .5f; t = new Vector2I(Mathf.FloorToInt(g.X - o), Mathf.FloorToInt(g.Y - o));
+            return true;
+        }
+        bool Allowed(Kind k, Vector2I t)
+        {
+            int s = Defs.Get(k).Size;
+            for (int y = 0; y < s; y++) for (int x = 0; x < s; x++) if (!View.Vision.Explored(t.X + x, t.Y + y)) return false;
+            return W.CanPlace(Me, k, t.X, t.Y);
+        }
+        void StartPlace(Vector2 m)
+        {
+            if (!Tile(m, Placing, out var t)) return;
+            if (Placing == Kind.Wall) { wallFrom = t; wallDrag = true; return; }
+            if (!Allowed(Placing, t)) { Denied("Hier kann nicht gebaut werden."); return; }
+            if (!W.CanPay(Me, W.CostOf(Me, Placing))) { Denied("Nicht genug Rohstoffe."); Placing = Kind.None; return; }
+            Issue(Cmd.Build, 0, t.X, t.Y, (byte)Placing, Shift, e => e.Kind == Kind.Settler);
+            Sound.I.Play(Sfx.Order, .5f);
+            if (!Shift) Placing = Kind.None;
+        }
+        List<Vector2I> Line(Vector2I a, Vector2I b)
+        {
+            var l = new List<Vector2I>(); int x = a.X, y = a.Y;
+            l.Add(a);
+            // Treppenförmig, damit diagonal keine Lücken bleiben
+            while ((x != b.X || y != b.Y) && l.Count < 60)
+            {
+                if (Mathf.Abs(b.X - x) >= Mathf.Abs(b.Y - y)) x += Math.Sign(b.X - x); else y += Math.Sign(b.Y - y);
+                l.Add(new Vector2I(x, y));
+            }
+            return l;
+        }
+        void FinishWall(Vector2 m)
+        {
+            wallDrag = false;
+            if (!Tile(m, Kind.Wall, out var t)) return;
+            foreach (var p in Line(wallFrom, t)) if (Allowed(Kind.Wall, p)) Issue(Cmd.Build, 0, p.X, p.Y, (byte)Kind.Wall, true, e => e.Kind == Kind.Settler);
+            Sound.I.Play(Sfx.Order, .5f);
+            if (!Shift) Placing = Kind.None;
+        }
+        void Ghost(bool hide)
+        {
+            if (Placing != Kind.None && !Selection.Exists(e => e.Kind == Kind.Settler && e.Owner == Me)) { Placing = Kind.None; wallDrag = false; }
+            if (Placing != ghostKind) { foreach (var g in ghosts) g.QueueFree(); ghosts.Clear(); ghostKind = Placing; }
+            var spots = new List<Vector2I>();
+            if (Placing != Kind.None && !hide && Tile(In.Mouse, Placing, out var t)) { if (wallDrag) spots = Line(wallFrom, t); else spots.Add(t); }
+            while (ghosts.Count < spots.Count)
+            {
+                var g = new Node3D { Rotation = Util.Yaw(180) }; AddChild(g);
+                ModelCache.Spawn(ModelCache.Get(Placing, Me, P.Faction, 0), g, ghostOk); ghosts.Add(g);
+            }
+            for (int i = 0; i < ghosts.Count; i++)
+            {
+                ghosts[i].Visible = i < spots.Count; if (i >= spots.Count) continue;
+                float h = Defs.Get(Placing).Size * .5f; ghosts[i].Position = Util.At(spots[i].X + h, .06f, spots[i].Y + h);
+                var mat = Allowed(Placing, spots[i]) ? ghostOk : ghostBad;
+                foreach (var c in ghosts[i].GetChildren()) ((MeshInstance3D)c).MaterialOverride = mat;
+            }
+        }
+    }
+}

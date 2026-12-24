@@ -1,0 +1,31 @@
+config_version=5
+
+[application]
+
+config/name="Grenzmark"
+config/version="0.2.0"
+run/main_scene="res://Main.tscn"
+config/features=PackedStringArray("4.6", "C#", "GL Compatibility")
+config/icon="res://icon.svg"
+boot_splash/bg_color=Color(0.05, 0.06, 0.07, 1)
+boot_splash/show_image=false
+run/low_processor_mode=false
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/size/mode=0
+window/stretch/mode="disabled"
+
+[dotnet]
+
+project/assembly_name="Grenzmark"
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+anti_aliasing/quality/msaa_3d=2
+lights_and_shadows/directional_shadow/size=4096
+textures/vram_compression/import_etc2_astc=false

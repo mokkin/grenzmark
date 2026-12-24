@@ -1,0 +1,51 @@
+using Godot;
+
+namespace Grenzmark.Game
+{
+    /// <summary>Kamera über der Karte. Focus liegt in Kartenkoordinaten (x, y).</summary>
+    sealed class CameraRig
+    {
+        public Camera3D Cam; public Vector2 Focus; public float Yaw = 45, Distance = 24, Limit = 72;
+        float want = 24; Vector2 anchor; bool dragging;
+
+        public void JumpTo(float x, float y) => Focus = new Vector2(x, y);
+        /// <summary>Kartenpunkt in Höhe h unter einem Bildpunkt.</summary>
+        public bool Ground(Vector2 screen, out Vector2 p, float h = 0)
+        {
+            var o = Cam.ProjectRayOrigin(screen); var d = Cam.ProjectRayNormal(screen); p = default;
+            if (d.Y > -.01f) return false;
+            var q = o + d * ((h - o.Y) / d.Y); p = new Vector2(q.X, -q.Z);
+            return true;
+        }
+        public bool Project(Vector3 world, out Vector2 s) { s = Cam.UnprojectPosition(world); return !Cam.IsPositionBehind(world); }
+
+        public void Tick(float dt, bool keys, bool mouseFree)
+        {
+            var move = Vector2.Zero; var size = Cam.GetViewport().GetVisibleRect().Size; var m = In.Mouse;
+            if (keys)
+            {
+                if (In.Held(Key.Left)) move.X--; if (In.Held(Key.Right)) move.X++; if (In.Held(Key.Down)) move.Y--; if (In.Held(Key.Up)) move.Y++;
+                if (In.Held(Key.Comma)) Yaw += 80 * dt; if (In.Held(Key.Period)) Yaw -= 80 * dt;
+                if (In.Pressed(Key.Home)) Yaw = 45;
+            }
+            if (Options.Edge && keys && App.MouseInside)
+            { if (m.X < 4) move.X--; if (m.X > size.X - 5) move.X++; if (m.Y < 4) move.Y++; if (m.Y > size.Y - 5) move.Y--; }
+            if (mouseFree) want = Mathf.Clamp(want * (1 - In.Wheel * .1f), 9, 60);
+            Distance = Mathf.Lerp(Distance, want, 1 - Mathf.Exp(-12 * dt));
+            float a = Mathf.DegToRad(Yaw); move = move.LimitLength(1) * (Distance * 1.1f * Options.Scroll * dt);
+            Focus += new Vector2(move.X * Mathf.Cos(a) + move.Y * Mathf.Sin(a), -move.X * Mathf.Sin(a) + move.Y * Mathf.Cos(a));
+            Place();
+            if (In.Down(MouseButton.Middle) && Ground(m, out anchor)) dragging = true;
+            if (!In.Hold(MouseButton.Middle)) dragging = false;
+            if (dragging && Ground(m, out var now)) Focus += anchor - now;
+            Focus = Focus.Clamp(Vector2.Zero, new Vector2(Limit, Limit));
+            Place();
+        }
+        void Place()
+        {
+            float pitch = Mathf.Lerp(42, 56, (Distance - 9) / 51);
+            var b = Basis.FromEuler(new Vector3(-Mathf.DegToRad(pitch), -Mathf.DegToRad(Yaw), 0));
+            Cam.Transform = new Transform3D(b, Util.At(Focus.X, 0, Focus.Y) + b.Z * Distance);
+        }
+    }
+}
