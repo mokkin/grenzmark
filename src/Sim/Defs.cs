@@ -15,6 +15,8 @@ namespace Grenzmark.Sim
         Crossbow, Lancer, BoltThrower, Cannon,
         // Gebäude
         Hall = 20, Hut, Depot, Field, Barracks, Range, Stable, Workshop, Smithy, Tower, Wall, Gate, Market, Fortress,
+        // Burgbau
+        Palisade, Stair, Bastion, Cauldron, Moat, Drawbridge, Trap, Pitch,
         // Umgebung
         Tree = 50, Berries, StoneRock, SilverRock, Marker,
         // Tiere
@@ -29,7 +31,7 @@ namespace Grenzmark.Sim
     public enum Tech : byte
     {
         None = 0, Era2, Era3, Blades1, Blades2, Armor1, Armor2, Arrows1, Arrows2, Tools1, Tools2, Masonry,
-        Horseshoes, Breeding, Windlass, Drill, Pikes, Powder, Frames, Herbs
+        Horseshoes, Breeding, Windlass, Drill, Pikes, Powder, Frames, Herbs, Ladders
     }
 
     public struct Cost
@@ -73,6 +75,9 @@ namespace Grenzmark.Sim
         public bool IsUnit => (byte)Kind > 0 && (byte)Kind < 20;
         public bool IsAnimal => Kind >= Kind.Sheep;
         public bool IsDropOff;
+        public bool Deck;          // oben begehbar: Mauer, Tor, Bastion, Pechkessel
+        public bool Work;          // Erdwerk ohne Aufbau: kein Ziel für Geschosse, versperrt höchstens den Weg
+        public bool Line;          // wird durch Ziehen in einer Linie gebaut
         public int Only = -1;      // nur für dieses Volk
     }
 
@@ -102,8 +107,12 @@ namespace Grenzmark.Sim
 
         public static readonly Kind[] Buildable =
         {
-            Kind.Hut, Kind.Depot, Kind.Field, Kind.Barracks, Kind.Range, Kind.Stable,
-            Kind.Smithy, Kind.Workshop, Kind.Market, Kind.Tower, Kind.Wall, Kind.Gate, Kind.Fortress, Kind.Hall
+            Kind.Hut, Kind.Depot, Kind.Field, Kind.Barracks, Kind.Range, Kind.Stable, Kind.Smithy, Kind.Workshop, Kind.Market, Kind.Hall
+        };
+        /// <summary>Zweite Seite des Baumenüs: alles, was zu einer Burg gehört.</summary>
+        public static readonly Kind[] Castle =
+        {
+            Kind.Palisade, Kind.Wall, Kind.Gate, Kind.Stair, Kind.Tower, Kind.Bastion, Kind.Cauldron, Kind.Fortress, Kind.Moat, Kind.Drawbridge, Kind.Trap, Kind.Pitch
         };
 
         public static readonly string[] FactionNames = { "Talweber", "Eisenklamm", "Steppenwacht", "Nebelküste", "Sonnenhof", "Waldsassen" };
@@ -157,14 +166,24 @@ namespace Grenzmark.Sim
             Add(new Def { Kind = Kind.Barracks, Name = "Kaserne", Info = "Bildet Fußtruppen aus.", Tags = Tag.Building, Cost = new Cost(0, 150), BuildTicks = Sec(35), Hp = 1000, PierceArmor = 7, Size = 3, Trains = new[] { Kind.Spearman, Kind.Swordsman, Kind.Thresher, Kind.Hammerer }, Techs = new[] { Tech.Pikes, Tech.Drill } });
             Add(new Def { Kind = Kind.Range, Name = "Schießstand", Info = "Bildet Bogen- und Armbrustschützen aus.", Tags = Tag.Building, Cost = new Cost(0, 160), BuildTicks = Sec(35), Hp = 900, PierceArmor = 7, Size = 3, Trains = new[] { Kind.Archer, Kind.Crossbow, Kind.Harpooner, Kind.Stalker }, Techs = new[] { Tech.Windlass } });
             Add(new Def { Kind = Kind.Stable, Name = "Reiterhof", Info = "Bildet Berittene aus.", Tags = Tag.Building, Cost = new Cost(0, 175), BuildTicks = Sec(38), Hp = 1000, Era = 2, PierceArmor = 7, Size = 3, Trains = new[] { Kind.Scout, Kind.Rider, Kind.Lancer, Kind.HorseArcher, Kind.SunRider }, Techs = new[] { Tech.Horseshoes, Tech.Breeding } });
-            Add(new Def { Kind = Kind.Workshop, Name = "Werkhof", Info = "Baut Belagerungsgerät und Geschütze.", Tags = Tag.Building, Cost = new Cost(0, 200, 0, 80), BuildTicks = Sec(45), Hp = 1000, Era = 2, PierceArmor = 7, Size = 3, Trains = new[] { Kind.Ram, Kind.BoltThrower, Kind.Catapult, Kind.Cannon }, Techs = new[] { Tech.Frames, Tech.Powder } });
+            Add(new Def { Kind = Kind.Workshop, Name = "Werkhof", Info = "Baut Belagerungsgerät und Geschütze.", Tags = Tag.Building, Cost = new Cost(0, 200, 0, 80), BuildTicks = Sec(45), Hp = 1000, Era = 2, PierceArmor = 7, Size = 3, Trains = new[] { Kind.Ram, Kind.BoltThrower, Kind.Catapult, Kind.Cannon }, Techs = new[] { Tech.Ladders, Tech.Frames, Tech.Powder } });
             Add(new Def { Kind = Kind.Market, Name = "Handelsplatz", Info = "Tauscht Rohstoffe gegen Silber und umgekehrt.", Tags = Tag.Building, Cost = new Cost(0, 150), BuildTicks = Sec(32), Hp = 700, Era = 2, PierceArmor = 6, Size = 3 });
             Add(new Def { Kind = Kind.Smithy, Name = "Schmiede", Info = "Verbessert Waffen und Rüstungen.", Tags = Tag.Building, Cost = new Cost(0, 140), BuildTicks = Sec(32), Hp = 900, PierceArmor = 7, Size = 2, Techs = new[] { Tech.Blades1, Tech.Blades2, Tech.Armor1, Tech.Armor2, Tech.Arrows1, Tech.Arrows2, Tech.Masonry } });
             Add(new Def { Kind = Kind.Tower, Name = "Wachturm", Info = "Beschießt Feinde in Reichweite.", Tags = Tag.Building, Cost = new Cost(0, 40, 110), BuildTicks = Sec(38), Hp = 800, Era = 2, Attack = 8, Pierce = true, Range = Tiles(75), Cooldown = 36, Armor = 2, PierceArmor = 9, Size = 1, Sight = 10 });
-            Add(new Def { Kind = Kind.Wall, Name = "Mauer", Info = "Versperrt den Weg.", Tags = Tag.Building, Cost = new Cost(0, 0, 6), BuildTicks = Sec(7), Hp = 900, Armor = 6, PierceArmor = 12, Size = 1, Sight = 2 });
-            Add(new Def { Kind = Kind.Gate, Name = "Tor", Info = "Durchgang nur für dich und Verbündete.", Tags = Tag.Building, Cost = new Cost(0, 10, 25), BuildTicks = Sec(16), Hp = 1000, Armor = 5, PierceArmor = 12, Size = 1, Sight = 3 });
+            Add(new Def { Kind = Kind.Wall, Name = "Mauer", Info = "Versperrt den Weg. Fußtruppen steigen über eine Mauertreppe hinauf: Schützen auf der Mauer schießen weiter und sind besser gedeckt.", Deck = true, Line = true, Tags = Tag.Building, Cost = new Cost(0, 0, 6), BuildTicks = Sec(7), Hp = 900, Armor = 6, PierceArmor = 12, Size = 1, Sight = 2 });
+            Add(new Def { Kind = Kind.Gate, Name = "Tor", Info = "Durchgang nur für dich und Verbündete. Oben begehbar wie die Mauer.", Deck = true, Tags = Tag.Building, Cost = new Cost(0, 10, 25), BuildTicks = Sec(16), Hp = 1000, Armor = 5, PierceArmor = 12, Size = 1, Sight = 3 });
 
             Add(new Def { Kind = Kind.Fortress, Name = "Feste", Info = "Mächtigstes Bollwerk: verschießt Salven, bietet Wohnraum und bildet die Spezialtruppe deines Volkes aus.", Tags = Tag.Building, Cost = new Cost(0, 250, 450), BuildTicks = Sec(110), Hp = 3400, Era = 3, Attack = 9, Pierce = true, Volley = 3, Range = Tiles(85), Cooldown = 44, Armor = 5, PierceArmor = 11, Housing = 15, Size = 4, Sight = 12, Trains = new[] { Kind.Thresher, Kind.Hammerer, Kind.HorseArcher, Kind.Harpooner, Kind.SunRider, Kind.Stalker } });
+
+            // ---- Burgbau ----
+            Add(new Def { Kind = Kind.Palisade, Name = "Palisade", Info = "Zaun aus angespitzten Stämmen. Schnell und billig errichtet, hält aber keinem ernsten Angriff stand. Nicht begehbar.", Tags = Tag.Building, Cost = new Cost(0, 4), BuildTicks = Sec(4), Hp = 280, Armor = 2, PierceArmor = 10, Size = 1, Sight = 2, Line = true });
+            Add(new Def { Kind = Kind.Stair, Name = "Mauertreppe", Info = "Aufgang für Fußtruppen auf Mauer, Tor und Bastion. Muss innen direkt an die Mauer gebaut werden. Wer sie erreicht, kann hinauf, auch der Feind.", Tags = Tag.Building, Cost = new Cost(0, 10, 15), BuildTicks = Sec(10), Hp = 600, Armor = 4, PierceArmor = 12, Size = 1, Sight = 2 });
+            Add(new Def { Kind = Kind.Bastion, Name = "Bastion", Info = "Breiter Geschützturm für die Mauerlinie, oben begehbar. Schützen darauf treffen am weitesten.", Tags = Tag.Building, Cost = new Cost(0, 60, 170), BuildTicks = Sec(55), Hp = 1900, Era = 2, Attack = 7, Pierce = true, Range = Tiles(75), Cooldown = 34, Armor = 5, PierceArmor = 12, Size = 2, Sight = 10, Deck = true });
+            Add(new Def { Kind = Kind.Cauldron, Name = "Pechkessel", Info = "Mauerstück mit Kessel: gießt siedendes Pech auf alle Feinde am Fuß der Mauer.", Tags = Tag.Building, Cost = new Cost(0, 25, 25, 15), BuildTicks = Sec(20), Hp = 1000, Era = 2, Attack = 40, Range = Tiles(14), Cooldown = Sec(9), Splash = Tiles(12), Armor = 6, PierceArmor = 12, Size = 1, Sight = 4, Deck = true });
+            Add(new Def { Kind = Kind.Moat, Name = "Graben", Info = "Hält alle auf, auch Rammböcke und Reiter. Fußtruppen können ihn unter Beschuss zuschütten. Kostet nur Arbeit.", Tags = Tag.Building, BuildTicks = Sec(9), Hp = 220, Size = 1, Sight = 1, Work = true, Line = true });
+            Add(new Def { Kind = Kind.Drawbridge, Name = "Zugbrücke", Info = "Übergang über den eigenen Graben, nur für dich und Verbündete. Wird auf ein fertiges Grabenstück gesetzt.", Tags = Tag.Building, Cost = new Cost(0, 40), BuildTicks = Sec(14), Hp = 500, Armor = 3, PierceArmor = 12, Size = 1, Sight = 3 });
+            Add(new Def { Kind = Kind.Trap, Name = "Fallgrube", Info = "Für Gegner unsichtbar, nur Späher erkennen sie aus der Nähe. Der erste Feind darauf bricht ein und stürzt auf Pfähle, wer dicht dabei ist, ebenfalls. Danach ist sie verbraucht.", Tags = Tag.Building, Cost = new Cost(0, 25), BuildTicks = Sec(10), Hp = 60, Attack = 70, Size = 1, Sight = 1, Work = true });
+            Add(new Def { Kind = Kind.Pitch, Name = "Pechfeld", Info = "Mit Pech getränkter Boden. Brennt auf Befehl, oder von selbst, wenn mindestens drei Feinde darauf vorrücken und Schützen, Türme oder Bastionen in der Nähe sind. Feuer trifft auch eigene Leute.", Tags = Tag.Building, Cost = new Cost(0, 10, 0, 3), BuildTicks = Sec(5), Hp = 60, Era = 2, Attack = 7, Size = 1, Sight = 1, Work = true, Line = true });
 
             // ---- Tiere ----
             Add(new Def { Kind = Kind.Sheep, Name = "Schaf", Info = "Zahm. Siedler holen sich hier schnell Nahrung.", Hp = 8, Food = 100, Speed = 40 });
@@ -197,6 +216,7 @@ namespace Grenzmark.Sim
             Add(new TechDef { Tech = Tech.Breeding, Requires = Tech.Horseshoes, Era = 3, Name = "Zuchtauslese", Info = "Berittene +25 Leben", Cost = new Cost(260, 0, 0, 130), Ticks = Sec(50) });
             Add(new TechDef { Tech = Tech.Frames, Era = 2, Name = "Verstärkte Rahmen", Info = "Belagerungsgerät +30 % Leben", Cost = new Cost(0, 220, 0, 100), Ticks = Sec(45) });
             Add(new TechDef { Tech = Tech.Powder, Era = 3, Name = "Schießpulver", Info = "Schaltet das Donnerrohr frei.", Cost = new Cost(0, 200, 0, 300), Ticks = Sec(60) });
+            Add(new TechDef { Tech = Tech.Ladders, Era = 2, Name = "Sturmleitern", Info = "Fußtruppen (Speerträger, Schildkämpfer, Spezialfußvolk) ersteigen feindliche Mauern ohne Treppe.", Cost = new Cost(60, 180, 0, 60), Ticks = Sec(45) });
             Add(new TechDef { Tech = Tech.Masonry, Era = 2, Name = "Behauener Stein", Info = "Gebäude +25 % Leben", Cost = new Cost(0, 150, 100), Ticks = Sec(45) });
         }
     }

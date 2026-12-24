@@ -36,6 +36,12 @@ namespace Grenzmark.Sim
                 case Cmd.Move:
                 case Cmd.AttackMove:
                     var units = group.FindAll(e => e.IsUnit);
+                    // Auf die Mauer: Schützen und Fußvolk verteilen sich auf dem Wehrgang, alle anderen bleiben davor
+                    if (units.Exists(e => WantUp(e, c.X, c.Y) == 1))
+                    {
+                        var climbers = units.FindAll(e => ClimbOf(e) != Climb.None); units.RemoveAll(e => ClimbOf(e) != Climb.None); var deck = DeckSpots(c.X >> 10, c.Y >> 10, climbers.Count);
+                        for (int i = 0; i < climbers.Count; i++) { var (x, y) = deck[i % deck.Count]; SetOrder(climbers[i], c.Type == Cmd.Move || !climbers[i].IsMilitary ? Order.Move : Order.AttackMove, 0, x * One + 512, y * One + 512); }
+                    }
                     var spots = Formation(c.X >> 10, c.Y >> 10, units.Count, p.Team);
                     for (int i = 0; i < units.Count; i++)
                     {
@@ -44,7 +50,7 @@ namespace Grenzmark.Sim
                     }
                     break;
                 case Cmd.Attack:
-                    if (target == null || !Hostile(p.Id, target.Owner) || target.Kind == Kind.Marker) return;
+                    if (target == null || !Hostile(p.Id, target.Owner) || target.Kind == Kind.Marker || target.Kind == Kind.Trap || target.Kind == Kind.Pitch) return;
                     foreach (var e in group) if (e.IsUnit && e.Def.Attack > 0) SetOrder(e, Order.Attack, target.Id, target.X, target.Y);
                     break;
                 case Cmd.Gather:
@@ -71,6 +77,9 @@ namespace Grenzmark.Sim
                         if (e.IsBuilding && !e.Built) Pay(p.Id, CostOf(p.Id, e.Kind).Percent(100 - 100 * e.Progress / Math.Max(1, e.Def.BuildTicks)), 1);
                         Kill(e, -1);
                     }
+                    break;
+                case Cmd.Ignite:
+                    foreach (var e in group) Light(e);
                     break;
                 case Cmd.Rally:
                     foreach (var e in group)
@@ -121,13 +130,14 @@ namespace Grenzmark.Sim
         void DoBuild(Command c, Player p)
         {
             var k = (Kind)c.Arg;
-            if (Array.IndexOf(Defs.Buildable, k) < 0 || Defs.Get(k).Era > p.Era || !CanPlace(p.Id, k, c.X, c.Y)) return;
+            if (Array.IndexOf(Defs.Buildable, k) < 0 && Array.IndexOf(Defs.Castle, k) < 0 || Defs.Get(k).Era > p.Era || !CanPlace(p.Id, k, c.X, c.Y)) return;
             var cost = CostOf(p.Id, k);
             if (!CanPay(p.Id, cost)) return;
             var builders = new List<Entity>();
             foreach (int id in c.Ids) { var e = Get(id); if (e != null && !e.Dead && e.Owner == p.Id && e.Kind == Kind.Settler && !builders.Contains(e)) builders.Add(e); }
             if (builders.Count == 0) return;
             Pay(p.Id, cost);
+            if (k == Kind.Drawbridge) { var moat = Get(Occ[c.Y * Size + c.X]); moat.Dead = true; Occ[c.Y * Size + c.X] = 0; }
             var b = AddBuilding(k, p.Id, c.X, c.Y, false);
             foreach (var e in builders)
             {

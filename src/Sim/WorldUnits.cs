@@ -11,9 +11,9 @@ namespace Grenzmark.Sim
         const int MaxSearches = 24;     // Wegsuchen je Tick; der Rest wartet einen Tick
         int searches;
         /// <summary>Folgt dem Weg zum Rechteck. true, sobald er abgelaufen ist.</summary>
-        bool Walk(Entity e, int x0, int y0, int x1, int y1, int reach, int finalX, int finalY)
+        bool Walk(Entity e, int x0, int y0, int x1, int y1, int reach, int finalX, int finalY, int goalUp = -1)
         {
-            int goal = y0 * Size + x0, team = TeamOf(e.Owner);
+            int area = Paths.Area, goal = y0 * Size + x0 + (goalUp + 1) * area, team = TeamOf(e.Owner);
             if (e.Path == null || e.PathGoal != goal && Tick >= e.RepathAt)
             {
                 if (e.Path == null && Tick < e.RepathAt) return false;
@@ -21,7 +21,7 @@ namespace Grenzmark.Sim
                 else
                 {
                 searches++;
-                e.Path = Paths.Find(e.X >> 10, e.Y >> 10, x0, y0, x1, y1, reach, team, out e.PathComplete);
+                e.Path = Paths.Find(e.X >> 10, e.Y >> 10, x0, y0, x1, y1, reach, team, out e.PathComplete, ClimbOf(e), e.Up, goalUp);
                 e.PathPos = 0; e.PathGoal = goal;
                 e.RepathAt = Tick + (e.PathComplete ? 14 : 45);
                 }
@@ -33,14 +33,17 @@ namespace Grenzmark.Sim
                 return true;
             }
             // Wegpunkte überspringen, solange freie Sicht besteht
-            if ((Tick + e.Id) % 4 == 0)
+            if (e.Climb > 0 && !(e.Path[e.PathPos] >= area && !e.Up)) return false;      // erst die Leiter hinunter
+            if ((Tick + e.Id) % 4 == 0 && !e.Up && e.Climb == 0)
                 for (int look = Math.Min(e.PathPos + 8, e.Path.Count - 1); look > e.PathPos; look--)
                 {
-                    int t = e.Path[look];
+                    int t = e.Path[look]; if (t >= area) continue;
+                    bool level = true; for (int k = e.PathPos; k < look; k++) if (e.Path[k] >= area) level = false; if (!level) continue;
                     if (Paths.Line(e.X, e.Y, t % Size * One + 512, t / Size * One + 512, team)) { e.PathPos = look; break; }
                 }
-            int wp = e.Path[e.PathPos], wx = wp % Size, wy = wp / Size;
-            if (!Paths.Passable(wx, wy, team)) { e.Path = null; e.RepathAt = Tick + 3; return false; }
+            int wp = e.Path[e.PathPos], wx = wp % area % Size, wy = wp % area / Size; bool high = wp >= area;
+            if (high ? Paths.Deck(wx, wy) == 0 : !Paths.Passable(wx, wy, team)) { e.Path = null; e.RepathAt = Tick + 3; return false; }
+            if (high != e.Up) { if (ChangeLevel(e, wx, wy, high)) e.PathPos++; return false; }
             if (MoveTo(e, wx * One + 512, wy * One + 512)) e.PathPos++;
             return false;
         }
@@ -48,12 +51,12 @@ namespace Grenzmark.Sim
         {
             int dx = x - e.X, dy = y - e.Y, d = FMath.Dist(0, 0, dx, dy), s = SpeedOf(e);
             if (d <= s) { e.X = x; e.Y = y; return true; }
-            int nx = e.X + (int)((long)dx * s / d), ny = e.Y + (int)((long)dy * s / d), team = TeamOf(e.Owner);
-            if (!Paths.Passable(nx >> 10, ny >> 10, team) && Paths.Passable(e.X >> 10, e.Y >> 10, team))
+            int nx = e.X + (int)((long)dx * s / d), ny = e.Y + (int)((long)dy * s / d);
+            if (!Free(e, nx >> 10, ny >> 10) && Free(e, e.X >> 10, e.Y >> 10))
             {
                 // An Kanten entlanggleiten, sonst neu planen
-                if (dx != 0 && Paths.Passable(nx >> 10, e.Y >> 10, team)) ny = e.Y;
-                else if (dy != 0 && Paths.Passable(e.X >> 10, ny >> 10, team)) nx = e.X;
+                if (dx != 0 && Free(e, nx >> 10, e.Y >> 10)) ny = e.Y;
+                else if (dy != 0 && Free(e, e.X >> 10, ny >> 10)) nx = e.X;
                 else { e.Path = null; e.RepathAt = Tick + 5; return false; }
             }
             e.X = nx; e.Y = ny; e.Moving = true;
@@ -61,9 +64,9 @@ namespace Grenzmark.Sim
         }
         bool Approach(Entity e, Entity t)
         {
-            if (t.IsUnit || t.IsAnimal) return Walk(e, t.X >> 10, t.Y >> 10, t.X >> 10, t.Y >> 10, 0, t.X, t.Y);
-            if (t.Kind == Kind.Field) return Walk(e, t.X >> 10, t.Y >> 10, t.X >> 10, t.Y >> 10, 0, t.X, t.Y);
-            return Walk(e, t.TX, t.TY, t.TX + t.Size - 1, t.TY + t.Size - 1, 1, -1, -1);
+            if (t.IsUnit || t.IsAnimal) return Walk(e, t.X >> 10, t.Y >> 10, t.X >> 10, t.Y >> 10, 0, t.X, t.Y, t.Up ? 1 : 0);
+            if (t.Kind == Kind.Field) return Walk(e, t.X >> 10, t.Y >> 10, t.X >> 10, t.Y >> 10, 0, t.X, t.Y, 0);
+            return Walk(e, t.TX, t.TY, t.TX + t.Size - 1, t.TY + t.Size - 1, 1, -1, -1, 0);
         }
 
         void Separate()
@@ -71,13 +74,13 @@ namespace Grenzmark.Sim
             const int min = 600;
             foreach (var a in Units)
             {
-                if (a.Dead || a.Working) continue;
+                if (a.Dead || a.Working || a.Climb > 0) continue;
                 int cx = a.X >> 12, cy = a.Y >> 12, px = 0, py = 0;
                 for (int gy = Math.Max(0, cy - 1); gy <= Math.Min(cellN - 1, cy + 1); gy++)
                     for (int gx = Math.Max(0, cx - 1); gx <= Math.Min(cellN - 1, cx + 1); gx++)
                         foreach (var b in cells[gy * cellN + gx])
                         {
-                            if (b == a || b.Dead || b.Working) continue;
+                            if (b == a || b.Dead || b.Working || b.Up != a.Up || b.Climb > 0) continue;
                             int dx = a.X - b.X, dy = a.Y - b.Y;
                             if (dx > min || dx < -min || dy > min || dy < -min) continue;
                             // Gleichgerichtete Marschkolonnen nicht ausbremsen
@@ -89,14 +92,27 @@ namespace Grenzmark.Sim
                             px += dx * f / d; py += dy * f / d;
                         }
                 if (px == 0 && py == 0) continue;
-                int nx = a.X + FMath.Clamp(px, -60, 60), ny = a.Y + FMath.Clamp(py, -60, 60), team = TeamOf(a.Owner);
-                if (Paths.Passable(nx >> 10, a.Y >> 10, team)) a.X = nx;
-                if (Paths.Passable(a.X >> 10, ny >> 10, team)) a.Y = ny;
+                int nx = a.X + FMath.Clamp(px, -60, 60), ny = a.Y + FMath.Clamp(py, -60, 60);
+                if (Slides(a, nx >> 10, a.Y >> 10)) a.X = nx;
+                if (Slides(a, a.X >> 10, ny >> 10)) a.Y = ny;
             }
+        }
+
+        /// <summary>Darf eine Einheit durch Gedränge auf dieses Feld geraten? Auf Treppen und von ihnen herunter nicht.</summary>
+        bool Slides(Entity e, int tx, int ty)
+        {
+            bool same = tx == e.X >> 10 && ty == e.Y >> 10;
+            return e.Up ? same || Paths.Deck(tx, ty) == 1 && Paths.Deck(e.X >> 10, e.Y >> 10) == 1 : Paths.Passable(tx, ty, TeamOf(e.Owner));
         }
 
         // ------------------------------------------------------------ Befehle abarbeiten
         void StepUnit(Entity e)
+        {
+            int climb = e.Climb;
+            StepOrder(e);
+            if (climb > 0 && e.Climb == climb && !e.Up) e.Climb = Math.Max(0, climb - 2);       // Leiter hinunter
+        }
+        void StepOrder(Entity e)
         {
             switch (e.Order)
             {
@@ -104,11 +120,11 @@ namespace Grenzmark.Sim
                     if (e.IsMilitary && e.Kind != Kind.Scout && (Tick + e.Id) % 8 == 0) Engage(e, false);
                     break;
                 case Order.Move:
-                    if (Walk(e, e.DestX >> 10, e.DestY >> 10, e.DestX >> 10, e.DestY >> 10, 0, e.DestX, e.DestY)) { e.Order = Order.Idle; e.HomeX = e.X; e.HomeY = e.Y; }
+                    if (Walk(e, e.DestX >> 10, e.DestY >> 10, e.DestX >> 10, e.DestY >> 10, 0, e.DestX, e.DestY, WantUp(e, e.DestX, e.DestY))) { e.Order = Order.Idle; e.HomeX = e.X; e.HomeY = e.Y; }
                     break;
                 case Order.AttackMove:
                     if ((Tick + e.Id) % 8 == 0 && Engage(e, true)) break;
-                    if (Walk(e, e.DestX >> 10, e.DestY >> 10, e.DestX >> 10, e.DestY >> 10, 0, e.DestX, e.DestY))
+                    if (Walk(e, e.DestX >> 10, e.DestY >> 10, e.DestX >> 10, e.DestY >> 10, 0, e.DestX, e.DestY, WantUp(e, e.DestX, e.DestY)))
                     {
                         if (!e.PathComplete && BreakThrough(e, true)) break;
                         e.Order = Order.Idle; e.HomeX = e.X; e.HomeY = e.Y;
@@ -123,14 +139,14 @@ namespace Grenzmark.Sim
         }
 
         // ------------------------------------------------------------ Kampf
-        Entity NearestEnemyUnit(int x, int y, int player, int range, int minRange = 0)
+        Entity NearestEnemyUnit(int x, int y, int player, int range, int minRange = 0, int level = -1)
         {
             Entity best = null; int bd = int.MaxValue, r = (range >> 12) + 1, cx = x >> 12, cy = y >> 12;
             for (int gy = Math.Max(0, cy - r); gy <= Math.Min(cellN - 1, cy + r); gy++)
                 for (int gx = Math.Max(0, cx - r); gx <= Math.Min(cellN - 1, cx + r); gx++)
                     foreach (var o in cells[gy * cellN + gx])
                     {
-                        if (o.Dead || !Hostile(player, o.Owner)) continue;
+                        if (o.Dead || !Hostile(player, o.Owner) || level >= 0 && o.Up != (level == 1)) continue;
                         int d = DistTo(x, y, o);
                         if (d > range || d < minRange) continue;
                         if (!o.IsMilitary) d += 2 * One;      // Krieger zuerst
@@ -138,20 +154,26 @@ namespace Grenzmark.Sim
                     }
             return best;
         }
-        Entity NearestEnemyBuilding(int x, int y, int player, int range, bool walls)
+        Entity NearestEnemyBuilding(int x, int y, int player, int range, bool walls, bool fill = false)
         {
             Entity best = null; int bd = int.MaxValue;
             foreach (var b in Buildings)
             {
-                if (b.Dead || !Hostile(player, b.Owner) || !walls && (b.Kind == Kind.Wall || b.Kind == Kind.Gate)) continue;
+                if (b.Dead || !Hostile(player, b.Owner) || !walls && Rampart(b.Kind) || b.Def.Work && !(fill && b.Kind == Kind.Moat && b.Built)) continue;
                 int d = DistTo(x, y, b);
                 if (d <= range && d < bd) { bd = d; best = b; }
             }
             return best;
         }
+        /// <summary>Teile der Befestigung, die nur angegriffen werden, wenn sie im Weg stehen.</summary>
+        internal static bool Rampart(Kind k) => k == Kind.Wall || k == Kind.Gate || k == Kind.Palisade || k == Kind.Stair || k == Kind.Drawbridge || k == Kind.Moat || k == Kind.Trap || k == Kind.Pitch;
         bool Engage(Entity e, bool buildings)
         {
-            int sight = Math.Max(e.Def.Sight * One, RangeOf(e));
+            if (e.Climb > 0) return false;
+            int sight = Math.Max(e.Def.Sight * One, RangeOf(e)), level = -1; bool melee = !e.Def.Pierce && !e.Def.Lob;
+            // Von der Mauer herab nur schießen, nicht hinunterlaufen; von unten nur hinauf, wenn es Leitern gibt
+            if (e.Up) { buildings = false; if (melee) level = 1; else sight = RangeOf(e); }
+            else if (melee && (ClimbOf(e) & Climb.Ladders) == 0) level = 0;
             if (e.Kind == Kind.Healer)
             {
                 var hurt = NearestWounded(e, sight);
@@ -167,7 +189,7 @@ namespace Grenzmark.Sim
             }
             Entity t = null;
             if ((e.Def.Tags & Tag.Siege) != 0 && (e.Def.BonusVs & Tag.Building) != 0 && buildings) t = NearestEnemyBuilding(e.X, e.Y, e.Owner, sight, true);
-            if (t == null) t = NearestEnemyUnit(e.X, e.Y, e.Owner, sight, e.Def.MinRange);
+            if (t == null) t = NearestEnemyUnit(e.X, e.Y, e.Owner, sight, e.Def.MinRange, level);
             if (t == null && buildings) t = NearestEnemyBuilding(e.X, e.Y, e.Owner, sight, false);
             if (t == null) return false;
             AutoAttack(e, t);
@@ -196,9 +218,12 @@ namespace Grenzmark.Sim
         }
         bool BreakThrough(Entity e, bool resume)
         {
-            var t = NearestEnemyBuilding(e.X, e.Y, e.Owner, Math.Max(3 * One, RangeOf(e)), true);
+            if (e.Up || e.Climb > 0) return false;
+            var t = NearestEnemyBuilding(e.X, e.Y, e.Owner, Math.Max(3 * One, RangeOf(e)), true, CanFill(e));
             if (t == null || t.Id == e.Target || e.Def.Attack == 0) return false;
+            bool ordered = e.Order == Order.Attack && !e.Auto;      // nach der Bresche weiter zum befohlenen Ziel
             AutoAttack(e, t);
+            if (ordered) e.ResumeAttackMove = true;
             return true;
         }
         void AutoAttack(Entity e, Entity t)
@@ -222,21 +247,24 @@ namespace Grenzmark.Sim
             if (t == null || t.Dead) { EndAttack(e); return; }
             if (e.Auto && !e.ResumeAttackMove && FMath.Dist(e.X, e.Y, e.HomeX, e.HomeY) > 11 * One) { EndAttack(e); return; }
             int d = DistTo(e.X, e.Y, t), range = RangeOf(e);
-            if (t.IsBuilding && range < TouchRange) range = TouchRange;
+            if (t.IsBuilding && (range < TouchRange || t.Kind == Kind.Moat)) range = TouchRange;
+            if (t.Def.Work && !(t.Kind == Kind.Moat && CanFill(e))) { EndAttack(e); return; }
+            if (e.Climb > 0) { Approach(e, t); return; }
             if (d < e.Def.MinRange)
             {
                 if (e.Auto) { var o = NearestEnemyUnit(e.X, e.Y, e.Owner, range, e.Def.MinRange); if (o != null) e.Target = o.Id; }
                 return;
             }
-            if (d <= range)
+            if (d <= range && Reaches(e, t) && !(e.Up && t.Kind == Kind.Moat))
             {
                 e.Path = null;
                 if (Tick >= e.NextAttack) { e.NextAttack = Tick + CooldownOf(e); e.LastAttackTick = Tick; Strike(e, t, d); }
                 return;
             }
+            if (e.Up && e.Auto && !(t.IsUnit && t.Up && !e.Def.Pierce)) { EndAttack(e); return; }
             if (e.Auto && t.IsBuilding && (Tick + e.Id) % 12 == 0)
             {
-                var u = NearestEnemyUnit(e.X, e.Y, e.Owner, 5 * One, e.Def.MinRange);
+                var u = NearestEnemyUnit(e.X, e.Y, e.Owner, 5 * One, e.Def.MinRange, e.Def.Pierce || e.Def.Lob ? -1 : 0);
                 if (u != null) { AutoAttack(e, u); return; }
             }
             if (Approach(e, t) && !e.PathComplete)
@@ -247,6 +275,8 @@ namespace Grenzmark.Sim
         }
         void Strike(Entity e, Entity t, int dist)
         {
+            if (t.Kind == Kind.Moat) { Fill(t, e); return; }
+            if (e.Kind == Kind.Cauldron) { Pour(e, t); return; }
             if (e.Def.Pierce || e.Def.Lob)
             {
                 int speed = e.Kind == Kind.Cannon ? 1100 : e.Kind == Kind.Catapult ? 300 : e.Def.Skewer ? 760 : 520;
@@ -259,7 +289,7 @@ namespace Grenzmark.Sim
                 Hurt(t, AttackOf(e), false, e.Def, e.Owner, e);
                 // Rundumschlag trifft auch Umstehende
                 if (e.Def.Splash > 0)
-                    foreach (var u in Units) if (u != t && Hostile(e.Owner, u.Owner) && DistTo(t.X, t.Y, u) <= e.Def.Splash) Hurt(u, AttackOf(e) * 2 / 3, false, e.Def, e.Owner, null);
+                    foreach (var u in Units) if (u != t && u.Up == t.Up && Hostile(e.Owner, u.Owner) && DistTo(t.X, t.Y, u) <= e.Def.Splash) Hurt(u, AttackOf(e) * 2 / 3, false, e.Def, e.Owner, null);
                 Raise(Ev.Hit, e.X, e.Y, e.Owner, e.Kind);
             }
         }
@@ -291,7 +321,7 @@ namespace Grenzmark.Sim
                 {
                     // Alles auf der Bahn, das eigentliche Ziel mit vollem Schaden
                     foreach (var u in Units)
-                        if (u != t && Hostile(p.Owner, u.Owner) && NearPath(p, u)) Hurt(u, p.Damage * 2 / 3, true, def, p.Owner, null);
+                        if (u != t && (t == null || u.Up == t.Up) && Hostile(p.Owner, u.Owner) && NearPath(p, u)) Hurt(u, p.Damage * 2 / 3, true, def, p.Owner, null);
                     if (t != null) Hurt(t, p.Damage, true, def, p.Owner, null);
                     Raise(Ev.Hit, p.X1, p.Y1, p.Owner, p.Source);
                 }
@@ -300,7 +330,7 @@ namespace Grenzmark.Sim
                 {
                     foreach (var u in Units) if (Hostile(p.Owner, u.Owner) && DistTo(p.X1, p.Y1, u) <= p.Splash) Hurt(u, p.Damage, true, def, p.Owner, null);
                     Entity hit = null; int hd = p.Splash;
-                    foreach (var b in Buildings) if (Hostile(p.Owner, b.Owner)) { int d = DistTo(p.X1, p.Y1, b); if (d < hd) { hd = d; hit = b; } }
+                    foreach (var b in Buildings) if (Hostile(p.Owner, b.Owner) && !b.Def.Work) { int d = DistTo(p.X1, p.Y1, b); if (d < hd) { hd = d; hit = b; } }
                     if (hit != null) Hurt(hit, p.Damage, true, def, p.Owner, null);
                     Raise(Ev.Hit, p.X1, p.Y1, p.Owner, p.Source);
                 }
@@ -440,7 +470,7 @@ namespace Grenzmark.Sim
             if ((Tick + e.Id) % 16 == 0) Raise(Ev.Chop, e.X, e.Y, e.Owner, b.Kind);
             if (b.Progress >= b.Def.BuildTicks)
             {
-                b.Built = true; SetBlock(b);
+                b.Built = true; SetBlock(b); if (b.Kind == Kind.Moat) Evict();
                 Raise(Ev.Built, b.X, b.Y, b.Owner, b.Kind);
                 AfterBuild(e, b);
             }
@@ -474,9 +504,11 @@ namespace Grenzmark.Sim
         void StepBuilding(Entity b)
         {
             if (!b.Built) return;
+            if (b.Kind == Kind.Trap) { StepTrap(b); return; }
+            if (b.Kind == Kind.Pitch) { StepPitch(b); return; }
             if (b.Def.Attack > 0 && Tick >= b.NextAttack && (Tick + b.Id) % 4 == 0)
             {
-                var t = NearestEnemyUnit(b.X, b.Y, b.Owner, RangeOf(b));
+                var t = NearestEnemyUnit(b.X, b.Y, b.Owner, RangeOf(b), 0, b.Kind == Kind.Cauldron ? 0 : -1);
                 if (t != null) { b.NextAttack = Tick + b.Def.Cooldown; Strike(b, t, DistTo(b.X, b.Y, t)); }
             }
             if (b.Queue == null || b.Queue.Count == 0) return;

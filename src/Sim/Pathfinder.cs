@@ -3,19 +3,32 @@ using System.Collections.Generic;
 
 namespace Grenzmark.Sim
 {
-    /// <summary>A* auf dem Feldraster. Ausschließlich Ganzzahlen, damit alle Rechner identisch rechnen.</summary>
+    /// <summary>Wie eine Einheit auf Mauern gelangt: gar nicht (Reiter, Geräte), über Treppen, auch mit Sturmleitern.</summary>
+    [System.Flags] public enum Climb { None = 0, Stairs = 1, Ladders = 2 }
+
+    /// <summary>
+    /// A* auf dem Feldraster. Ausschließlich Ganzzahlen, damit alle Rechner identisch rechnen.
+    /// Zwei Ebenen: Boden (Feldnummer) und Wehrgang (Feldnummer + <see cref="Area"/>), verbunden durch Treppen und Sturmleitern.
+    /// </summary>
     public sealed class Pathfinder
     {
         readonly int n;
-        readonly byte[] block;
+        readonly byte[] block, deck;
         readonly int[] g, parent, stamp, closed;
         int run;
         long[] heap = new long[1024];
         int count;
         static readonly int[] DX = { 1, -1, 0, 0, 1, 1, -1, -1 }, DY = { 0, 0, 1, -1, 1, -1, 1, -1 };
 
-        public Pathfinder(int size, byte[] block)
-        { n = size; this.block = block; g = new int[n * n]; parent = new int[n * n]; stamp = new int[n * n]; closed = new int[n * n]; }
+        /// <summary>Felder je Ebene.</summary>
+        public int Area => n * n;
+        const int LadderCost = 170;
+
+        /// <summary>deck: 0 nichts, 1 Wehrgang, 2..5 Treppe, die nach +x, −x, +y, −y ansteigt.</summary>
+        public Pathfinder(int size, byte[] block, byte[] deck)
+        { n = size; this.block = block; this.deck = deck; int m = n * n * 2; g = new int[m]; parent = new int[m]; stamp = new int[m]; closed = new int[m]; }
+
+        public int Deck(int x, int y) => x < 0 || y < 0 || x >= n || y >= n ? 0 : deck[y * n + x];
 
         /// <summary>block: 0 frei, 1 gesperrt, 10+Team: Tor dieses Teams.</summary>
         public bool Passable(int x, int y, int team)
@@ -31,11 +44,15 @@ namespace Grenzmark.Sim
             return dx > dy ? 10 * dx + 4 * dy : 10 * dy + 4 * dx;
         }
 
-        /// <summary>Weg zum Rechteck (reach = erlaubter Feldabstand). Unerreichbar: Weg zum nächstgelegenen Feld, complete=false.</summary>
-        public List<int> Find(int sx, int sy, int x0, int y0, int x1, int y1, int reach, int team, out bool complete)
+        /// <summary>
+        /// Weg zum Rechteck (reach = erlaubter Feldabstand). Unerreichbar: Weg zum nächstgelegenen Feld, complete=false.
+        /// up: beginnt auf dem Wehrgang; goalUp: 1 Ziel liegt oben, 0 unten, -1 gleichgültig.
+        /// </summary>
+        public List<int> Find(int sx, int sy, int x0, int y0, int x1, int y1, int reach, int team, out bool complete, Climb climb = Climb.None, bool up = false, int goalUp = -1)
         {
-            run++; count = 0;
-            int start = sy * n + sx, best = start, bestH = H(sx, sy, x0, y0, x1, y1, reach), end = -1;
+            run++; count = 0; int area = n * n;
+            int Rest(int x, int y, int level) => H(x, y, x0, y0, x1, y1, reach) + (goalUp >= 0 && level != goalUp ? 12 : 0);
+            int start = sy * n + sx + (up ? area : 0), best = start, bestH = Rest(sx, sy, up ? 1 : 0), end = -1;
             g[start] = 0; parent[start] = -1; stamp[start] = run;
             Push(((long)bestH << 32) | (uint)start);
             while (count > 0)
@@ -43,20 +60,47 @@ namespace Grenzmark.Sim
                 int cur = (int)(Pop() & 0xffffffff);
                 if (closed[cur] == run) continue;
                 closed[cur] = run;
-                int cx = cur % n, cy = cur / n, h = H(cx, cy, x0, y0, x1, y1, reach);
+                int level = cur >= area ? 1 : 0, at = cur - level * area, cx = at % n, cy = at / n, h = Rest(cx, cy, level);
                 if (h < bestH) { bestH = h; best = cur; }
                 if (h == 0) { end = cur; break; }
+                void Go(int x, int y, int l, int cost)
+                {
+                    int t = y * n + x + l * area;
+                    if (closed[t] == run) return;
+                    int ng = g[cur] + cost;
+                    if (stamp[t] == run && g[t] <= ng) return;
+                    stamp[t] = run; g[t] = ng; parent[t] = cur;
+                    Push(((long)(ng + Rest(x, y, l)) << 32) | (uint)t);
+                }
+                if (level == 0)
+                {
+                    for (int d = 0; d < 8; d++)
+                    {
+                        int x = cx + DX[d], y = cy + DY[d];
+                        if (d < 4 && climb != Climb.None)
+                        {
+                            int k = Deck(x, y);
+                            if (k == 2 + d) Go(x, y, 1, 14); else if (k == 1 && (climb & Climb.Ladders) != 0) Go(x, y, 1, LadderCost);
+                        }
+                        if (!Passable(x, y, team)) continue;
+                        if (d > 3 && (!Passable(cx, y, team) || !Passable(x, cy, team))) continue;
+                        Go(x, y, 0, d > 3 ? 14 : 10);
+                    }
+                    continue;
+                }
+                int here = Deck(cx, cy);
+                if (here >= 2)
+                {
+                    int s = here - 2; if (Deck(cx + DX[s], cy + DY[s]) == 1) Go(cx + DX[s], cy + DY[s], 1, 14);
+                    s ^= 1; if (Passable(cx + DX[s], cy + DY[s], team)) Go(cx + DX[s], cy + DY[s], 0, 14);
+                    continue;
+                }
                 for (int d = 0; d < 8; d++)
                 {
-                    int x = cx + DX[d], y = cy + DY[d];
-                    if (!Passable(x, y, team)) continue;
-                    if (d > 3 && (!Passable(cx, y, team) || !Passable(x, cy, team))) continue;
-                    int t = y * n + x;
-                    if (closed[t] == run) continue;
-                    int ng = g[cur] + (d > 3 ? 14 : 10);
-                    if (stamp[t] == run && g[t] <= ng) continue;
-                    stamp[t] = run; g[t] = ng; parent[t] = cur;
-                    Push(((long)(ng + H(x, y, x0, y0, x1, y1, reach)) << 32) | (uint)t);
+                    int x = cx + DX[d], y = cy + DY[d], k = Deck(x, y);
+                    if (k == 1 && (d < 4 || Deck(cx, y) == 1 && Deck(x, cy) == 1)) Go(x, y, 1, d > 3 ? 14 : 10);
+                    else if (d < 4 && k == 2 + (d ^ 1)) Go(x, y, 1, 14);
+                    else if (d < 4 && k == 0 && (climb & Climb.Ladders) != 0 && Passable(x, y, team)) Go(x, y, 0, LadderCost);
                 }
             }
             complete = end >= 0;

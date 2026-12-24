@@ -49,7 +49,7 @@ namespace Grenzmark.Sim
 
     public enum Cmd : byte
     {
-        Move, AttackMove, Attack, Gather, Build, Assist, Train, Research, CancelQueue, Rally, Stop, Delete, Resign, ToAi, ToHuman, Trade
+        Move, AttackMove, Attack, Gather, Build, Assist, Train, Research, CancelQueue, Rally, Stop, Delete, Resign, ToAi, ToHuman, Trade, Ignite
     }
 
     public sealed class Command
@@ -72,7 +72,7 @@ namespace Grenzmark.Sim
         {
             var c = new Command { Type = (Cmd)r.ReadByte(), Player = r.ReadByte() };
             int n = r.ReadUInt16();
-            if (c.Type > Cmd.Trade || n > 400) throw new InvalidDataException("Ungültiger Befehl");
+            if (c.Type > Cmd.Ignite || n > 400) throw new InvalidDataException("Ungültiger Befehl");
             c.Ids = new int[n];
             for (int i = 0; i < n; i++) c.Ids[i] = r.ReadInt32();
             c.X = r.ReadInt32(); c.Y = r.ReadInt32(); c.Target = r.ReadInt32(); c.Arg = r.ReadByte(); c.Append = r.ReadBoolean();

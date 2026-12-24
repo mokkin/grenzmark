@@ -22,6 +22,7 @@ static partial class Program
         if (only == "" || only == "figuren") FigureTests();
         if (only == "" || only == "toene") ToneTests(args.Length > 1 ? args[1] : null);
         if (only == "" || only == "musik") SongTests(args.Length > 1 ? args[1] : null);
+        if (only == "" || only == "burg") CastleTests();
         if (only == "" || only.StartsWith("stufen")) SkillTests(only.Length > 6 ? only[6] - '1' : -1);
         if (only == "" || only.StartsWith("sim")) SimTests(only.Length > 3 ? only[3] - '1' : -1);
         Console.WriteLine(failed == 0 ? "ALLE TESTS BESTANDEN" : failed + " TEST(S) FEHLGESCHLAGEN");

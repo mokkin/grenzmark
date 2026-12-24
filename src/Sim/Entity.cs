@@ -32,6 +32,8 @@ namespace Grenzmark.Sim
         public int WorkAcc;
         public int LastNode; public Kind LastNodeKind; public int NodeX, NodeY;
         public int Fails;
+        /// <summary>Steht oben auf Mauer oder Treppe; Climb zählt die Ticks auf der Sturmleiter.</summary>
+        public bool Up; public int Climb;
         public bool Moving;
         public bool Working;
 
@@ -41,6 +43,8 @@ namespace Grenzmark.Sim
         public List<QueueItem> Queue;
         public int RallyX, RallyY, RallyTarget; public bool HasRally;
         public int FieldWorker;
+        /// <summary>Treppe: Richtung des Anstiegs (0 +x, 1 −x, 2 +y, 3 −y). Pech: verbleibende Brenndauer.</summary>
+        public int Facing, Burn;
 
         // Umgebung
         public int Amount;
@@ -77,6 +81,6 @@ namespace Grenzmark.Sim
         public bool Has(Tech t) => Techs[(int)t];
     }
 
-    public enum Ev : byte { Hit, Shot, Death, Collapse, Built, Trained, Researched, Captured, Attacked, Chop, Info }
+    public enum Ev : byte { Hit, Shot, Death, Collapse, Built, Trained, Researched, Captured, Attacked, Chop, Info, Trapped, Fire, Pour }
     public struct SimEvent { public Ev Type; public int X, Y, Player; public Kind Kind; public string Text; }
 }

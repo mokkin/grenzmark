@@ -314,7 +314,7 @@ namespace Grenzmark.Sim
             if (best != null && held < 3) return best;
             Entity foe = null; bd = int.MaxValue;
             foreach (var b in w.Buildings)
-                if (w.Hostile(P.Id, b.Owner) && b.Kind != Kind.Wall && b.Kind != Kind.Gate && b.Kind != Kind.Field) { int d = FMath.Dist(ax, ay, b.X, b.Y); if (d < bd) { bd = d; foe = b; } }
+                if (w.Hostile(P.Id, b.Owner) && !World.Rampart(b.Kind) && b.Kind != Kind.Field) { int d = FMath.Dist(ax, ay, b.X, b.Y); if (d < bd) { bd = d; foe = b; } }
             return foe ?? best;
         }
         void Gather()
