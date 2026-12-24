@@ -292,12 +292,14 @@ namespace Grenzmark.Game
         async Task Online(float cx)
         {
             string F(string n) => Folder + "/" + n; bool host = Part == "gastgeber";
-            if (Part == "nachzuegler") Check(await Until(() => System.IO.File.Exists(F("laeuft")), 90), "Partie läuft schon");
+            // Dateien eines früheren Laufs zählen nicht: Alle drei Programme starten zusammen
+            var begun = System.DateTime.UtcNow.AddMilliseconds(-(double)Time.GetTicksMsec() - 20000); bool Fresh(string path) => System.IO.File.Exists(path) && System.IO.File.GetLastWriteTimeUtc(path) > begun; string[] Sums() => System.Array.FindAll(System.IO.Directory.GetFiles(Folder, "summe-*"), Fresh);
+            if (Part == "nachzuegler") Check(await Until(() => Fresh(F("laeuft")), 90), "Partie läuft schon");
             await Gui(cx, 253 + 58);
             if (host) await Gui(cx + 268, 195 + 75);
             else
             {
-                if (Part == "gast") await Until(() => System.IO.File.Exists(F("offen")), 60);
+                if (Part == "gast") await Until(() => Fresh(F("offen")), 60);
                 await Gui(cx - 430 + 340, 195 + 390); await Type("127.0.0.1"); await Gui(cx - 430 + 748, 195 + 390);
             }
             if (Part != "nachzuegler")
@@ -320,8 +322,8 @@ namespace Grenzmark.Game
             m.Client.Say("Hallo von " + Part);
             Check(await Until(() => sum != 0, 70), "Tick 700 erreicht"); await Shot("21-" + Part);
             System.IO.File.WriteAllText(F("summe-" + Part), sum.ToString());
-            Check(await Until(() => System.IO.Directory.GetFiles(Folder, "summe-*").Length == 3, 60), "alle drei fertig");
-            foreach (var f in System.IO.Directory.GetFiles(Folder, "summe-*")) Check(System.IO.File.ReadAllText(f) == sum.ToString(), "gleiche Prüfsumme wie " + System.IO.Path.GetFileName(f).Substring(6));
+            Check(await Until(() => Sums().Length == 3, 60), "alle drei fertig");
+            foreach (var f in Sums()) Check(System.IO.File.ReadAllText(f) == sum.ToString(), "gleiche Prüfsumme wie " + System.IO.Path.GetFileName(f).Substring(6));
             Check(!m.Client.Desync, "keine Abweichung gemeldet"); await Frames(60);
         }
     }
