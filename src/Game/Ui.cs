@@ -70,7 +70,7 @@ namespace Grenzmark.Game
             public override void _Draw() { foreach (var c in cmds) c(this); }
         }
         static readonly List<Action<Canvas>> cmds = new List<Action<Canvas>>();
-        static Font font, bold; static Vector2 screen; static Vector2 press; static string focus; static int blink;
+        static Font font, bold; static Vector2 screen; static Vector2 press; static string focus, focusBefore; static int blink;
         public static float Scale { get; private set; } = 1;
         public static float W => screen.X / Scale;
         public static float H => screen.Y / Scale;
@@ -87,7 +87,7 @@ namespace Grenzmark.Game
                 bold = new FontVariation { BaseFont = font, VariationEmbolden = .7f };
             }
             screen = size; Scale = size.Y / 900f * Options.UiScale; cmds.Clear(); Live = true; blink++;
-            if (In.Down(MouseButton.Left)) { press = Mouse; focus = null; }
+            if (In.Down(MouseButton.Left)) { press = Mouse; focusBefore = focus; focus = null; }
         }
         static Rect2 S(Rect r) => new Rect2(r.x * Scale, r.y * Scale, r.width * Scale, r.height * Scale);
 
@@ -183,26 +183,32 @@ namespace Grenzmark.Game
             return enabled && Live && In.Down(MouseButton.Right) && r.Contains(Mouse) ? (v + n - 1) % n : v;
         }
 
-        public static void Focus(string id) => focus = id;
+        static bool marked;
+        public static void Focus(string id) { focus = id; marked = false; }
         public static void Unfocus() => focus = null;
-        /// <summary>Einzeiliges Eingabefeld; Strg+V fügt ein. enter meldet die Eingabetaste.</summary>
-        public static string TextField(Rect r, string id, string s, int max, out bool enter)
+        /// <summary>Einzeiliges Eingabefeld; Strg+V fügt ein, Strg+A markiert alles. mark: Anklicken markiert den ganzen Inhalt, Tippen ersetzt ihn. enter meldet die Eingabetaste.</summary>
+        public static string TextField(Rect r, string id, string s, int max, out bool enter, bool mark = false)
         {
             enter = false;
-            if (Live && In.Down(MouseButton.Left) && r.Contains(Mouse)) focus = id;
+            if (Live && In.Down(MouseButton.Left) && r.Contains(Mouse)) { focus = id; marked = mark && focusBefore != id; }
             bool on = focus == id && Live;
             if (on)
                 foreach (var (key, text) in In.Typed)
                 {
-                    if (key == Key.Backspace && s.Length > 0) s = s.Substring(0, s.Length - (s.Length > 1 && char.IsLowSurrogate(s[^1]) ? 2 : 1));
-                    else if (key == Key.Enter || key == Key.KpEnter) enter = true;
-                    else if (key == Key.V && In.Ctrl) s += DisplayServer.ClipboardGet().Replace("\n", " ").Replace("\r", "");
-                    else if (!In.Ctrl || Input.IsKeyPressed(Key.Alt)) s += text;
+                    bool alt = Input.IsKeyPressed(Key.Alt), back = key == Key.Backspace;
+                    if (key == Key.Enter || key == Key.KpEnter) { enter = true; continue; }
+                    if (key == Key.A && In.Ctrl && !alt) { marked = true; continue; }
+                    string add = back ? "" : key == Key.V && In.Ctrl && !alt ? DisplayServer.ClipboardGet().Replace("\n", " ").Replace("\r", "") : !In.Ctrl || alt ? text : "";
+                    if (marked && (back || add != "")) s = "";
+                    else if (back && s.Length > 0) s = s.Substring(0, s.Length - (s.Length > 1 && char.IsLowSurrogate(s[^1]) ? 2 : 1));
+                    if (back || add != "" || key == Key.Left || key == Key.Right || key == Key.Home || key == Key.End) marked = false;
+                    s += add;
                 }
             if (s.Length > max) s = s.Substring(0, max);
             Frame(r, new Color(.07f, .07f, .07f), on ? Gold : Line);
             string shown = s; while (shown.Length > 1 && font.GetStringSize(shown, HorizontalAlignment.Left, -1, Px(Entry)).X > (r.width - 22) * Scale) shown = shown.Substring(1);
-            Label(new Rect(r.x + 8, r.y, r.width, r.height), shown + (on && blink % 60 < 32 ? "|" : ""), Entry, Colors.White);
+            bool all = on && marked && shown != ""; if (all) Fill_(new Rect(r.x + 6, r.y + 5, font.GetStringSize(shown, HorizontalAlignment.Left, -1, Px(Entry)).X / Scale + 4, r.height - 10), new Color(.55f, .42f, .16f, .75f));
+            Label(new Rect(r.x + 8, r.y, r.width, r.height), shown + (on && !all && blink % 60 < 32 ? "|" : ""), Entry, Colors.White);
             return s;
         }
     }

@@ -235,7 +235,7 @@ namespace Grenzmark.Game
         void Multi(float cx)
         {
             var r = Box(cx, 860, 500); Ui.Label(new Rect(r.x + 24, r.y + 14, 400, 30), "Mehrspieler", Ui.Head);
-            Ui.Label(new Rect(r.x + 24, r.y + 64, 120, 26), "Dein Name", Ui.Text); string n = Ui.TextField(new Rect(r.x + 150, r.y + 58, 240, 32), "Options.Name", Options.Name, 20, out _); if (n != Options.Name) Options.Name = n;
+            Ui.Label(new Rect(r.x + 24, r.y + 64, 120, 26), "Dein Name", Ui.Text); string n = Ui.TextField(new Rect(r.x + 150, r.y + 58, 240, 32), "Options.Name", Options.Name, 20, out _, true); if (n != Options.Name) Options.Name = n;
             if (Ui.Btn(new Rect(r.x + 560, r.y + 56, 276, 38), "Freie Partie eröffnen")) { Host(); return; }
             Ui.Label(new Rect(r.x + 24, r.y + 112, 400, 26), "Partien im lokalen Netz", Ui.Text); float y = r.y + 142;
             if (browser == null || browser.Games.Count == 0) Ui.Label(new Rect(r.x + 24, y, 600, 26), "Suche läuft …", Ui.Small);
@@ -245,7 +245,7 @@ namespace Grenzmark.Game
                     if (Ui.Btn(new Rect(r.x + 660, y, 176, 32), "Beitreten", g.Open > 0)) { Connect(g.Host, g.Port); return; }
                     y += 38;
                 }
-            Ui.Label(new Rect(r.x + 24, r.y + 380, 170, 26), "Adresse und Port", Ui.Text); joinHost = Ui.TextField(new Rect(r.x + 190, r.y + 374, 300, 32), "joinHost", joinHost, 80, out _); joinPort = Ui.TextField(new Rect(r.x + 500, r.y + 374, 90, 32), "joinPort", joinPort, 5, out _);
+            Ui.Label(new Rect(r.x + 24, r.y + 380, 170, 26), "Adresse und Port", Ui.Text); joinHost = Ui.TextField(new Rect(r.x + 190, r.y + 374, 300, 32), "joinHost", joinHost, 80, out _, true); joinPort = Ui.TextField(new Rect(r.x + 500, r.y + 374, 90, 32), "joinPort", joinPort, 5, out _, true);
             if (Ui.Btn(new Rect(r.x + 660, r.y + 372, 176, 36), "Verbinden", joinHost.Trim() != ""))
             {
                 if (!int.TryParse(joinPort, out int port) || port < 1 || port > 65535) error = "Ungültiger Port."; else { Options.LastHost = joinHost.Trim(); Connect(joinHost.Trim(), port); return; }

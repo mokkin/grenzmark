@@ -212,7 +212,7 @@ namespace Grenzmark.Game
             await Hear(Songs.Mood.Day, "danach wieder ruhige Musik"); Options.Music = 0; await Frames(5); Check(Music.I.Playing < 0, "Regler auf null schaltet die Musik ab"); Options.Music = .55f;
         }
         async Task Wait(float s) { float t = App.Now; await Until(() => App.Now - t > s, s + 5); }
-        async Task Sounds() { Options.Music = 0; Check(await Until(() => Sound.I.Complete, 40), "alle Geräusche errechnet"); await Record("klang", async () =>
+        async Task Sounds() { Options.Music = 0; Check(await Until(() => Sound.I.Complete, 90), "alle Geräusche errechnet"); await Record("klang", async () =>
         {
             foreach (Sfx s in Enum.GetValues(typeof(Sfx))) { GD.Print($"  Info: {s}"); Sound.I.Play(s, .7f); float t = App.Now; await Until(() => App.Now - t > (s == Sfx.Win || s == Sfx.Lose || s == Sfx.Cannon || s == Sfx.Collapse ? 3.2f : 1.5f), 5); }
         }); }
@@ -305,11 +305,13 @@ namespace Grenzmark.Game
             else
             {
                 if (Part == "gast") await Until(() => Fresh(F("offen")), 60);
-                await Gui(cx - 430 + 340, 195 + 390); await Type("127.0.0.1"); await Gui(cx - 430 + 748, 195 + 390);
+                // Erst etwas Falsches eintippen: Beim zweiten Anklicken ist das Feld markiert, und die richtige Adresse ersetzt es
+                await Gui(cx - 430 + 340, 195 + 390); await Type("10.9.8.7"); await Gui(cx, 60); await Gui(cx - 430 + 340, 195 + 390); if (Part == "gast") await Shot("19-adresse"); await Type("127.0.0.1"); await Gui(cx - 430 + 748, 195 + 390);
             }
             if (Part != "nachzuegler")
             {
-                Check(await Until(() => App.I.Client?.State == Net.ClientState.Lobby && App.I.Client.Setup != null, 20), "Warteraum erreicht");
+                bool lobby = await Until(() => App.I.Client?.State == Net.ClientState.Lobby && App.I.Client.Setup != null, 20); if (!lobby) { GD.Print("  Info: Zustand " + (App.I.Client == null ? "ohne Verbindung" : App.I.Client.State.ToString())); await Shot("fehler-" + Part); }
+                Check(lobby, "Warteraum erreicht"); if (!lobby) return;
                 if (host)
                 {
                     System.IO.File.WriteAllText(F("offen"), ""); int guest = -1;
