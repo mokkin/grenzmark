@@ -397,7 +397,7 @@ namespace Grenzmark.Sim
         }
         internal Entity FindNode(int player, Kind k, int cx, int cy, int range, int ux, int uy, int exclude)
         {
-            Entity best = null; int bd = int.MaxValue;
+            Entity best = null; int bd = int.MaxValue, from = RegionAt(ux >> 10, uy >> 10);
             foreach (var n in k == Kind.Field ? Buildings : k >= Kind.Sheep ? Animals : Nodes)
             {
                 if (n.Kind != k || n.Dead || n.Id == exclude) continue;
@@ -411,15 +411,10 @@ namespace Grenzmark.Sim
                 int d = FMath.Dist(n.X, n.Y, cx, cy) + FMath.Dist(n.X, n.Y, ux, uy) / 2;
                 if (n.IsAnimal && n.Hp > 0) d += 3 * One;      // erst aufbrauchen, was schon liegt
                 if (d >= bd) continue;
-                if (k != Kind.Field && !Reachable(n)) continue;
+                if (!Reachable(n, from)) continue;
                 bd = d; best = n;
             }
             return best;
-        }
-        bool Reachable(Entity n)
-        {
-            for (int y = n.TY - 1; y <= n.TY + 1; y++) for (int x = n.TX - 1; x <= n.TX + 1; x++) if (InMap(x, y) && Block[y * Size + x] == 0) return true;
-            return false;
         }
         internal Entity NearestDropOff(int player, int x, int y)
         {
@@ -498,8 +493,8 @@ namespace Grenzmark.Sim
             // Nach Lagerhaus oder Halle gleich das nächste Vorkommen bearbeiten
             if (done != null && done.Def.IsDropOff)
             {
-                Entity n = null; int nd = int.MaxValue;
-                foreach (var o in Nodes) { int d = FMath.Dist(o.X, o.Y, done.X, done.Y); if (d < 8 * One && d < nd && Reachable(o)) { nd = d; n = o; } }
+                Entity n = null; int nd = int.MaxValue, from = RegionAt(e.X >> 10, e.Y >> 10);
+                foreach (var o in Nodes) { int d = FMath.Dist(o.X, o.Y, done.X, done.Y); if (d < 8 * One && d < nd && Reachable(o, from)) { nd = d; n = o; } }
                 if (n != null) StartGather(e, n);
             }
         }

@@ -54,7 +54,7 @@ namespace Grenzmark.Sim
                 ais[i] = new Ai(this, Players[i]);
             }
             MapGen.Generate(this, rng);
-            Recount();
+            MarkRegions(); Recount();
         }
 
         // ------------------------------------------------------------ Zugriff
@@ -271,6 +271,7 @@ namespace Grenzmark.Sim
             if (commands != null) foreach (var c in commands) Execute(c);
             if (Over) { Tick++; foreach (var u in Units) { u.PX = u.X; u.PY = u.Y; } foreach (var u in Animals) { u.PX = u.X; u.PY = u.Y; } return; }
 
+            if (Tick % 20 == 0) MarkRegions();
             foreach (var c in cells) c.Clear();
             foreach (var u in Units) { u.PX = u.X; u.PY = u.Y; u.Moving = false; u.Working = false; cells[(u.Y >> 12) * cellN + (u.X >> 12)].Add(u); }
             foreach (var a in ais) if (a.P.IsAi && !a.P.Defeated) a.Think();

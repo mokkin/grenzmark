@@ -60,6 +60,13 @@ static partial class Program
             w.Execute(new Command { Type = Cmd.Build, Player = 0, Ids = new[] { mason.Id }, X = ox + tx, Y = oy + ty, Arg = (byte)Kind.Palisade }); Check(Step(900, () => w.Buildings.Exists(b => b.Kind == Kind.Palisade && b.TX == ox + tx && b.TY == oy + ty && b.Built)), $"Siedler übereck am Feldrand ({sx}|{sy}) baut die Palisade");
         }
 
+        // Dichtes Gebüsch mit einem Loch in der Mitte: die Sträucher rund um das Loch sind unerreichbar, die am Rand nicht
+        {
+            Fresh(); B(Kind.Depot, 11, 2); for (int y = 7; y < 18; y++) for (int x = 6; x < 17; x++) if (x != 11 || y != 13) w.AddNode(Kind.Berries, ox + x, oy + y);
+            var picker = U(Kind.Settler, 11, 5); w.Execute(new Command { Type = Cmd.Gather, Player = 0, Ids = new[] { picker.Id }, Target = w.Occ[(oy + 12) * w.Size + ox + 11] });
+            Check(Step(2400, () => w.Players[0].Stock[0] > 9999), "Siedler weicht von einem unerreichbaren Strauch auf einen erreichbaren aus"); Check(picker.Order != Order.Idle, "und bleibt bei der Arbeit");
+        }
+
         // Feuerkorb und Brandpfeile
         int Volley(bool fire, Kind what, int ticks) { Fresh(); if (fire) B(Kind.Brazier, 7, 7); var a = U(Kind.Archer, 9, 7); var t = Defs.Get(what).IsUnit ? U(what, 9, 11, 1) : B(what, 9, 11, 1); a.NextAttack = 0; Go(a, Cmd.Attack, 0, 0, t.Id); int before = t.Hp; Step(ticks); return before - t.Hp; }
         int ram0 = Volley(false, Kind.Ram, 150), ram1 = Volley(true, Kind.Ram, 150), pal0 = Volley(false, Kind.Palisade, 150), pal1 = Volley(true, Kind.Palisade, 150), wall0 = Volley(false, Kind.Wall, 150), wall1 = Volley(true, Kind.Wall, 150); Check(ram1 >= ram0 * 4 && ram0 > 0, $"Brandpfeile gegen Rammbock: {ram1} statt {ram0}"); Check(pal1 >= pal0 * 3 && pal0 > 0, $"gegen Palisade: {pal1} statt {pal0}"); Check(wall1 == wall0, "gegen Stein keine Wirkung");

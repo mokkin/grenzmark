@@ -100,16 +100,16 @@ namespace Grenzmark.Sim
         void Castle()
         {
             if (!planned) Plan(); if (ring.Count == 0) return; if (w.Tick / S.Interval % (240 / S.Interval) == 0) Rescue();
-            bool stone = S.Castle > 1; ringStone = 0; if (P.Era < 2 || danger || workers.Count < (stone ? 26 : 18) || army.Count < 8) return;
+            bool stone = S.Castle > 1; ringStone = 0; if (P.Era < 2 || danger || workers.Count < (stone ? 26 : 18) || army.Count < 8 || S.Clever && army.Count < foes) return;
             var sites = new List<Entity>(); foreach (var b in mine) if (!b.Built && Ringwork(b.Kind)) sites.Add(b);
             var crew = new List<Entity>(); foreach (var u in workers) if (u.Order == Order.Build) { var b = w.Get(u.Target); if (b != null && Ringwork(b.Kind)) crew.Add(u); }
             int hands = Math.Max(1, S.Sites - (stone ? 1 : 2));
             foreach (var b in sites) { if (crew.Count >= hands) break; bool manned = false; foreach (var u in crew) if (u.Target == b.Id) manned = true; if (manned) continue; var h = Builder(b.X, b.Y); if (h == null) break; Do(Cmd.Assist, h, b.Id); crew.Add(h); }
-            int room = 3 * hands - sites.Count;
+            int room = 3 * hands - sites.Count, home = w.RegionAt(P.StartX, P.StartY);
 
             bool Put(Kind k, int x, int y)
             {
-                if (room <= 0) return false; var cost = w.CostOf(P.Id, k); if (!w.CanPay(P.Id, cost) || !Spare(cost) || P.Stock[2] - cost[2] < 30 && cost[2] > 0 || P.Stock[1] - cost[1] < (stone ? 15 : 8) && cost[1] > 0) { room = 0; return false; }
+                if (room <= 0 || !w.Borders(x, y, Defs.Get(k).Size, home)) return false; var cost = w.CostOf(P.Id, k); if (!w.CanPay(P.Id, cost) || !Spare(cost) || P.Stock[2] - cost[2] < 30 && cost[2] > 0 || P.Stock[1] - cost[1] < (stone ? 15 : 8) && cost[1] > 0) { room = 0; return false; }
                 Entity h = null; int bd = int.MaxValue; if (crew.Count >= hands) { foreach (var u in crew) { int d = FMath.Dist(u.X, u.Y, x * One, y * One); if (d < bd) { bd = d; h = u; } } } else h = Builder(x * One, y * One);
                 if (h == null) { room = 0; return false; }
                 w.Execute(new Command { Type = Cmd.Build, Player = (byte)P.Id, Ids = new[] { h.Id }, X = x, Y = y, Arg = (byte)k, Append = true }); if (!crew.Contains(h)) crew.Add(h); room--; return true;

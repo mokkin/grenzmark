@@ -68,7 +68,8 @@ namespace Grenzmark.Sim
         // ---------------------------------------------------- Wirtschaft
         void Economy()
         {
-            int target = S.Workers;
+            // Kluge Gegner stocken die Siedler erst weiter auf, wenn das Heer mithält
+            int target = S.Clever && P.Era > 1 && army.Count < Math.Max(12, foes) ? Math.Min(S.Workers, 28) : S.Workers;
             foreach (var h in mine)
                 if (h.Kind == Kind.Hall && h.Built && h.Queue.Count < 2 && workers.Count + h.Queue.Count < target && !(S.Clever && P.Era == 1 && workers.Count >= 20 && !danger && w.TechAvailable(P.Id, Tech.Era2))) { Do(Cmd.Train, h, 0, 0, 0, (byte)Kind.Settler); }
 
@@ -80,8 +81,8 @@ namespace Grenzmark.Sim
             if (WantsStone) want[2] = Math.Max(want[2], 12);
             for (int i = 0; i < 4; i++) if (P.Stock[i] > 700) want[i] /= 3;
 
-            // Kluge Gegner steuern nach: Knappes stärker, Überfluss schwächer
-            if (S.Clever)
+            // Ab "mittel" wird nachgesteuert: Knappes stärker, Überfluss schwächer
+            if (S.Learns)
                 for (int i = 0; i < 4; i++)
                 {
                     if (P.Stock[i] < 90 && (i < 2 || P.Era > 1)) want[i] = want[i] * 8 / 5; else if (P.Stock[i] > 420) want[i] /= 2;
@@ -169,12 +170,13 @@ namespace Grenzmark.Sim
             // Erst der Schießstand, dann weitere Felder, sonst frisst der Ackerbau alles Holz auf
             if (S.Clever && n >= 14 && P.Stock[0] > 180 && Count(Kind.Range) == 0) { Place(Kind.Range, cx, cy, 6); return; }
             int sown = 0; foreach (var b in mine) if (b.Kind == Kind.Field && !b.Built) sown++;
-            if ((fields < wantFields || S.Clever && hungry && fields < n * 6 / 10) && sown < (S.Clever ? 2 : 1)) { Place(Kind.Field, cx, cy, 3); return; }
+            if ((fields < wantFields || S.Learns && hungry && fields < n * 6 / 10) && sown < (S.Clever ? 2 : 1)) { Place(Kind.Field, cx, cy, 3); return; }
 
             if (n >= 9 && Count(Kind.Barracks) == 0) { Place(Kind.Barracks, cx, cy, 6); return; }
             if (n >= 14 && Count(Kind.Range) == 0) { Place(Kind.Range, cx, cy, 6); return; }
             if (n >= 16 && P.Era == 1) { Research(hall, Tech.Era2); if (S.Learns) return; }
             if (n >= 16 && Count(Kind.Smithy) == 0) { Place(Kind.Smithy, cx, cy, 6); return; }
+            if (S.Clever && P.Era >= 2 && P.Stock[3] + P.Stock[2] > 350 && Math.Min(P.Stock[0], P.Stock[1]) < 100 && Count(Kind.Market) == 0) { if (P.Stock[1] >= 150) Place(Kind.Market, cx, cy, 7); return; }
             if (P.Era >= 2 && Count(Kind.Stable) == 0) { Place(Kind.Stable, cx, cy, 7); return; }
             if (P.Era >= 2 && Count(Kind.Tower) < S.Towers && P.Stock[2] > 150) { Place(Kind.Tower, cx + (w.Size / 2 - cx) / 4, cy + (w.Size / 2 - cy) / 4, 1); return; }
             if (P.Era == 2 && army.Count >= 8 && S.Era >= 3) Research(hall, Tech.Era3);
@@ -234,12 +236,12 @@ namespace Grenzmark.Sim
         bool Place(Kind k, int cx, int cy, int minR)
         {
             if (Defs.Get(k).Era > P.Era || !w.CanPay(P.Id, w.CostOf(P.Id, k))) return false;
-            int s = Defs.Get(k).Size;
+            int s = Defs.Get(k).Size, home = w.RegionAt(P.StartX, P.StartY);
             for (int r = minR; r < minR + 16; r++)
                 for (int y = cy - r; y <= cy + r; y++) for (int x = cx - r; x <= cx + r; x++)
                     {
                         if (Math.Abs(x - cx) != r && Math.Abs(y - cy) != r) continue;
-                        if (!w.CanPlace(P.Id, k, x, y) || !Clearance(x, y, s)) continue;
+                        if (!w.CanPlace(P.Id, k, x, y) || !w.Borders(x, y, s, home) || !Clearance(x, y, s)) continue;
                         var u = Builder(x * One, y * One);
                         if (u == null) return false;
                         Do(Cmd.Build, u, 0, x, y, (byte)k);
@@ -286,7 +288,7 @@ namespace Grenzmark.Sim
             {
                 int hi = 0, lo = 0;
                 for (int i = 1; i < 4; i++) { if (P.Stock[i] > P.Stock[hi]) hi = i; if (P.Stock[i] < P.Stock[lo]) lo = i; }
-                if (P.Stock[hi] > 500 && P.Stock[lo] < 100)
+                if (P.Stock[hi] > (S.Clever ? 260 : 500) + keep[hi] && P.Stock[lo] < 100)
                 { if (hi != 3) Do(Cmd.Trade, market, 0, 0, 0, (byte)(hi * 4 + 3)); else Do(Cmd.Trade, market, 0, 0, 0, (byte)(12 + lo)); }
             }
             if (army.Count == 0) { attacking = false; return; }
@@ -308,7 +310,7 @@ namespace Grenzmark.Sim
 
             int need = Math.Min(S.Wave + wave * S.Growth, Math.Min(40, S.Army - 2));
             if (!attacking && army.Count >= need && w.Tick >= nextAttack && w.Tick >= S.Calm * 1200 && (!S.Clever || army.Count >= foes || army.Count >= S.Army * 3 / 4)) { attacking = true; wave++; attackTarget = 0; }
-            if (attacking && (army.Count <= need / 4 || S.Clever && Outmatched())) { attacking = false; nextAttack = w.Tick + 20 * 60; Gather(); return; }
+            if (attacking && (army.Count <= need / (S.Clever ? 2 : 4) || S.Clever && Outmatched())) { attacking = false; nextAttack = w.Tick + 20 * 60; Gather(); return; }
             if (!attacking) { Gather(); return; }
 
             // Abwechselnd Marksteine sichern und gegnerische Siedlungen angreifen
