@@ -11,10 +11,10 @@ static partial class Program
     {
         Console.WriteLine("Figuren und Bewegungen"); var sw = Stopwatch.StartNew(); double near = 0, far = 0, worst = 0; string slow = ""; int n = 0, badBone = 0, badSkin = 0, thick = 0; long tn = 0, tf = 0;
         var kinds = Enumerable.Range(1, 19).Select(i => (Kind)i).Where(k => Enum.IsDefined(typeof(Kind), k)).Concat(new[] { Kind.Sheep, Kind.Deer, Kind.Boar }).ToArray();
-        Models.Build(Kind.Settler, 0, Faction.Talweber, 0);
+        Models.Build(Kind.Settler, 0, Faction.Boehmen, 0);
         foreach (var k in kinds) for (int v = 0; v < 3; v++)
             {
-                double t0 = sw.Elapsed.TotalMilliseconds; var m = Models.Build(k, 0, Faction.Talweber, v); double t1 = sw.Elapsed.TotalMilliseconds; MeshData.Coarse = true; var c = Models.Build(k, 0, Faction.Talweber, v); MeshData.Coarse = false; double t2 = sw.Elapsed.TotalMilliseconds; near += t1 - t0; far += t2 - t1; n++; if (t2 - t0 > worst) { worst = t2 - t0; slow = k + " " + v; }
+                double t0 = sw.Elapsed.TotalMilliseconds; var m = Models.Build(k, 0, Faction.Boehmen, v); double t1 = sw.Elapsed.TotalMilliseconds; MeshData.Coarse = true; var c = Models.Build(k, 0, Faction.Boehmen, v); MeshData.Coarse = false; double t2 = sw.Elapsed.TotalMilliseconds; near += t1 - t0; far += t2 - t1; n++; if (t2 - t0 > worst) { worst = t2 - t0; slow = k + " " + v; }
                 foreach (var d in new[] { m.Parts[0].Mesh, c.Parts[0].Mesh }) { if (d.Skin.Count != d.Pos.Count) badSkin++; foreach (var (a, b, w) in d.Skin) if (a < 0 || b < 0 || a >= m.Rig.Count || b >= m.Rig.Count || !(w >= 0 && w <= 1)) badBone++; }
                 int a0 = m.Parts[0].Mesh.Pos.Count, a1 = c.Parts[0].Mesh.Pos.Count; tn += a0; tf += a1; if (a1 > a0 * .7f) thick++;
             }
@@ -22,7 +22,7 @@ static partial class Program
         int broken = 0, steps = 0; double sum = 0; float slip = 0, deep = 0, lost = 0; string where = "", whereSlip = "", whereDeep = "", whereLost = "";
         foreach (var k in kinds)
         {
-            var rig = Models.Build(k, 0, Faction.Talweber, 0).Rig; for (int mode = 0; mode < 9; mode++) for (int seed = 0; seed < 4; seed++)
+            var rig = Models.Build(k, 0, Faction.Boehmen, 0).Rig; for (int mode = 0; mode < 9; mode++) for (int seed = 0; seed < 4; seed++)
                 {
                     var a = new Act { Kind = k, Seed = seed }; float speed = rig.Horse >= 0 ? (seed + 1) * .5f : .5f + .4f * seed; float[] px = new float[4], py = new float[4]; double w0 = sw.Elapsed.TotalMilliseconds;
                     for (int i = 0; i < 160; i++)

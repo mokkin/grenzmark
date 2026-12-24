@@ -23,7 +23,9 @@ static partial class Program
         if (only == "" || only == "toene") ToneTests(args.Length > 1 ? args[1] : null);
         if (only == "" || only == "musik") SongTests(args.Length > 1 ? args[1] : null);
         if (only == "" || only == "burg") CastleTests();
+        if (only == "" || only.StartsWith("kiburg")) AiCastleTests(only.Length > 6 ? only[6] - '1' : -1);
         if (only == "" || only.StartsWith("stufen")) SkillTests(only.Length > 6 ? only[6] - '1' : -1);
+        if (only == "duell") { DuelLog(int.Parse(args[1]), int.Parse(args[2]), int.Parse(args[3])); return 0; }
         if (only == "" || only.StartsWith("sim")) SimTests(only.Length > 3 ? only[3] - '1' : -1);
         Console.WriteLine(failed == 0 ? "ALLE TESTS BESTANDEN" : failed + " TEST(S) FEHLGESCHLAGEN");
         return failed == 0 ? 0 : 1;
@@ -50,7 +52,8 @@ static partial class Program
                         {
                             int wk = 0, idle = 0, ar = 0; foreach (var u in a.Units) if (u.Owner == p.Id) { if (u.Kind == Kind.Settler) { wk++; if (u.Order == Order.Idle) idle++; } else ar++; }
                             int bl = 0; foreach (var x in a.Buildings) if (x.Owner == p.Id) bl++;
-                            Console.WriteLine($"   {a.Tick / 1200,2} min {p.Name} Ep{p.Era} Siedler {wk} (untätig {idle}) Armee {ar} Geb {bl} Pop {p.Pop}/{p.PopCap} [{string.Join(",", p.Stock)}] K{p.Kills} P{a.TeamPoints[p.Team]}");
+                            int wl = 0, gt = 0, st = 0, ba = 0, br = 0, up = 0; foreach (var x in a.Buildings) if (x.Owner == p.Id && x.Built) { if (x.Kind == Kind.Wall || x.Kind == Kind.Palisade) wl++; else if (x.Kind == Kind.Gate) gt++; else if (x.Kind == Kind.Stair) st++; else if (x.Kind == Kind.Bastion) ba++; else if (x.Kind == Kind.Brazier) br++; } foreach (var u in a.Units) if (u.Owner == p.Id && u.Up) up++;
+                            Console.WriteLine($"   {a.Tick / 1200,2} min {p.Name} Ep{p.Era} Siedler {wk} (untätig {idle}) Armee {ar} Geb {bl} Pop {p.Pop}/{p.PopCap} [{string.Join(",", p.Stock)}] K{p.Kills} P{a.TeamPoints[p.Team]} Mauer {wl} Tore {gt} Treppen {st} Bastionen {ba} Körbe {br} oben {up}");
                         }
                 }
             }

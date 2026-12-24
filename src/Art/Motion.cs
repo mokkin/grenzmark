@@ -158,7 +158,7 @@ namespace Grenzmark.Art
             switch (k)
             {
                 case Kind.Spearman: return Style.Spear; case Kind.Swordsman: return Style.Sword; case Kind.Archer: case Kind.HorseArcher: return Style.Bow; case Kind.Stalker: case Kind.Crossbow: return Style.Cross; case Kind.Thresher: return Style.Flail; case Kind.Hammerer: return Style.Hammer;
-                case Kind.Harpooner: return Style.Harpoon; case Kind.Healer: return Style.Staff; case Kind.Rider: case Kind.Lancer: return Style.Lance; case Kind.SunRider: return Style.Mace; case Kind.Scout: return Style.Banner; default: return Style.Tool;
+                case Kind.Harpooner: return Style.Harpoon; case Kind.Healer: return Style.Staff; case Kind.Rider: case Kind.Lancer: return Style.Lance; case Kind.Cataphract: return Style.Mace; case Kind.Scout: return Style.Banner; default: return Style.Tool;
             }
         }
         /// <summary>Haltungen je Waffe: Ruhe, Marsch, Kampf, Ausholen, Treffer, Nachschwung; arms = wie weit die Arme beim Gehen pendeln.</summary>

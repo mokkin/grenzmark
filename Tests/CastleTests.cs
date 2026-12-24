@@ -53,6 +53,13 @@ static partial class Program
         Fresh(); for (int i = 4; i < 15; i++) B(i == 9 ? Kind.Cauldron : Kind.Wall, i, 9); foe = U(Kind.Swordsman, 9, 11, 1); foe.MaxHp = foe.Hp = 500; Go(foe, Cmd.Attack, 0, 0, w.Get(w.Occ[(oy + 9) * w.Size + ox + 9]).Id); Step(300); Check(foe.Hp <= 460 && foe.Hp >= 380, "Pechkessel gießt am Mauerfuß: " + (500 - foe.Hp));
         var far = U(Kind.Ram, 9, 16, 1); Step(200); Check(far.Hp == far.MaxHp, "aber nicht weiter weg");
 
+        // Siedler am äußersten Rand des übereck liegenden Nachbarfelds: muss heranrücken statt für immer zu warten
+        foreach (var (sx, sy) in new[] { (30, 30), (30, 994), (994, 30) })
+        {
+            Fresh(); var mason = U(Kind.Settler, 9, 9); mason.X = (ox + 9) * F + sx; mason.Y = (oy + 9) * F + sy; int tx = sx < 512 ? 10 : 8, ty = sy < 512 ? 10 : 8;
+            w.Execute(new Command { Type = Cmd.Build, Player = 0, Ids = new[] { mason.Id }, X = ox + tx, Y = oy + ty, Arg = (byte)Kind.Palisade }); Check(Step(900, () => w.Buildings.Exists(b => b.Kind == Kind.Palisade && b.TX == ox + tx && b.TY == oy + ty && b.Built)), $"Siedler übereck am Feldrand ({sx}|{sy}) baut die Palisade");
+        }
+
         // Feuerkorb und Brandpfeile
         int Volley(bool fire, Kind what, int ticks) { Fresh(); if (fire) B(Kind.Brazier, 7, 7); var a = U(Kind.Archer, 9, 7); var t = Defs.Get(what).IsUnit ? U(what, 9, 11, 1) : B(what, 9, 11, 1); a.NextAttack = 0; Go(a, Cmd.Attack, 0, 0, t.Id); int before = t.Hp; Step(ticks); return before - t.Hp; }
         int ram0 = Volley(false, Kind.Ram, 150), ram1 = Volley(true, Kind.Ram, 150), pal0 = Volley(false, Kind.Palisade, 150), pal1 = Volley(true, Kind.Palisade, 150), wall0 = Volley(false, Kind.Wall, 150), wall1 = Volley(true, Kind.Wall, 150); Check(ram1 >= ram0 * 4 && ram0 > 0, $"Brandpfeile gegen Rammbock: {ram1} statt {ram0}"); Check(pal1 >= pal0 * 3 && pal0 > 0, $"gegen Palisade: {pal1} statt {pal0}"); Check(wall1 == wall0, "gegen Stein keine Wirkung");

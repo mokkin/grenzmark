@@ -67,7 +67,7 @@ namespace Grenzmark.Game
         {
             var s = new GameSetup { Seed = (uint)System.Environment.TickCount };
             s.Slots[0] = new Slot { Type = SlotType.Human };
-            s.Slots[1] = lan ? new Slot { Type = SlotType.Open, Team = 1, Faction = Faction.Eisenklamm } : new Slot { Type = SlotType.Ai, Name = "Computer 2", Team = 1, Faction = Faction.Eisenklamm, AiLevel = (byte)Options.AiLevel };
+            s.Slots[1] = lan ? new Slot { Type = SlotType.Open, Team = 1, Faction = Faction.Sachsen } : new Slot { Type = SlotType.Ai, Name = "Computer 2", Team = 1, Faction = Faction.Sachsen, AiLevel = (byte)Options.AiLevel };
             // Vorgabe: jeder gegen jeden; im Netz bleiben alle Plätze offen
             s.Map = MapType.Freiland;
             for (int i = 2; i < GameSetup.MaxPlayers; i++) s.Slots[i] = new Slot { Type = lan ? SlotType.Open : SlotType.Closed, Team = (byte)i, Faction = (Faction)(i % 6) };

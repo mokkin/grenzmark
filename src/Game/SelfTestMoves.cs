@@ -14,7 +14,7 @@ namespace Grenzmark.Game
         /// <summary>Spielt einen Ablauf bis zum Zeitpunkt t vor; set trägt wie das Spiel ein, was die Figur gerade tut.</summary>
         static Act Until(Kind k, int seed, float t, Action<Act, float> set)
         {
-            var rig = ModelCache.Get(k, 0, Faction.Talweber, seed).Source.Rig; var a = new Act { Kind = k, Seed = seed }; const float h = 1 / 30f; for (float q = -3; q <= t + 1e-4f; q += h) { a.Time = 20 + q; a.Dt = h; set(a, q); a.Moved = a.Moving ? a.Speed * h : 0; a.Step(rig); } return a;
+            var rig = ModelCache.Get(k, 0, Faction.Boehmen, seed).Source.Rig; var a = new Act { Kind = k, Seed = seed }; const float h = 1 / 30f; for (float q = -3; q <= t + 1e-4f; q += h) { a.Time = 20 + q; a.Dt = h; set(a, q); a.Moved = a.Moving ? a.Speed * h : 0; a.Step(rig); } return a;
         }
         static Action<Act, float> Walk(float speed) => (a, t) => { a.Moving = true; a.Speed = speed; };
         static Action<Act, float> Hit(float cool, float at) => (a, t) => { a.Combat = true; a.Cool = cool; float q = t - at + 40 * cool; a.Since = t < -2 ? 99 : q % cool; a.Until = cool - q % cool; };
@@ -35,7 +35,7 @@ namespace Grenzmark.Game
                 {
                     for (int r = 0; r < rows.Length; r++) for (int c = 0; c < cols; c++)
                         {
-                            var (k, seed, from, to, set) = rows[r]; float t = from + (to - from) * c / (cols - 1); var a = Until(k, seed, t, set); var baked = ModelCache.Get(k, r % 8, Faction.Talweber, seed); if (k >= Kind.Sheep) baked = ModelCache.Get(k, -1, Faction.Talweber, seed); for (int i = 0; i < baked.Source.Rig.Count; i++) if (!a.Skin[i].Finite) broken++;
+                            var (k, seed, from, to, set) = rows[r]; float t = from + (to - from) * c / (cols - 1); var a = Until(k, seed, t, set); var baked = ModelCache.Get(k, r % 8, Faction.Boehmen, seed); if (k >= Kind.Sheep) baked = ModelCache.Get(k, -1, Faction.Boehmen, seed); for (int i = 0; i < baked.Source.Rig.Count; i++) if (!a.Skin[i].Finite) broken++;
 crowd.Draw(baked, new Transform3D(Basis.FromEuler(Util.Yaw(yaw)), new Vector3(c * gap, -r * high, 0)), a, OS.GetEnvironment("GROB") != "", a.Loaded ? 1 : -1);
                         }
                     crowd.Flush();
@@ -51,7 +51,7 @@ crowd.Draw(baked, new Transform3D(Basis.FromEuler(Util.Yaw(yaw)), new Vector3(c 
             await Sheet("b05-arbeit2", 1.05f, 118, (Kind.Settler, 1, 0, 1, Work(Models.Job.Knife, 1)), (Kind.Settler, 2, 0, 1.6f, (a, t) => { Hit(1.6f, .6f)(a, t); a.Job = Models.Job.Javelin; }), (Kind.Settler, 3, 0, .6f, (a, t) => { Walk(1.09f)(a, t); a.Loaded = true; a.Job = Models.Job.Axe; }), (Kind.Settler, 4, 0, 9, (a, t) => { a.Job = Models.Job.Pick; }), (Kind.Settler, 7, 0, 9, (a, t) => { }));
             await Sheet("b06-sterben", 1.3f, 118, (Kind.Spearman, 3, 0, 1.3f, Fall()), (Kind.Swordsman, 4, 0, 1.3f, Fall()), (Kind.Archer, 5, 0, 1.3f, Fall()), (Kind.Rider, 4, 0, 1.3f, Fall()));
             await Sheet("b07-reiter", 1.45f, 110, (Kind.Scout, 1, 0, .57f, Walk(2.19f)), (Kind.Lancer, 2, 0, .75f, Walk(1.6f)), (Kind.Rider, 1, 0, .8f, Walk(.95f)), (Kind.Rider, 1, 0, 9, (a, t) => { }));
-            await Sheet("b08-reiterkampf", 1.45f, 110, (Kind.Rider, 1, 0, 1, Hit(2, .5f)), (Kind.Lancer, 2, 0, 1, Hit(2, .5f)), (Kind.SunRider, 3, 0, 1, Hit(2, .5f)), (Kind.HorseArcher, 1, 0, 2.1f, Hit(2.1f, 0)));
+            await Sheet("b08-reiterkampf", 1.45f, 110, (Kind.Rider, 1, 0, 1, Hit(2, .5f)), (Kind.Lancer, 2, 0, 1, Hit(2, .5f)), (Kind.Cataphract, 3, 0, 1, Hit(2, .5f)), (Kind.HorseArcher, 1, 0, 2.1f, Hit(2.1f, 0)));
             await Sheet("b09-tiere", 1.0f, 105, (Kind.Sheep, 0, 0, .3f, Walk(.6f)), (Kind.Deer, 0, 0, .6f, (a, t) => { Walk(1.7f)(a, t); a.Fleeing = true; }), (Kind.Deer, 1, 0, .8f, Walk(.6f)), (Kind.Boar, 1, 0, .6f, (a, t) => { Walk(1.3f)(a, t); a.Fleeing = true; }), (Kind.Boar, 0, 0, .8f, Hit(1.6f, .2f)));
             await Sheet("b10-tiere-ruhe", 1.0f, 105, (Kind.Sheep, 1, 0, 40, (a, t) => { }), (Kind.Sheep, 2, 0, 60, (a, t) => { }), (Kind.Deer, 0, 0, 60, (a, t) => { }), (Kind.Boar, 0, 0, 20, (a, t) => { }), (Kind.Deer, 0, 0, 1.1f, Fall()));
             await Sheet("b11-katapult", 2.3f, 120, (Kind.Catapult, 1, 0, 7.4f, Hit(7.5f, 0)), (Kind.BoltThrower, 1, 0, 3.4f, Hit(3.5f, 0)), (Kind.Cannon, 1, 0, 6.9f, Hit(7, 0)));

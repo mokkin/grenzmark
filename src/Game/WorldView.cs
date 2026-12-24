@@ -19,6 +19,8 @@ namespace Grenzmark.Game
             public Node3D Go, Scaffold; public CpuParticles3D Smoke, Fire, Soot, Blaze;
             /// <summary>Burgteile: Bauform nach den Nachbarn, Öffnung von Fallgitter und Brücke. Einheiten: Höhe auf Mauer, Treppe oder Leiter.</summary>
             public int Form = -1; public float Open, Lift; public bool Wide = true;
+            /// <summary>Bewegte Gebäudeteile: wie emsig gearbeitet wird und wie weit das Getriebe gelaufen ist.</summary>
+            public float Busy, Beat;
         }
         /// <summary>Alle gleichen Bäume/Felsen in einem Zeichenaufruf.</summary>
         sealed class Herd { public MultiMesh Mesh; public readonly List<Entity> Items = new List<Entity>(); }
@@ -63,7 +65,7 @@ namespace Grenzmark.Game
             foreach (var h in herds)
             {
                 var first = h.Items[0];
-                h.Mesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = ModelCache.Get(first.Kind, -1, Faction.Talweber, first.Id).Meshes[0], InstanceCount = h.Items.Count };
+                h.Mesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = ModelCache.Get(first.Kind, -1, Faction.Boehmen, first.Id).Meshes[0], InstanceCount = h.Items.Count };
                 for (int i = 0; i < h.Items.Count; i++) h.Mesh.SetInstanceTransform(i, NodePose(h.Items[i]));
                 AddChild(new MultiMeshInstance3D { Multimesh = h.Mesh, MaterialOverride = first.Kind == Kind.Tree || first.Kind == Kind.Berries ? leaf : lit });
             }
@@ -128,7 +130,7 @@ namespace Grenzmark.Game
                 alive.Add(e.Id);
                 if (visuals.TryGetValue(e.Id, out var v)) { if (v.Owner == e.Owner) continue; v.Go?.QueueFree(); }
                 v = new Visual { E = e, Owner = e.Owner, Yaw = e.IsUnit || e.IsAnimal ? e.Id * 77 % 360 : e.IsBuilding ? 180 : 0, Hp = e.Hp };
-                v.Model = ModelCache.Get(e.Kind, e.Owner, e.Owner < 0 ? Faction.Talweber : W.Players[e.Owner].Faction, e.Id);
+                v.Model = ModelCache.Get(e.Kind, e.Owner, e.Owner < 0 ? Faction.Boehmen : W.Players[e.Owner].Faction, e.Id);
                 visuals[e.Id] = v; if (e.IsUnit || e.IsAnimal) { v.Act = new Act { Kind = e.Kind, Seed = e.Id }; v.Last = PosOf(e, 1); continue; }
                 if (Models.Fits(e.Kind)) { (v.Form, v.Yaw) = Models.Shape(W, e); v.Model = ModelCache.Get(e.Kind, e.Owner, W.Players[e.Owner].Faction, v.Form); }
                 v.Go = new Node3D { Position = PosOf(e, 1), Rotation = Util.Yaw(v.Yaw) }; AddChild(v.Go);
@@ -169,7 +171,7 @@ namespace Grenzmark.Game
             if (v.Go.Visible != v.Seen) v.Go.Visible = v.Seen;
             // Im Bau wächst das Gebäude hinter dem Gerüst aus dem Boden
             float grow = e.Built || e.Def.Work || e.Kind == Kind.Drawbridge ? 1 : .1f + .85f * e.Progress / e.Def.BuildTicks, y = PosOf(e, 1).Y - (1 - grow) * (v.Model.Source.Height + .1f); if (!Mathf.IsEqualApprox(v.Go.Position.Y, y)) v.Go.Position = v.Go.Position with { Y = y };
-            if (Models.Fits(e.Kind)) Castle(v, dt);
+            if (Models.Fits(e.Kind)) Castle(v, dt); else if (e.Built && v.Seen && v.Parts.Length > 1 && Distance < 40 && InView(v.Go.Position)) Turn(v, dt);
             if (v.Scaffold != null) { v.Scaffold.Visible = v.Seen; if (e.Built) { v.Scaffold.QueueFree(); v.Scaffold = null; } }
             bool see = e.Built && v.Seen && Shown(e) && (Vision.RevealAll || Vision.Visible(e)); var src = v.Model.Source;
             if (v.Smoke == null && see && src.Smoke.Count > 0) v.Smoke = Particles(v.Go, Util.V(src.Smoke[0]), new Color(.8f, .79f, .77f, .5f), new Color(.88f, .87f, .86f), 14, 3.6f, .42f, .5f, false);
@@ -177,6 +179,35 @@ namespace Grenzmark.Game
             if (burn && v.Fire == null && src.Fire.Count > 0) { var at = Util.V(src.Fire[e.Id % src.Fire.Count]); v.Fire = Particles(v.Go, at, new Color(1, .72f, .25f, .9f), new Color(.95f, .2f, .05f), 22, .8f, .75f, .42f, true); v.Soot = Particles(v.Go, at + Vector3.Up * .35f, new Color(.16f, .15f, .14f, .7f), new Color(.3f, .29f, .28f), 18, 3f, .7f, .85f, false); }
             if (v.Smoke != null) v.Smoke.Visible = see; if (v.Fire != null) { v.Fire.Visible = burn; v.Soot.Visible = burn; }
         }
+        /// <summary>Bewegte Teile: Wind und Pendel laufen immer, Blasebalg, Kräne und Drehpuppe legen los, sobald im Gebäude gearbeitet wird.</summary>
+        void Turn(Visual v, float dt)
+        {
+            var e = v.E; var parts = v.Model.Source.Parts; bool work = e.Queue != null && e.Queue.Count > 0; v.Busy = Mathf.MoveToward(v.Busy, work ? 1 : 0, dt * .6f); v.Beat += dt * (.22f + .78f * v.Busy);
+            float t = now + e.Id * 1.37f, beat = v.Beat + e.Id * 2.1f, gust = Mathf.Sin(now * .23f) + .5f * Mathf.Sin(now * .71f + 1), lift = .5f - .5f * Mathf.Cos(beat * .55f);
+            for (int i = 1; i < parts.Count; i++)
+            {
+                var p = parts[i]; var node = v.Parts[i];
+                switch (p.Motion)
+                {
+                    // Alle Fahnen stehen im selben Wind, unabhängig von der Ausrichtung des Hauses
+                    case Motion.Turn: node.Rotation = new Vector3(0, -v.Go.Rotation.Y + .8f + .45f * gust + .12f * Mathf.Sin(t * 2.3f) * (1 + .5f * gust), 0); break;
+                    case Motion.Spin: node.Rotation = new Vector3(beat * p.Speed, 0, 0); break;
+                    case Motion.Sway: { float w = (.045f + .03f * Mathf.Abs(gust)) * p.Speed; node.Rotation = new Vector3(w * Mathf.Sin(t * 2.1f), 0, w * 1.3f * Mathf.Sin(t * 1.7f + i)); break; }
+                    case Motion.Pump: { float q = beat * 2.6f % 6.283f; node.Rotation = new Vector3(.17f * (q < 4 ? Mathf.SmoothStep(0, 1, q / 4) : 1 - Mathf.SmoothStep(0, 1, (q - 4) / 2.283f)) * (.15f + .85f * v.Busy), 0, 0); break; }
+                    case Motion.Quintain: { float q = beat / 3.4f, k = Mathf.Floor(q), u = (q - k) * 3.4f; node.Rotation = new Vector3(0, (k + 1 - Mathf.Exp(-1.5f * u) * Mathf.Cos(u * 1.4f)) * 5.3f + .06f * Mathf.Sin(t), 0); break; }
+                    case Motion.Nod: { float look = Mathf.Sin(t * .31f), nod = Mathf.Pow(Mathf.Max(0, Mathf.Sin(t * .53f)), 6) * Mathf.Sin(t * 5.5f); node.Rotation = new Vector3(.1f * Mathf.Sin(t * .8f) - .2f * nod, .5f * look * look * look, .04f * Mathf.Sin(t * 1.1f)); break; }
+                    case Motion.Rope: { float len = .12f + p.Speed * lift; node.Rotation = Hang(t); node.Scale = new Vector3(1, len, 1); break; }
+                    case Motion.Hoist: { var hang = Hang(t); node.Rotation = hang; node.Position = Util.V(p.Pivot) + Basis.FromEuler(hang) * new Vector3(0, -(.12f + p.Speed * lift), 0); break; }
+                    case Motion.Wind: node.Rotation = new Vector3(-p.Speed * lift * 14, 0, 0); break;
+                }
+            }
+            // Esse: Flammen und Funken, solange geschmiedet wird
+            if (e.Kind != Kind.Smithy) return; bool hot = v.Busy > .5f && Shown(e);
+            if (hot && v.Blaze == null) { v.Blaze = Particles(v.Go, Util.V(new V3(.58f, .42f, -.2f)), new Color(1, .78f, .3f, .9f), new Color(.95f, .25f, .05f), 16, .5f, .8f, .2f, true); v.Blaze.EmissionSphereRadius = .07f; }
+            if (v.Blaze != null) v.Blaze.Visible = hot; if (hot && Distance < 26 && (frame + e.Id) % 70 == 0) Burst(v.Go.Transform * Util.V(new V3(.56f, .4f, .3f)), new Color(1, .85f, .45f, 1), new Color(1, .4f, .08f), 9, .45f, 1.7f, .05f, true);
+        }
+        static Vector3 Hang(float t) => new Vector3(.05f * Mathf.Sin(t * 1.9f), 0, .07f * Mathf.Sin(t * 1.5f));
+
         // ------------------------------------------------------------ Burgteile
         MeshInstance3D[] Reshape(Visual v) { if (v.Parts != null) foreach (var p in v.Parts) p.QueueFree(); v.Go.Rotation = Util.Yaw(v.Yaw); v.Wide = true; return v.Parts = ModelCache.Spawn(v.Model, v.Go, lit); }
         ArrayMesh chain, wallLadder, gateLadder, towerLadder; int frame;
@@ -225,7 +256,7 @@ namespace Grenzmark.Game
         readonly List<(MeshInstance3D go, float at, int tile)> pits = new List<(MeshInstance3D, float, int)>();
         public void Sprung(int x, int y)
         {
-            int tx = x >> 10, ty = y >> 10; var go = new MeshInstance3D { Mesh = ModelCache.Get(Kind.Trap, -1, Faction.Talweber, 1).Meshes[0], MaterialOverride = lit, Position = Util.At(tx + .5f, Base, ty + .5f) }; AddChild(go); pits.Add((go, now, ty * W.Size + tx));
+            int tx = x >> 10, ty = y >> 10; var go = new MeshInstance3D { Mesh = ModelCache.Get(Kind.Trap, -1, Faction.Boehmen, 1).Meshes[0], MaterialOverride = lit, Position = Util.At(tx + .5f, Base, ty + .5f) }; AddChild(go); pits.Add((go, now, ty * W.Size + tx));
             var at = go.Position + Vector3.Up * .2f; Burst(at, new Color(.5f, .4f, .28f, .9f), new Color(.6f, .52f, .4f), 26, 1.4f, 1.7f, .7f, false); Burst(at, new Color(.55f, .62f, .25f, 1), new Color(.6f, .45f, .2f), 14, .9f, 2.4f, .1f, true);
         }
         public void Poured(float x, float y) { var at = Util.At(x, .7f, y); Burst(at, new Color(.12f, .08f, .05f, 1), new Color(.2f, .12f, .06f), 34, .7f, 1.5f, .34f, false); Burst(at, new Color(1, .55f, .16f, 1), new Color(.8f, .2f, .05f), 14, .5f, 2f, .16f, true); Burst(at + Vector3.Up * .3f, new Color(.9f, .88f, .84f, .7f), new Color(.8f, .8f, .8f), 16, 2.2f, 1f, .9f, false); }

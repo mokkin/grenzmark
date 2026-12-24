@@ -30,6 +30,8 @@ namespace Grenzmark.Sim
             {
                 // Letztes Stück zum genauen Zielpunkt
                 if (finalX >= 0 && e.PathComplete && (finalX >> 10) == (e.X >> 10) && (finalY >> 10) == (e.Y >> 10)) return MoveTo(e, finalX, finalY);
+                // Auf dem richtigen Feld, aber an dessen Rand gedrängt: zur Mitte rücken, sonst fehlt übereck die Reichweite
+                if (finalX < 0 && e.PathComplete && !e.Up) return MoveTo(e, (e.X >> 10) * One + 512, (e.Y >> 10) * One + 512);
                 return true;
             }
             // Wegpunkte überspringen, solange freie Sicht besteht
@@ -214,7 +216,7 @@ namespace Grenzmark.Sim
             e.Path = null; e.Working = true;
             if (Tick < e.NextAttack) return;
             e.NextAttack = Tick + e.Def.Cooldown;
-            t.Hp = Math.Min(t.MaxHp, t.Hp + (Players[e.Owner].Faction == Faction.Sonnenhof ? 2 : 1));
+            t.Hp = Math.Min(t.MaxHp, t.Hp + (Players[e.Owner].Faction == Faction.Byzantiner ? 2 : 1));
         }
         bool BreakThrough(Entity e, bool resume)
         {

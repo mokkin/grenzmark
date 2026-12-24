@@ -11,7 +11,7 @@ namespace Grenzmark.Sim
         None = 0,
         // Einheiten
         Settler = 1, Scout, Spearman, Swordsman, Archer, Rider, Catapult,
-        Healer, Ram, Thresher, Hammerer, HorseArcher, Harpooner, SunRider, Stalker,
+        Healer, Ram, Thresher, Hammerer, HorseArcher, Harpooner, Cataphract, Stalker,
         Crossbow, Lancer, BoltThrower, Cannon,
         // Gebäude
         Hall = 20, Hut, Depot, Field, Barracks, Range, Stable, Workshop, Smithy, Tower, Wall, Gate, Market, Fortress,
@@ -23,7 +23,8 @@ namespace Grenzmark.Sim
         Sheep, Deer, Boar
     }
 
-    public enum Faction : byte { Talweber, Eisenklamm, Steppenwacht, Nebelkueste, Sonnenhof, Waldsassen }
+    /// <summary>Sechs Völker des 11. bis 15. Jahrhunderts.</summary>
+    public enum Faction : byte { Boehmen, Sachsen, Mongolen, Normannen, Byzantiner, Schotten }
 
     [Flags]
     public enum Tag { None = 0, Infantry = 1, Mounted = 2, Ranged = 4, Siege = 8, Building = 16, Worker = 32, Healer = 64 }
@@ -117,14 +118,14 @@ namespace Grenzmark.Sim
             Kind.Palisade, Kind.Wall, Kind.Gate, Kind.Stair, Kind.Tower, Kind.Bastion, Kind.Cauldron, Kind.Fortress, Kind.Moat, Kind.Drawbridge, Kind.Trap, Kind.Pitch, Kind.Brazier
         };
 
-        public static readonly string[] FactionNames = { "Talweber", "Eisenklamm", "Steppenwacht", "Nebelküste", "Sonnenhof", "Waldsassen" };
+        public static readonly string[] FactionNames = { "Böhmen", "Sachsen", "Mongolen", "Normannen", "Byzantiner", "Schotten" };
         public static readonly string[] FactionInfo =
         {
             "Nahrung und Holz +15 %. Spezialtruppe: Dreschflegler.",
             "Stein und Silber +20 %, Fußtruppen +10 % Leben. Spezialtruppe: Hammerträger.",
             "Berittene 10 % schneller und günstiger. Spezialtruppe: Bogenreiter.",
             "Bogenschützen +1 Reichweite, Türme −25 %. Spezialtruppe: Harpunier.",
-            "Heilung doppelt so schnell, besserer Tauschkurs. Spezialtruppe: Sonnenreiter.",
+            "Heilung doppelt so schnell, besserer Tauschkurs. Spezialtruppe: Kataphrakt.",
             "Gebäude kosten 15 % weniger Holz. Spezialtruppe: Dickichtjäger."
         };
         public static readonly string[] EraNames = { "", "Siedlung", "Mark", "Reich" };
@@ -153,12 +154,12 @@ namespace Grenzmark.Sim
             Add(new Def { Kind = Kind.Healer, Name = "Heilkundige", Info = "Versorgt verletzte Verbündete in der Nähe, kämpft nicht.", Tags = Tag.Healer, Cost = new Cost(40, 0, 0, 60), BuildTicks = Sec(24), Hp = 35, Era = 2, Range = Tiles(30), Cooldown = 10, Speed = 58, Pop = 1, Sight = 8 });
             Add(new Def { Kind = Kind.Ram, Name = "Rammbock", Info = "Kaum von Pfeilen zu stoppen, reißt Tore und Mauern ein. Wehrlos gegen Nahkämpfer.", Tags = Tag.Siege, Cost = new Cost(0, 140, 0, 50), BuildTicks = Sec(30), Hp = 190, Era = 2, Attack = 3, PierceArmor = 60, Range = Tiles(8), Cooldown = 70, Speed = 36, Pop = 3, BonusVs = Tag.Building, Bonus = 75 });
             // Je Volk eine Spezialtruppe
-            Add(new Def { Kind = Kind.Thresher, Only = (int)Faction.Talweber, Name = "Dreschflegler", Info = "Bauernaufgebot mit weit ausholendem Flegel: trifft mehrere Gegner zugleich.", Tags = Tag.Infantry, Cost = new Cost(60, 30), BuildTicks = Sec(16), Hp = 65, Era = 2, Attack = 6, Range = Tiles(9), Cooldown = 40, Speed = 62, Splash = Tiles(9), Pop = 1 });
-            Add(new Def { Kind = Kind.Hammerer, Only = (int)Faction.Eisenklamm, Name = "Hammerträger", Info = "Gepanzerter Bergmann, zertrümmert Rüstungen und Gebäude. Langsam.", Tags = Tag.Infantry, Cost = new Cost(75, 0, 0, 50), BuildTicks = Sec(24), Hp = 115, Era = 2, Attack = 14, Armor = 4, PierceArmor = 2, Range = Tiles(7), Cooldown = 52, Speed = 46, Pop = 1, BonusVs = Tag.Building, Bonus = 14 });
-            Add(new Def { Kind = Kind.HorseArcher, Only = (int)Faction.Steppenwacht, Name = "Bogenreiter", Info = "Schießt vom Sattel und ist schneller als jede Fußtruppe.", Tags = Tag.Mounted | Tag.Ranged, Cost = new Cost(50, 40, 0, 50), BuildTicks = Sec(26), Hp = 65, Era = 2, Attack = 6, Pierce = true, PierceArmor = 1, Range = Tiles(38), Cooldown = 42, Speed = 92, Pop = 2, Sight = 8 });
-            Add(new Def { Kind = Kind.Harpooner, Only = (int)Faction.Nebelkueste, Name = "Harpunier", Info = "Schwere Wurfspieße auf kurze Entfernung, gefürchtet bei Reitern.", Tags = Tag.Ranged, Cost = new Cost(45, 45), BuildTicks = Sec(18), Hp = 60, Era = 2, Attack = 9, Pierce = true, Armor = 1, PierceArmor = 1, Range = Tiles(28), Cooldown = 50, Speed = 60, Pop = 1, BonusVs = Tag.Mounted, Bonus = 8 });
-            Add(new Def { Kind = Kind.SunRider, Only = (int)Faction.Sonnenhof, Name = "Sonnenreiter", Info = "Schwer gerüstete Leibgarde. Teuer und kaum aufzuhalten.", Tags = Tag.Mounted, Cost = new Cost(90, 0, 0, 90), BuildTicks = Sec(32), Hp = 160, Era = 2, Attack = 12, Armor = 3, PierceArmor = 4, Range = Tiles(8), Cooldown = 42, Speed = 84, Pop = 3, Sight = 7 });
-            Add(new Def { Kind = Kind.Stalker, Only = (int)Faction.Waldsassen, Name = "Dickichtjäger", Info = "Flinker Plänkler, jagt gegnerische Schützen und Belagerungsgerät.", Tags = Tag.Ranged, Cost = new Cost(35, 50), BuildTicks = Sec(16), Hp = 42, Era = 2, Attack = 4, Pierce = true, PierceArmor = 4, Range = Tiles(45), Cooldown = 34, Speed = 74, Pop = 1, Sight = 10, BonusVs = Tag.Ranged | Tag.Siege, Bonus = 5 });
+            Add(new Def { Kind = Kind.Thresher, Only = (int)Faction.Boehmen, Name = "Dreschflegler", Info = "Bauernaufgebot mit weit ausholendem Kriegsflegel: trifft mehrere Gegner zugleich.", Tags = Tag.Infantry, Cost = new Cost(60, 30), BuildTicks = Sec(16), Hp = 65, Era = 2, Attack = 6, Range = Tiles(9), Cooldown = 40, Speed = 62, Splash = Tiles(9), Pop = 1 });
+            Add(new Def { Kind = Kind.Hammerer, Only = (int)Faction.Sachsen, Name = "Hammerträger", Info = "Gepanzerter Bergmann, zertrümmert Rüstungen und Gebäude. Langsam.", Tags = Tag.Infantry, Cost = new Cost(75, 0, 0, 50), BuildTicks = Sec(24), Hp = 115, Era = 2, Attack = 14, Armor = 4, PierceArmor = 2, Range = Tiles(7), Cooldown = 52, Speed = 46, Pop = 1, BonusVs = Tag.Building, Bonus = 14 });
+            Add(new Def { Kind = Kind.HorseArcher, Only = (int)Faction.Mongolen, Name = "Bogenreiter", Info = "Schießt vom Sattel und ist schneller als jede Fußtruppe.", Tags = Tag.Mounted | Tag.Ranged, Cost = new Cost(50, 40, 0, 50), BuildTicks = Sec(26), Hp = 65, Era = 2, Attack = 6, Pierce = true, PierceArmor = 1, Range = Tiles(38), Cooldown = 42, Speed = 92, Pop = 2, Sight = 8 });
+            Add(new Def { Kind = Kind.Harpooner, Only = (int)Faction.Normannen, Name = "Harpunier", Info = "Schwere Wurfspieße auf kurze Entfernung, gefürchtet bei Reitern.", Tags = Tag.Ranged, Cost = new Cost(45, 45), BuildTicks = Sec(18), Hp = 60, Era = 2, Attack = 9, Pierce = true, Armor = 1, PierceArmor = 1, Range = Tiles(28), Cooldown = 50, Speed = 60, Pop = 1, BonusVs = Tag.Mounted, Bonus = 8 });
+            Add(new Def { Kind = Kind.Cataphract, Only = (int)Faction.Byzantiner, Name = "Kataphrakt", Info = "Schwer gerüsteter Leibgardist zu Pferd mit Streitkolben. Teuer und kaum aufzuhalten.", Tags = Tag.Mounted, Cost = new Cost(90, 0, 0, 90), BuildTicks = Sec(32), Hp = 160, Era = 2, Attack = 12, Armor = 3, PierceArmor = 4, Range = Tiles(8), Cooldown = 42, Speed = 84, Pop = 3, Sight = 7 });
+            Add(new Def { Kind = Kind.Stalker, Only = (int)Faction.Schotten, Name = "Dickichtjäger", Info = "Flinker Plänkler, jagt gegnerische Schützen und Belagerungsgerät.", Tags = Tag.Ranged, Cost = new Cost(35, 50), BuildTicks = Sec(16), Hp = 42, Era = 2, Attack = 4, Pierce = true, PierceArmor = 4, Range = Tiles(45), Cooldown = 34, Speed = 74, Pop = 1, Sight = 10, BonusVs = Tag.Ranged | Tag.Siege, Bonus = 5 });
 
             // ---- Gebäude ----
             Add(new Def { Kind = Kind.Hall, Name = "Markhalle", Info = "Zentrum der Siedlung: bildet Siedler aus, nimmt Rohstoffe an, erforscht Epochen.", Tags = Tag.Building, Cost = new Cost(0, 350, 200), BuildTicks = Sec(90), Hp = 1800, Era = 2, Attack = 6, Pierce = true, Range = Tiles(65), Cooldown = 40, PierceArmor = 8, Armor = 2, Housing = 10, Size = 4, Sight = 9, IsDropOff = true, Trains = new[] { Kind.Settler, Kind.Scout, Kind.Healer }, Techs = new[] { Tech.Era2, Tech.Era3, Tech.Herbs } });
@@ -167,7 +168,7 @@ namespace Grenzmark.Sim
             Add(new Def { Kind = Kind.Field, Name = "Acker", Info = "Unerschöpfliche, aber langsame Nahrungsquelle für einen Siedler.", Tags = Tag.Building, Cost = new Cost(0, 60), BuildTicks = Sec(12), Hp = 150, Size = 2, Sight = 2 });
             Add(new Def { Kind = Kind.Barracks, Name = "Kaserne", Info = "Bildet Fußtruppen aus.", Tags = Tag.Building, Cost = new Cost(0, 150), BuildTicks = Sec(35), Hp = 1000, PierceArmor = 7, Size = 3, Trains = new[] { Kind.Spearman, Kind.Swordsman, Kind.Thresher, Kind.Hammerer }, Techs = new[] { Tech.Pikes, Tech.Drill } });
             Add(new Def { Kind = Kind.Range, Name = "Schießstand", Info = "Bildet Bogen- und Armbrustschützen aus.", Tags = Tag.Building, Cost = new Cost(0, 160), BuildTicks = Sec(35), Hp = 900, PierceArmor = 7, Size = 3, Trains = new[] { Kind.Archer, Kind.Crossbow, Kind.Harpooner, Kind.Stalker }, Techs = new[] { Tech.Windlass } });
-            Add(new Def { Kind = Kind.Stable, Name = "Reiterhof", Info = "Bildet Berittene aus.", Tags = Tag.Building, Cost = new Cost(0, 175), BuildTicks = Sec(38), Hp = 1000, Era = 2, PierceArmor = 7, Size = 3, Trains = new[] { Kind.Scout, Kind.Rider, Kind.Lancer, Kind.HorseArcher, Kind.SunRider }, Techs = new[] { Tech.Horseshoes, Tech.Breeding } });
+            Add(new Def { Kind = Kind.Stable, Name = "Reiterhof", Info = "Bildet Berittene aus.", Tags = Tag.Building, Cost = new Cost(0, 175), BuildTicks = Sec(38), Hp = 1000, Era = 2, PierceArmor = 7, Size = 3, Trains = new[] { Kind.Scout, Kind.Rider, Kind.Lancer, Kind.HorseArcher, Kind.Cataphract }, Techs = new[] { Tech.Horseshoes, Tech.Breeding } });
             Add(new Def { Kind = Kind.Workshop, Name = "Werkhof", Info = "Baut Belagerungsgerät und Geschütze.", Tags = Tag.Building, Cost = new Cost(0, 200, 0, 80), BuildTicks = Sec(45), Hp = 1000, Era = 2, PierceArmor = 7, Size = 3, Trains = new[] { Kind.Ram, Kind.BoltThrower, Kind.Catapult, Kind.Cannon }, Techs = new[] { Tech.Ladders, Tech.Frames, Tech.Powder } });
             Add(new Def { Kind = Kind.Market, Name = "Handelsplatz", Info = "Tauscht Rohstoffe gegen Silber und umgekehrt.", Tags = Tag.Building, Cost = new Cost(0, 150), BuildTicks = Sec(32), Hp = 700, Era = 2, PierceArmor = 6, Size = 3 });
             Add(new Def { Kind = Kind.Smithy, Name = "Schmiede", Info = "Verbessert Waffen und Rüstungen.", Tags = Tag.Building, Cost = new Cost(0, 140), BuildTicks = Sec(32), Hp = 900, PierceArmor = 7, Size = 2, Techs = new[] { Tech.Blades1, Tech.Blades2, Tech.Armor1, Tech.Armor2, Tech.Arrows1, Tech.Arrows2, Tech.Masonry } });
@@ -175,7 +176,7 @@ namespace Grenzmark.Sim
             Add(new Def { Kind = Kind.Wall, Name = "Mauer", Info = "Versperrt den Weg. Fußtruppen steigen über eine Mauertreppe hinauf: Schützen auf der Mauer schießen weiter und sind besser gedeckt.", Deck = true, Line = true, Tags = Tag.Building, Cost = new Cost(0, 0, 6), BuildTicks = Sec(7), Hp = 900, Armor = 6, PierceArmor = 12, Size = 1, Sight = 2 });
             Add(new Def { Kind = Kind.Gate, Name = "Tor", Info = "Durchgang nur für dich und Verbündete. Oben begehbar wie die Mauer.", Deck = true, Tags = Tag.Building, Cost = new Cost(0, 10, 25), BuildTicks = Sec(16), Hp = 1000, Armor = 5, PierceArmor = 12, Size = 1, Sight = 3 });
 
-            Add(new Def { Kind = Kind.Fortress, Name = "Feste", Info = "Mächtigstes Bollwerk: verschießt Salven, bietet Wohnraum und bildet die Spezialtruppe deines Volkes aus.", Tags = Tag.Building, Cost = new Cost(0, 250, 450), BuildTicks = Sec(110), Hp = 3400, Era = 3, Attack = 9, Pierce = true, Volley = 3, Range = Tiles(85), Cooldown = 44, Armor = 5, PierceArmor = 11, Housing = 15, Size = 4, Sight = 12, Trains = new[] { Kind.Thresher, Kind.Hammerer, Kind.HorseArcher, Kind.Harpooner, Kind.SunRider, Kind.Stalker } });
+            Add(new Def { Kind = Kind.Fortress, Name = "Feste", Info = "Mächtigstes Bollwerk: verschießt Salven, bietet Wohnraum und bildet die Spezialtruppe deines Volkes aus.", Tags = Tag.Building, Cost = new Cost(0, 250, 450), BuildTicks = Sec(110), Hp = 3400, Era = 3, Attack = 9, Pierce = true, Volley = 3, Range = Tiles(85), Cooldown = 44, Armor = 5, PierceArmor = 11, Housing = 15, Size = 4, Sight = 12, Trains = new[] { Kind.Thresher, Kind.Hammerer, Kind.HorseArcher, Kind.Harpooner, Kind.Cataphract, Kind.Stalker } });
 
             // ---- Burgbau ----
             Add(new Def { Kind = Kind.Palisade, Name = "Palisade", Info = "Zaun aus angespitzten Stämmen. Schnell und billig errichtet, hält aber keinem ernsten Angriff stand. Nicht begehbar.", Tags = Tag.Building, Cost = new Cost(0, 4), BuildTicks = Sec(4), Hp = 280, Armor = 2, PierceArmor = 10, Size = 1, Sight = 2, Line = true });

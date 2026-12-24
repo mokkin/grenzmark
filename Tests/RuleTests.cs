@@ -11,7 +11,7 @@ static partial class Program
         World New(Faction f)
         {
             var s = new GameSetup { Seed = 3, Map = MapType.Heide };
-            for (int i = 0; i < 2; i++) s.Slots[i] = new Slot { Type = SlotType.Human, Name = "S" + i, Faction = i == 0 ? f : Faction.Talweber, Team = (byte)i };
+            for (int i = 0; i < 2; i++) s.Slots[i] = new Slot { Type = SlotType.Human, Name = "S" + i, Faction = i == 0 ? f : Faction.Boehmen, Team = (byte)i };
             var w = new World(s); foreach (var p in w.Players) { p.Era = 3; for (int i = 0; i < 4; i++) p.Stock[i] = 9000; }
             return w;
         }
@@ -25,7 +25,7 @@ static partial class Program
         }
         Entity Train(World w, Entity b, Kind k) { w.Execute(new Command { Type = Cmd.Train, Player = 0, Ids = new[] { b.Id }, Arg = (byte)k }); Run(w, 760); return w.Units.Find(u => u.Owner == 0 && u.Kind == k); }
 
-        var special = new[] { (Faction.Talweber, Kind.Barracks, Kind.Thresher), (Faction.Eisenklamm, Kind.Barracks, Kind.Hammerer), (Faction.Steppenwacht, Kind.Stable, Kind.HorseArcher), (Faction.Nebelkueste, Kind.Range, Kind.Harpooner), (Faction.Sonnenhof, Kind.Stable, Kind.SunRider), (Faction.Waldsassen, Kind.Range, Kind.Stalker) };
+        var special = new[] { (Faction.Boehmen, Kind.Barracks, Kind.Thresher), (Faction.Sachsen, Kind.Barracks, Kind.Hammerer), (Faction.Mongolen, Kind.Stable, Kind.HorseArcher), (Faction.Normannen, Kind.Range, Kind.Harpooner), (Faction.Byzantiner, Kind.Stable, Kind.Cataphract), (Faction.Schotten, Kind.Range, Kind.Stalker) };
         for (int i = 0; i < special.Length; i++)
         {
             var (f, bk, uk) = special[i]; var w = New(f); var b = Building(w, bk);
@@ -34,7 +34,7 @@ static partial class Program
             Check(b.Built && own != null && other == null, $"{Defs.FactionNames[(int)f]}: nur {Defs.Get(uk).Name} ausbildbar");
         }
         {
-            var w = New(Faction.Sonnenhof); var m = Building(w, Kind.Market); int wood = w.Players[0].Stock[1], silver = w.Players[0].Stock[3];
+            var w = New(Faction.Byzantiner); var m = Building(w, Kind.Market); int wood = w.Players[0].Stock[1], silver = w.Players[0].Stock[3];
             w.Execute(new Command { Type = Cmd.Trade, Player = 0, Ids = new[] { m.Id }, Arg = 1 * 4 + 3 });
             Check(w.Players[0].Stock[1] == wood - 100 && w.Players[0].Stock[3] == silver + 85, "Handelsplatz tauscht zum richtigen Kurs");
             foreach (byte bad in new byte[] { 1, 5, 15, 250 }) w.Execute(new Command { Type = Cmd.Trade, Player = 0, Ids = new[] { m.Id }, Arg = bad });
@@ -49,7 +49,7 @@ static partial class Program
         }
         {
             // Tiere
-            var w = New(Faction.Talweber); var ids = w.Units.FindAll(u => u.Owner == 0 && u.Kind == Kind.Settler).ConvertAll(u => u.Id).ToArray(); var p = w.Players[0];
+            var w = New(Faction.Boehmen); var ids = w.Units.FindAll(u => u.Owner == 0 && u.Kind == Kind.Settler).ConvertAll(u => u.Id).ToArray(); var p = w.Players[0];
             foreach (var k in new[] { Kind.Sheep, Kind.Deer, Kind.Boar }) Check(w.Animals.Exists(a => a.Kind == k), Defs.Get(k).Name + " auf der Karte: " + w.Animals.FindAll(a => a.Kind == k).Count);
             Entity Near(Kind k) { Entity b = null; int bd = int.MaxValue; foreach (var a in w.Animals) if (a.Kind == k) { int d = Math.Abs(a.X - p.StartX * 1024) + Math.Abs(a.Y - p.StartY * 1024); if (d < bd) { bd = d; b = a; } } return b; }
             void Hunt(Entity a, int n) => w.Execute(new Command { Type = Cmd.Gather, Player = 0, Ids = ids[..n], Target = a.Id });
@@ -59,7 +59,7 @@ static partial class Program
         }
         {
             // Neue Waffen und Forschung
-            var w = New(Faction.Talweber); var p = w.Players[0]; Entity foe = w.Units.Find(u => u.Owner == 1);
+            var w = New(Faction.Boehmen); var p = w.Players[0]; Entity foe = w.Units.Find(u => u.Owner == 1);
             void Learn(Entity b, Tech t) { w.Execute(new Command { Type = Cmd.Research, Player = 0, Ids = new[] { b.Id }, Arg = (byte)t }); Run(w, 1650); }
             var ws = Building(w, Kind.Workshop); Check(Train(w, ws, Kind.Cannon) == null, "Donnerrohr erst nach Schießpulver"); Learn(ws, Tech.Powder); w.Execute(new Command { Type = Cmd.Train, Player = 0, Ids = new[] { ws.Id }, Arg = (byte)Kind.Cannon }); Run(w, 900); var gun = w.Units.Find(u => u.Kind == Kind.Cannon); Check(gun != null, "Donnerrohr nach Schießpulver");
             var hall = w.Buildings.Find(b => b.Owner == 1 && b.Kind == Kind.Hall); int hp = hall.Hp; gun.X = gun.PX = hall.X; gun.Y = gun.PY = hall.Y + (hall.Y > w.Size * 512 ? -9 : 9) * 1024; w.Execute(new Command { Type = Cmd.Attack, Player = 0, Ids = new[] { gun.Id }, Target = hall.Id }); Run(w, 320); Check(hall.Hp < hp - 300, $"Donnerrohr bricht Gebäude ({hp} → {hall.Hp})");

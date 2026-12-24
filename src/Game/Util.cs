@@ -107,7 +107,7 @@ namespace Grenzmark.Game
                 get
                 {
                     if (posed != null) return posed; var a = new Act { Kind = Kind, Seed = 1, Time = 3.1f, Dt = .05f }; for (int i = 0; i < 40; i++) { a.Time += .05f; a.Step(Source.Rig); }
-                    posed = Rig.Pose(Models.Build(Kind, Models.Dyeable, Faction.Talweber, Variant).Parts[0].Mesh, a.Skin); var by = Models.TeamColor(Owner); for (int i = 0; i < posed.Col.Count; i++) posed.Col[i] = posed.Col[i].Dyed(by); return posed;
+                    posed = Rig.Pose(Models.Build(Kind, Models.Dyeable, Faction.Boehmen, Variant).Parts[0].Mesh, a.Skin); var by = Models.TeamColor(Owner); for (int i = 0; i < posed.Col.Count; i++) posed.Col[i] = posed.Col[i].Dyed(by); return posed;
                 }
             }
         }
@@ -121,7 +121,7 @@ namespace Grenzmark.Game
             for (int v = 0; v < 9; v++) for (int k = (int)(v < 3 ? Kind.Settler : Kind.Sheep); k <= (int)Kind.Boar; k++) if (Moves((Kind)k) && System.Enum.IsDefined(typeof(Kind), (byte)k)) ready.TryAdd(k | v << 16, Shape((Kind)k, v));
             System.Threading.Thread.CurrentThread.Priority = System.Threading.ThreadPriority.Normal;
         });
-        static (Model, MeshData) Shape(Kind k, int v) { var near = Models.Build(k, Models.Dyeable, Faction.Talweber, v); MeshData.Coarse = true; var far = Models.Build(k, Models.Dyeable, Faction.Talweber, v).Parts[0].Mesh; MeshData.Coarse = false; return (near, far); }
+        static (Model, MeshData) Shape(Kind k, int v) { var near = Models.Build(k, Models.Dyeable, Faction.Boehmen, v); MeshData.Coarse = true; var far = Models.Build(k, Models.Dyeable, Faction.Boehmen, v).Parts[0].Mesh; MeshData.Coarse = false; return (near, far); }
         public static Baked Get(Kind k, int owner, Faction f, int variant)
         {
             bool moves = Moves(k); int var = k >= Kind.Tree && k != Kind.Marker ? variant % 9 : Models.Fits(k) ? variant : moves || k == Kind.Hut || k == Kind.Field ? variant % 3 : 0; if (k == Kind.Wall || k == Kind.Palisade || k == Kind.Stair || k == Kind.Moat || k == Kind.Trap || k == Kind.Pitch || k == Kind.Brazier) { owner = -1; f = 0; } if (moves) { f = 0; if (k >= Kind.Sheep) owner = -1; }
@@ -135,7 +135,7 @@ namespace Grenzmark.Game
             var m = Models.Build(k, owner, f, var); b = new Baked { Source = m, Kind = k, Owner = owner, Variant = var, Team = Util.Dye(owner), Meshes = new ArrayMesh[m.Parts.Count] }; for (int i = 0; i < b.Meshes.Length; i++) b.Meshes[i] = Util.ToMesh(m.Parts[i].Mesh);
             return cache[key] = b;
         }
-        public static float Height(Entity e) => Get(e.Kind, e.Owner, Faction.Talweber, 0).Source.Height;
+        public static float Height(Entity e) => Get(e.Kind, e.Owner, Faction.Boehmen, 0).Source.Height;
         public static MeshInstance3D[] Spawn(Baked b, Node3D root, Material mat)
         {
             if (b.Source.Rig != null) { var one = new MeshInstance3D { Mesh = Util.ToMesh(b.Posed), MaterialOverride = mat }; root.AddChild(one); return new[] { one }; }

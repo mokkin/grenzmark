@@ -228,7 +228,7 @@ namespace Grenzmark.Game
                 Ui.Label(new Rect(x, y + 120, 420, 20), "Klick: nur diese Art, Umschalt+Klick: diese Art abwählen", Ui.Small);
                 return;
             }
-            var s = sel[0]; var f = s.Owner < 0 ? Faction.Talweber : W.Players[s.Owner].Faction;
+            var s = sel[0]; var f = s.Owner < 0 ? Faction.Boehmen : W.Players[s.Owner].Faction;
             Ui.Image(new Rect(x, y, 90, 90), Icons.Get(s.Kind, s.Owner, f));
             Ui.Label(new Rect(x + 102, y, 330, 26), s.Def.Name, Ui.Head);
             string t = s.Owner >= 0 ? W.Players[s.Owner].Name + " · " + Defs.FactionNames[(int)f] : s.Kind == Kind.Marker ? "Noch in niemandes Hand" : s.IsAnimal ? (s.Hp > 0 ? $"Leben {s.Hp}/{s.MaxHp}   Nahrung: {s.Amount}\n" : $"Erlegt – noch {s.Amount} Nahrung, verdirbt langsam.\n") + s.Def.Info : "Vorrat: " + s.Amount;
@@ -329,13 +329,37 @@ namespace Grenzmark.Game
             foreach (var p in W.Players) if (p.Active) Row(p.Name + (p.Defeated ? " (besiegt)" : ""), Defs.EraNames[p.Era], p.Kills.ToString(), p.Losses.ToString(), W.TeamPoints[p.Team].ToString(), Util.Team(p.Id));
             if (Ui.Btn(new Rect(r.x + 130, r.yMax - 60, 230, 40), "Weiter zusehen")) ShowEnd = false; if (Ui.Btn(new Rect(r.x + 400, r.yMax - 60, 230, 40), "Zum Hauptmenü")) App.I.Leave();
         }
+        static readonly string[] helpTabs = { "Steuerung", "Regeln", "Burgbau", "Völker" }; static int helpPage;
+        static readonly Kind[] folk = { Kind.Thresher, Kind.Hammerer, Kind.HorseArcher, Kind.Harpooner, Kind.Cataphract, Kind.Stalker };
         public static void Help(Action close)
         {
             var r = Window(860, 720); Ui.Label(new Rect(r.x + 30, r.y + 16, 700, 34), "Steuerung und Regeln", Ui.Head);
-            Ui.Label(new Rect(r.x + 30, r.y + 62, 390, 520),
-                "Linksklick / Rahmen – auswählen\nDoppelklick – alle dieser Art im Bild\nUmschalt – Auswahl erweitern\nRechtsklick – gehen, sammeln, bauen, angreifen;\n    bei Gebäuden: Sammelpunkt setzen\nQ W E R T / A S D F G / Y X C V B – Befehlsfelder\nEntf – ausgewähltes abreißen / entlassen\nStrg+Zahl, Zahl – Gruppe setzen, wählen\n\nPfeiltasten, Bildrand, mittlere Maustaste – Kamera\nMausrad – Abstand,  Komma/Punkt – drehen, Pos1 – zurück\nTab – untätige Siedler,  H – Markhalle\nLeertaste – letzter Angriff\nEnter – Nachricht,  Esc – abbrechen / Menü\n\nNur im Einzelspiel:\nP – Pause,  + / − – Tempo,  F5 – speichern", Ui.Text);
-            Ui.Label(new Rect(r.x + 440, r.y + 62, 390, 520),
-                "Ziel\nJeder gegen jeden oder in Teams: Besiege alle Gegner oder erreiche mit Marksteinen die nötigen Siegpunkte. Einen Markstein nimmst du ein, indem nur deine Krieger in seiner Nähe stehen.\n\nWirtschaft\nSiedler sammeln Nahrung, Holz, Stein und Silber und bringen alles zur Markhalle oder zum Lagerhaus. Kurze Wege lohnen sich. Schafe, Rotwild und Wildschweine liefern viel Nahrung – Schweine wehren sich. Beeren sind schnell, aber endlich; Äcker bleiben. Hütten schaffen Wohnraum.\n\nKampf\nSpeerträger schlagen Berittene, Berittene schlagen Schützen, Schützen und Schildkämpfer schlagen Speerträger. Armbrüste durchschlagen Rüstung, Panzerreiter überrennen Fußvolk. Rammbock, Steinwerfer und Donnerrohr brechen Mauern, Bolzenwerfer lichten Reihen. Heilkundige versorgen Verletzte. Jedes Volk hat eine Spezialtruppe.\n\nHandel\nDer Handelsplatz tauscht Rohstoffe gegen Silber und zurück.\n\nEpochen\nIn der Markhalle steigst du von der Siedlung zur Mark und zum Reich auf.", Ui.Text);
+            for (int i = 0; i < helpTabs.Length; i++) if (Ui.Btn(new Rect(r.x + 30 + i * 203, r.y + 58, 191, 34), helpTabs[i], i != helpPage)) helpPage = i;
+            // Absätze, die mit # beginnen, haben eine Überschrift
+            void Column(float x, string text)
+            {
+                float y = r.y + 110; foreach (var part in text.Split("\n\n"))
+                {
+                    string t = part; if (t[0] == '#') { int n = t.IndexOf('\n'); Ui.Label(new Rect(x, y, 390, 22), t[1..n], Ui.Text, Ui.Gold); y += 21; t = t[(n + 1)..]; }
+                    float h = Ui.Height(t, Ui.Text, 390); Ui.Label(new Rect(x, y, 390, h + 4), t, Ui.Text); y += h + 13;
+                }
+            }
+            void Columns(string a, string b) { Column(r.x + 30, a); Column(r.x + 440, b); }
+            if (helpPage == 0) Columns(
+                "#Maus und Befehle\nLinksklick / Rahmen – auswählen\nDoppelklick – alle dieser Art im Bild\nUmschalt – Auswahl erweitern\nRechtsklick – gehen, sammeln, bauen, angreifen;\n    bei Gebäuden: Sammelpunkt setzen\nQ W E R T / A S D F G / Y X C V B – Befehlsfelder\nEntf – ausgewähltes abreißen / entlassen\nStrg+Zahl, Zahl – Gruppe setzen, wählen\n\n#Kamera und Tasten\nPfeiltasten, Bildrand, mittlere Maustaste – Kamera\nMausrad – Abstand,  Komma/Punkt – drehen\nPos1 – Blick nach Norden\nTab – untätige Siedler,  H – Markhalle\nLeertaste – letzter Angriff\nEnter – Nachricht,  F1 – diese Hilfe\nEsc – abbrechen / Menü",
+                "#Bauen\nSiedler auswählen, Gebäude anklicken, Platz wählen. Das Feld „Burg“ wechselt zu Mauern, Gräben und Fallen.\n\nMauer, Palisade, Graben und Pechfeld ziehst du mit gedrückter linker Maustaste als Linie. Mit gehaltener Umschalttaste baust du mehrere Gebäude nacheinander.\n\n#Auf die Mauer\nSchützen auswählen und mit rechts auf ein Mauerstück klicken: Sie nehmen die nächste Treppe.\n\n#Nur im Einzelspiel\nP – Pause\n+ / − – Tempo\nF5 – speichern");
+            else if (helpPage == 1) Columns(
+                "#Ziel\nJeder gegen jeden oder in Teams: Besiege alle Gegner oder erreiche mit Marksteinen die nötigen Siegpunkte. Einen Markstein nimmst du ein, indem nur deine Krieger in seiner Nähe stehen.\n\n#Wirtschaft\nSiedler sammeln Nahrung, Holz, Stein und Silber und bringen alles zur Markhalle oder zum Lagerhaus. Kurze Wege lohnen sich. Schafe, Rotwild und Wildschweine liefern viel Nahrung – Schweine wehren sich. Beeren sind schnell, aber endlich; Äcker bleiben. Hütten schaffen Wohnraum.\n\n#Handel\nDer Handelsplatz tauscht Rohstoffe gegen Silber und zurück.\n\n#Epochen\nIn der Markhalle steigst du von der Siedlung zur Mark und zum Reich auf.",
+                "#Kampf\nSpeerträger schlagen Berittene, Berittene schlagen Schützen, Schützen und Schildkämpfer schlagen Speerträger.\n\nArmbrüste durchschlagen Rüstung, Panzerreiter überrennen Fußvolk. Bolzenwerfer lichten Reihen.\n\nRammbock, Steinwerfer und Donnerrohr brechen Mauern. Das Donnerrohr braucht die Forschung Schießpulver im Werkhof.\n\nHeilkundige aus der Markhalle versorgen Verletzte.\n\n#Forschung\nDie Schmiede verbessert Waffen und Rüstungen, das Lagerhaus die Werkzeuge der Siedler. Kaserne, Schießstand, Reiterhof und Werkhof stärken ihre eigenen Truppen.");
+            else if (helpPage == 2) Columns(
+                "#Mauer\nFußtruppen steigen über eine Mauertreppe hinauf. Oben schießen Schützen weiter und sind besser gedeckt. Bricht die Mauer, stürzen sie ab.\n\n#Palisade\nSchnell und billig, aber nicht begehbar.\n\n#Tor und Zugbrücke\nLassen nur dich und Verbündete durch. Die Zugbrücke kommt auf ein fertiges Grabenstück.\n\n#Wassergraben\nHält alle auf, auch Reiter und Rammböcke. Kostet nur Arbeit. Fußtruppen können ihn zuschütten.\n\n#Bastion\nBreiter Turm für die Mauerlinie, oben begehbar.",
+                "#Feuerkorb\nSchützen, Türme und Bastionen im Umkreis von vier Feldern verschießen Brandpfeile: stark gegen Belagerungsgerät und Holzbauten.\n\n#Pech\nEin Pechfeld brennt auf Befehl, durch Brandpfeile oder von selbst, wenn genug Feinde darauf vorrücken. Vorsicht: Feuer trifft auch eigene Leute. Der Pechkessel in der Mauer gießt siedendes Pech auf alle, die davorstehen.\n\n#Fallgrube\nFür Gegner unsichtbar, nur Späher erkennen sie.\n\n#Eine Burg stürmen\nRammbock und Geschütze brechen Mauern. Mit der Forschung Sturmleitern im Werkhof klettert Fußvolk von außen hinauf.");
+            else
+                for (int i = 0; i < folk.Length; i++)
+                {
+                    var c = new Rect(r.x + 30 + i % 2 * 406, r.y + 112 + i / 2 * 178, 394, 168); Ui.Fill_(c, new Color(0, 0, 0, .22f)); Ui.Image(new Rect(c.x + 6, c.y + 20, 118, 118), Icons.Get(folk[i], i, (Faction)i));
+                    var d = Defs.Get(folk[i]); Ui.Label(new Rect(c.x + 130, c.y + 8, 256, 26), Defs.FactionNames[i], Ui.Head); Ui.Label(new Rect(c.x + 130, c.y + 40, 256, 124), Defs.FactionInfo[i] + "\n" + d.Info, Ui.Small);
+                }
             if (Ui.Btn(new Rect(r.x + 330, r.yMax - 54, 200, 38), "Schließen")) close();
         }
     }

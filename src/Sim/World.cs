@@ -69,9 +69,9 @@ namespace Grenzmark.Sim
         public Cost CostOf(int player, Kind k)
         {
             var d = Defs.Get(k); var f = Players[player].Faction;
-            if (f == Faction.Steppenwacht && (d.Tags & Tag.Mounted) != 0) return d.Cost.Percent(90);
-            if (f == Faction.Nebelkueste && k == Kind.Tower) return d.Cost.Percent(75);
-            if (f == Faction.Waldsassen && d.IsBuilding) { var c = d.Cost; c.Wood = c.Wood * 85 / 100; return c; }
+            if (f == Faction.Mongolen && (d.Tags & Tag.Mounted) != 0) return d.Cost.Percent(90);
+            if (f == Faction.Normannen && k == Kind.Tower) return d.Cost.Percent(75);
+            if (f == Faction.Schotten && d.IsBuilding) { var c = d.Cost; c.Wood = c.Wood * 85 / 100; return c; }
             return d.Cost;
         }
         /// <summary>Darf dieses Volk die Einheit überhaupt ausbilden?</summary>
@@ -79,13 +79,13 @@ namespace Grenzmark.Sim
         /// <summary>Ist die zusätzlich nötige Forschung abgeschlossen?</summary>
         public bool Learned(int player, Kind k) { var t = Defs.Get(k).Needs; return t == Tech.None || Players[player].Has(t); }
         public const int TradeLot = 100;
-        public int TradeYield(int player) => Players[player].Faction == Faction.Sonnenhof ? 85 : 70;
+        public int TradeYield(int player) => Players[player].Faction == Faction.Byzantiner ? 85 : 70;
         public int MaxHpOf(int player, Def d)
         {
             if (player < 0) return d.Hp;
             var p = Players[player]; int hp = d.Hp;
             if (d.IsBuilding && p.Has(Tech.Masonry)) hp = hp * 125 / 100;
-            if (k(Tag.Infantry) && p.Faction == Faction.Eisenklamm) hp = hp * 110 / 100;
+            if (k(Tag.Infantry) && p.Faction == Faction.Sachsen) hp = hp * 110 / 100;
             if (k(Tag.Mounted) && p.Has(Tech.Breeding)) hp += 25;
             if (k(Tag.Siege) && p.Has(Tech.Frames)) hp = hp * 130 / 100;
             if (d.Kind == Kind.Spearman && p.Has(Tech.Pikes)) hp += 15;
@@ -97,7 +97,7 @@ namespace Grenzmark.Sim
             if (e.IsAnimal) return e.Auto ? e.Def.Speed : e.Def.Speed * 3 / 10;     // grasend oder auf der Flucht
             if ((e.Def.Tags & Tag.Mounted) == 0) return e.Def.Speed;
             var p = Players[e.Owner];
-            return e.Def.Speed * (100 + (p.Faction == Faction.Steppenwacht ? 10 : 0) + (p.Has(Tech.Horseshoes) ? 10 : 0)) / 100;
+            return e.Def.Speed * (100 + (p.Faction == Faction.Mongolen ? 10 : 0) + (p.Has(Tech.Horseshoes) ? 10 : 0)) / 100;
         }
         public int CooldownOf(Entity e) => (e.Def.Tags & Tag.Ranged) != 0 && Players[e.Owner].Has(Tech.Windlass) ? e.Def.Cooldown * 85 / 100 : e.Def.Cooldown;
         public int AttackOf(Entity e)
@@ -122,7 +122,7 @@ namespace Grenzmark.Sim
             {
                 var p = Players[e.Owner];
                 r += (p.Has(Tech.Arrows1) ? One / 2 : 0) + (p.Has(Tech.Arrows2) ? One / 2 : 0);
-                if (e.Kind == Kind.Archer && p.Faction == Faction.Nebelkueste) r += One;
+                if (e.Kind == Kind.Archer && p.Faction == Faction.Normannen) r += One;
                 if (e.Up) r += HeightBonus(e);
             }
             return r;
@@ -132,8 +132,8 @@ namespace Grenzmark.Sim
         {
             var p = Players[player];
             int v = 100 + (p.Has(Tech.Tools1) ? 15 : 0) + (p.Has(Tech.Tools2) ? 15 : 0);
-            if (p.Faction == Faction.Talweber && (r == Res.Food || r == Res.Wood)) v += 15;
-            if (p.Faction == Faction.Eisenklamm && (r == Res.Stone || r == Res.Silver)) v += 20;
+            if (p.Faction == Faction.Boehmen && (r == Res.Food || r == Res.Wood)) v += 15;
+            if (p.Faction == Faction.Sachsen && (r == Res.Stone || r == Res.Silver)) v += 20;
             return v;
         }
         public bool CanPay(int player, Cost c)
