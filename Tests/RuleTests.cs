@@ -48,6 +48,15 @@ static partial class Program
             Check(foe.Hp < before - 400 && !ram.Dead, $"Rammbock beschädigt Gebäude ({before} → {foe.Hp}) und übersteht Pfeile");
         }
         {
+            // Bauplatz mitten in einer Gruppe: Alle gehen hinaus, niemand springt, und jeder macht danach weiter
+            var w = New(Faction.Boehmen); var hall = w.Buildings.Find(b => b.Owner == 0 && b.Kind == Kind.Hall); int s = Defs.Get(Kind.Barracks).Size, tx = 0, ty = 0;
+            for (int r = 4; r < 14 && tx == 0; r++) for (int d = -r; d <= r && tx == 0; d++) { bool ok = true; for (int y = -2; y <= s + 1; y++) for (int x = -2; x <= s + 1; x++) if (!w.InMap(hall.TX + r + x, hall.TY + d + y) || w.Occ[(hall.TY + d + y) * w.Size + hall.TX + r + x] != 0) ok = false; if (ok) { tx = hall.TX + r; ty = hall.TY + d; } }
+            var crowd = new List<Entity>(); for (int i = 0; i < 9; i++) crowd.Add(w.AddUnit(i % 3 == 0 ? Kind.Spearman : i % 3 == 1 ? Kind.Settler : Kind.Lancer, 0, tx * 1024 + 300 + i % 3 * (s * 1024 - 600) / 2, ty * 1024 + 300 + i / 3 * (s * 1024 - 600) / 2)); w.Step(null);
+            var walker = crowd[4]; w.Execute(new Command { Type = Cmd.Move, Player = 0, Ids = new[] { walker.Id }, X = (hall.TX - 3) * 1024 + 512, Y = (hall.TY - 3) * 1024 + 512 }); w.AddBuilding(Kind.Barracks, 0, tx, ty, false); int jump = 0, last = 0;
+            for (int i = 0; i < 400; i++) { Run(w, 1); foreach (var u in crowd) { jump = Math.Max(jump, Math.Max(Math.Abs(u.X - u.PX), Math.Abs(u.Y - u.PY))); if (!w.Paths.Passable(u.X >> 10, u.Y >> 10, 0)) last = i + 1; } }
+            Check(jump < 220 && last > 0 && last < 80, $"Vom Bauplatz gehen alle zu Fuß hinunter (nach {last / 20f:0.0} s frei, größter Schritt {jump / 1024f:0.00} Felder)"); Check(Math.Abs(walker.X / 1024 - hall.TX + 3) + Math.Abs(walker.Y / 1024 - hall.TY + 3) < 4, "und wer unterwegs war, geht danach weiter");
+        }
+        {
             // Tiere
             var w = New(Faction.Boehmen); var ids = w.Units.FindAll(u => u.Owner == 0 && u.Kind == Kind.Settler).ConvertAll(u => u.Id).ToArray(); var p = w.Players[0];
             foreach (var k in new[] { Kind.Sheep, Kind.Deer, Kind.Boar }) Check(w.Animals.Exists(a => a.Kind == k), Defs.Get(k).Name + " auf der Karte: " + w.Animals.FindAll(a => a.Kind == k).Count);

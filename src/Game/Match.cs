@@ -42,6 +42,8 @@ namespace Grenzmark.Game
             if (Client.CatchingUp) return;
             // Räder knarren, im Stollen wird gegraben
             foreach (var u in W.Units) if (u.Moving && (u.Def.Tags & Tag.Siege) != 0 && (W.Tick + u.Id * 17) % 46 == 0 && View.Vision.Visible(u.X, u.Y)) From(u.X, u.Y, Sfx.Creak, u.Kind == Kind.SiegeTower ? .55f : .3f);
+            // Vor der Schenke klappern Krüge, dazu leise eine Laute
+            foreach (var b in W.Buildings) if (b.Def.Guests > 0 && b.Built && W.Players[b.Owner].Merry > 20 && (W.Tick + b.Id * 31) % 190 == 0 && View.Vision.Visible(b.X, b.Y)) From(b.X, b.Y, Sfx.Tavern, .5f);
             foreach (var b in W.Buildings) if (b.Kind == Kind.Tunnel && (W.Tick + b.Id * 7) % 27 == 0 && View.Vision.Visible(b.X, b.Y)) From(b.X, b.Y, Sfx.Dig, b.WorkAcc < 100 * World.MineStart ? .4f : .16f);
             foreach (var e in W.Events)
             {
@@ -68,6 +70,10 @@ namespace Grenzmark.Game
                         if (seen) { Hear(Sfx.Rumble, vol * .7f); View.Tremor(x, z); } if (!mine || App.Now - tremorAt < 24) break; tremorAt = App.Now; Note("Der Boden unter deiner Mauer bebt: Feinde graben einen Stollen! (Leertaste)", new Color(1, .5f, .35f)); Sound.I.Play(Sfx.Alarm, .7f); alarmAt = new Vector2(x, z); hasAlarm = true; alarmTime = App.Now; break;
                     case Ev.CaveIn: if (seen) { Hear(Sfx.CaveIn, vol); View.CavedIn(x, z); Rig.Shake(vol); } if (mine) Note("Ein Stollen ist unter deiner Mauer eingestürzt!", new Color(1, .5f, .35f)); break;
                     case Ev.Flood: if (seen) { Hear(Sfx.Flood, vol); View.Flooded(x, z); } if (mine) Note("Wasser bricht in deinen Stollen! Die Mineure retten sich hinaus.", new Color(.6f, .85f, 1)); break;
+                    case Ev.Craft: if (seen) Hear(e.Kind == Kind.Mill ? Sfx.Mill : e.Kind == Kind.Bakery ? Sfx.Oven : Sfx.Brew, vol * .4f); break;
+                    case Ev.Hunger: if (mine && App.Now - hungerAt > 45) { hungerAt = App.Now; Note("Deine Leute hungern: Es fehlt Nahrung oder Brot. (L)", new Color(1, .6f, .45f)); Sound.I.Play(Sfx.Gloom, .7f); } break;
+                    case Ev.Leave: if (mine) { if (App.Now - leaveAt > 20) { leaveAt = App.Now; Note("Unzufriedene Siedler verlassen dich. (L)", new Color(1, .6f, .45f)); Sound.I.Play(Sfx.Gloom, .7f); } } break;
+                    case Ev.Arrive: if (mine) { Note(newcomers++ == 0 ? "Ein Siedler zieht zu: Es hat sich herumgesprochen, wie gut es sich hier lebt." : "Ein Siedler zieht zu.", new Color(.75f, 1, .7f)); Sound.I.Play(Sfx.Bell, .5f); } break;
                     case Ev.Attacked:
                         if (mine) Music.I.Fight(e.Kind == Kind.Settler ? .06f : .15f);
                         if (!mine || Mathf.Abs(x - Rig.Focus.X) < 14 && Mathf.Abs(z - Rig.Focus.Y) < 14) break;
@@ -78,7 +84,7 @@ namespace Grenzmark.Game
                 }
             }
         }
-        float alarmTime = -99, fireAt = -9, tremorAt = -99;
+        float alarmTime = -99, fireAt = -9, tremorAt = -99, hungerAt = -99, leaveAt = -99; int newcomers;
         /// <summary>Wie laut etwas an diesem Ort klingt und von welcher Seite.</summary>
         float Loud(float x, float z, out float side)
         {
@@ -133,6 +139,12 @@ namespace Grenzmark.Game
             if (P.Stock[from] < World.TradeLot) { Denied("Dafür brauchst du " + World.TradeLot + " " + Defs.ResNames[from] + "."); return; }
             Issue(Cmd.Trade, arg: (byte)(from * 4 + to)); Sound.I.Play(Sfx.Click);
         }
+        /// <summary>Brot oder Bier am Handelsplatz verkaufen.</summary>
+        public void Sell(Res r)
+        {
+            if (P.Stock[(int)r] < World.TradeLot) { Denied("Dafür brauchst du " + World.TradeLot + " " + Defs.ResNames[(int)r] + "."); return; }
+            Issue(Cmd.Trade, arg: (byte)(16 + (int)r)); Sound.I.Play(Sfx.Click);
+        }
         public void BeginPlace(Kind k)
         {
             if (!W.CanPay(Me, W.CostOf(Me, k))) { Denied("Nicht genug Rohstoffe."); return; }
@@ -142,7 +154,7 @@ namespace Grenzmark.Game
 
         void Keys(bool modal)
         {
-            if (In.Pressed(Key.Escape)) { if (Placing != Kind.None || AttackMode) { Placing = Kind.None; AttackMode = false; wallDrag = false; } else Hud.ToggleMenu(); return; }
+            if (In.Pressed(Key.Escape)) { if (Placing != Kind.None || AttackMode) { Placing = Kind.None; AttackMode = false; wallDrag = false; } else if (Hud.ShowMood && !modal) Hud.ShowMood = false; else Hud.ToggleMenu(); return; }
             if (In.Pressed(Key.F1)) Hud.ShowHelp = !Hud.ShowHelp;
             if (modal) return;
             if (In.Pressed(Key.Enter) || In.Pressed(Key.KpEnter)) { Hud.OpenChat(); return; }
@@ -154,7 +166,7 @@ namespace Grenzmark.Game
                 if (In.Pressed(Key.F5)) App.I.SaveGame();
             }
             if (In.Pressed(Key.Space) && hasAlarm) Rig.JumpTo(alarmAt.X, alarmAt.Y);
-            if (In.Pressed(Key.Tab)) SelectIdle();
+            if (In.Pressed(Key.Tab)) SelectIdle(); if (In.Pressed(Key.L)) { Hud.ShowMood = !Hud.ShowMood; Sound.I.Play(Sfx.Click); }
             if (In.Pressed(Key.H)) Cycle(W.Buildings.FindAll(b => b.Owner == Me && b.Kind == Kind.Hall), ref hallIndex);
             if (In.Pressed(Key.Delete)) DeleteSelected();
             for (int i = 0; i < 10; i++)
@@ -266,7 +278,7 @@ namespace Grenzmark.Game
             {
                 bool work = true;
                 if (t != null && t.Yields != Res.None && t.Owner < 0) Issue(Cmd.Gather, t.Id, who: settler);
-                else if (t != null && t.IsBuilding && t.Built && t.Kind == Kind.Field && t.Owner == Me && t.Hp >= t.MaxHp) Issue(Cmd.Gather, t.Id, who: settler);
+                else if (t != null && t.IsBuilding && t.Built && (t.Def.Tilled || t.Def.Crafts) && t.Owner == Me && t.Hp >= t.MaxHp) { if (t.Def.Crafts && Taken(t)) Note("Hier arbeitet schon jemand.", new Color(1, .8f, .4f)); Issue(Cmd.Gather, t.Id, who: settler); }
                 else if (t != null && t.IsBuilding && t.Owner >= 0 && !W.Hostile(Me, t.Owner) && (!t.Built || t.Hp < t.MaxHp || !t.Def.Deck && !t.Def.Work && t.Kind != Kind.Drawbridge && t.Kind != Kind.Stair)) Issue(Cmd.Assist, t.Id, who: settler);
                 else if (t != null && t.IsUnit && W.TeamOf(t.Owner) == P.Team && Selection.Exists(e => e.Kind == Kind.Healer)) { Issue(Cmd.Assist, t.Id, who: e => e.Kind == Kind.Healer); rest = e => e.IsUnit && e.Kind != Kind.Healer; }
                 else work = false;
@@ -275,6 +287,8 @@ namespace Grenzmark.Game
             View.Ping(g, hostile); Sound.I.Play(Sfx.Order, .45f);
         }
 
+        /// <summary>Ist die Werkstatt besetzt und auch keine zweite gleicher Art in der Nähe frei?</summary>
+        bool Taken(Entity t) => W.WorkerOf(t) is Entity u && !Selection.Contains(u) && Selection.Exists(e => e.Kind == Kind.Settler) && !W.Buildings.Exists(b => b != t && b.Kind == t.Kind && b.Owner == Me && b.Built && W.WorkerOf(b) == null && FMath.Dist(b.X, b.Y, t.X, t.Y) < World.Nearby);
         /// <summary>Sagt, warum ein Turm hier nicht anlegen oder ein Stollen hier nicht beginnen kann.</summary>
         void Advise(Entity t)
         {

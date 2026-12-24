@@ -58,6 +58,8 @@ crowd.Draw(baked, new Transform3D(Basis.FromEuler(Util.Yaw(yaw)), new Vector3(c 
             await Sheet("b12-geraete", 2.3f, 120, (Kind.Catapult, 1, 0, .9f, Walk(.66f)), (Kind.Cannon, 1, 0, .9f, Walk(.8f)), (Kind.Ram, 1, 0, 3, Hit(3, 1)), (Kind.Catapult, 2, 0, 1.4f, Fall()));
             await Sheet("b15-turm", 2.9f, 105, (Kind.SiegeTower, 1, 0, 2.2f, (a, t) => { a.Bridge = Math.Clamp(t / 1.5f, 0, 1); }), (Kind.SiegeTower, 2, 0, 2.1f, Fall()));
             await Sheet("b16-mineur", 1.05f, 118, (Kind.Sapper, 1, 0, .6f, Walk(1.1f)), (Kind.Sapper, 2, 0, 1, Hit(2, .55f)), (Kind.Sapper, 3, 0, 9, (a, t) => { }), (Kind.Sapper, 4, 0, 1.3f, Fall()));
+            await Sheet("b17-versorgung", 1.05f, 118, (Kind.Settler, 1, 0, 1.65f, Work(Models.Job.Scythe, 1)), (Kind.Settler, 2, 0, 2.5f, Work(Models.Job.Peel, 1)), (Kind.Settler, 3, 0, 2.4f, Work(Models.Job.Paddle, 1)), (Kind.Settler, 4, 0, .6f, (a, t) => { Walk(1.09f)(a, t); a.Loaded = true; a.Job = Models.Job.Stick; }), (Kind.Settler, 5, 0, 9, (a, t) => { a.Job = Models.Job.Mug; a.Sit = Math.Clamp(t * .7f, 0, 1); }));
+            await Sheet("b18-laune", 1.05f, 160, (Kind.Settler, 1, 0, 9, (a, t) => { a.Mood = 1; }), (Kind.Settler, 2, 0, 9, (a, t) => { a.Mood = -1; }), (Kind.Settler, 3, 0, .6f, (a, t) => { Walk(1.09f)(a, t); a.Loaded = true; a.Job = Models.Job.Scythe; }), (Kind.Settler, 4, 0, .6f, (a, t) => { Walk(1.09f)(a, t); a.Bare = true; }), (Kind.Settler, 5, 0, 9, (a, t) => { a.Bare = true; }));
             Check(broken == 0, "alle Knochenlagen gültig");
         }
     }

@@ -8,9 +8,9 @@ namespace Grenzmark.Art
     /// <summary>Bewegte Bauteile an Gebäuden: Turn dreht um X, Spin um Y, Sway pendelt, Pump hebt und senkt; Grate und Bridge öffnen sich für eigene Leute.</summary>
     /// <summary>
     /// Bewegung eines Gebäudeteils: Turn Wetterfahne, Spin dreht um X, Sway pendelt, Pump Blasebalg, Quintain Drehpuppe, Nod Pferdekopf,
-    /// Hoist hebt und senkt eine Last am Seil (Rope) mit der Haspel (Wind); Speed ist dort der Hub. Grate und Bridge: Burgtore.
+    /// Hoist hebt und senkt eine Last am Seil (Rope) mit der Haspel (Wind); Speed ist dort der Hub. Sails: Mühlenflügel. Grate und Bridge: Burgtore.
     /// </summary>
-    public enum Motion { None, Turn, Spin, Sway, Pump, Grate, Bridge, Quintain, Nod, Hoist, Rope, Wind }
+    public enum Motion { None, Turn, Spin, Sway, Pump, Grate, Bridge, Quintain, Nod, Hoist, Rope, Wind, Sails }
     public sealed class Part { public MeshData Mesh = new MeshData(); public V3 Pivot; public Motion Motion; public float Speed = 1; }
     /// <summary>Smoke: Schornsteine; Fire: Stellen, an denen ein beschädigtes Gebäude brennt.</summary>
     public sealed class Model { public Rig Rig; public readonly List<Part> Parts = new List<Part>(); public float Height = 1; public readonly List<V3> Smoke = new List<V3>(), Fire = new List<V3>(); }
@@ -74,12 +74,7 @@ namespace Grenzmark.Art
                     Roof(b, s, 1.5f, 1.55f, 1f, .52f, .15f); foreach (int z in new[] { -1, 1 }) { b.At(0, 0, 0).Triangle(P(-.72f, 1.03f, z * .74f), P(.72f, 1.03f, z * .74f), P(0, 1.5f, z * .74f), P(0, 1, 0), s.Gable); Drape(b, 0, 1.36f, z > 0 ? .76f : -.83f, team, .3f); }
                     b.At(0, .14f, -.68f).Box(1.4f, .5f, .04f, s.Wall.M == Mat.Planks ? s.Wall : Wood * .9f); Crate(b, -.46f, .14f, -.42f, .36f, 4); Crate(b, -.42f, .47f, -.43f, .24f, 20); Crate(b, -.08f, .14f, -.47f, .26f, -8); Barrel(b, .28f, .14f, -.45f, .13f, .32f); Barrel(b, .53f, .14f, -.3f, .13f, .32f, true); Sack(b, -.5f, .14f, .12f, .13f, 1); Sack(b, -.3f, .14f, .2f, .13f, 2, Straw); Sack(b, -.42f, .14f, .42f, .12f, 4);
                     Logs(b, .42f, .14f, .32f, 3, .62f, .062f); for (int i = 0; i < 5; i++) b.At(-.02f + .13f * (i % 3), .14f + .1f * (i / 3), .42f + .05f * (i % 2), i * 30).Block(.13f, .1f, .12f, Rock * 1.05f, i, .15f); Wheel(b, .93f, .22f, -.1f, .22f, .05f); b.At(0, 0, 0); Fire(.2f, 1.3f, 0); Fire(-.4f, 1.1f, .2f); m.Height = 1.4f; break;
-                case Kind.Field:
-                    b.At(0, -.06f, 0).Box(1.9f, .08f, 1.9f, new Rgb(0x8A6440, Mat.Dirt)); for (int i = 0; i < 7; i++) b.At(0, 0, 0).Limb(P(-.78f + i * .26f, .0f, -.9f), P(-.78f + i * .26f, .0f, .9f), .07f, .07f, new Rgb(0x7A5636, Mat.Dirt), 6);
-                    for (int i = 0; i < 7; i++) for (int j = 0; j < 26; j++) { float g = MeshData.Hash(i, j), g2 = MeshData.Hash(i + 50, j), x = -.78f + i * .26f + (g - .5f) * .13f, z = -.88f + j * .07f + (g2 - .5f) * .05f, h = .24f + .1f * g; var c = Rgb.Mix(new Rgb(0xE2C060), new Rgb(0xA8AE52), g2 * .55f); V3 top = P(x + (g2 - .5f) * .09f, .03f + h, z + (g - .5f) * .09f); b.Limb(P(x, .03f, z), top, .008f, .006f, c * .85f, 3); b.Limb(top, top + P((g2 - .5f) * .05f, .085f, (g - .5f) * .06f), .02f, .008f, c, 4); }
-                    foreach (int q in new[] { -1, 1 }) for (int i = 0; i < 5; i++) { b.At(q * .97f, -.03f, -.84f + i * .42f).Block(.09f, .1f, .16f, Rock * .95f, i + q * 7, .2f); } b.At(0, 0, 0);
-                    if (v % 2 == 0) { b.Limb(P(.66f, 0, .6f), P(.66f, .62f, .6f), .02f, .018f, DarkWood, 6); b.Limb(P(.44f, .46f, .6f), P(.88f, .47f, .6f), .016f, .016f, DarkWood, 6); b.At(.66f, .3f, .6f).Lathe(9, team, 1, .6f, (.1f, 0), (.085f, .1f), (.1f, .19f), (.03f, .24f)); b.At(.66f, .6f, .6f).Blob(.06f, .065f, .06f, Cloth, 1, .05f, 8); b.At(.66f, .63f, .6f).Lathe(10, Straw, 1, 1, (.13f, 0), (.06f, .02f), (.05f, .07f), (0, .08f)); }
-                    b.At(0, 0, 0); Fire(.3f, .2f, .2f); m.Height = .3f; break;
+                case Kind.Field: case Kind.Wheat: case Kind.Hopyard: case Kind.Mill: case Kind.Bakery: case Kind.Brewery: case Kind.Tavern: Provide(m, k, team, faction, v); break;
                 case Kind.Barracks:
                     Paving(b, -.0f, .1f, 1.35f, 1.35f, 5); b.Group(-.62f, 0, 0); Walls(b, s, 1.3f, 2.5f, .95f, .8f, 6); Roof(b, s, 1.3f, 2.5f, .95f, .8f, .18f); Door(b, s, .66f, .08f, .45f, 90, .46f, .66f); foreach (float z in new[] { -.3f, 1f }) Window(b, s, .66f, .4f, z, 90, .18f, .28f); foreach (float z in new[] { -.8f, 0, .8f }) Window(b, s, -.66f, .42f, z, -90, .18f, .26f); Window(b, s, 0, .38f, 1.26f, 0, .26f, .32f); Drape(b, .42f, .92f, 1.27f, team, .62f); Drape(b, -.42f, .92f, 1.27f, team, .62f); b.Group();
                     b.Group(.78f, 0, -.8f); Footing(b, 1.02f, 1.02f, .2f, 8); b.At(0, .1f, 0).Box(.92f, 1.25f, .92f, Stone); b.At(0, 1.3f, 0).Box(1.14f, .08f, 1.14f, s.Timber); b.At(0, 1.38f, 0).Box(1.04f, .42f, 1.04f, s.Gable); b.At(0, 0, 0); foreach (int x in new[] { -1, 1 }) foreach (int z in new[] { -1, 1 }) { b.Beam(P(x * .52f, 1.36f, z * .52f), P(x * .52f, 1.82f, z * .52f), .08f, .08f, s.Timber); b.Beam(P(x * .46f, 1.02f, z * .46f), P(x * .55f, 1.32f, z * .55f), .06f, .06f, s.Timber); }

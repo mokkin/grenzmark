@@ -39,7 +39,7 @@ namespace Grenzmark.Art
         {
             float sx = 0, sy = 0; int n = 0;
             foreach (var b in w.Buildings)
-                if (b.Owner == owner && !b.Def.Deck && !b.Def.Work && b.Kind != Kind.Palisade && b.Kind != Kind.Drawbridge && b.Kind != Kind.Field && Math.Abs(b.TX - x) < 15 && Math.Abs(b.TY - y) < 15) { sx += b.TX + b.Size * .5f; sy += b.TY + b.Size * .5f; n++; }
+                if (b.Owner == owner && !b.Def.Deck && !b.Def.Work && b.Kind != Kind.Palisade && b.Kind != Kind.Drawbridge && !b.Def.Tilled && Math.Abs(b.TX - x) < 15 && Math.Abs(b.TY - y) < 15) { sx += b.TX + b.Size * .5f; sy += b.TY + b.Size * .5f; n++; }
             if (n > 0) return (sx / n, sy / n); var p = w.Players[Math.Max(0, owner)]; return (p.StartX + .5f, p.StartY + .5f);
         }
         /// <summary>Bauform (Bitfeld) und Drehung in Grad aus den Nachbarfeldern.</summary>
@@ -77,7 +77,7 @@ namespace Grenzmark.Art
                     return (f, 0);
                 case Kind.Stair: { var o = At(w, x + DX[e.Facing], y + DY[e.Facing]); return (o == null || !o.Def.Deck || DeckOf(o.Kind) == WallTop ? 0 : o.Kind == Kind.Gate ? 1 : 2, new[] { 90f, 270, 0, 180 }[e.Facing]); }
                 case Kind.Palisade:
-                    for (int d = 0; d < 4; d++) { var o = At(w, x + DX[d], y + DY[d]); if (o != null && o.IsBuilding && !o.Def.Work && o.Kind != Kind.Field) f |= 1 << d; } return (f | e.Id % 4 << 4, 0);
+                    for (int d = 0; d < 4; d++) { var o = At(w, x + DX[d], y + DY[d]); if (o != null && o.IsBuilding && !o.Def.Work && !o.Def.Tilled) f |= 1 << d; } return (f | e.Id % 4 << 4, 0);
                 case Kind.Moat:
                     for (int d = 0; d < 4; d++) if (Pit(x + DX[d], y + DY[d])) f |= 1 << d; return (f | Corners(Pit), 0);
                 case Kind.Drawbridge:

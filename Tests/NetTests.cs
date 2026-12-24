@@ -52,13 +52,17 @@ static partial class Program
         {
             var w = c.World; var mine = w.Units.FindAll(u => u.Owner == c.Slot); if (mine.Count == 0) return;
             var hall = w.Buildings.Find(b => b.Owner == c.Slot && b.Kind == Kind.Hall);
-            switch (rnd.Next(5))
+            switch (rnd.Next(8))
             {
                 case 0: c.Issue(new Command { Type = Cmd.Move, Ids = new[] { mine[rnd.Next(mine.Count)].Id }, X = rnd.Next(w.Size) * 1024, Y = rnd.Next(w.Size) * 1024 }); break;
                 case 1: if (hall != null) c.Issue(new Command { Type = Cmd.Train, Ids = new[] { hall.Id }, Arg = (byte)Kind.Settler }); break;
                 case 2: c.Issue(new Command { Type = Cmd.Gather, Ids = mine.ConvertAll(u => u.Id).ToArray(), Target = w.Nodes[rnd.Next(w.Nodes.Count)].Id }); break;
                 case 3: c.Issue(new Command { Type = Cmd.Build, Ids = new[] { mine[0].Id }, Arg = (byte)Kind.Hut, X = mine[0].X / 1024 + 2, Y = mine[0].Y / 1024 + 2 }); break;
                 case 4: c.Issue(new Command { Type = Cmd.Delete, Ids = new[] { w.Buildings[rnd.Next(w.Buildings.Count)].Id }, Target = -5, X = int.MinValue, Y = int.MaxValue, Arg = 250 }); break;
+                // Steuern, Rationen, Versorgung; auch Stufen, die es nicht gibt
+                case 5: c.Issue(new Command { Type = rnd.Next(2) == 0 ? Cmd.Tax : Cmd.Ration, Arg = (byte)rnd.Next(6) }); break;
+                case 6: c.Issue(new Command { Type = Cmd.Build, Ids = new[] { mine[mine.Count - 1].Id }, Arg = (byte)Defs.Supply[rnd.Next(Defs.Supply.Length)], X = mine[0].X / 1024 + rnd.Next(-6, 7), Y = mine[0].Y / 1024 + rnd.Next(-6, 7) }); break;
+                case 7: var shop = w.Buildings.Find(b => b.Owner == c.Slot && b.Built && (b.Def.Tilled || b.Def.Crafts)); if (shop != null) { c.Issue(new Command { Type = Cmd.Gather, Ids = mine.ConvertAll(u => u.Id).ToArray(), Target = shop.Id }); c.Issue(new Command { Type = Cmd.Trade, Ids = new[] { shop.Id }, Arg = (byte)rnd.Next(256) }); } break;
             }
         }
         int k = 0;
@@ -66,6 +70,7 @@ static partial class Program
         Check(ran, $"3000 Ticks gespielt (erreicht: {string.Join("/", cs.ConvertAll(c => c.World.Tick))})");
         foreach (var kv in sums[0]) for (int i = 1; i < 3; i++) if (sums[i].TryGetValue(kv.Key, out uint o)) { compared++; equal &= o == kv.Value; }
         Check(equal && compared > 50 && cs.TrueForAll(c => !c.Desync), $"alle Welten identisch ({compared} Vergleiche)");
+        Check(cs[0].World.Buildings.Exists(b => b.Owner >= 0 && b.Owner != 3 && Array.IndexOf(Defs.Supply, b.Kind) >= 0) && Array.Exists(cs[0].World.Players, p => p.Active && !p.IsAi && (p.Tax > 0 || p.Ration != 2)), "Steuern, Rationen und Versorgungsbauten kommen bei allen an");
 
         cs[1].Say("Hallo"); Check(Until(() => cs[2].Chat.Count > 0, cs) && cs[2].Chat[0].text == "Hallo", "Chat kommt an");
         int gone = cs[1].Slot, stays = cs[2].Slot;     // Platzvergabe hängt von der Ankunft ab

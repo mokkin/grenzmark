@@ -6,7 +6,9 @@ namespace Grenzmark.Sim
     {
         Idle, Move, AttackMove, Attack, Gather, Return, Build, Heal,
         /// <summary>Einsteigen (Turm, Stollen), Anlegen und Aussteigen lassen (Turm), Stollen anlegen (Mineur).</summary>
-        Board, Dock, Unload, Mine
+        Board, Dock, Unload, Mine,
+        /// <summary>In einer Werkstatt arbeiten und Waren hin- und hertragen; die Siedlung aus Unmut verlassen.</summary>
+        Work, Leave
     }
 
     public sealed class QueueItem { public Kind Kind; public Tech Tech; public int Left, Total; public Cost Paid; }
@@ -41,6 +43,8 @@ namespace Grenzmark.Sim
         public bool Up; public int Climb;
         public bool Moving; public int Way;    // geht gerade, Hauptrichtung +x, −x, +y, −y
         public bool Working;
+        /// <summary>Zugezogen und noch ohne Arbeit; ohne Kampf fortgegangen. Beides nur für die Darstellung.</summary>
+        public bool Fresh, Left;
         /// <summary>Nummer des Turms oder Stollens, in dem jemand steckt; solange steht er nicht in World.Units.</summary>
         public int Inside;
         /// <summary>Insassen eines Turms oder Stollens.</summary>
@@ -57,6 +61,7 @@ namespace Grenzmark.Sim
         public int Progress;
         public List<QueueItem> Queue;
         public int RallyX, RallyY, RallyTarget; public bool HasRally;
+        /// <summary>Feld und Werkstatt: wer hier arbeitet, siehe World.WorkerOf. In der Werkstatt zählt Amount die Zutaten, die schon drinnen liegen.</summary>
         public int FieldWorker;
         /// <summary>Treppe: Richtung des Anstiegs (0 +x, 1 −x, 2 +y, 3 −y), ebenso Fahrtrichtung des Belagerungsturms und Grabrichtung des Stollens. Pech: verbleibende Brenndauer.</summary>
         public int Facing, Burn;
@@ -70,7 +75,7 @@ namespace Grenzmark.Sim
         public bool IsAnimal => Def.IsAnimal;
         public bool IsMilitary => Def.IsUnit && (Def.Tags & Tag.Worker) == 0;
         public int Size => Def.Size;
-        public Res Yields => Kind == Kind.Tree ? Res.Wood : Kind == Kind.Berries || Kind == Kind.Field || Def.IsAnimal ? Res.Food
+        public Res Yields => Def.Tilled ? Def.Grows : Kind == Kind.Tree ? Res.Wood : Kind == Kind.Berries || Def.IsAnimal ? Res.Food
             : Kind == Kind.StoneRock ? Res.Stone : Kind == Kind.SilverRock ? Res.Silver : Res.None;
     }
 
@@ -89,17 +94,31 @@ namespace Grenzmark.Sim
         public Faction Faction;
         public bool Active, IsAi, Defeated;
         public int AiLevel;
-        public int[] Stock = new int[4];
+        public int[] Stock = new int[Defs.Goods];
         public bool[] Techs = new bool[32];
         public int Era = 1;
         public int Pop, PopCap;
         public int Kills, Losses;
         public int StartX, StartY;
+
+        // Leben in der Siedlung, siehe WorldMood
+        /// <summary>Stimmung 0 bis 100; Stufe von Steuern und Rationen.</summary>
+        public int Mood = 50, Tax, Ration = 2;
+        /// <summary>In Prozent: ausgegebene Rationen, davon als Brot, Leute mit Bier.</summary>
+        public int Fed = 100, Loaf, Merry;
+        /// <summary>Trauer um erschlagene Siedler; wie lange die Leute schon gehen oder kommen wollen.</summary>
+        public int Grief, Drift;
+        /// <summary>Angefangene Rationen, Biere und Silberstücke, Rest des angeschnittenen Brotes.</summary>
+        public int Appetite, Thirst, Purse, Crumbs;
+        /// <summary>Seit der letzten Auswertung: Rationen insgesamt, davon Brot, davon ausgefallen; Biere, davon ausgefallen.</summary>
+        public int Meals, Loaves, Missed, Rounds, Dry;
         public bool Has(Tech t) => Techs[(int)t];
     }
 
     public enum Ev : byte { Hit, Shot, Death, Collapse, Built, Trained, Researched, Captured, Attacked, Chop, Info, Trapped, Fire, Pour,
         /// <summary>Fallbrücke schlägt auf; Erschütterung über einem Stollen (Player: wem das Bauwerk gehört); Stollen bricht ein; Stollen läuft voll.</summary>
-        Bridge, Rumble, CaveIn, Flood }
+        Bridge, Rumble, CaveIn, Flood,
+        /// <summary>In einer Werkstatt wird gearbeitet; die Leute hungern; ein Siedler geht fort oder zieht zu (alle nur für den Spieler selbst von Belang).</summary>
+        Craft, Hunger, Leave, Arrive }
     public struct SimEvent { public Ev Type; public int X, Y, Player; public Kind Kind; public string Text; }
 }

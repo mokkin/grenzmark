@@ -49,6 +49,8 @@ namespace Grenzmark.Art
         public bool Moving, Combat, Working, Fleeing, Loaded, Grazing;
         /// <summary>Steigt an Leiter oder Seil; Moved ist dann der Weg nach oben oder unten.</summary>
         public bool Climbing;
+        /// <summary>Bare: Werkzeug bleibt weg, die Hände sind frei. Sit: 0 steht, 1 sitzt als Gast auf der Wirtshausbank. Mood: Laune -1, 0 oder 1, zeigt sich in den Gesten.</summary>
+        public bool Bare; public float Sit; public int Mood;
         /// <summary>Sekunden seit dem letzten Angriff, bis zum nächsten und dazwischen.</summary>
         public float Since = 99, Until = 99, Cool = 2;
         /// <summary>Arbeitstakt 0..1; bei 0 trifft das Werkzeug (und ertönt das Geräusch).</summary>
@@ -244,6 +246,8 @@ namespace Grenzmark.Art
         void OnFoot(Rig r)
         {
             if (Dead >= 0) { FallOver(r, r.Man, Xf.Id, Dead, Seed % 3, StyleOf(Kind)); return; }
+            if (Sit > 0) { float k = S01(0, 1, Sit); var calm = new Extra(); Breathe(ref calm, 1 - .6f * k); Man(r, r.Man, Xf.Id, Stance.Mix(Served(), Drinking(), k), calm, 0, 3, Lerp(.74f, 1, k)); Finish(r, Xf.Id); return; }
+            if (Kind == Kind.Settler) flag = Working && (Job == Models.Job.Peel || Job == Models.Job.Scythe) ? P(0, 1, 0) : default;     // Blatt und Sense bleiben waagerecht
             Ease(ref climb, Climbing ? 1 : 0, 11); phase += Moved / (Climbing ? .38f : StrideOf(run)); var e = new Extra(); Breathe(ref e, 1 - climb);
             // Jeder hält sich anders; der Aufprall des Hiebs geht durch den ganzen Körper
             e.ChestP += 4 * Rnd(16) - 1; e.HipY += 3 * (Rnd(17) - .5f); if (Combat && Since < .8f && StyleOf(Kind) != Style.Bow) { float q = MathF.Exp(-7 * Since), w = MathF.Sin(Since * 26); e.Hip += P(0, -.012f * q * MathF.Abs(w), .008f * q * w); e.ChestP += 3.5f * q * w; e.HeadP += 5 * q * MathF.Sin(Since * 26 - .8f); } var s = Armed(r, false, ref e, out float two, out float arms); if (Working && Kind == Kind.Settler) s = Labour(s, ref two); if (Loaded) { e.ChestP += 9 + 7 * go; e.HeadP -= 7; s.L = V3.Mix(s.L, P(-.1f, .6f, .12f), .85f); s.LD = Stance.Slerp(s.LD, P(.3f, .8f, .4f), .85f); }
@@ -271,6 +275,8 @@ namespace Grenzmark.Art
         {
             var st = StyleOf(Kind); int n = (int)(MeshData.Hash(Seed, blow + 40) * 97); Poses(st, n, out var idle, out var march, out var guard, out var back, out var hit, out var after, out two, out arms); if (seated) arms = 0;
             if (st == Style.Tool && !Loaded && Rnd(11) > .5f) { march.R = P(.21f, .4f, .06f); march.RD = P(0, -.25f, 1); }
+            if (Kind == Kind.Settler && Bare) { idle = Stand(); march.R = idle.R; march.RD = idle.RD; march.L = idle.L; arms = .95f; } else if (Kind == Kind.Settler && Job == Models.Job.Mug) { idle = march = Served(); arms = .3f; }
+            if (Kind == Kind.Settler && Job == Models.Job.Stick) { idle.R = P(.22f, .47f, .13f); idle.RD = P(.02f, 1, .1f); march.R = P(.2f, .5f, .15f); march.RD = P(.03f, 1, .16f); arms = .45f; }
             if (Kind == Kind.Settler && Combat && Job == Models.Job.Javelin) { guard = Fight(.02f, 28, 22, P(.22f, .76f, -.04f), P(-.05f, .12f, 1)); back = Coil(guard, .05f, -8, 42, P(.2f, .85f, -.15f), P(-.03f, .18f, 1)); hit = Lunge(guard, .09f, .03f, 16, -28, P(.05f, .8f, .3f), P(0, -.1f, 1)); after = Lunge(guard, .07f, .04f, 22, -36, P(-.02f, .52f, .26f), P(-.2f, -.4f, .9f)); HideTool = Since < MathF.Min(.75f, Cool * .5f); }
             if (st == Style.Staff) { float sway = Sin(Time * .55f + Rnd(2)); var heal = guard; heal.R += P(-.02f * sway, .03f * sway, .02f); heal.L += P(0, .025f * Sin(Time * .55f + .3f), .015f * sway); heal.ChestY = 6 * sway; guard = heal; Ease(ref carry, Working ? 1 : 0, 6); var h = Stance.Mix(idle, Strike(heal, back, hit, after, .4f), MathF.Max(carry, ready)); return Stance.Mix(h, march, go); }
             if (!Working && go < .3f && ready < .3f) Gesture(ref idle, st, r);
@@ -280,13 +286,15 @@ namespace Grenzmark.Art
         /// <summary>Kleine Gesten: am Kopf kratzen, Stirn wischen, sich strecken, die Waffe prüfen.</summary>
         void Gesture(ref Stance s, Style st, Rig r)
         {
-            float every = 7 + 5 * Rnd(12), t = Time + Rnd(13) * every; int turn = (int)MathF.Floor(t / every); float u = (t - turn * every) / 2.6f; if (u > 1) return; float w = S01(0, .22f, u) * (1 - S01(.78f, 1, u)); int pick = (int)(MeshData.Hash(Seed, turn + 60) * 5); bool shield = V3.Dot(s.LU, s.LU) > .01f; float q = Sin(u * 5.2f);
+            float every = 7 + 5 * Rnd(12), t = Time + Rnd(13) * every; int turn = (int)MathF.Floor(t / every); float u = (t - turn * every) / 2.6f; if (u > 1) return; float w = S01(0, .22f, u) * (1 - S01(.78f, 1, u)); int pick = (int)(MeshData.Hash(Seed, turn + 60) * 5); bool shield = V3.Dot(s.LU, s.LU) > .01f; float q = Sin(u * 5.2f); if (Mood > 0 && pick > 2) pick = 5; else if (Mood < 0 && pick > 1) pick = 6;
             var g = s; switch (pick)
             {
                 case 0: if (shield) { g.L += P(.05f, .1f, .06f); g.HeadY = -14; g.HeadP = 18; } else { g.L = P(-.07f + .012f * q, .8f, .06f); g.LD = P(.6f, .3f, .2f); g.HeadR = 9; g.HeadP = 6; } break;          // Kopf kratzen / Schild prüfen
                 case 1: if (!shield && st != Style.Bow) { g.L = P(-.02f + .05f * q, .79f, .1f); g.LD = P(1, .1f, 0); g.HeadP = -6; } else { g.HeadY = 42; g.ChestY = 14; } break;                                      // Stirn wischen
                 case 2: g.R += P(0, .06f, .02f); g.HeadP = 14; g.HeadY = 16; g.Hip = P(0, -.006f, 0); break;                                                                                                               // Waffe mustern
                 case 3: g.ChestP = -9; g.HeadP = -13; g.Hip = P(0, .004f, .012f); if (!shield) { g.L = P(-.27f, .62f + .02f * q, .02f); g.LD = P(-.3f, .5f, .6f); } break;                                                       // Strecken
+                case 5: g.R = P(.2f, .93f + .05f * q, .06f); g.RD = P(.12f, 1, .15f); g.L = P(-.2f, .93f - .05f * q, .06f); g.LD = P(-.12f, 1, .15f); g.ChestP = -9; g.HeadP = -12; g.Hip = P(0, -.02f + .035f * MathF.Abs(q), 0); break;                                                                                 // Jubeln
+                case 6: g.L = P(-.13f, .74f + .05f * MathF.Abs(q), .19f); g.LD = P(.25f, .9f, .4f); g.HeadY = 20 * Sin(u * 4); g.HeadP = 10; g.ChestP = 9; g.Hip = P(0, -.008f, .012f); break;                                                                                                                         // Faust schütteln
                 default: g.FootL = P(-.1f, Sole + .03f * MathF.Abs(q), .06f); g.HeadP = 16; g.HeadY = -10; g.TurnL = -20; break;                                                                                                   // Fuß scharren
             }
             s = Stance.Mix(s, g, w);
@@ -342,7 +350,7 @@ namespace Grenzmark.Art
                 case Models.Job.Axe: two = Lerp(-.15f, -.07f, up); a = Lunge(f, .02f, .035f, 17, -16, P(.07f, .5f, .26f), P(-.62f, -.12f + .05f * jar, .78f)); b = Coil(f, .02f, -3, 44, P(.21f, .77f, -.05f), P(.42f, .55f, -.72f)); break;
                 case Models.Job.Pick: two = Lerp(-.17f, -.09f, up); a = Lunge(f, .02f, .07f, 34, -8, P(.05f, .44f, .27f), P(0, -.5f + .05f * jar, .87f)); b = Coil(f, .02f, -11, 14, P(.09f, .93f, .0f), P(.02f, .5f, -.86f)); break;
                 case Models.Job.Hammer: two = 0; a = Lunge(f, .0f, .02f, 9, -8, P(.07f, .62f, .27f), P(-.1f, -.02f + .1f * jar, 1)); b = Coil(f, 0, 2, 20, P(.2f, .8f, .06f), P(.1f, .85f, -.5f)); a.L = b.L = P(-.09f, .55f, .27f); a.LD = b.LD = P(.7f, .2f, .6f); a.HeadP = b.HeadP = 5; break;
-                case Models.Job.Basket: // eine Hand pflückt, die andere hält den Korb
+                case Models.Job.Basket: case Models.Job.Hops: // eine Hand pflückt, die andere hält den Korb
                     {
                         two = 0; float k = Frac(Beat * 1 + .0f), reach = MathF.Max(S01(.45f, .8f, k), 1 - S01(0, .18f, k)); a = Stand(); a.ChestP = 16; a.HeadP = 14; a.FootL = P(-.09f, Sole, .1f); a.Hip = P(0, -.03f, 0); a.L = P(-.15f, .47f, .16f); a.LD = P(0, 0, 1); a.LU = P(0, 1, 0); b = a; a.R = P(-.1f, .46f, .17f); a.RD = P(-.5f, 0, .8f); a.HeadY = -14; b.R = P(.13f + .06f * Sin(Time * .47f), .7f + .09f * Sin(Time * .31f), .27f); b.RD = P(0, .6f, .8f); b.ChestP = 9; b.ChestY = -20; b.HeadY = 6; b.HeadP = 2; b.Hip = P(0, 0, .03f); return Stance.Mix(s, Stance.Mix(a, b, reach), 1);
                     }
@@ -350,12 +358,43 @@ namespace Grenzmark.Art
                     {
                         two = 0; float k = Sin(Beat * 2); a = Stand(); a.Hip = P(0, -.19f, -.03f); a.FootR = P(.085f, .062f, -.21f); a.ToeR = 58; a.FootL = P(-.09f, Sole, .1f); a.HipP = 12; a.ChestP = 24; a.HeadP = 16; a.R = P(.07f + .03f * k, .24f, .27f + .05f * k); a.RD = P(-.45f, -.42f, .8f); a.L = P(-.1f, .2f, .27f); a.LD = P(.5f, 0, .8f); a.ChestY = 6 * k; return a;
                     }
+                case Models.Job.Scythe: // weiter Bogen von rechts nach links, dann zurückholen
+                    {
+                        float t = Frac(Time * .6f + Rnd(18)), k = S01(0, .42f, t) * (1 - S01(.52f, 1, t)), back = S01(.45f, .6f, t) * (1 - S01(.88f, 1, t)), w = Lerp(58, -56, k) * MathF.PI / 180, sw = MathF.Sin(w), cw = MathF.Cos(w); two = -.2f; a = Stand(); a.FootR = P(.13f, Sole, -.06f); a.FootL = P(-.12f, Sole, .1f); a.TurnR = 26; a.TurnL = -10;
+                        a.Hip = P(.025f * sw, -.045f, .01f); a.HipY = 12 * sw; a.ChestP = 20; a.ChestY = 30 * sw; a.HeadP = 10; a.HeadY = -10 * sw; a.R = P(.07f + .14f * sw, .44f + .05f * back, .17f + .06f * cw); a.RD = P(.74f * sw, -.62f + .14f * back, .74f * cw); return a;
+                    }
+                case Models.Job.Peel: // Schieber in den Ofen, kurz halten, herausziehen
+                    {
+                        float t = Frac(Time * .4f + Rnd(18)), k = S01(.08f, .32f, t) * (1 - S01(.5f, .76f, t)), tip = S01(.3f, .38f, t) * (1 - S01(.42f, .52f, t)); two = .21f; a = Stand(); a.FootR = P(.1f, Sole, -.13f); a.FootL = P(-.08f, Sole, .1f); a.TurnR = 34; a.ToeR = 20 * k; a.FootR.Y += .02f * k;
+                        a.Hip = P(0, -.02f - .012f * k, -.03f + .09f * k); a.HipY = 14; a.ChestP = 7 + 15 * k; a.ChestY = 26 - 34 * k; a.HeadP = 6; a.HeadY = -18 + 20 * k; a.R = P(.13f - .03f * k, .47f + .02f * tip, -.06f + .24f * k); a.RD = P(-.08f, -.2f - .06f * tip, 1); return a;
+                    }
+                case Models.Job.Paddle: // im Kessel rühren
+                    {
+                        float c = Cos(Time * .42f + Rnd(18)), q = Sin(Time * .42f + Rnd(18)); two = -.17f; a = Stand(); a.FootR = P(.1f, Sole, -.07f); a.FootL = P(-.09f, Sole, .07f); a.TurnR = 24; a.Hip = P(.02f * c, -.015f, .02f + .014f * q); a.ChestP = 15 + 4 * q; a.ChestY = 9 * c; a.HeadP = 13; a.R = P(.05f + .075f * c, .6f, .27f + .05f * q); a.RD = P(-.2f * c, -1, .22f - .16f * q); return a;
+                    }
                 default: // Hacke: in den Boden und zu sich ziehen
                     {
                         two = -.22f; float drag = S01(.0f, .3f, Beat) * (1 - up); a = Lunge(f, .0f, .05f, 24 - 6 * drag, -6, P(.08f, .5f, .24f - .08f * drag), P(-.05f, -.72f - .12f * drag, .7f - .1f * drag)); b = Coil(f, .01f, 5, 12, P(.13f, .72f, .14f), P(.04f, .38f, .92f)); break;
                     }
             }
             a.HeadP = 8; b.HeadP = 4; return Stance.Mix(a, b, up);
+        }
+
+        /// <summary>Mit dem vollen Krug in der Hand.</summary>
+        static Stance Served() { var s = Stand(); s.R = P(.17f, .45f, .19f); s.RD = P(-.2f, 0, 1); return s; }
+        /// <summary>Gast auf der Bank: Krug auf dem Tisch, dazwischen trinken, anstoßen, lachen und erzählen; jeder zu seiner Zeit.</summary>
+        Stance Drinking()
+        {
+            float every = 5 + 3 * Rnd(20), t = Time + Rnd(21) * every * 5; int turn = (int)MathF.Floor(t / every); float u = (t - turn * every) / 3f; int pick = (int)(MeshData.Hash(Seed, turn + 80) * 5); float q = Sin(Time * .9f + Rnd(22));
+            var s = Stand(); s.Hip = P(0, Models.SeatAt / 1.15f + .045f - .39f, -.03f); s.HipP = -3; s.ChestP = 9; s.FootR = P(.07f, Sole, .17f); s.FootL = P(-.075f, Sole, .15f); s.TurnR = 12; s.TurnL = -14; s.R = P(.13f, .375f, .2f); s.RD = P(-.25f, 0, 1); s.L = P(-.14f, .345f, .19f); s.LD = P(.55f, 0, .8f); s.HeadY = 26 * MathF.Tanh(2 * Sin(Time * .09f + Rnd(23))); s.HeadP = 4; if (u > 1) return s;
+            float w = S01(0, .24f, u) * (1 - S01(.76f, 1, u)); var g = s; switch (pick)
+            {
+                case 0: case 1: g.R = P(.05f, .555f, .125f); g.RD = P(-.35f, .62f, .7f); g.HeadP = -15; g.HeadY = 0; g.ChestP = 2; break;
+                case 2: g.R = P(.09f, .56f + .012f * q, .3f); g.RD = P(-.1f, .12f, 1); g.ChestP = 15; g.HeadP = -4; g.HeadY = 0; break;
+                case 3: g.L = P(-.15f, .5f + .035f * q, .2f); g.LD = P(-.1f, .9f, .45f); g.HeadY = -24; g.ChestY = -9; break;
+                default: g.ChestP = -5 + 3 * MathF.Abs(q); g.HeadP = -13 + 5 * q; g.Hip.Y += .006f * MathF.Abs(q); break;
+            }
+            return Stance.Mix(s, g, w);
         }
 
         // ------------------------------------------------------------ Sterben

@@ -15,8 +15,8 @@ namespace Grenzmark.Game
         readonly Dictionary<Mesh, Batch> batches = new Dictionary<Mesh, Batch>(); float[] texels = new float[Wide * 4 * 64]; byte[] bytes; int rows; Image img; ImageTexture tex;
         static Mesh[] tools, loads;
         /// <summary>Werkzeug und Last eines Siedlers: eigene Netze an denselben Knochen.</summary>
-        public static Mesh Tool(Models.Job j) { if (tools == null) { tools = new Mesh[7]; for (int i = 0; i < 7; i++) tools[i] = Util.ToMesh(Models.ToolOf((Models.Job)i), null, true); } return tools[(int)j]; }
-        public static Mesh Load(int res) { if (loads == null) { loads = new Mesh[4]; for (int i = 0; i < 4; i++) loads[i] = Util.ToMesh(Models.LoadOf(i), null, true); } return loads[res]; }
+        public static Mesh Tool(Models.Job j) { if (tools == null) { tools = new Mesh[Models.Jobs]; for (int i = 0; i < Models.Jobs; i++) tools[i] = Util.ToMesh(Models.ToolOf((Models.Job)i), null, true); } return tools[(int)j]; }
+        public static Mesh Load(int res) { if (loads == null) { loads = new Mesh[Models.Loads]; for (int i = 0; i < Models.Loads; i++) loads[i] = Util.ToMesh(Models.LoadOf(i), null, true); } return loads[res]; }
         public static void Clear() { tools = loads = null; }
         /// <summary>Trägt die Knochen einer Figur ein und liefert ihre Zeile.</summary>
         public int Bones(Xf[] skin, int count)
@@ -33,7 +33,7 @@ namespace Grenzmark.Game
         /// <summary>Ganze Figur samt Werkzeug und Last; load -1 = keine.</summary>
         public void Draw(ModelCache.Baked m, in Transform3D at, Act act, bool far = false, int load = -1)
         {
-            int row = Bones(act.Skin, m.Source.Rig.Count); Draw(far ? m.Far : m.Meshes[0], at, row, m.Team); if (act.Kind != Sim.Kind.Settler) return; if (!act.HideTool) Draw(Tool(act.Job), at, row); if (load >= 0 && act.Job != Models.Job.Basket) Draw(Load(load), at, row);
+            int row = Bones(act.Skin, m.Source.Rig.Count); Draw(far ? m.Far : m.Meshes[0], at, row, m.Team); if (act.Kind != Sim.Kind.Settler) return; if (!act.HideTool && !act.Bare) Draw(Tool(act.Job), at, row); if (load >= 0 && act.Job != Models.Job.Basket && act.Job != Models.Job.Hops) Draw(Load(load), at, row);
         }
         /// <summary>Schickt alles Gesammelte an die Grafikkarte.</summary>
         public void Flush()

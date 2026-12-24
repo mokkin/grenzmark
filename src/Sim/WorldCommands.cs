@@ -24,11 +24,13 @@ namespace Grenzmark.Sim
                     Raise(Ev.Info, 0, 0, p.Id, Kind.None, p.Name + " steigt in die Partie ein.");
                     return;
                 case Cmd.Build: DoBuild(c, p); return;
+                case Cmd.Tax: if (c.Arg < TaxHalves.Length) p.Tax = c.Arg; return;
+                case Cmd.Ration: if (c.Arg < RationHalves.Length) p.Ration = c.Arg; return;
             }
             if (c.Type != Cmd.Build) { c.X = FMath.Clamp(c.X, 0, max); c.Y = FMath.Clamp(c.Y, 0, max); }
             var target = Get(c.Target);
             var group = new List<Entity>();
-            foreach (int id in c.Ids) { var e = Get(id); if (e != null && !e.Dead && e.Inside == 0 && e.Owner == p.Id && !group.Contains(e)) group.Add(e); }
+            foreach (int id in c.Ids) { var e = Get(id); if (e != null && !e.Dead && e.Inside == 0 && e.Order != Order.Leave && e.Owner == p.Id && !group.Contains(e)) group.Add(e); }
             if (group.Count == 0) return;
 
             switch (c.Type)
@@ -69,7 +71,9 @@ namespace Grenzmark.Sim
                         if (e.Kind == Kind.SiegeTower && e.Crew.Count > 0) { if (e.RampAt >= 0 && e.Order == Order.Dock) e.Empty = true; else SetOrder(e, Order.Unload, 0, e.X, e.Y); }
                     break;
                 case Cmd.Gather:
-                    if (target == null || target.Yields == Res.None || target.Kind == Kind.Field && (target.Owner != p.Id || !target.Built)) return;
+                    if (target == null || target.Dead) return;
+                    if (target.IsBuilding) { Hire(group, target); return; }
+                    if (target.Yields == Res.None) return;
                     foreach (var e in group) if (e.Kind == Kind.Settler) StartGather(e, target);
                     break;
                 case Cmd.Assist:
@@ -126,8 +130,11 @@ namespace Grenzmark.Sim
                     }
                 case Cmd.Trade:
                     {
+                        if (group[0].Kind != Kind.Market || !group[0].Built) return;
+                        // Ab 16: Brot oder Bier verkaufen
+                        if (c.Arg >= 16) { var r = (Res)(c.Arg - 16); if (!Sellable(r) || p.Stock[(int)r] < TradeLot) return; p.Stock[(int)r] -= TradeLot; p.Stock[3] += GoodsYield(p.Id); break; }
                         int from = c.Arg / 4, to = c.Arg % 4;
-                        if (group[0].Kind != Kind.Market || !group[0].Built || from > 3 || from == to || (from != 3 && to != 3) || p.Stock[from] < TradeLot) return;
+                        if (from > 3 || from == to || (from != 3 && to != 3) || p.Stock[from] < TradeLot) return;
                         p.Stock[from] -= TradeLot; p.Stock[to] += TradeYield(p.Id);
                         break;
                     }
@@ -145,11 +152,11 @@ namespace Grenzmark.Sim
         void DoBuild(Command c, Player p)
         {
             var k = (Kind)c.Arg;
-            if (Array.IndexOf(Defs.Buildable, k) < 0 && Array.IndexOf(Defs.Castle, k) < 0 || Defs.Get(k).Era > p.Era || !CanPlace(p.Id, k, c.X, c.Y)) return;
+            if (Array.IndexOf(Defs.Buildable, k) < 0 && Array.IndexOf(Defs.Supply, k) < 0 && Array.IndexOf(Defs.Castle, k) < 0 || Defs.Get(k).Era > p.Era || !CanPlace(p.Id, k, c.X, c.Y)) return;
             var cost = CostOf(p.Id, k);
             if (!CanPay(p.Id, cost)) return;
             var builders = new List<Entity>();
-            foreach (int id in c.Ids) { var e = Get(id); if (e != null && !e.Dead && e.Owner == p.Id && e.Kind == Kind.Settler && !builders.Contains(e)) builders.Add(e); }
+            foreach (int id in c.Ids) { var e = Get(id); if (e != null && !e.Dead && e.Owner == p.Id && e.Kind == Kind.Settler && e.Order != Order.Leave && !builders.Contains(e)) builders.Add(e); }
             if (builders.Count == 0) return;
             Pay(p.Id, cost);
             if (k == Kind.Drawbridge) { var moat = Get(Occ[c.Y * Size + c.X]); moat.Dead = true; Occ[c.Y * Size + c.X] = 0; }
@@ -175,7 +182,7 @@ namespace Grenzmark.Sim
         void SetOrder(Entity e, Order o, int target, int x, int y, bool auto = false)
         {
             if (!auto) { e.ResumeAttackMove = false; e.HomeX = o == Order.Attack ? e.X : x; e.HomeY = o == Order.Attack ? e.Y : y; }
-            e.Order = o; e.Target = target; e.DestX = x; e.DestY = y; e.Auto = auto;
+            e.Order = o; e.Target = target; e.DestX = x; e.DestY = y; e.Auto = auto; if (o != Order.Move) e.Fresh = false;
             e.Path = null; e.PathGoal = -1; e.RepathAt = 0; e.Fails = 0; e.Empty = false;
         }
         void StartGather(Entity e, Entity node)

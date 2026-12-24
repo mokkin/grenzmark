@@ -9,23 +9,27 @@ namespace Grenzmark.Game
     /// <summary>Kleine Siedlung als Hintergrund des Hauptmenüs, langsam umkreist.</summary>
     sealed partial class Backdrop : Node3D
     {
-        public Camera3D Cam; float t = .6f, now; Crowd crowd; readonly List<Actor> cast = new List<Actor>();
+        public Camera3D Cam; float t = .6f, now; Crowd crowd; readonly List<Actor> cast = new List<Actor>(); readonly List<Node3D> sails = new List<Node3D>();
         /// <summary>Figur des Titelbilds: arbeitet, steht oder läuft ihren Weg ab.</summary>
         sealed class Actor { public ModelCache.Baked Model; public Act Act; public Vector2[] Path; public float Speed, Yaw, Beat = 1; public int Leg, Load = -1; public Vector2 Pos; }
         public override void _Ready()
         {
-            var lit = Util.Lit(); var leaf = Util.Shaded("foliage"); var rng = new Random(11); float R() => (float)rng.NextDouble();
-            void Put(Kind k, int owner, Faction f, int v, float x, float y, float yaw) { var n = new Node3D { Position = Util.At(x, 0, y), Rotation = Util.Yaw(yaw) }; AddChild(n); ModelCache.Spawn(ModelCache.Get(k, owner, f, v), n, k == Kind.Tree || k == Kind.Berries || k == Kind.Field ? leaf : lit); }
+            var lit = Util.Lit(); var leaf = Util.Shaded("foliage"); var corn = Util.Shaded("foliage"); corn.SetShaderParameter("sway", 24f); var rng = new Random(11); float R() => (float)rng.NextDouble();
+            void Put(Kind k, int owner, Faction f, int v, float x, float y, float yaw)
+            {
+                var n = new Node3D { Position = Util.At(x, 0, y), Rotation = Util.Yaw(yaw) }; AddChild(n); var model = ModelCache.Get(k, owner, f, v); var parts = ModelCache.Spawn(model, n, k == Kind.Wheat ? corn : k == Kind.Tree || k == Kind.Berries || Defs.Get(k).Tilled ? leaf : lit);
+                for (int i = 0; i < parts.Length; i++) if (model.Source.Rig == null && model.Source.Parts[i].Motion == Motion.Sails) sails.Add(parts[i]);
+            }
             var g = new MeshData(); g.At(0, -.2f, 0).Cone(60, 60, .2f, 40, new Rgb(0x7F9C4E, Mat.Grass)); g.At(.3f, .012f, .2f).Cone(5.2f, 4.9f, .004f, 28, new Rgb(0xA98A60, Mat.Dirt)); AddChild(new MeshInstance3D { Mesh = Util.ToMesh(g), MaterialOverride = lit });
             Put(Kind.Hall, 0, Faction.Boehmen, 0, 0, 1.5f, 180); Put(Kind.Hut, 0, Faction.Boehmen, 1, -3.4f, -.6f, 120); Put(Kind.Hut, 0, Faction.Boehmen, 2, -3.2f, 2.6f, 80); Put(Kind.Smithy, 0, Faction.Boehmen, 0, 3.4f, 2.4f, 230); Put(Kind.Market, 0, Faction.Boehmen, 0, 3.2f, -1.6f, 200); Put(Kind.Tower, 0, Faction.Boehmen, 0, -4.8f, -3.6f, 180); Put(Kind.Depot, 0, Faction.Boehmen, 0, -.8f, -3.6f, 180);
-            Put(Kind.Field, 0, Faction.Boehmen, 0, 5.8f, .6f, 0); Put(Kind.Field, 0, Faction.Boehmen, 1, 5.8f, 2.8f, 0);
-crowd = new Crowd(); AddChild(crowd); int id = 0;
+            Put(Kind.Field, 0, Faction.Boehmen, 0, 5.8f, .6f, 0); Put(Kind.Wheat, 0, Faction.Boehmen, 0, 5.8f, 2.8f, 0); Put(Kind.Wheat, 0, Faction.Boehmen, 2, 5.8f, 4.9f, 0); Put(Kind.Mill, 0, Faction.Boehmen, 0, 2.6f, 5.6f, 205);
+            crowd = new Crowd(); AddChild(crowd); int id = 0;
             Actor Cast(Kind k, float yaw, float speed, params float[] xy)
             {
                 var a = new Actor { Model = ModelCache.Get(k, k.Beast() ? -1 : 0, Faction.Boehmen, id), Act = new Act { Kind = k, Seed = id * 5 + 2 }, Yaw = yaw, Speed = speed, Path = new Vector2[xy.Length / 2] }; id++; for (int i = 0; i < a.Path.Length; i++) a.Path[i] = new Vector2(xy[i * 2], xy[i * 2 + 1]); a.Pos = a.Path[0]; a.Act.Moving = a.Path.Length > 1; cast.Add(a); return a;
             }
             void Work(Models.Job j, float yaw, float x, float y, float beat = 1) { var a = Cast(Kind.Settler, yaw, 0, x, y); a.Act.Job = j; a.Act.Working = true; a.Beat = beat; }
-            Work(Models.Job.Hoe, 40, 5.2f, .4f); Work(Models.Job.Hoe, 300, 6.3f, 2.5f, 1.1f); Work(Models.Job.Basket, -20, -6.1f, 4.1f); Work(Models.Job.Pick, 10, -3.3f, 4.5f); Work(Models.Job.Hammer, 60, 2.2f, 3.1f, .8f); Work(Models.Job.Axe, 210, -5.8f, -6.9f);
+            Work(Models.Job.Hoe, 40, 5.2f, .4f); Work(Models.Job.Scythe, 300, 6.6f, 3.9f, 1.1f); Work(Models.Job.Basket, -20, -6.1f, 4.1f); Work(Models.Job.Pick, 10, -3.3f, 4.5f); Work(Models.Job.Hammer, 60, 2.2f, 3.1f, .8f); Work(Models.Job.Axe, 210, -5.8f, -6.9f);
             var hauler = Cast(Kind.Settler, 0, 1.0f, -5.2f, -6f, -2.2f, -4.1f, -.8f, -2.6f, -2.2f, -4.2f); hauler.Load = 0; hauler.Act.Loaded = true; hauler.Act.Job = Models.Job.Axe; var miner = Cast(Kind.Settler, 0, .95f, -3f, 4f, -1.9f, -.2f, -1f, -2.5f, -1.9f, -.2f); miner.Load = 1; miner.Act.Loaded = true; miner.Act.Job = Models.Job.Pick;
             Cast(Kind.Swordsman, 170, 0, -1.25f, -1f); Cast(Kind.Spearman, 185, 0, 1.2f, -1.05f); Cast(Kind.Archer, 160, 0, -4.1f, -4f); Cast(Kind.Healer, 200, .8f, 2.1f, .2f, .8f, -2.2f, -1.6f, -1.9f, .8f, -2.2f); Cast(Kind.Spearman, 0, .95f, 1.5f, -5f, 5f, -3.6f, 7.6f, -.6f, 7.7f, 4.2f, 3f, 5f, -1.5f, 4.6f, -5f, 1f, -5.6f, -3f, -2.4f, -5f); Cast(Kind.Spearman, 0, .95f, .6f, -5f, 5f, -3.6f, 7.6f, -.6f, 7.7f, 4.2f, 3f, 5f, -1.5f, 4.6f, -5f, 1f, -5.6f, -3f, -2.4f, -5f);
             Cast(Kind.Rider, 0, 1.75f, -7f, -3.5f, -3f, -6.4f, 2f, -6.4f, 7f, -4f, 8.8f, 1f, 7.4f, 6f, 1f, 7.2f, -5.5f, 6.4f, -8f, 1.5f); Cast(Kind.Scout, 0, 1.75f, -7.3f, -2.4f, -3f, -6.4f, 2f, -6.4f, 7f, -4f, 8.8f, 1f, 7.4f, 6f, 1f, 7.2f, -5.5f, 6.4f, -8f, 1.5f);
@@ -44,7 +48,7 @@ crowd = new Crowd(); AddChild(crowd); int id = 0;
         }
         public void Turn(float dt)
         {
-            now += dt; foreach (var a in cast) { Play(a, dt); crowd.Draw(a.Model, new Transform3D(Basis.FromEuler(Util.Yaw(a.Yaw)), Util.At(a.Pos.X, 0, a.Pos.Y)), a.Act, false, a.Load); } crowd.Flush();
+            now += dt; foreach (var s in sails) s.Rotation = new Vector3(0, 0, now * .7f); foreach (var a in cast) { Play(a, dt); crowd.Draw(a.Model, new Transform3D(Basis.FromEuler(Util.Yaw(a.Yaw)), Util.At(a.Pos.X, 0, a.Pos.Y)), a.Act, false, a.Load); } crowd.Flush();
             t += dt * .035f; var at = new Vector3(0, .4f, 0); Cam.Position = at + new Vector3(Mathf.Sin(t) * 13f, 7.4f, Mathf.Cos(t) * 13f); Cam.LookAt(at);
         }
     }

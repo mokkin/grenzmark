@@ -3,7 +3,8 @@ using System.Collections.Generic;
 
 namespace Grenzmark.Sim
 {
-    public enum Res : byte { Food, Wood, Stone, Silver, None = 255 }
+    /// <summary>Vier Rohstoffe, mit denen bezahlt wird, dann die Waren der Versorgung: Sie liegen im selben Lager, lassen sich aber nur weiterverarbeiten, verzehren oder verkaufen.</summary>
+    public enum Res : byte { Food, Wood, Stone, Silver, Grain, Flour, Bread, Hops, Beer, None = 255 }
 
     /// <summary>Alle Entitätstypen. Die Zahlenwerte sind Teil des Netzwerkprotokolls und der Spielstände.</summary>
     public enum Kind : byte
@@ -19,6 +20,8 @@ namespace Grenzmark.Sim
         Palisade, Stair, Bastion, Cauldron, Moat, Drawbridge, Trap, Pitch, Brazier,
         // Belagerung: legen Mineure an, nicht im Baumenü
         Tunnel,
+        // Versorgung
+        Wheat, Hopyard, Mill, Bakery, Brewery, Tavern,
         // Umgebung
         Tree = 80, Berries, StoneRock, SilverRock, Marker,
         // Tiere
@@ -81,6 +84,10 @@ namespace Grenzmark.Sim
         public int Food;           // Nahrung, die ein erlegtes Tier liefert
         public int Pop;            // Bevölkerungsverbrauch
         public int Housing;        // bereitgestellter Wohnraum
+        public Res Grows = Res.None;                       // Feld: was der eine Bauer hier erntet
+        public Res In = Res.None, Out = Res.None;          // Werkstatt: macht aus In ...
+        public int Craft;                                  // ... in so vielen Ticks je Stück Out
+        public int Guests;         // Schenke: so viele Leute bekommen hier ihr Bier
         public int Size = 1;       // Kantenlänge bei Gebäuden
         public Kind[] Trains = Array.Empty<Kind>();
         public Tech[] Techs = Array.Empty<Tech>();
@@ -88,6 +95,9 @@ namespace Grenzmark.Sim
         public bool IsUnit => Kind.Mobile();
         public bool IsAnimal => Kind.Beast();
         public bool IsDropOff;
+        /// <summary>Feld, Werkstatt; beide beschäftigen genau einen Siedler.</summary>
+        public bool Tilled => Grows != Res.None;
+        public bool Crafts => Craft > 0;
         public bool Deck;          // oben begehbar: Mauer, Tor, Bastion, Pechkessel
         public bool Work;          // Erdwerk ohne Aufbau: kein Ziel für Geschosse, versperrt höchstens den Weg
         public bool Line;          // wird durch Ziehen in einer Linie gebaut
@@ -111,6 +121,8 @@ namespace Grenzmark.Sim
         public const int TicksPerSecond = 20;
         public const int MaxPop = 120;
         public const int CarryMax = 10;
+        /// <summary>Lagerplätze je Spieler: vier Rohstoffe, fünf Waren.</summary>
+        public const int Goods = 9;
 
         static readonly Dictionary<Kind, Def> map = new Dictionary<Kind, Def>();
         static readonly Dictionary<Tech, TechDef> techs = new Dictionary<Tech, TechDef>();
@@ -124,7 +136,12 @@ namespace Grenzmark.Sim
         {
             Kind.Hut, Kind.Depot, Kind.Field, Kind.Barracks, Kind.Range, Kind.Stable, Kind.Smithy, Kind.Workshop, Kind.Market, Kind.Hall
         };
-        /// <summary>Zweite Seite des Baumenüs: alles, was zu einer Burg gehört.</summary>
+        /// <summary>Zweite Seite des Baumenüs: was die Leute satt und zufrieden macht. Der Acker steht auf beiden Seiten.</summary>
+        public static readonly Kind[] Supply =
+        {
+            Kind.Field, Kind.Wheat, Kind.Mill, Kind.Bakery, Kind.Hopyard, Kind.Brewery, Kind.Tavern
+        };
+        /// <summary>Dritte Seite des Baumenüs: alles, was zu einer Burg gehört.</summary>
         public static readonly Kind[] Castle =
         {
             Kind.Palisade, Kind.Wall, Kind.Gate, Kind.Stair, Kind.Tower, Kind.Bastion, Kind.Cauldron, Kind.Fortress, Kind.Moat, Kind.Drawbridge, Kind.Trap, Kind.Pitch, Kind.Brazier
@@ -141,7 +158,7 @@ namespace Grenzmark.Sim
             "Gebäude kosten 15 % weniger Holz. Spezialtruppe: Dickichtjäger."
         };
         public static readonly string[] EraNames = { "", "Siedlung", "Mark", "Reich" };
-        public static readonly string[] ResNames = { "Nahrung", "Holz", "Stein", "Silber" };
+        public static readonly string[] ResNames = { "Nahrung", "Holz", "Stein", "Silber", "Weizen", "Mehl", "Brot", "Hopfen", "Bier" };
 
         static void Add(Def d) => map[d.Kind] = d;
         static void Add(TechDef d) => techs[d.Tech] = d;
@@ -179,7 +196,7 @@ namespace Grenzmark.Sim
             Add(new Def { Kind = Kind.Hall, Name = "Markhalle", Info = "Zentrum der Siedlung: bildet Siedler aus, nimmt Rohstoffe an, erforscht Epochen.", Tags = Tag.Building, Cost = new Cost(0, 350, 200), BuildTicks = Sec(90), Hp = 1800, Era = 2, Attack = 6, Pierce = true, Range = Tiles(65), Cooldown = 40, PierceArmor = 8, Armor = 2, Housing = 10, Size = 4, Sight = 9, IsDropOff = true, Trains = new[] { Kind.Settler, Kind.Scout, Kind.Healer }, Techs = new[] { Tech.Era2, Tech.Era3, Tech.Herbs } });
             Add(new Def { Kind = Kind.Hut, Name = "Hütte", Info = "Wohnraum für 8 Einheiten.", Tags = Tag.Building, Cost = new Cost(0, 40), BuildTicks = Sec(18), Hp = 350, PierceArmor = 6, Housing = 8, Size = 2, Sight = 4 });
             Add(new Def { Kind = Kind.Depot, Name = "Lagerhaus", Info = "Abgabestelle für alle Rohstoffe, erforscht Werkzeuge.", Tags = Tag.Building, Cost = new Cost(0, 90), BuildTicks = Sec(22), Hp = 450, PierceArmor = 6, Size = 2, Sight = 5, IsDropOff = true, Techs = new[] { Tech.Tools1, Tech.Tools2 } });
-            Add(new Def { Kind = Kind.Field, Name = "Acker", Info = "Unerschöpfliche, aber langsame Nahrungsquelle für einen Siedler.", Tags = Tag.Building, Cost = new Cost(0, 60), BuildTicks = Sec(12), Hp = 150, Size = 2, Sight = 2 });
+            Add(new Def { Kind = Kind.Field, Name = "Acker", Info = "Kohl und Rüben: unerschöpfliche, aber langsame Nahrungsquelle für einen Siedler.", Tags = Tag.Building, Cost = new Cost(0, 60), BuildTicks = Sec(12), Hp = 150, Size = 2, Sight = 2, Grows = Res.Food });
             Add(new Def { Kind = Kind.Barracks, Name = "Kaserne", Info = "Bildet Fußtruppen aus.", Tags = Tag.Building, Cost = new Cost(0, 150), BuildTicks = Sec(35), Hp = 1000, PierceArmor = 7, Size = 3, Trains = new[] { Kind.Spearman, Kind.Swordsman, Kind.Thresher, Kind.Hammerer }, Techs = new[] { Tech.Pikes, Tech.Drill } });
             Add(new Def { Kind = Kind.Range, Name = "Schießstand", Info = "Bildet Bogen- und Armbrustschützen aus.", Tags = Tag.Building, Cost = new Cost(0, 160), BuildTicks = Sec(35), Hp = 900, PierceArmor = 7, Size = 3, Trains = new[] { Kind.Archer, Kind.Crossbow, Kind.Harpooner, Kind.Stalker }, Techs = new[] { Tech.Windlass } });
             Add(new Def { Kind = Kind.Stable, Name = "Reiterhof", Info = "Bildet Berittene aus.", Tags = Tag.Building, Cost = new Cost(0, 175), BuildTicks = Sec(38), Hp = 1000, Era = 2, PierceArmor = 7, Size = 3, Trains = new[] { Kind.Scout, Kind.Rider, Kind.Lancer, Kind.HorseArcher, Kind.Cataphract }, Techs = new[] { Tech.Horseshoes, Tech.Breeding } });
@@ -191,6 +208,14 @@ namespace Grenzmark.Sim
             Add(new Def { Kind = Kind.Gate, Name = "Tor", Info = "Durchgang nur für dich und Verbündete. Oben begehbar wie die Mauer.", Deck = true, Tags = Tag.Building, Cost = new Cost(0, 10, 25), BuildTicks = Sec(16), Hp = 1000, Armor = 5, PierceArmor = 12, Size = 1, Sight = 3 });
 
             Add(new Def { Kind = Kind.Fortress, Name = "Feste", Info = "Mächtigstes Bollwerk: verschießt Salven, bietet Wohnraum und bildet die Spezialtruppe deines Volkes aus.", Tags = Tag.Building, Cost = new Cost(0, 250, 450), BuildTicks = Sec(110), Hp = 3400, Era = 3, Attack = 9, Pierce = true, Volley = 3, Range = Tiles(85), Cooldown = 44, Armor = 5, PierceArmor = 11, Housing = 15, Size = 4, Sight = 12, Trains = new[] { Kind.Thresher, Kind.Hammerer, Kind.HorseArcher, Kind.Harpooner, Kind.Cataphract, Kind.Stalker } });
+
+            // ---- Versorgung ----
+            Add(new Def { Kind = Kind.Wheat, Name = "Weizenfeld", Info = "Ein Siedler erntet hier Weizen für die Mühle. Zwei Felder lasten eine Mühle aus.", Tags = Tag.Building, Cost = new Cost(0, 50), BuildTicks = Sec(12), Hp = 150, Size = 2, Sight = 2, Grows = Res.Grain });
+            Add(new Def { Kind = Kind.Hopyard, Name = "Hopfengarten", Info = "Ein Siedler zieht hier Hopfen für das Brauhaus.", Tags = Tag.Building, Cost = new Cost(0, 75), BuildTicks = Sec(14), Hp = 150, Era = 2, Size = 2, Sight = 2, Grows = Res.Hops });
+            Add(new Def { Kind = Kind.Mill, Name = "Mühle", Info = "Ein Müller holt Weizen aus dem Lager, mahlt ihn und bringt Mehl zurück.", Tags = Tag.Building, Cost = new Cost(0, 120, 20), BuildTicks = Sec(28), Hp = 550, PierceArmor = 6, Size = 2, Sight = 4, In = Res.Grain, Out = Res.Flour, Craft = 13 });
+            Add(new Def { Kind = Kind.Bakery, Name = "Bäckerei", Info = "Ein Bäcker macht aus Mehl Brot. Ein Brot gibt drei Rationen, also dreimal so viel wie eine Nahrung, und hebt die Stimmung.", Tags = Tag.Building, Cost = new Cost(0, 90, 40), BuildTicks = Sec(26), Hp = 650, PierceArmor = 6, Size = 2, Sight = 4, In = Res.Flour, Out = Res.Bread, Craft = 13 });
+            Add(new Def { Kind = Kind.Brewery, Name = "Brauhaus", Info = "Ein Brauer macht aus Hopfen Bier. Ausgeschenkt wird es in der Schenke.", Tags = Tag.Building, Cost = new Cost(0, 130, 40), BuildTicks = Sec(30), Hp = 700, Era = 2, PierceArmor = 6, Size = 2, Sight = 4, In = Res.Hops, Out = Res.Beer, Craft = 13 });
+            Add(new Def { Kind = Kind.Tavern, Name = "Schenke", Info = "Schenkt Bier aus dem Lager an 40 Leute aus und hebt damit die Stimmung. Braucht keinen Siedler.", Tags = Tag.Building, Cost = new Cost(0, 130, 20), BuildTicks = Sec(30), Hp = 700, Era = 2, PierceArmor = 6, Size = 3, Sight = 5, Guests = 40 });
 
             // ---- Burgbau ----
             Add(new Def { Kind = Kind.Palisade, Name = "Palisade", Info = "Zaun aus angespitzten Stämmen. Schnell und billig errichtet, hält aber keinem ernsten Angriff stand. Nicht begehbar.", Tags = Tag.Building, Cost = new Cost(0, 4), BuildTicks = Sec(4), Hp = 280, Armor = 2, PierceArmor = 10, Size = 1, Sight = 2, Line = true });
@@ -206,7 +231,7 @@ namespace Grenzmark.Sim
             Add(new Def { Kind = Kind.Tunnel, Name = "Stolleneingang", Info = "Von hier graben Mineure unter die Mauer. Wird der Eingang zerstört, ist der Stollen verloren.", Tags = Tag.Building, BuildTicks = 1, Hp = 160, PierceArmor = 6, Size = 1, Sight = 3, Crew = 5 });
 
             foreach (var k in new[] { Kind.Archer, Kind.Crossbow, Kind.HorseArcher, Kind.BoltThrower, Kind.Hall, Kind.Tower, Kind.Bastion, Kind.Fortress }) map[k].Arrows = true;
-            foreach (var k in new[] { Kind.Hut, Kind.Depot, Kind.Barracks, Kind.Range, Kind.Stable, Kind.Workshop, Kind.Market, Kind.Palisade, Kind.Drawbridge, Kind.Tunnel }) map[k].Wooden = true;
+            foreach (var k in new[] { Kind.Hut, Kind.Depot, Kind.Barracks, Kind.Range, Kind.Stable, Kind.Workshop, Kind.Market, Kind.Palisade, Kind.Drawbridge, Kind.Tunnel, Kind.Mill, Kind.Brewery, Kind.Tavern }) map[k].Wooden = true;
 
             // ---- Tiere ----
             Add(new Def { Kind = Kind.Sheep, Name = "Schaf", Info = "Zahm. Siedler holen sich hier schnell Nahrung.", Hp = 8, Food = 100, Speed = 40 });

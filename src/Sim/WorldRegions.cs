@@ -59,6 +59,6 @@ namespace Grenzmark.Sim
             best = 0; for (int y = b.TY - 1; y <= b.TY + b.Size; y++) for (int x = b.TX - 1; x <= b.TX + b.Size; x++) if (InMap(x, y)) { int id = region[y * Size + x]; if (regionSize[id] > regionSize[best]) best = id; }
             return best;
         }
-        bool Reachable(Entity n, int id) => n.Kind == Kind.Field ? RegionAt(n.X >> 10, n.Y >> 10) == id : n.IsAnimal ? Borders(n.X >> 10, n.Y >> 10, 1, id) : Borders(n.TX, n.TY, 1, id);
+        bool Reachable(Entity n, int id) => n.Def.Tilled ? RegionAt(n.X >> 10, n.Y >> 10) == id : n.IsAnimal ? Borders(n.X >> 10, n.Y >> 10, 1, id) : Borders(n.TX, n.TY, 1, id);
     }
 }

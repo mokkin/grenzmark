@@ -87,7 +87,7 @@ namespace Grenzmark.Game
             if (same >= Most(s)) { if (now - oldest.Began < 140) return; free = oldest; }
             free ??= weak; last[s] = now; previous[s] = v + 1; free.Kind = s; free.Began = now; free.Loud = volume; var a = free.Player;
             a.Stream = set[v]; a.Bus = world ? "Karte" + (int)Mathf.Round((Mathf.Clamp(side, -1, 1) + 1) * .5f * (Sides - 1)) : "Master"; a.VolumeDb = Mathf.LinearToDb(volume) - (world && same > 1 ? same * .5f : 0);
-            a.PitchScale = s >= Sfx.Built && s <= Sfx.Lose || s == Sfx.Order || s == Sfx.Chat ? 1 : (float)GD.RandRange(.95, 1.05); a.Play();
+            a.PitchScale = s >= Sfx.Built && s <= Sfx.Lose || s == Sfx.Order || s == Sfx.Chat || s >= Sfx.Tavern ? 1 : (float)GD.RandRange(.95, 1.05); a.Play();
         }
     }
 }

@@ -49,7 +49,7 @@ namespace Grenzmark.Sim
                 {
                     Id = i, Name = s.Name, Faction = s.Faction, Team = s.Team, Active = s.Type >= SlotType.Human,
                     IsAi = s.Type == SlotType.Ai, AiLevel = s.AiLevel, Defeated = s.Type < SlotType.Human,
-                    Stock = new[] { 250, 250, 100, 50 }
+                    Stock = new[] { 250, 250, 100, 50, 0, 0, 0, 0, 0 }
                 };
                 ais[i] = new Ai(this, Players[i]);
             }
@@ -80,6 +80,9 @@ namespace Grenzmark.Sim
         public bool Learned(int player, Kind k) { var t = Defs.Get(k).Needs; return t == Tech.None || Players[player].Has(t); }
         public const int TradeLot = 100;
         public int TradeYield(int player) => Players[player].Faction == Faction.Byzantiner ? 85 : 70;
+        /// <summary>Erlös für hundert Brote oder Biere in Silber.</summary>
+        public int GoodsYield(int player) => 2 * TradeYield(player);
+        public static bool Sellable(Res r) => r == Res.Bread || r == Res.Beer;
         public int MaxHpOf(int player, Def d)
         {
             if (player < 0) return d.Hp;
@@ -133,9 +136,9 @@ namespace Grenzmark.Sim
         {
             var p = Players[player];
             int v = 100 + (p.Has(Tech.Tools1) ? 15 : 0) + (p.Has(Tech.Tools2) ? 15 : 0);
-            if (p.Faction == Faction.Boehmen && (r == Res.Food || r == Res.Wood)) v += 15;
+            if (p.Faction == Faction.Boehmen && (r == Res.Food || r == Res.Wood || r == Res.Grain || r == Res.Hops)) v += 15;
             if (p.Faction == Faction.Sachsen && (r == Res.Stone || r == Res.Silver)) v += 20;
-            return v;
+            return v * Vigor(player) / 100;
         }
         public bool CanPay(int player, Cost c)
         { var s = Players[player].Stock; return s[0] >= c.Food && s[1] >= c.Wood && s[2] >= c.Stone && s[3] >= c.Silver; }
@@ -182,7 +185,6 @@ namespace Grenzmark.Sim
             var e = NewEntity(k, owner, tx * One + d.Size * One / 2, ty * One + d.Size * One / 2);
             e.TX = tx; e.TY = ty; e.Built = built; e.Progress = built ? d.BuildTicks : 0;
             if (!built) e.Hp = Math.Max(1, e.MaxHp / 10);
-            if (k == Kind.Field) e.Amount = 1;
             if (d.Trains.Length + d.Techs.Length > 0) e.Queue = new List<QueueItem>();
             Buildings.Add(e);
             if (k == Kind.Stair) e.Facing = Math.Max(0, StairFacing(owner, tx, ty));
@@ -191,16 +193,9 @@ namespace Grenzmark.Sim
             Evict();
             return e;
         }
-        /// <summary>Wer auf einem jetzt versperrten Feld steht, tritt daneben; Tiere laufen selbst hinaus.</summary>
+        /// <summary>Tiere laufen von einem jetzt versperrten Feld hinunter, Leute treten von selbst beiseite (<see cref="Aside"/>).</summary>
         void Evict()
         {
-            foreach (var u in Units)
-                if (!u.Dead && !u.Up && u.Inside == 0 && !Paths.Passable(u.X >> 10, u.Y >> 10, TeamOf(u.Owner)))
-                {
-                    u.Climb = 0;
-                    FindFree(u.X >> 10, u.Y >> 10, 1, u.X, u.Y, TeamOf(u.Owner), out int fx, out int fy);
-                    u.X = fx * One + One / 2; u.Y = fy * One + One / 2; u.Path = null;
-                }
             foreach (var u in Animals)
                 if (!u.Dead && !Paths.Passable(u.X >> 10, u.Y >> 10, -1))
                 {
@@ -211,7 +206,7 @@ namespace Grenzmark.Sim
         }
         void SetBlock(Entity b)
         {
-            byte v = b.Kind == Kind.Field || b.Kind == Kind.Trap || b.Kind == Kind.Pitch || b.Kind == Kind.Moat && !b.Built ? (byte)0 : (b.Kind == Kind.Gate || b.Kind == Kind.Drawbridge) && b.Built ? (byte)(10 + TeamOf(b.Owner)) : (byte)1;
+            byte v = b.Def.Tilled || b.Kind == Kind.Trap || b.Kind == Kind.Pitch || b.Kind == Kind.Moat && !b.Built ? (byte)0 : (b.Kind == Kind.Gate || b.Kind == Kind.Drawbridge) && b.Built ? (byte)(10 + TeamOf(b.Owner)) : (byte)1;
             byte up = !b.Built ? (byte)0 : b.Def.Deck ? (byte)1 : b.Kind == Kind.Stair ? (byte)(2 + b.Facing) : (byte)0;
             for (int y = b.TY; y < b.TY + b.Size; y++) for (int x = b.TX; x < b.TX + b.Size; x++) { Block[y * Size + x] = v; Deck[y * Size + x] = up; }
         }
@@ -261,6 +256,7 @@ namespace Grenzmark.Sim
             if (e.Owner >= 0)
             {
                 if (!e.Def.Work) { Players[e.Owner].Losses++; if (by >= 0 && by != e.Owner) Players[by].Kills++; }
+                if (e.Kind == Kind.Settler && by >= 0 && by != e.Owner) Mourn(Players[e.Owner]);
                 if (e.Kind == Kind.Drawbridge && e.Built) opened.Add(e);
                 if (e.Queue != null) foreach (var q in e.Queue) Pay(e.Owner, q.Paid, 1);
             }
@@ -291,6 +287,7 @@ namespace Grenzmark.Sim
             for (int i = 0; i < Buildings.Count; i++) if (!Buildings[i].Dead) StepBuilding(Buildings[i]);
             StepProjectiles();
             if (Tick % 20 == 0) StepMarkers();
+            if (Tick % 20 == 10) StepMood();
             Cleanup();
             Recount();
             if (Tick % 20 == 10) CheckVictory();
@@ -393,10 +390,10 @@ namespace Grenzmark.Sim
             uint h = 2166136261;
             void M(int v) { h = (h ^ (uint)v) * 16777619; h ^= h >> 13; }
             M(Tick); M((int)rng.State); M(nextId);
-            foreach (var p in Players) { foreach (int s in p.Stock) M(s); M(p.Era); M(p.Pop); M(p.Defeated ? 1 : 0); M(p.IsAi ? 1 : 0); }
+            foreach (var p in Players) { foreach (int s in p.Stock) M(s); M(p.Era); M(p.Pop); M(p.Defeated ? 1 : 0); M(p.IsAi ? 1 : 0); M(p.Mood); M(p.Tax * 4 + p.Ration); M(p.Fed); M(p.Loaf); M(p.Merry); M(p.Grief); M(p.Drift); M(p.Appetite); M(p.Thirst); M(p.Purse); M(p.Crumbs); }
             void Crew(Entity e) { if (e.Crew != null) foreach (var c in e.Crew) { M(c.Id); M(c.Hp); M(c.NextAttack); } }
-            foreach (var e in Units) { M(e.Id); M(e.X); M(e.Y); M(e.Hp); M((int)e.Order); M(e.Target); M(e.CarryAmount); M(e.WorkAcc); M(e.Up ? 1000 : e.Climb); M(e.Bridge); Crew(e); }
-            foreach (var e in Buildings) { M(e.Id); M(e.Hp); M(e.Progress); M(e.Burn); M(e.WorkAcc); M(e.Queue == null ? 0 : e.Queue.Count); Crew(e); }
+            foreach (var e in Units) { M(e.Id); M(e.X); M(e.Y); M(e.Hp); M((int)e.Order); M(e.Target); M(e.CarryAmount); M((int)e.Carry); M(e.WorkAcc); M(e.Up ? 1000 : e.Climb); M(e.Bridge); Crew(e); }
+            foreach (var e in Buildings) { M(e.Id); M(e.Hp); M(e.Progress); M(e.Burn); M(e.WorkAcc); M(e.Amount); M(e.FieldWorker); M(e.Queue == null ? 0 : e.Queue.Count); Crew(e); }
             foreach (var e in Nodes) M(e.Id * 1000 + e.Amount);
             foreach (var e in Animals) { M(e.Id); M(e.X); M(e.Y); M(e.Hp); M(e.Amount); M(e.Target); }
             foreach (var e in Markers) { M(e.Owner); M(e.Capture); }

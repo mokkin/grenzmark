@@ -14,7 +14,7 @@ namespace Grenzmark.Art
             {
                 case Kind.Wall: case Kind.Gate: case Kind.Bastion: case Kind.Stair: case Kind.Tower: case Kind.Fortress: return 0;
                 case Kind.Palisade: case Kind.Tunnel: return 2;
-                default: return k.Structure() && !Defs.Get(k).Work && k != Kind.Field && k != Kind.Brazier && k != Kind.Cauldron && k != Kind.Drawbridge ? 1 : -1;
+                default: return k.Structure() && !Defs.Get(k).Work && !Defs.Get(k).Tilled && k != Kind.Brazier && k != Kind.Cauldron && k != Kind.Drawbridge ? 1 : -1;
             }
         }
         static float RubbleTop(int size, int stuff) => (stuff == 0 ? .2f : stuff == 1 ? .13f : .06f) * (.8f + .2f * size);

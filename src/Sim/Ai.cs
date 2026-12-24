@@ -24,11 +24,12 @@ namespace Grenzmark.Sim
             if ((w.Tick + P.Id * 5) % interval != 0) return;
             workers.Clear(); army.Clear(); mine.Clear();
             // Wer in einem Turm oder Stollen steckt, zählt zum Heer, nimmt aber keine Befehle an
-            foreach (var u in w.Units) if (u.Owner == P.Id && !u.Dead) { if (u.Kind == Kind.Settler) workers.Add(u); else if (u.Kind != Kind.Scout) { army.Add(u); if (u.Crew != null) army.AddRange(u.Crew); } }
+            foreach (var u in w.Units) if (u.Owner == P.Id && !u.Dead) { if (u.Kind == Kind.Settler) { if (u.Order != Order.Leave) workers.Add(u); } else if (u.Kind != Kind.Scout) { army.Add(u); if (u.Crew != null) army.AddRange(u.Crew); } }
             foreach (var b in w.Buildings) if (b.Owner == P.Id && !b.Dead) { mine.Add(b); if (b.Crew != null) army.AddRange(b.Crew); }
             Watch();
             if (S.Clever) Scan();
             Economy();
+            Govern();
             Save();
             Construct();
             Castle();
@@ -74,12 +75,13 @@ namespace Grenzmark.Sim
             foreach (var h in mine)
                 if (h.Kind == Kind.Hall && h.Built && h.Queue.Count < 2 && workers.Count + h.Queue.Count < target && !(S.Clever && P.Era == 1 && workers.Count >= 20 && !danger && w.TechAvailable(P.Id, Tech.Era2))) { Do(Cmd.Train, h, 0, 0, 0, (byte)Kind.Settler); }
 
-            var on = new int[4];
-            foreach (var u in workers) if ((u.Order == Order.Gather || u.Order == Order.Return) && u.Carry != Res.None) on[(int)u.Carry]++;
+            var on = new int[4]; hands = workers.Count; Staff();
+            foreach (var u in workers) if (Bound(u)) hands--; else if ((u.Order == Order.Gather || u.Order == Order.Return) && u.Carry != Res.None) on[(int)u.Carry]++;
             // Gewünschte Verteilung in Prozent: Nahrung, Holz, Stein, Silber
             int[] want = P.Era == 1 ? new[] { 48, 38, 4, 10 } : P.Era == 2 ? new[] { 44, 27, 7, 22 } : Count(Kind.Fortress) == 0 ? new[] { 36, 24, 14, 26 } : new[] { 40, 26, 6, 28 };
             if (P.Era == 1 && workers.Count >= 14) want = new[] { 60, 24, 4, 12 };     // Vorrat für den Epochenwechsel
             if (WantsStone) want[2] = Math.Max(want[2], 12);
+            want[0] += Mouths * 100 / Harvest / Math.Max(1, hands);     // Alle wollen essen, auch das Heer
             for (int i = 0; i < 4; i++) if (P.Stock[i] > 700) want[i] /= 3;
 
             // Ab "mittel" wird nachgesteuert: Knappes stärker, Überfluss schwächer
@@ -95,17 +97,21 @@ namespace Grenzmark.Sim
             if (w.Tick % 200 < 60 && workers.Count > 6)
             {
                 int lack = Lacking(want, on), over = -1, worst = 0;
-                for (int i = 0; i < 4; i++) { int d = on[i] * 100 - want[i] * workers.Count; if (d > worst) { worst = d; over = i; } }
+                for (int i = 0; i < 4; i++) { int d = on[i] * 100 - want[i] * hands; if (d > worst) { worst = d; over = i; } }
                 if (over >= 0 && worst > 250)
                     foreach (var u in workers) if (u.Order == Order.Gather && (int)u.Carry == over && u.CarryAmount == 0) { if (!Assign(u, lack) && lack == 0) hungry = true; break; }
             }
         }
         /// <summary>Es fehlt an Plätzen für Leute, die Nahrung holen sollen.</summary>
         bool hungry;
+        /// <summary>Siedler, die nicht in der Warenkette stecken; was ein Bauer je Minute einbringt; Rationen je Minute, die nicht aus Brot bestehen.</summary>
+        int hands; const int Harvest = 25; int Mouths => P.Pop * World.RationHalves[P.Ration] / 2 * (100 - P.Loaf) / 100;
+        /// <summary>Müller, Bäcker, Brauer und wer Weizen oder Hopfen erntet.</summary>
+        static bool Bound(Entity u) => u.Order == Order.Work || (u.Order == Order.Gather || u.Order == Order.Return) && u.Carry != Res.None && u.Carry > Res.Silver;
         int Lacking(int[] want, int[] on)
         {
             int best = 0, bd = int.MinValue;
-            for (int i = 0; i < 4; i++) { int d = want[i] * (workers.Count + 1) - on[i] * 100; if (d > bd) { bd = d; best = i; } }
+            for (int i = 0; i < 4; i++) { int d = want[i] * (hands + 1) - on[i] * 100; if (d > bd) { bd = d; best = i; } }
             return best;
         }
         bool Assign(Entity u, int res)
@@ -171,7 +177,7 @@ namespace Grenzmark.Sim
                     if (Place(Kind.Depot, node.X >> 10, node.Y >> 10, 1, far > 8 * One ? 5 : 3) || !w.CanPay(P.Id, w.CostOf(P.Id, Kind.Depot))) return;
                 }
             }
-            int fields = Count(Kind.Field), wantFields = Near(Kind.Berries, 12) != null ? Math.Max(0, n - 12) / 3 : n * 45 / 100;
+            int fields = Count(Kind.Field), wantFields = Near(Kind.Berries, 12) != null ? Math.Max(0, n - 12) / 3 : hands * 45 / 100 + Mouths / Harvest;
             // Erst der Schießstand, dann weitere Felder, sonst frisst der Ackerbau alles Holz auf
             if (S.Clever && n >= 14 && P.Stock[0] > 180 && Count(Kind.Range) == 0) { Place(Kind.Range, cx, cy, 6); return; }
             int sown = 0; foreach (var b in mine) if (b.Kind == Kind.Field && !b.Built) sown++;
@@ -184,6 +190,7 @@ namespace Grenzmark.Sim
             if (S.Clever && P.Era >= 2 && P.Stock[3] + P.Stock[2] > 350 && Math.Min(P.Stock[0], P.Stock[1]) < 100 && Count(Kind.Market) == 0) { if (P.Stock[1] >= 150) Place(Kind.Market, cx, cy, 7); return; }
             if (P.Era >= 2 && walled && S.Storm > 0 && army.Count >= 8 && Count(Kind.Workshop) == 0) { Place(Kind.Workshop, cx, cy, 7); return; }
             if (P.Era >= 2 && Count(Kind.Stable) == 0) { Place(Kind.Stable, cx, cy, 7); return; }
+            if (Provide(cx, cy)) return;
             if (P.Era >= 2 && Count(Kind.Tower) < S.Towers && P.Stock[2] > 150) { Place(Kind.Tower, cx + (w.Size / 2 - cx) / 4, cy + (w.Size / 2 - cy) / 4, 1); return; }
             if (P.Era == 2 && army.Count >= 8 && S.Era >= 3) Research(hall, Tech.Era3);
             if (P.Era >= 2 && n >= 22 && Count(Kind.Hall) < S.Halls && !Pending(Kind.Hall) && !danger) { var spot = Near(Kind.SilverRock, 40) ?? Near(Kind.Tree, 40); if (spot != null && Place(Kind.Hall, spot.X >> 10, spot.Y >> 10, 3)) return; }
@@ -234,7 +241,7 @@ namespace Grenzmark.Sim
             Entity best = null; int bd = int.MaxValue;
             foreach (var u in workers)
             {
-                if (u.Order == Order.Build) continue;
+                if (u.Order == Order.Build || Bound(u)) continue;
                 int d = FMath.Dist(u.X, u.Y, x, y) + (u.CarryAmount > 0 ? 3 * One : 0);
                 if (d < bd) { bd = d; best = u; }
             }
@@ -248,7 +255,7 @@ namespace Grenzmark.Sim
                 for (int y = cy - r; y <= cy + r; y++) for (int x = cx - r; x <= cx + r; x++)
                     {
                         if (Math.Abs(x - cx) != r && Math.Abs(y - cy) != r) continue;
-                        if (!w.CanPlace(P.Id, k, x, y) || !w.Borders(x, y, s, home) || !Clearance(x, y, s) || k != Kind.Field && Severs(x, y, s)) continue;
+                        if (!w.CanPlace(P.Id, k, x, y) || !w.Borders(x, y, s, home) || !Clearance(x, y, s) || !Defs.Get(k).Tilled && Severs(x, y, s)) continue;
                         var u = Builder(x * One, y * One);
                         if (u == null) return false;
                         Do(Cmd.Build, u, 0, x, y, (byte)k);
@@ -313,6 +320,7 @@ namespace Grenzmark.Sim
             var market = First(Kind.Market);
             if (market != null)
             {
+                foreach (var r in new[] { Res.Bread, Res.Beer }) if (P.Stock[(int)r] > 2 * World.TradeLot) Do(Cmd.Trade, market, 0, 0, 0, (byte)(16 + (int)r));
                 int hi = 0, lo = 0;
                 for (int i = 1; i < 4; i++) { if (P.Stock[i] > P.Stock[hi]) hi = i; if (P.Stock[i] < P.Stock[lo]) lo = i; }
                 if (P.Stock[hi] > (S.Clever ? 260 : 500) + keep[hi] && P.Stock[lo] < 100)
@@ -401,7 +409,7 @@ namespace Grenzmark.Sim
             if (best != null && held < 3) return best;
             Entity foe = null; bd = int.MaxValue;
             foreach (var b in w.Buildings)
-                if (w.Hostile(P.Id, b.Owner) && !World.Rampart(b.Kind) && b.Kind != Kind.Field && b.Kind != Kind.Tunnel) { int d = FMath.Dist(ax, ay, b.X, b.Y) + (b.Kind == Kind.Bastion || b.Kind == Kind.Brazier || b.Kind == Kind.Cauldron ? 60 * One : 0); if (d < bd) { bd = d; foe = b; } }
+                if (w.Hostile(P.Id, b.Owner) && !World.Rampart(b.Kind) && !b.Def.Tilled && b.Kind != Kind.Tunnel) { int d = FMath.Dist(ax, ay, b.X, b.Y) + (b.Kind == Kind.Bastion || b.Kind == Kind.Brazier || b.Kind == Kind.Cauldron ? 60 * One : 0); if (d < bd) { bd = d; foe = b; } }
             if (foe != null || best != null) return foe ?? best;
             // Alle Häuser liegen in Trümmern, doch der Gegner lebt noch: die letzten Leute suchen
             foreach (var u in w.Units) if (w.Hostile(P.Id, u.Owner) && u.Kind != Kind.Scout && !u.Dead) { int d = FMath.Dist(ax, ay, u.X, u.Y); if (d < bd) { bd = d; foe = u; } }

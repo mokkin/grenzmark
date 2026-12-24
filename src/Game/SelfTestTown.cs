@@ -1,0 +1,49 @@
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using Godot;
+using Grenzmark.Art;
+using Grenzmark.Sim;
+
+namespace Grenzmark.Game
+{
+    /// <summary>Probelauf „siedlung“: Felder, Mühle, Bäckerei, Brauhaus und Schenke in Betrieb, dazu Stimmung, Steuern und Verkauf über die Oberfläche.</summary>
+    sealed partial class SelfTest
+    {
+        async Task Town()
+        {
+            var m = App.I.Match; var w = m.W; var me = w.Players[m.Me]; m.View.Vision.RevealAll = true; m.Client.Paused = true; Sky.Fixed = Sky.Noon; me.Era = 3; var (ox, oy) = Cleared(w, 24);
+            Entity B(Kind k, int x, int y) { var b = w.CanPlace(m.Me, k, ox + x, oy + y) ? w.AddBuilding(k, m.Me, ox + x, oy + y, true) : null; if (b == null) GD.Print($"  Info: {k} passt nicht auf {x}|{y}"); return b; }
+            Entity U(float x, float y) => w.AddUnit(Kind.Settler, m.Me, (int)((ox + x) * 1024), (int)((oy + y) * 1024));
+            void Hire(Entity u, Entity b) => w.Execute(new Command { Type = Cmd.Gather, Player = (byte)m.Me, Ids = new[] { u.Id }, Target = b.Id });
+            async Task Look(string name, float x, float y, float zoom, float yaw = 0) { m.Rig.JumpTo(ox + x, oy + y); m.Rig.Zoom(zoom); m.Rig.Yaw = yaw; await Frames(12); await Shot(name); }
+            async Task<bool> Run(Func<bool> until, int ticks) { m.Client.Paused = false; m.Client.Speed = 3; int t0 = w.Tick; RenderingServer.RenderLoopEnabled = false; await Until(() => until() || w.Tick >= t0 + ticks, 90); RenderingServer.RenderLoopEnabled = !lazy; m.Client.Speed = 1; m.Client.Paused = true; await Frames(2); return until(); }
+
+            // Ein Dorf: hinten die Felder, in der Mitte Lager und Werkstätten, vorn die Schenke
+            B(Kind.Depot, 11, 11); var mill = B(Kind.Mill, 7, 12); var bakery = B(Kind.Bakery, 14, 11); var brewery = B(Kind.Brewery, 17, 12); var tavern = B(Kind.Tavern, 11, 5);
+            var fields = new[] { B(Kind.Wheat, 6, 16), B(Kind.Wheat, 8, 16), B(Kind.Wheat, 10, 16), B(Kind.Hopyard, 14, 16), B(Kind.Hopyard, 17, 16), B(Kind.Field, 20, 14) }; foreach (var (x, y) in new[] { (5, 9), (7, 6), (16, 7), (18, 5), (20, 9), (4, 13) }) B(Kind.Hut, x, y);
+            for (int i = 0; i < fields.Length; i++) Hire(U(fields[i].TX - ox + 1, fields[i].TY - oy - .5f), fields[i]); Hire(U(8, 11), mill); Hire(U(14, 10), bakery); Hire(U(17, 11), brewery); for (int i = 0; i < 6; i++) U(9.5f + i * 1.1f, 3.4f + i % 2);
+            foreach (var (r, n) in new[] { (Res.Grain, 60), (Res.Flour, 60), (Res.Hops, 60), (Res.Bread, 40), (Res.Beer, 60) }) me.Stock[(int)r] = n; me.Mood = 78; me.Merry = 90; me.Loaf = 60;
+            Check(await Run(() => mill.Amount > 0 && bakery.Amount > 0 && brewery.Amount > 0 && w.WorkerOf(mill)?.Working == true && w.WorkerOf(bakery)?.Working == true && w.WorkerOf(brewery)?.Working == true, 700), "alle drei Werkstätten arbeiten"); await Run(() => false, 60); App.Clean = true; m.Selection.Clear(); m.Log.Clear(); await Wait(3);
+            await Look("110-dorf", 12.5f, 11.5f, 21); await Look("111-schenke", 12.5f, 6.2f, 8); await Look("112-baeckerei", 15, 11.2f, 6.5f); await Look("113-brauhaus", 18, 12.2f, 6.5f); await Look("114-muehle", 8, 13, 8.5f, 12); await Look("115-weizen", 9, 16.5f, 8, -15); await Look("116-hopfen", 16.5f, 16.4f, 8, 15);
+            await Usage();
+
+            async Task Usage()
+            {
+                // Bedienung: Baumenü mit drei Seiten, Arbeit per Rechtsklick, Stimmungsfeld, Verkauf
+                App.Clean = false; m.Rig.Yaw = 0; m.Rig.JumpTo(ox + 12.5f, oy + 8); m.Rig.Zoom(17); var hand = w.Units.Find(u => u.Owner == m.Me && u.Kind == Kind.Settler && u.Order == Order.Idle); m.Selection.Clear(); m.Selection.Add(hand); await Frames(6);
+                await Tap(Key.B); await Frames(3); await Shot("117-baumenue"); await Tap(Key.E); Check(m.Placing == Kind.Mill, "Baumenü, Seite Versorgung: Taste E wählt die Mühle"); await Tap(Key.Escape); await Tap(Key.B); await Frames(2); await Tap(Key.W); Check(m.Placing == Kind.Wall, "Seite Burg: Taste W wählt die Mauer"); await Tap(Key.Escape); await Tap(Key.B); await Frames(2); await Tap(Key.Q); Check(m.Placing == Kind.Hut, "wieder vorn: Taste Q wählt die Hütte"); await Tap(Key.Escape);
+                // Der Bäcker geht, ein anderer übernimmt per Rechtsklick
+                var baker = w.WorkerOf(bakery); w.Execute(new Command { Type = Cmd.Move, Player = (byte)m.Me, Ids = new[] { baker.Id }, X = baker.X, Y = baker.Y - 2048 }); m.Client.Paused = false; await Until(() => w.WorkerOf(bakery) == null, 5); Check(w.WorkerOf(bakery) == null, "Werkstatt ohne Arbeiter"); m.Selection.Clear(); m.Selection.Add(bakery); await Frames(3); await Shot("118-werkstatt-leer");
+                m.Selection.Clear(); m.Selection.Add(hand); await Frames(2); await Click(On(bakery, .5f), MouseButton.Right); Check(await Until(() => w.WorkerOf(bakery) == hand, 6), "Rechtsklick auf die Bäckerei: der Siedler arbeitet dort");
+                // Stimmungsfeld mit Taste L; Knöpfe für Steuern und Rationen
+                await Tap(Key.L); await Frames(3); Check(m.Hud.ShowMood, "Taste L öffnet das Stimmungsfeld"); float bx = Ui.W - 400 + 16 + 78, bw = (392 - 32 - 78 + 4) / 4f; await Gui(bx + bw * 2.5f, 76 + 12 + 36 + 18 + 26 + 14); Check(await Until(() => me.Tax == 2, 5), "Steuern auf mittel"); await Gui(bx + bw * 3.5f, 76 + 12 + 36 + 18 + 26 + 58 + 14); Check(await Until(() => me.Ration == 3, 5), "Rationen auf doppelt"); await Frames(6); await Shot("119-stimmung");
+                Check(m.Selection.Count == 1 && m.Selection[0] == hand, "Klicks im Stimmungsfeld ändern die Auswahl nicht"); me.Stock[(int)Res.Bread] = 250; me.Stock[3] = 0; var market = B(Kind.Market, 1, 13) ?? B(Kind.Market, 20, 4); m.Selection.Clear(); m.Selection.Add(market); await Frames(4); await Shot("120-handelsplatz"); await Tap(Key.S); Check(await Until(() => me.Stock[(int)Res.Bread] <= 150 && me.Stock[3] >= w.GoodsYield(m.Me), 5), "Handelsplatz: 100 Brot verkauft"); await Tap(Key.Escape); Check(!m.Hud.ShowMood && !m.Hud.Modal, "Esc schließt zuerst das Stimmungsfeld");
+                // Eine blühende Siedlung wächst von selbst, aus einer elenden gehen die Leute
+                m.Client.Paused = true; me.Tax = 0; me.Mood = 92; me.Merry = 100; me.Loaf = 100; me.Fed = 100; me.Stock[0] = 900; me.Stock[(int)Res.Bread] = 300; me.Stock[(int)Res.Beer] = 200; int folk = w.SettlersOf(m.Me); m.Log.Clear(); GD.Print($"  Info: {folk} Siedler, Bevölkerung {me.Pop}/{me.PopCap}, Ziel {w.SwayOf(me).Goal}");
+                Check(await Run(() => w.SettlersOf(m.Me) > folk, 1400), "bei bester Stimmung zieht ein Siedler zu"); var guest = w.Units.Find(u => u.Owner == m.Me && u.Fresh); if (guest != null) { m.Rig.JumpTo(guest.X * Util.F, guest.Y * Util.F); m.Rig.Zoom(10); m.Selection.Clear(); m.Selection.Add(guest); await Frames(12); await Shot("121-zuzug"); }
+                me.Mood = 8; me.Tax = 3; me.Ration = 0; me.Merry = 0; me.Loaf = 0; Check(await Run(() => w.Units.Exists(u => u.Owner == m.Me && u.Order == Order.Leave), 1400), "im Elend geht jemand fort"); await Run(() => false, 50); var gone = w.Units.Find(u => u.Owner == m.Me && u.Order == Order.Leave); if (gone != null) { m.Rig.JumpTo(gone.X * Util.F, gone.Y * Util.F); m.Rig.Zoom(10); m.Selection.Clear(); m.Selection.Add(gone); m.Hud.ShowMood = true; await Frames(12); await Shot("122-weggang"); }
+            }
+        }
+    }
+}

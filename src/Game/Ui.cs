@@ -63,7 +63,7 @@ namespace Grenzmark.Game
             Center = new Style { Align = HorizontalAlignment.Center, Middle = true }, Right = new Style { Align = HorizontalAlignment.Right, Middle = true },
             Title = new Style { Size = 64, Align = HorizontalAlignment.Center, Middle = true, Color = Gold, Bold = true }, Big = new Style { Size = 44, Align = HorizontalAlignment.Center, Middle = true, Color = Gold, Bold = true },
             Head = new Style { Size = 22, Middle = true, Color = Gold, Bold = true }, CenterHead = new Style { Size = 22, Align = HorizontalAlignment.Center, Middle = true, Color = Gold, Bold = true },
-            Tiny = new Style { Size = 11, Align = HorizontalAlignment.Center, Middle = true }, Label16 = new Style { Size = 16, Align = HorizontalAlignment.Center, Middle = true }, Entry = new Style { Size = 16, Middle = true };
+            Tiny = new Style { Size = 11, Align = HorizontalAlignment.Center, Middle = true }, Label16 = new Style { Size = 16, Align = HorizontalAlignment.Center, Middle = true }, Middle = new Style { Size = 14, Align = HorizontalAlignment.Center, Middle = true }, Entry = new Style { Size = 16, Middle = true };
 
         public sealed partial class Canvas : Control
         {
@@ -131,6 +131,8 @@ namespace Grenzmark.Game
             });
         }
         public static float Height(string s, Style st, float width) => font.GetMultilineStringSize(Glue(s), st.Align, width * Scale, Px(st)).Y / Scale;
+        /// <summary>Breite einer Zeile.</summary>
+        public static float Width(string s, Style st) => (st.Bold ? bold : font).GetStringSize(s, HorizontalAlignment.Left, -1, Px(st)).X / Scale;
         /// <summary>Zahl und Prozentzeichen bleiben beim Umbruch zusammen.</summary>
         static string Glue(string s) => s?.Replace(" %", "\u00A0%");
         static int Px(Style st) => Mathf.Max(6, Mathf.RoundToInt(st.Size * Scale));
@@ -147,15 +149,16 @@ namespace Grenzmark.Game
 
         public static bool Hover(Rect r) => Live && r.Contains(Mouse);
         static bool Clicked(Rect r) => Live && In.Up(MouseButton.Left) && r.Contains(Mouse) && r.Contains(press);
-        static bool Face(Rect r, bool enabled)
+        /// <summary>on: dauerhaft eingerastet, etwa die gewählte Stufe.</summary>
+        static bool Face(Rect r, bool enabled, bool on = false)
         {
             bool h = enabled && Hover(r), a = h && In.Hold(MouseButton.Left) && r.Contains(press);
-            var c = a ? new Color(.16f, .34f, .32f) : h ? new Color(.46f, .36f, .22f) : enabled ? new Color(.33f, .25f, .165f) : new Color(.2f, .17f, .145f); var q = S(r); float w = Mathf.Max(1, Mathf.Round(Scale));
+            var c = a || on ? new Color(.16f, .34f, .32f) : h ? new Color(.46f, .36f, .22f) : enabled ? new Color(.33f, .25f, .165f) : new Color(.2f, .17f, .145f); var q = S(r); float w = Mathf.Max(1, Mathf.Round(Scale));
             cmds.Add(k =>
             {
                 // Leicht gewölbte Fläche: oben hell, unten dunkel
                 k.DrawRect(q.Grow(w), new Color(.05f, .035f, .025f)); Color hi = c.Lightened(a ? 0 : .13f), lo = c.Darkened(.28f); k.DrawPolygon(new[] { q.Position, new Vector2(q.End.X, q.Position.Y), q.End, new Vector2(q.Position.X, q.End.Y) }, new[] { hi, hi, lo, lo });
-                k.DrawRect(q.Grow(-w * .5f), h ? Gold : new Color(.55f, .43f, .25f, enabled ? 1 : .5f), false, w); k.DrawLine(q.Position + new Vector2(w * 2, w * 1.5f), new Vector2(q.End.X - w * 2, q.Position.Y + w * 1.5f), new Color(1, .92f, .75f, enabled ? .22f : .08f), w);
+                k.DrawRect(q.Grow(-w * .5f), h || on ? Gold : new Color(.55f, .43f, .25f, enabled ? 1 : .5f), false, w); k.DrawLine(q.Position + new Vector2(w * 2, w * 1.5f), new Vector2(q.End.X - w * 2, q.Position.Y + w * 1.5f), new Color(1, .92f, .75f, enabled ? .22f : .08f), w);
             });
             return enabled && Clicked(r);
         }
@@ -165,7 +168,24 @@ namespace Grenzmark.Game
             if (hit) Sound.I.Play(Sfx.Click);
             return hit;
         }
-        public static bool SlotBtn(Rect r, bool enabled = true) => Face(r, enabled);
+        public static bool SlotBtn(Rect r, bool enabled = true, bool on = false) => Face(r, enabled, on);
+        /// <summary>Reihe von Knöpfen, von denen immer einer eingerastet ist.</summary>
+        public static int Choice(Rect r, string[] options, int v)
+        {
+            float w = (r.width + 4) / options.Length; for (int i = 0; i < options.Length; i++) { var b = new Rect(r.x + i * w, r.y, w - 4, r.height); if (Face(b, true, i == v) && i != v) { v = i; Sound.I.Play(Sfx.Click); } Label(b, options[i], Middle, i == v ? Colors.White : Text.Color); }
+            return v;
+        }
+        /// <summary>Gesicht, das von bekümmert (0) bis vergnügt (1) schaut.</summary>
+        public static void Face_(Vector2 center, float radius, float mood, Color c)
+        {
+            var o = center * Scale; float r = radius * Scale, smile = (mood - .5f) * 1.5f;
+            cmds.Add(k =>
+            {
+                var ink = new Color(.14f, .09f, .06f); k.DrawCircle(o, r * 1.12f, ink); k.DrawCircle(o, r, c); foreach (int q in new[] { -1, 1 }) k.DrawCircle(o + new Vector2(q * r * .36f, -r * .22f), r * .13f, ink);
+                var mouth = new Vector2[9]; for (int i = 0; i < 9; i++) { float u = i / 4f - 1; mouth[i] = o + new Vector2(u * r * .5f, r * (.4f + .32f * smile * (1 - u * u) - .16f * smile)); } k.DrawPolyline(mouth, ink, Mathf.Max(1, r * .15f), true);
+            });
+        }
+        public static void Arrow(Vector2 center, float size, bool up, Color c) { var o = center * Scale; float s = size * Scale * (up ? 1 : -1); cmds.Add(k => k.DrawColoredPolygon(new[] { o + new Vector2(-s, s * .6f), o + new Vector2(0, -s * .8f), o + new Vector2(s, s * .6f) }, c)); }
         public static float Slider(Rect r, string label, float v, float min, float max)
         {
             Label(new Rect(r.x, r.y, 240, r.height), label, Text);

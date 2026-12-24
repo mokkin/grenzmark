@@ -74,7 +74,7 @@ namespace Grenzmark.Sim
         bool Approach(Entity e, Entity t)
         {
             if (t.IsUnit || t.IsAnimal) return Walk(e, t.X >> 10, t.Y >> 10, t.X >> 10, t.Y >> 10, 0, t.X, t.Y, t.Up ? 1 : 0);
-            if (t.Kind == Kind.Field) return Walk(e, t.X >> 10, t.Y >> 10, t.X >> 10, t.Y >> 10, 0, t.X, t.Y, 0);
+            if (t.Def.Tilled) return Walk(e, t.X >> 10, t.Y >> 10, t.X >> 10, t.Y >> 10, 0, t.X, t.Y, 0);
             return Walk(e, t.TX, t.TY, t.TX + t.Size - 1, t.TY + t.Size - 1, 1, -1, -1, 0);
         }
 
@@ -138,8 +138,16 @@ namespace Grenzmark.Sim
             if (e.Bridge == 0 || e.Order == Order.Dock || !Raising(e)) StepOrder(e);
             if (climb > 0 && e.Climb == climb && !e.Up) e.Climb = Math.Max(0, climb - 2);       // Leiter hinunter
         }
+        /// <summary>Hier wird gerade gebaut: Wer im Weg steht, geht geradewegs zum nächsten freien Feld und macht dann weiter.</summary>
+        bool Aside(Entity e)
+        {
+            int tx = e.X >> 10, ty = e.Y >> 10, team = TeamOf(e.Owner);
+            if (e.Up || e.Climb > 0 || e.Bridge > 0 || Paths.Passable(tx, ty, team) || !FindFree(tx, ty, 1, e.X, e.Y, team, out int x, out int y)) return false;
+            e.Path = null; MoveTo(e, x * One + One / 2, y * One + One / 2); return true;
+        }
         void StepOrder(Entity e)
         {
+            if (Aside(e)) return;
             switch (e.Order)
             {
                 case Order.Idle:
@@ -166,6 +174,8 @@ namespace Grenzmark.Sim
                 case Order.Dock: StepDock(e); break;
                 case Order.Unload: StepUnload(e); break;
                 case Order.Mine: StepMine(e); break;
+                case Order.Work: StepWork(e); break;
+                case Order.Leave: StepLeave(e); break;
             }
         }
 
@@ -396,21 +406,20 @@ namespace Grenzmark.Sim
         Entity NearestShooter(Projectile p, Entity t) => t.IsUnit && t.Order == Order.Idle ? NearestEnemyUnit(t.X, t.Y, t.Owner, 9 * One) : null;
 
         // ------------------------------------------------------------ Arbeit
-        static int GatherTicks(Kind k) => k == Kind.Field ? 38 : k == Kind.Berries ? 28 : k == Kind.Tree ? 34 : k == Kind.StoneRock ? 38 : k == Kind.SilverRock ? 36 : 22;
+        static int GatherTicks(Kind k) => k == Kind.Field || k == Kind.Wheat ? 38 : k == Kind.Hopyard ? 40 : k == Kind.Berries ? 28 : k == Kind.Tree ? 34 : k == Kind.StoneRock ? 38 : k == Kind.SilverRock ? 36 : 22;
 
         void StepGather(Entity e)
         {
             var n = Get(e.Target);
             if (n == null || n.Dead) { NextNode(e); return; }
-            if (n.Kind == Kind.Field)
+            if (n.Def.Tilled)
             {
-                var w = Get(n.FieldWorker);
-                if (n.FieldWorker != e.Id && w != null && !w.Dead && w.LastNode == n.Id && (w.Order == Order.Gather || w.Order == Order.Return)) { NextNode(e); return; }
+                var w = WorkerOf(n); if (w != null && w != e) { NextNode(e); return; }
                 n.FieldWorker = e.Id;
             }
             if (e.CarryAmount >= CarryCap(e.Owner)) { GoReturn(e); return; }
             if (n.IsAnimal && n.Hp > 0) { StepHunt(e, n); return; }
-            bool near = n.Kind == Kind.Field ? FMath.Dist(e.X, e.Y, n.X, n.Y) < 700 : DistTo(e.X, e.Y, n) <= TouchRange;
+            bool near = n.Def.Tilled ? FMath.Dist(e.X, e.Y, n.X, n.Y) < 700 : DistTo(e.X, e.Y, n) <= TouchRange;
             if (!near)
             {
                 if (Approach(e, n)) { if (++e.Fails > 3) { e.Order = Order.Idle; e.Target = 0; } else NextNode(e); }
@@ -422,7 +431,7 @@ namespace Grenzmark.Sim
             if ((Tick + e.Id) % 20 == 0) Raise(Ev.Chop, e.X, e.Y, e.Owner, n.Kind);
             if (e.WorkAcc < need) return;
             e.WorkAcc -= need; e.Carry = n.Yields; e.CarryAmount++; e.Fails = 0;
-            if (n.Kind != Kind.Field && --n.Amount <= 0)
+            if (!n.Def.Tilled && --n.Amount <= 0)
             {
                 n.Dead = true; if (n.IsAnimal) return;
                 Occ[n.TY * Size + n.TX] = 0; Block[n.TY * Size + n.TX] = 0;
@@ -442,16 +451,12 @@ namespace Grenzmark.Sim
         internal Entity FindNode(int player, Kind k, int cx, int cy, int range, int ux, int uy, int exclude)
         {
             Entity best = null; int bd = int.MaxValue, from = RegionAt(ux >> 10, uy >> 10);
-            foreach (var n in k == Kind.Field ? Buildings : k.Beast() ? Animals : Nodes)
+            bool tilled = k != Kind.None && Defs.Get(k).Tilled;
+            foreach (var n in tilled ? Buildings : k.Beast() ? Animals : Nodes)
             {
                 if (n.Kind != k || n.Dead || n.Id == exclude) continue;
                 if (Math.Abs(n.X - cx) > range || Math.Abs(n.Y - cy) > range) continue;
-                if (k == Kind.Field)
-                {
-                    if (n.Owner != player || !n.Built) continue;
-                    var w = Get(n.FieldWorker);
-                    if (w != null && !w.Dead && w.LastNode == n.Id && (w.Order == Order.Gather || w.Order == Order.Return)) continue;
-                }
+                if (tilled && (n.Owner != player || !n.Built || WorkerOf(n) != null)) continue;
                 int d = FMath.Dist(n.X, n.Y, cx, cy) + FMath.Dist(n.X, n.Y, ux, uy) / 2;
                 if (n.IsAnimal && n.Hp > 0) d += 3 * One;      // erst aufbrauchen, was schon liegt
                 if (d >= bd) continue;
@@ -484,8 +489,7 @@ namespace Grenzmark.Sim
                 if (Approach(e, d) && ++e.Fails > 3) e.Order = Order.Idle;
                 return;
             }
-            if (e.Carry != Res.None) { var p = Players[e.Owner]; p.Stock[(int)e.Carry] += p.IsAi ? e.CarryAmount * (100 + Skill.Of(p.AiLevel).Bonus) / 100 : e.CarryAmount; }
-            e.CarryAmount = 0;
+            Store(e);
             if (e.LastNode == 0) { e.Order = Order.Idle; e.Target = 0; return; }
             var n = Get(e.LastNode);
             if (n != null && !n.Dead) { int f = e.Fails; StartGather(e, n); e.Fails = f; } else { e.Target = 0; NextNode(e); }
@@ -494,7 +498,7 @@ namespace Grenzmark.Sim
         {
             var b = Get(e.Target);
             if (b == null || b.Dead) { NextSite(e); return; }
-            bool near = b.Kind == Kind.Field ? FMath.Dist(e.X, e.Y, b.X, b.Y) < 1100 : DistTo(e.X, e.Y, b) <= TouchRange;
+            bool near = b.Def.Tilled ? FMath.Dist(e.X, e.Y, b.X, b.Y) < 1100 : DistTo(e.X, e.Y, b) <= TouchRange;
             if (!near) { if (Approach(e, b) && !e.PathComplete && ++e.Fails > 60) e.Order = Order.Idle; return; }
             if (b.Built)
             {
@@ -520,12 +524,8 @@ namespace Grenzmark.Sim
         }
         void AfterBuild(Entity e, Entity b)
         {
-            if (b.Kind == Kind.Field && b.Owner == e.Owner)
-            {
-                var w = Get(b.FieldWorker);
-                if (w == null || w.Dead || w == e) { StartGather(e, b); b.FieldWorker = e.Id; return; }
-            }
-            NextSite(e, b);
+            // Wer ein Feld oder eine Werkstatt baut, fängt dort gleich an
+            var w = WorkerOf(b); if (w != null && w != e || !Employ(e, b)) NextSite(e, b);
         }
         void NextSite(Entity e, Entity done = null)
         {
@@ -569,7 +569,8 @@ namespace Grenzmark.Sim
                 Raise(Ev.Researched, b.X, b.Y, p.Id, b.Kind, Defs.Get(q.Tech).Name + " abgeschlossen.");
                 return;
             }
-            if (q.Left > 1) { q.Left -= p.Has(Tech.Drill) && b.Kind != Kind.Hall && Tick % 4 == 0 ? Math.Min(2, q.Left - 1) : 1; return; }
+            // Drill und Stimmung bestimmen das Tempo; der letzte Tick wartet auf Wohnraum
+            if (q.Left > 1) { b.WorkAcc += Vigor(p.Id) * (p.Has(Tech.Drill) && b.Kind != Kind.Hall ? 125 : 100) / 100; while (b.WorkAcc >= 100) { b.WorkAcc -= 100; if (q.Left > 1) q.Left--; } return; }
             var d = Defs.Get(q.Kind);
             if (p.Pop + d.Pop > p.PopCap) return;     // wartet auf Wohnraum
             int rx = b.HasRally ? b.RallyX : b.X, ry = b.HasRally ? b.RallyY : b.Y - 4 * One;
@@ -580,7 +581,7 @@ namespace Grenzmark.Sim
             Raise(Ev.Trained, u.X, u.Y, p.Id, u.Kind);
             if (!b.HasRally) return;
             var rt = Get(b.RallyTarget);
-            if (u.Kind == Kind.Settler && rt != null && rt.Yields != Res.None && (rt.Kind != Kind.Field || rt.Built && rt.Owner == p.Id)) StartGather(u, rt);
+            if (u.Kind == Kind.Settler && rt != null && (rt.Owner < 0 && rt.Yields != Res.None || Employ(u, rt))) { if (rt.Owner < 0) StartGather(u, rt); }
             else SetOrder(u, u.IsMilitary ? Order.AttackMove : Order.Move, 0, b.RallyX, b.RallyY);
         }
     }

@@ -25,7 +25,7 @@ static partial class Program
                 for (int y = p.StartY + 18; y >= p.StartY - 18; y--)
                 {
                     string l = ""; for (int x = p.StartX - 18; x <= p.StartX + 18; x++)
-                    { if (!w.InMap(x, y)) { l += "  "; continue; } int t = y * w.Size + x; var o = w.Get(w.Occ[t]); l += (o == null ? w.Ground[t] == Ground.Water ? "~" : "." : o.Kind == Kind.Tree ? "t" : !o.IsBuilding ? "o" : o.Kind == Kind.Wall || o.Kind == Kind.Palisade ? "#" : o.Kind == Kind.Gate ? "G" : o.Kind == Kind.Bastion ? "B" : o.Kind == Kind.Stair ? "s" : o.Kind == Kind.Brazier ? "f" : o.Kind == Kind.Field ? "," : o.Kind.ToString()[..1]) + " "; }
+                    { if (!w.InMap(x, y)) { l += "  "; continue; } int t = y * w.Size + x; var o = w.Get(w.Occ[t]); l += (o == null ? w.Ground[t] == Ground.Water ? "~" : "." : o.Kind == Kind.Tree ? "t" : !o.IsBuilding ? "o" : o.Kind == Kind.Wall || o.Kind == Kind.Palisade ? "#" : o.Kind == Kind.Gate ? "G" : o.Kind == Kind.Bastion ? "B" : o.Kind == Kind.Stair ? "s" : o.Kind == Kind.Brazier ? "f" : o.Def.Tilled ? "," : o.Kind.ToString()[..1]) + " "; }
                     Console.WriteLine("   " + l);
                 }
         }

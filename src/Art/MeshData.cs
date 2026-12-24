@@ -257,6 +257,13 @@ namespace Grenzmark.Art
                 }
             return this;
         }
+        /// <summary>Halm, Blatt oder Ähre: flaches, beidseitiges Band von a über m zur Spitze q, w0 und w1 sind die halben Breiten bei a und m. n bestimmt das Licht.</summary>
+        public MeshData Blade(V3 a, V3 m, V3 q, V3 side, float w0, float w1, V3 n, Rgb c)
+        {
+            V3 a0 = a - side * w0, a1 = a + side * w0, m0 = m - side * w1, m1 = m + side * w1; var f = V3.Cross(side, q - a).Normalized() * .01f; float h = (m - a).Length(), l = h + (q - m).Length();
+            foreach (int s in new[] { 1, -1 }) { var ins = m + f * s; Tri(a0, a1, m1, ins, c, (0, 0), (w0 * 2, 0), (w1 * 2, h), n, n, n); Tri(a0, m1, m0, ins, c, (0, 0), (w1 * 2, h), (0, h), n, n, n); Tri(m0, m1, q, ins, c, (0, h), (w1 * 2, h), (w1, l), n, n, n); }
+            return this;
+        }
         /// <summary>Laubkarte: beidseitiges Viereck mit durchbrochener Textur. n bestimmt das Licht (weiche Kronen).</summary>
         public MeshData Card(V3 center, V3 right, V3 up, V3 n, Rgb c)
         {

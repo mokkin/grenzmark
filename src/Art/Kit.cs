@@ -125,8 +125,22 @@ namespace Grenzmark.Art
             foreach (int i in new[] { -1, 1 }) foreach (int j in new[] { -1, 1 }) { b.Beam(P(i * e, 0, j * e), P(i * e, w * .92f, j * e), t, t, DarkWood); b.Beam(P(-e, w * (.46f + .43f * j), i * e), P(e, w * (.46f + .43f * j), i * e), t * .8f, t * .8f, DarkWood); b.Beam(P(i * e, w * (.46f + .43f * j), -e), P(i * e, w * (.46f + .43f * j), e), t * .8f, t * .8f, DarkWood); }
             foreach (int i in new[] { -1, 1 }) b.Beam(P(-e, .05f * w, i * e), P(e, w * .88f, i * e), t * .7f, t * .7f, DarkWood * 1.1f); b.Group();
         }
+        /// <summary>Sack: zugebunden mit Strick und Rüsche oder, wenn etwas darin zu sehen sein soll, offen mit umgeschlagenem Rand.</summary>
         public static void Sack(MeshData b, float x, float y, float z, float s = .14f, int seed = 1, Rgb? fill = null)
-        { b.At(x, y, z, seed * 50).Lathe(9, Cloth * (.9f + .15f * MeshData.Hash(seed, 3)), 1, .82f, (0, 0), (s * .75f, .01f), (s, s * .4f), (s * .92f, s * 1f), (s * .5f, s * 1.45f), (s * .3f, s * 1.55f), (s * .42f, s * 1.75f)); if (fill is Rgb f) b.At(x, y + s * 1.5f, z).Blob(s * .45f, s * .25f, s * .4f, f, seed, .2f, 7); b.At(0, 0, 0); }
+        {
+            var c = Cloth * (.86f + .2f * MeshData.Hash(seed, 3)); float yaw = seed * 50; b.At(x, y, z, yaw, seed % 3 * 3 - 3);
+            if (fill is Rgb f)
+            {
+                b.Lathe(11, c, 1.04f, .9f, (0, 0), (s * .78f, 0), (s * 1.02f, s * .26f), (s * 1.0f, s * .8f), (s * .84f, s * 1.16f), (s * .96f, s * 1.24f), (s * .94f, s * 1.38f), (s * .8f, s * 1.4f), (s * .72f, s * 1.22f)); b.At(x, y + s * 1.24f, z, yaw).Blob(s * .76f, s * .3f, s * .68f, f, seed, .12f, 9);
+            }
+            else
+            {
+                b.Lathe(11, c, 1.1f, .86f, (0, 0), (s * .8f, 0), (s * 1.04f, s * .24f), (s * 1.0f, s * .72f), (s * .84f, s * 1.06f), (s * .5f, s * 1.32f), (s * .2f, s * 1.42f), (s * .19f, s * 1.5f), (s * .44f, s * 1.72f), (s * .36f, s * 1.76f), (0, s * 1.6f)); b.Lathe(8, Leather * .8f, 1.1f, .95f, (s * .19f, s * 1.41f), (s * .27f, s * 1.43f), (s * .27f, s * 1.5f), (s * .19f, s * 1.52f));
+                // Falten laufen vom Strick über die Schultern
+                for (int i = 0; i < 6; i++) { float a = i * 1.047f + seed, u = MathF.Cos(a), w = MathF.Sin(a); b.Limb(P(u * s * .24f, s * 1.38f, w * s * .2f), P(u * s * .9f, s * 1.0f, w * s * .72f), s * .05f, s * .012f, c * .8f, 4); }
+            }
+            b.At(0, 0, 0);
+        }
         /// <summary>Holzstapel, Stämme entlang Z.</summary>
         public static void Logs(MeshData b, float x, float y, float z, int rows, float len, float r = .07f)
         {

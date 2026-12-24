@@ -106,12 +106,20 @@ namespace Grenzmark.Art
             var d = Mover(m, x, y, z, Motion.Sway); var c = Iron * .5f; d.Limb(P(0, 0, 0), P(0, -.07f, 0), .005f, .005f, c, 4); d.At(0, -.1f, 0).Cone(.045f, .006f, .035f, 6, c); d.At(0, -.17f, 0).Cone(.026f, .03f, .07f, 6, new Rgb(0xFFC86A, Mat.Glow)); d.At(0, -.18f, 0).Cone(.038f, .036f, .014f, 6, c);
             for (int i = 0; i < 6; i++) { float a = i * 1.047f; d.At(0, 0, 0).Limb(P(MathF.Cos(a) * .033f, -.17f, MathF.Sin(a) * .033f), P(MathF.Cos(a) * .036f, -.1f, MathF.Sin(a) * .036f), .004f, .004f, c, 4); }
         }
-        /// <summary>Aushängeschild an einem Ausleger; yaw zeigt von der Wand weg.</summary>
+        static float Mathx(float t, float a, float b, float from, float to) => from + (to - from) * (t - a) / (b - a);
+        /// <summary>Aushängeschild an einem Ausleger; yaw zeigt von der Wand weg. trade: 0 Scheibe, 1 Hammer, 2 Brezel, 3 Krug.</summary>
         static void Sign(Model m, MeshData b, float x, float y, float z, float yaw, Rgb team, int trade)
         {
             float a = yaw * MathF.PI / 180, sx = MathF.Sin(a), sz = MathF.Cos(a); b.At(0, 0, 0).Beam(P(x, y, z), P(x + sx * .3f, y, z + sz * .3f), .022f, .022f, Iron * .5f); b.Limb(P(x, y - .12f, z), P(x + sx * .2f, y, z + sz * .2f), .009f, .009f, Iron * .5f, 5);
             var d = Mover(m, x + sx * .17f, y - .01f, z + sz * .17f, Motion.Sway, .7f); foreach (int q in new[] { -1, 1 }) d.Limb(P(sx * q * .07f, 0, sz * q * .07f), P(sx * q * .07f, -.05f, sz * q * .07f), .004f, .004f, Iron * .6f, 4); d.At(0, -.21f, 0, yaw + 90).Box(.21f, .16f, .022f, team.As(Mat.Planks)); d.At(0, -.215f, 0, yaw + 90).Box(.225f, .014f, .03f, DarkWood); d.At(0, -.06f, 0, yaw + 90).Box(.225f, .014f, .03f, DarkWood);
-            foreach (int q in new[] { -1, 1 }) { float nx = sz * q * .016f, nz = -sx * q * .016f; if (trade == 0) { d.At(nx, -.135f, nz, yaw + 90, 90).Cone(.055f, .055f, .006f, 14, Linen); d.At(nx * 1.4f, -.135f, nz * 1.4f, yaw + 90, 90).Cone(.03f, .03f, .006f, 12, Brass); } else { d.At(nx, -.12f, nz, yaw + 90).Box(.09f, .035f, .012f, Iron); d.At(nx, -.18f, nz, yaw + 90).Box(.018f, .07f, .012f, Brass); } }
+            foreach (int q in new[] { -1, 1 }) { float nx = sz * q * .016f, nz = -sx * q * .016f; if (trade == 0) { d.At(nx, -.135f, nz, yaw + 90, 90).Cone(.055f, .055f, .006f, 14, Linen); d.At(nx * 1.4f, -.135f, nz * 1.4f, yaw + 90, 90).Cone(.03f, .03f, .006f, 12, Brass); }
+                else if (trade >= 2)
+                {
+                    // Brezel oder Krug
+                    V3 On(float u, float w) => P(nx * 1.25f + sx * u, -.13f + w, nz * 1.25f + sz * u); d.At(0, 0, 0);
+                    if (trade == 2) for (int i = 0; i < 14; i++) { V3 Knot(float t) { float a = -.9f + t * 4.94f; return t < .8f ? On(MathF.Cos(a * 1.0f) * .062f, MathF.Sin(a) * .048f) : On(Mathx(t, .8f, 1, MathF.Cos(-.9f + .8f * 4.94f) * .062f, -.03f), Mathx(t, .8f, 1, MathF.Sin(-.9f + .8f * 4.94f) * .048f, -.044f)); } d.Limb(Knot(i / 14f), Knot((i + 1) / 14f), .0105f, .0105f, Loaf * 1.15f, 5); if (i == 0) d.Limb(On(MathF.Cos(-.9f) * .062f, MathF.Sin(-.9f) * .048f), On(-.02f, .012f), .0105f, .0105f, Loaf * 1.15f, 5); }
+                    else { d.Beam(On(-.012f, -.045f), On(-.012f, .03f), .055f, .02f, Wood * 1.2f); d.Beam(On(-.045f, .036f), On(.021f, .036f), .02f, .02f, new Rgb(0xF6F0DC)); d.Limb(On(.018f, .02f), On(.048f, .008f), .006f, .006f, Wood * 1.1f, 4); d.Limb(On(.048f, .008f), On(.018f, -.03f), .006f, .006f, Wood * 1.1f, 4); }
+                } else { d.At(nx, -.12f, nz, yaw + 90).Box(.09f, .035f, .012f, Iron); d.At(nx, -.18f, nz, yaw + 90).Box(.018f, .07f, .012f, Brass); } }
         }
     }
 }

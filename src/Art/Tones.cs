@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Grenzmark.Art
 {
-    public enum Sfx { Click, Order, Chop, Dig, Clash, Bow, Boulder, Death, Collapse, Built, Ready, Research, Alarm, Capture, Win, Lose, Denied, Chat, Cannon, Bleat, Grunt, Chirp, Cricket, Trap, Ignite, Pour, Creak, Slam, Rumble, CaveIn, Flood }
+    public enum Sfx { Click, Order, Chop, Dig, Clash, Bow, Boulder, Death, Collapse, Built, Ready, Research, Alarm, Capture, Win, Lose, Denied, Chat, Cannon, Bleat, Grunt, Chirp, Cricket, Trap, Ignite, Pour, Creak, Slam, Rumble, CaveIn, Flood, Mill, Oven, Brew, Tavern, Bell, Gloom }
 
     /// <summary>Eine Eigenschwingung eines Körpers: Frequenz, Nachklingzeit bis -60 dB, Stärke.</summary>
     struct Mode { public float F, T60, A; public Mode(float f, float t60, float a) { F = f; T60 = t60; A = a; } }
@@ -289,7 +289,7 @@ namespace Grenzmark.Art
             switch (s)
             {
                 case Sfx.Clash: return 9; case Sfx.Chop: case Sfx.Dig: case Sfx.Bow: case Sfx.Death: case Sfx.Chirp: return 7; case Sfx.Click: case Sfx.Order: return 5;
-                case Sfx.Creak: return 5; case Sfx.Boulder: case Sfx.Bleat: case Sfx.Grunt: case Sfx.Cricket: case Sfx.Rumble: return 4; case Sfx.Cannon: case Sfx.Collapse: case Sfx.Ready: case Sfx.Trap: case Sfx.Pour: case Sfx.Slam: return 3; case Sfx.Ignite: case Sfx.Built: case Sfx.CaveIn: case Sfx.Flood: return 2; default: return 1;
+                case Sfx.Creak: return 5; case Sfx.Boulder: case Sfx.Bleat: case Sfx.Grunt: case Sfx.Cricket: case Sfx.Rumble: return 4; case Sfx.Cannon: case Sfx.Collapse: case Sfx.Ready: case Sfx.Trap: case Sfx.Pour: case Sfx.Slam: return 3; case Sfx.Mill: case Sfx.Oven: case Sfx.Brew: return 4; case Sfx.Tavern: return 5; case Sfx.Ignite: case Sfx.Built: case Sfx.CaveIn: case Sfx.Flood: return 2; default: return 1;
             }
         }
         const float D3 = 146.83f, E3 = 164.81f, Fis3 = 185, F3 = 174.61f, G3 = 196, A3 = 220, H3 = 246.94f, Cis4 = 277.18f, D4 = 293.66f, Fis4 = 369.99f, A4 = 440, A2 = 110, C3 = 130.81f, B2 = 116.54f, G2 = 98, D2 = 73.42f;
@@ -399,6 +399,50 @@ namespace Grenzmark.Art
                     // Wasser schießt aus dem Mundloch, gluckert und läuft ab
                     t = new Track(4.2f, seed); t.Boom(0, 130, 58, .1f, .6f); t.Hiss(0, 3.6f, 1, u => Track.Smooth(u / .09f) * (.35f + .65f * MathF.Exp(-u / .7f)) * Track.Smooth((3.6f - u) / 1.6f) * (.75f + .25f * MathF.Sin(u * 19 + 4 * MathF.Sin(u * 6.3f))), u => 190 + 60 * MathF.Sin(u * 9), u => 1500 + 2300 * MathF.Exp(-u / .5f)); t.Hiss(.02f, 1.6f, .3f, u => Track.Smooth(u / .04f) * MathF.Exp(-u / .4f), At(1700), At(6000));
                     t.Grains(.12f, 3.1f, 46, .9f, (a, g) => { float f = t.Between(230, 820), up = t.Between(1.25f, 1.8f); t.Whistle(a, t.Between(.03f, .075f), g * .16f, u => f * (1 + (up - 1) * u), .03f); }); t.Dull(6200); t.Space(.8f, .34f, 2600); return t.Finish(-18);
+                // ------------------------------------------------ Versorgung
+                case Sfx.Mill:
+                    // Hölzerne Kammräder greifen ineinander, darunter mahlt der Stein
+                    {
+                        t = new Track(2.3f, seed); float beat = t.Between(.19f, .23f), low = t.Between(120, 150), high = t.Between(230, 290); t.Hiss(0, 1.8f, 1.1f, u => Track.Smooth(u / .3f) * Track.Smooth((1.8f - u) / .5f) * (.62f + .38f * MathF.Sin(6.2832f * u / (beat * 4))), At(90), u => 620 + 160 * MathF.Sin(6.2832f * u / (beat * 4)));
+                        for (int i = 0; i < 7; i++) { float at = .1f + i * beat + t.Between(-.008f, .008f), g = (i % 4 == 0 ? 1 : .62f) * t.Between(.8f, 1); t.Pan = t.Between(-.2f, .2f); t.Strike(at, g, 2.4f, .6f, t.Wood(low * t.Between(.97f, 1.03f), 9, .09f)); t.Strike(at + beat * t.Between(.42f, .5f), g * .3f, 1.6f, .5f, t.Wood(high * t.Between(.95f, 1.05f), 7, .05f)); }
+                        t.Pan = 0; t.Dull(3000); t.Space(.5f, .3f, 2200); return t.Finish(-25);
+                    }
+                case Sfx.Oven:
+                    // Der Schieber schabt über den Stein, die Laibe rutschen herunter, das Feuer knistert
+                    {
+                        t = new Track(2.4f, seed); float push = t.Between(.42f, .55f), rasp = t.Between(21, 29); t.Hiss(.02f, push + .1f, .9f, u => Track.Smooth(u / .1f) * Track.Smooth((push + .1f - u) / .12f) * (.72f + .28f * MathF.Sin(6.2832f * rasp * u + 2 * MathF.Sin(u * 17))), At(420), u => 1500 + 900 * u / push);
+                        t.Strike(push + .06f, .8f, 3.5f, .6f, t.Wood(t.Between(140, 175), 8, .08f)); for (int i = 0; i < 2 + v % 2; i++) t.Hiss(push + .1f + i * t.Between(.09f, .13f), .09f, .5f, Fall(.022f, .004f), At(90), At(620)); if (v % 2 == 0) t.Hiss(push + .55f, .3f, .55f, u => Track.Smooth(u / .08f) * Track.Smooth((.3f - u) / .12f) * (.7f + .3f * MathF.Sin(6.2832f * rasp * u)), At(450), At(1700));
+                        t.Grains(0, 2, 24, 1, (a, g) => t.Strike(a, g * .09f, .5f, .5f, t.Wood(t.Between(800, 2300), 5, .012f))); t.Hiss(0, 2.1f, .25f, u => Track.Smooth(u / .3f) * Track.Smooth((2.1f - u) / .7f), At(70), At(420)); t.Dull(4600); t.Space(.5f, .3f, 2500); return t.Finish(-26);
+                    }
+                case Sfx.Brew:
+                    // Das Rührholz zieht durch die Würze, dicke Blasen steigen auf
+                    {
+                        t = new Track(2.6f, seed); float turn = t.Between(.85f, 1.05f); t.Hiss(0, 2.2f, .8f, u => Track.Smooth(u / .3f) * Track.Smooth((2.2f - u) / .6f) * (.3f + .7f * MathF.Pow(.5f - .5f * MathF.Cos(6.2832f * u / turn), 2)), u => 170 + 50 * MathF.Sin(u * 9), u => 700 + 420 * (.5f - .5f * MathF.Cos(6.2832f * u / turn)));
+                        t.Grains(.05f, 2, 34, 1, (a, g) => { float f = t.Between(120, 380), up = t.Between(1.3f, 1.9f); t.Whistle(a, t.Between(.03f, .08f), g * .3f, u => f * (1 + (up - 1) * u), .03f); }); t.Strike(turn * .55f, .3f, 3, .5f, t.Wood(t.Between(170, 230), 7, .07f)); if (v % 2 == 1) t.Strike(turn * 1.5f, .24f, 3, .5f, t.Wood(t.Between(190, 250), 7, .06f)); t.Dull(3400); t.Space(.5f, .3f, 2200); return t.Finish(-26);
+                    }
+                case Sfx.Tavern:
+                    // Krüge klopfen aufs Holz, gedämpfte Stimmen, dazu ein paar Töne auf der Laute
+                    {
+                        t = new Track(5.2f, seed); float[] m = new float[4]; float[][] vowel = { new[] { 640f, 1100, 2400, 3300 }, new[] { 420f, 1750, 2500, 3400 }, new[] { 460f, 850, 2350, 3300 }, new[] { 330f, 1950, 2600, 3500 }, new[] { 540f, 1500, 2450, 3400 } };
+                        for (int who = 0; who < 3; who++)
+                        {
+                            t.Pan = who - 1; float size = t.Between(.92f, 1.1f), deep = who == 1 ? t.Between(165, 195) : t.Between(98, 128), at = .1f + who * t.Between(.7f, 1.2f); for (int k = 0; k < 7; k++) { float len = t.Between(.11f, .24f), from = deep * t.Between(.92f, 1.18f); var a = vowel[(int)(t.U() * 4.99f)]; var o = vowel[(int)(t.U() * 4.99f)]; t.Voice(at, len + .06f, .5f, u => from * (1 - .16f * u / len), u => Track.Smooth(u / .035f) * Track.Smooth((len + .06f - u) / .07f), u => { float q = Track.Smooth(u / len); for (int i = 0; i < 4; i++) m[i] = (a[i] + (o[i] - a[i]) * q) * size; return m; }, .35f, .02f); at += len + (t.U() < .25f ? t.Between(.3f, .6f) : t.Between(.02f, .07f)); if (at > 4.2f) break; }
+                        }
+                        t.Dull(1250); t.Pan = 0; foreach (float a in new[] { t.Between(.3f, .7f), t.Between(1.6f, 2.3f), t.Between(3, 3.7f) }) { t.Pan = t.Between(-.6f, .6f); t.Strike(a, .55f, 1.5f, .5f, t.Wood(t.Between(330, 430), 7, .06f)); t.Strike(a + .012f, .25f, 2.4f, .5f, t.Wood(t.Between(170, 210), 7, .08f)); }
+                        // Kleine Wendungen in D, jede Fassung eine andere
+                        float[][] tune = { new[] { D4, E3 * 2, Fis4, A4, Fis4, D4 }, new[] { A3, D4, E3 * 2, D4, H3, A3 }, new[] { Fis4, E3 * 2, D4, A3, D4 }, new[] { D4, Fis4, G3 * 2, Fis4, E3 * 2, D4 }, new[] { A3, H3, Cis4, D4, A3, D4 } }; t.Pan = .25f; float s2 = .27f, start = t.Between(.5f, .9f); for (int i = 0; i < tune[v].Length; i++) t.Pluck(start + s2 * (i + (i > 2 ? .5f : 0)), tune[v][i], i % 3 == 0 ? .34f : .26f, 1.3f, .42f); t.Pluck(start, D3, .3f, 1.8f, .35f); t.Pluck(start + s2 * 3.5f, A2, .26f, 1.8f, .35f);
+                        t.Dull(5200); t.Space(.7f, .36f, 2400); return t.Finish(-26);
+                    }
+                case Sfx.Bell:
+                    // Glöckchen am Tor: zwei Anschläge mit den Teiltönen einer gegossenen Glocke, weich und nicht zu lang
+                    {
+                        t = new Track(3.6f, seed); foreach (var (at, g) in new[] { (0f, .8f), (.36f, 1f) })
+                        {
+                            float f = 523.25f; var bell = new[] { new Mode(f * .5f, 2.6f, .5f), new Mode(f, 2, .7f), new Mode(f * 1.004f, 1.9f, .35f), new Mode(f * 1.19f, 1.5f, .45f), new Mode(f * 1.5f, 1.1f, .22f), new Mode(f * 2, 1.2f, .4f), new Mode(f * 2.006f, 1.1f, .2f), new Mode(f * 2.67f, .6f, .14f), new Mode(f * 3.02f, .45f, .1f), new Mode(f * 4.1f, .3f, .05f) }; t.Strike(at, g, 1.8f, .2f, bell); t.Strike(at, g * .1f, .8f, .4f, t.Iron(1500, 5, .03f));
+                        }
+                        t.Dull(4200); t.Space(1.3f, .42f, 2600); return t.Finish(-24);
+                    }
+                case Sfx.Gloom: t = new Track(3.6f, seed); t.Strike(0, .8f, 4.5f, .3f, t.Skin(70, .6f)); t.Pluck(.05f, A3, .5f, 1.8f, .35f); t.Pluck(.42f, F3, .5f, 1.9f, .32f); t.Pluck(.84f, D3, .55f, 2.6f, .3f); t.Pluck(.86f, A2, .4f, 2.6f, .3f); t.Strike(.84f, .6f, 5, .3f, t.Skin(62, .7f)); t.Dull(3200); t.Space(1.4f, .42f, 2100); return t.Finish(-21);
                 case Sfx.Built:
                     t = new Track(3, seed); foreach (var (a, g) in new[] { (0f, .8f), (.2f, 1f) }) { t.Strike(a, g, 1.3f, .4f, t.Wood(t.Between(235, 275), 9, .1f)); t.Strike(a, g * .12f, .5f, .2f, t.Iron(880, 6, .06f)); }
                     { float[] c = v == 0 ? new[] { D3, A3, D4, Fis4 } : new[] { G3, D4, H3 * 2, D4 * 2 }; for (int i = 0; i < c.Length; i++) { t.Pan = -.3f + i * .2f; t.Pluck(.44f + i * .042f, c[i], .6f, 2.1f, .5f); } } t.Space(.9f, .34f, 3000); return t.Finish(-20);

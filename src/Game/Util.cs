@@ -124,7 +124,7 @@ namespace Grenzmark.Game
         static (Model, MeshData) Shape(Kind k, int v) { var near = Models.Build(k, Models.Dyeable, Faction.Boehmen, v); MeshData.Coarse = true; var far = Models.Build(k, Models.Dyeable, Faction.Boehmen, v).Parts[0].Mesh; MeshData.Coarse = false; return (near, far); }
         public static Baked Get(Kind k, int owner, Faction f, int variant)
         {
-            bool moves = Moves(k); int var = k.Scenery() || k.Beast() ? variant % 9 : Models.Fits(k) ? variant : moves || k == Kind.Hut || k == Kind.Field ? variant % 3 : 0; if (k == Kind.Wall || k == Kind.Palisade || k == Kind.Stair || k == Kind.Moat || k == Kind.Trap || k == Kind.Pitch || k == Kind.Brazier) { owner = -1; f = 0; } if (moves) { f = 0; if (k >= Kind.Sheep) owner = -1; }
+            bool moves = Moves(k); int var = k.Scenery() || k.Beast() ? variant % 9 : Models.Fits(k) ? variant : moves || k == Kind.Hut || k == Kind.Mill || k.Structure() && Defs.Get(k).Tilled ? variant % 3 : 0; if (k == Kind.Wall || k == Kind.Palisade || k == Kind.Stair || k == Kind.Moat || k == Kind.Trap || k == Kind.Pitch || k == Kind.Brazier) { owner = -1; f = 0; } if (moves) { f = 0; if (k >= Kind.Sheep) owner = -1; }
             int key = (int)k | (owner + 1) << 8 | (int)f << 12 | var << 16; if (cache.TryGetValue(key, out var b)) return b;
             if (moves)
             {

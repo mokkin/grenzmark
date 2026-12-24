@@ -43,7 +43,7 @@ static partial class Program
             {
                 var q = w.Players[p]; int wk = w.Units.Count(u => u.Owner == p && u.Kind == Kind.Settler), ar = w.Units.Count(u => u.Owner == p && u.IsMilitary && u.Kind != Kind.Scout), siege = w.Units.Count(u => u.Owner == p && (u.Def.Tags & Tag.Siege) != 0); var foe = w.Players[1 - p];
                 int away = w.Units.Count(u => u.Owner == p && u.IsMilitary && u.Kind != Kind.Scout && FMath.Dist(u.X >> 10, u.Y >> 10, foe.StartX, foe.StartY) < 20), def = w.Buildings.Count(b => b.Owner == p && b.Built && (b.Kind == Kind.Tower || b.Kind == Kind.Bastion)), wall = w.Buildings.Count(b => b.Owner == p && b.Built && (b.Kind == Kind.Wall || b.Kind == Kind.Palisade));
-                l += $" | {Skill.Names[q.AiLevel][..2]} E{q.Era} S{wk,2} H{ar,2}({siege}) vorn{away,2} T{def} M{wall,2} [{string.Join(",", q.Stock)}] K{q.Kills} V{q.Losses} P{w.TeamPoints[q.Team]}";
+                l += $" | {Skill.Names[q.AiLevel][..2]} E{q.Era} S{wk,2} H{ar,2}({siege}) vorn{away,2} T{def} M{wall,2} [{string.Join(",", q.Stock)}] Stimmung {q.Mood} St{q.Tax} B{q.Loaf} J{q.Merry} K{q.Kills} V{q.Losses} P{w.TeamPoints[q.Team]}";
             }
             if (Environment.GetEnvironmentVariable("LAUT") != null)
             {
@@ -57,7 +57,7 @@ static partial class Program
                     l += "\n   "; for (int x = q.StartX - 24; x <= q.StartX + 24; x++)
                     {
                         if (!w.InMap(x, y)) { l += "  "; continue; } int t = y * w.Size + x; var o = w.Get(w.Occ[t]); int idle = w.Units.Count(u => u.Owner == strong && u.X >> 10 == x && u.Y >> 10 == y && u.Order == Order.Idle), busy = w.Units.Count(u => u.Owner == strong && u.X >> 10 == x && u.Y >> 10 == y && u.Order != Order.Idle);
-                        l += (idle > 0 ? "!" : busy > 0 ? "u" : o == null ? w.Ground[t] == Ground.Water ? "~" : w.Block[t] != 0 ? "x" : "." : o.Kind == Kind.Tree ? "t" : !o.IsBuilding ? "o" : o.Kind == Kind.Field ? "," : o.Built ? o.Kind.ToString()[..1] : "?") + " ";
+                        l += (idle > 0 ? "!" : busy > 0 ? "u" : o == null ? w.Ground[t] == Ground.Water ? "~" : w.Block[t] != 0 ? "x" : "." : o.Kind == Kind.Tree ? "t" : !o.IsBuilding ? "o" : o.Def.Tilled ? "," : o.Built ? o.Kind.ToString()[..1] : "?") + " ";
                     }
                 }
             }

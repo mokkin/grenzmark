@@ -48,12 +48,12 @@ static partial class Program
         int broken = 0, steps = 0; double sum = 0; float slip = 0, deep = 0, lost = 0; string where = "", whereSlip = "", whereDeep = "", whereLost = "";
         foreach (var k in kinds)
         {
-            var rig = Models.Build(k, 0, Faction.Boehmen, 0).Rig; for (int mode = 0; mode < (rig.Man >= 0 && rig.Horse < 0 && rig.Engine < 0 ? 10 : 9); mode++) for (int seed = 0; seed < 4; seed++)
+            var rig = Models.Build(k, 0, Faction.Boehmen, 0).Rig; for (int mode = 0; mode < (rig.Man >= 0 && rig.Horse < 0 && rig.Engine < 0 ? 12 : 9); mode++) for (int seed = 0; seed < 4; seed++)
                 {
                     var a = new Act { Kind = k, Seed = seed }; float speed = rig.Horse >= 0 ? (seed + 1) * .5f : .5f + .4f * seed; float[] px = new float[4], py = new float[4]; double w0 = sw.Elapsed.TotalMilliseconds;
                     for (int i = 0; i < 160; i++)
                     {
-                        const float h = 1 / 40f; float t = i * h; a.Time = 50 + t; a.Dt = h; a.Moving = mode == 1 || mode == 6; a.Speed = a.Moving ? speed : 0; a.Climbing = mode == 9; a.Moved = a.Moving || a.Climbing ? speed * h : 0; a.Combat = mode == 2 || mode == 6; a.Cool = 1.6f + .4f * seed; a.Since = a.Combat ? t % a.Cool : 99; a.Until = a.Combat && !a.Moving ? a.Cool - a.Since : 99; a.Working = mode == 3 || mode == 7; a.Job = (Models.Job)(mode == 7 ? 3 + seed : seed); a.Beat = t % 1; a.Loaded = mode == 5; a.Hurt = mode == 4 ? Math.Max(0, 1 - t % 1 * 3) : 0; a.Dead = mode == 8 ? t : -1; a.Fleeing = mode == 1 && seed > 1; a.Step(rig); steps++;
+                        const float h = 1 / 40f; float t = i * h; a.Time = 50 + t; a.Dt = h; a.Moving = mode == 1 || mode == 6; a.Speed = a.Moving ? speed : 0; a.Climbing = mode == 9; a.Moved = a.Moving || a.Climbing ? speed * h : 0; a.Combat = mode == 2 || mode == 6; a.Cool = 1.6f + .4f * seed; a.Since = a.Combat ? t % a.Cool : 99; a.Until = a.Combat && !a.Moving ? a.Cool - a.Since : 99; a.Working = mode == 3 || mode == 7 || mode == 10; a.Job = (Models.Job)(mode == 7 ? 3 + seed : mode == 10 ? 7 + seed : mode == 11 ? 10 + seed % 2 : seed); a.Sit = mode == 11 && seed % 2 == 0 ? Math.Min(1, i / 40f) : 0; a.Bare = mode == 9 && seed == 1; a.Mood = seed % 3 - 1; a.Beat = t % 1; a.Loaded = mode == 5; a.Hurt = mode == 4 ? Math.Max(0, 1 - t % 1 * 3) : 0; a.Dead = mode == 8 ? t : -1; a.Fleeing = mode == 1 && seed > 1; a.Step(rig); steps++;
                         for (int b = 0; b < rig.Count; b++) if (!a.Skin[b].Finite) { broken++; where = k + " " + mode; }
                         // Fester Stand: ein Fuß am Boden darf unter dem Körper nur so schnell zurückwandern, wie der Körper vorankommt
                         if (mode == 1 && i > 60 && rig.Engine < 0)
