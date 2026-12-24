@@ -301,11 +301,11 @@ namespace Grenzmark.Art
                     t.Hiss(.006f, .3f, .55f, u => Track.Smooth(u / .02f) * MathF.Exp(-u / .075f) * (.8f + .2f * MathF.Sin(6.2832f * whirr * u)), u => 420 + 500 * MathF.Exp(-u / .05f), u => 1500 + 2100 * MathF.Exp(-u / .06f)); } t.Space(.45f, .28f, 3000); return t.Finish(-22);
                 case Sfx.Boulder:
                     t = new Track(2.2f, seed); t.Boom(0, 96, 41, .15f, 1); t.Boom(0, 170, 90, .06f, .5f); t.Hiss(0, .6f, 1.5f, Fall(.085f, .002f), At(45), u => 190 + 1700 * MathF.Exp(-u / .06f)); t.Strike(0, .7f, 2.4f, .6f, t.Stone(210, 2600, 16, .07f));
-                    t.Grains(.05f, 1.05f, 26, 1.5f, (a, g) => t.Strike(a, g * .17f, 1, .6f, t.Stone(t.Between(320, 1100), 3600, 7, .028f))); t.Hiss(.04f, 1.2f, .2f, u => Track.Smooth(u / .07f) * MathF.Exp(-u / .32f), At(420), At(2400)); t.Space(.9f, .4f, 2300); return t.Finish(-13.5f);
+                    t.Grains(.05f, 1.05f, 26, 1.5f, (a, g) => t.Strike(a, g * .17f, 1, .6f, t.Stone(t.Between(320, 1100), 3600, 7, .028f))); t.Hiss(.04f, 1.2f, .2f, u => Track.Smooth(u / .07f) * MathF.Exp(-u / .32f), At(420), At(2400)); t.Space(.9f, .4f, 2300); return t.Finish(-15.5f);
                 case Sfx.Cannon:
                     t = new Track(4, seed); t.Hiss(0, .006f, 1.4f, Fall(.0016f, .0002f), At(200), At(7000)); t.Hiss(0, 1.9f, 3.2f, u => (1 - MathF.Exp(-u / .0008f)) * (MathF.Exp(-u / .055f) + .2f * MathF.Exp(-u / .38f)), At(34), u => 180 + 2400 * MathF.Exp(-u / .04f));
                     t.Boom(0, 88, 33, .24f, 1.3f, .07f); t.Boom(0, 190, 78, .085f, .9f, .04f); t.Drive(1.7f); t.Strike(.07f, .22f, 2.5f, .5f, t.Wood(t.Between(120, 160), 8, .14f)); t.Strike(.19f, .14f, 2.5f, .5f, t.Wood(t.Between(150, 190), 8, .12f));
-                    t.Echo((.23f, .26f, 900), (.41f, .19f, 700), (.68f, .13f, 520), (1.08f, .09f, 380)); t.Space(2.1f, .42f, 1500); return t.Finish(-10.5f);
+                    t.Echo((.23f, .26f, 900), (.41f, .19f, 700), (.68f, .13f, 520), (1.08f, .09f, 380)); t.Space(2.1f, .42f, 1500); return t.Finish(-13);
                 case Sfx.Death:
                 {
                     t = new Track(1.5f, seed); float len = t.Between(.26f, .4f), from = t.Between(135, 185), size = t.Between(.94f, 1.08f); float[] m = new float[4], a = { 690, 1180, 2450, 3400 }, o = { 440, 880, 2300, 3300 };
@@ -317,7 +317,7 @@ namespace Grenzmark.Art
                     t = new Track(4, seed); t.Hiss(0, 3, 1.5f, u => Track.Smooth(u / .12f) * MathF.Exp(-u / .75f) * (.75f + .25f * MathF.Sin(u * 17 + 3 * MathF.Sin(u * 5))), At(38), u => 130 + 240 * MathF.Exp(-u / .6f)); t.Hiss(.1f, 3.2f, .32f, u => Track.Smooth(u / .4f) * MathF.Exp(-u / .85f), At(480), At(2600));
                     t.Grains(0, .95f, 9, 1, (a, g) => { t.Strike(a, g, 1.1f, .9f, t.Wood(t.Between(85, 260), 11, .2f)); t.Hiss(a, .05f, g * .5f, Fall(.01f), At(900), At(4200)); });
                     t.Grains(.1f, 2.1f, 48, 1.5f, (a, g) => { if (t.U() < .5f) t.Strike(a, g * .5f, 1.8f, .6f, t.Wood(t.Between(140, 520), 7, .1f)); else t.Strike(a, g * .45f, 1.5f, .7f, t.Stone(t.Between(200, 700), 3200, 9, .05f)); }); for (int i = 0; i < 5; i++) t.Boom(.05f + i * .27f + t.U() * .15f, 105, t.Between(44, 62), .11f, t.Between(.4f, .8f));
-                    t.Dull(6000); t.Space(1.1f, .42f, 2200); return t.Finish(-13.5f);
+                    t.Dull(6000); t.Space(1.1f, .42f, 2200); return t.Finish(-15.5f);
 
                 // ------------------------------------------------ Meldungen: Laute, Trommel, Hörner
                 case Sfx.Built:

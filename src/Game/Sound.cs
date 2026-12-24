@@ -58,7 +58,7 @@ namespace Grenzmark.Game
             AudioServer.AddBusEffect(0, new AudioEffectHardLimiter { CeilingDb = -.6f, Release = .18f });
             int world = Bus("Karte", "Master"); air = new AudioEffectLowPassFilter { CutoffHz = 18000, Resonance = .5f, Db = AudioEffectFilter.FilterDB.Filter6Db }; AudioServer.AddBusEffect(world, air);
             // Drückt dichtes Getümmel sanft zusammen, damit einzelne Schläge erkennbar bleiben.
-            AudioServer.AddBusEffect(world, new AudioEffectCompressor { Threshold = -15, Ratio = 3, AttackUs = 6000, ReleaseMs = 220 });
+            AudioServer.AddBusEffect(world, new AudioEffectCompressor { Threshold = -17, Ratio = 3, Gain = 8, AttackUs = 6000, ReleaseMs = 220 });
             for (int i = 0; i < Sides; i++) { int b = Bus("Karte" + i, "Karte"); AudioServer.AddBusEffect(b, new AudioEffectPanner { Pan = (i / (Sides - 1f) * 2 - 1) * .75f }); }
         }
 
@@ -82,9 +82,9 @@ namespace Grenzmark.Game
             // Freien Platz suchen; sonst weicht das leiseste, älteste Geräusch.
             Voice free = null, weak = null; int same = 0; Voice oldest = null;
             foreach (var p in pool) { if (!p.Player.Playing) { free ??= p; continue; } if (p.Kind == s) { same++; if (oldest == null || p.Began < oldest.Began) oldest = p; } if (weak == null || p.Loud / (1 + (now - p.Began) * .002f) < weak.Loud / (1 + (now - weak.Began) * .002f)) weak = p; }
-            if (same >= Most(s)) { if (now - oldest.Began < 250) return; free = oldest; }
+            if (same >= Most(s)) { if (now - oldest.Began < 140) return; free = oldest; }
             free ??= weak; last[s] = now; previous[s] = v + 1; free.Kind = s; free.Began = now; free.Loud = volume; var a = free.Player;
-            a.Stream = set[v]; a.Bus = world ? "Karte" + (int)Mathf.Round((Mathf.Clamp(side, -1, 1) + 1) * .5f * (Sides - 1)) : "Master"; a.VolumeDb = Mathf.LinearToDb(volume) - (world && same > 1 ? same : 0);
+            a.Stream = set[v]; a.Bus = world ? "Karte" + (int)Mathf.Round((Mathf.Clamp(side, -1, 1) + 1) * .5f * (Sides - 1)) : "Master"; a.VolumeDb = Mathf.LinearToDb(volume) - (world && same > 1 ? same * .5f : 0);
             a.PitchScale = s >= Sfx.Built && s <= Sfx.Lose || s == Sfx.Order || s == Sfx.Chat ? 1 : (float)GD.RandRange(.95, 1.05); a.Play();
         }
     }
