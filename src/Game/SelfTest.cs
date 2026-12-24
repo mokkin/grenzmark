@@ -41,7 +41,7 @@ namespace Grenzmark.Game
 
         async Task Run()
         {
-            if (Part != "spaet" && Part != "schau" && Part != "nacht" && Part != "menue") Options.Detail = 0; if (Part == "partie") Options.Shadows = false;     // Rechner ohne Grafikkarte zeichnen das Gras sehr langsam
+            if (Part != "spaet" && Part != "schau" && Part != "nacht" && Part != "burg" && Part != "menue") Options.Detail = 0; if (Part == "partie") Options.Shadows = false;     // Rechner ohne Grafikkarte zeichnen das Gras sehr langsam
             App.Bare = Part == "bewegung" || Part == "gastgeber" || Part == "gast" || Part == "nachzuegler" || Part == "galerie" || Part == "partie" || Part == "klang" || Part == "musik" || Part == "kampfklang"; lazy = Part == "menue" || Part == "partie" || App.Bare && Part != "galerie" && Part != "bewegung"; if (lazy) RenderingServer.RenderLoopEnabled = false;
             await Frames(10); float cx = Ui.W / 2;
             switch (Part)
@@ -56,6 +56,7 @@ namespace Grenzmark.Game
                 case "musik": await MusicCheck(cx); break;
                 case "kampfklang": await Start(cx); await BattleSound(); break;
                 case "schau": case "nacht": await Start(cx); await Scene(Part == "nacht"); break;
+                case "burg": await Start(cx); await CastleScene(); break;
                 case "gastgeber": case "gast": case "nachzuegler": await Online(cx); break;
                 default: Check(false, "unbekannter Abschnitt " + Part); break;
             }
@@ -208,6 +209,38 @@ namespace Grenzmark.Game
             foreach (var (o, s, set) in new[] { (m.Me, -1f, new[] { (Kind.Swordsman, 7), (Kind.Spearman, 6), (Kind.Crossbow, 7), (Kind.BoltThrower, 2), (Kind.Cannon, 3) }), (foe, 1f, new[] { (Kind.Lancer, 6), (Kind.Swordsman, 6), (Kind.Hammerer, 5), (Kind.Archer, 7), (Kind.Catapult, 2) }) }) { int row = 0; foreach (var (k, c) in set) Troop(o, k, c, s, row++); }
             foreach (var u in w.Units.ToArray()) if (u.IsMilitary && u.Kind != Kind.Scout && (u.Owner == foe || u.Owner == m.Me)) w.Execute(new Command { Type = Cmd.AttackMove, Player = (byte)u.Owner, Ids = new[] { u.Id }, X = bx * 1024, Y = by * 1024 });
             cx = bx; cy = by;
+        }
+        /// <summary>Eine Burg mit Graben, Zugbrücke und Besatzung, die gestürmt wird.</summary>
+        async Task CastleScene()
+        {
+            var m = App.I.Match; var w = m.W; var me = w.Players[m.Me]; m.View.Vision.RevealAll = true; me.Era = 3; m.Client.Paused = true; Sky.Fixed = Sky.Noon; int foe = m.Me == 1 ? 2 : 1; w.Players[foe].Techs[(int)Tech.Ladders] = true; w.Players[foe].Era = 3;
+            const int N = 30; int ox = -1, oy = -1, least = 9999; for (int y = 4; y < w.Size - N - 4; y += 2) for (int x = 4; x < w.Size - N - 4; x += 2) { int bad = 0; for (int b = 0; b < N; b++) for (int a = 0; a < N; a++) { int t = (y + b) * w.Size + x + a; var o = w.Get(w.Occ[t]); if (w.Ground[t] == Ground.Water) bad += 9; else if (o != null) bad += o.Owner >= 0 || o.Kind == Kind.Marker ? 99 : 1; } if (bad < least) { least = bad; ox = x; oy = y; } }
+            foreach (var n in w.Nodes) if (n.TX >= ox && n.TX < ox + N && n.TY >= oy && n.TY < oy + N) { n.Dead = true; w.Occ[n.TY * w.Size + n.TX] = 0; w.Block[n.TY * w.Size + n.TX] = 0; } w.Nodes.RemoveAll(n => n.Dead); w.Animals.RemoveAll(a => a.X >> 10 >= ox && a.X >> 10 < ox + N && a.Y >> 10 >= oy && a.Y >> 10 < oy + N);
+            Entity B(Kind k, int x, int y) => w.CanPlace(m.Me, k, ox + x, oy + y) ? w.AddBuilding(k, m.Me, ox + x, oy + y, true) : null; Entity U(Kind k, float x, float y, int owner) => w.AddUnit(k, owner, (int)((ox + x) * 1024), (int)((oy + y) * 1024));
+            void Move(Entity u, Cmd c, float x, float y) => w.Execute(new Command { Type = c, Player = (byte)u.Owner, Ids = new[] { u.Id }, X = (int)((ox + x) * 1024), Y = (int)((oy + y) * 1024) });
+            // Ringmauer 8..22 mit Bastionen an den Ecken, Tor im Süden, davor Graben und Zugbrücke
+            foreach (int x in new[] { 7, 22 }) foreach (int y in new[] { 9, 22 }) B(Kind.Bastion, x, y); B(Kind.Gate, 15, 9); B(Kind.Cauldron, 14, 9); B(Kind.Cauldron, 16, 9);
+            for (int i = 9; i < 22; i++) { B(Kind.Wall, i, 9); B(Kind.Wall, i, 23); } for (int i = 11; i < 22; i++) { B(Kind.Wall, 7, i); B(Kind.Wall, 23, i); }
+            foreach (var (x, y) in new[] { (12, 10), (18, 10), (8, 15), (22, 15), (15, 22) }) B(Kind.Stair, x, y); for (int i = 5; i < 27; i++) B(Kind.Moat, i, 7); for (int i = 8; i < 25; i++) { B(Kind.Moat, 5, i); B(Kind.Moat, 26, i); } w.Get(w.Occ[(oy + 7) * w.Size + ox + 15]).Dead = true; w.Occ[(oy + 7) * w.Size + ox + 15] = 0; w.AddBuilding(Kind.Drawbridge, m.Me, ox + 15, oy + 7, true); w.Buildings.RemoveAll(b => b.Dead);
+            B(Kind.Fortress, 13, 15); B(Kind.Barracks, 18, 16); B(Kind.Hut, 9, 18); B(Kind.Hut, 9, 12); B(Kind.Smithy, 18, 12); for (int i = 11; i < 20; i++) for (int k = 0; k < 2; k++) B(Kind.Pitch, i, 4 - k); foreach (var (x, y) in new[] { (9, 5), (21, 5), (13, 5), (17, 5) }) B(Kind.Trap, x, y); for (int i = 0; i < 9; i++) if (i != 4) B(Kind.Palisade, 25 + (i > 6 ? 6 - i + 4 : 3), 6 - i + (i > 6 ? 2 : 0));
+            foreach (var (x, y) in new[] { (11, 11), (19, 11), (10, 21) }) B(Kind.Brazier, x, y);
+            var crew = new System.Collections.Generic.List<Entity>(); for (int i = 0; i < 12; i++) crew.Add(U(i % 3 == 2 ? Kind.Crossbow : Kind.Archer, 11 + i * .8f, 12, m.Me)); for (int i = 0; i < 4; i++) crew.Add(U(Kind.Swordsman, 13 + i, 11, m.Me)); int at = 0; foreach (var u in crew) { Move(u, Cmd.Move, 9.5f + at * .82f, u.Kind == Kind.Swordsman ? 11.5f : 9.5f); at++; } var knight = U(Kind.Rider, 15.5f, 12.5f, m.Me);
+            async Task Look(string name, float x, float y, float zoom, float yaw = 0) { m.Rig.JumpTo(ox + x, oy + y); m.Rig.Zoom(zoom); m.Rig.Yaw = yaw; await Frames(12); await Shot(name); }
+            async Task Run(int ticks) { m.Client.Paused = false; m.Client.Speed = 4; int t0 = w.Tick; RenderingServer.RenderLoopEnabled = false; await Until(() => w.Tick >= t0 + ticks, 60); RenderingServer.RenderLoopEnabled = true; m.Client.Speed = 1; m.Client.Paused = true; await Frames(3); }
+            await Run(420); Check(crew.FindAll(u => u.Up).Count >= 9, "Besatzung steht auf der Mauer: " + crew.FindAll(u => u.Up).Count); m.Selection.Clear(); m.Log.Clear();
+            await Look("50-burg", 15, 14, 27); await Look("51-burg-tor", 15.5f, 8, 11); await Look("52-burg-ecke", 21.5f, 9.5f, 12, -35); await Look("53-burg-hof", 15, 13, 14, 180); await Look("54-graben", 9, 6.5f, 9, 25);
+            Move(knight, Cmd.Move, 15.5f, 5.5f); await Run(90); await Look("55-ausfall", 15.5f, 7.5f, 8.5f, 40); Move(knight, Cmd.Move, 15.5f, 12.5f); await Run(100);
+            var storm = new System.Collections.Generic.List<Entity>(); for (int i = 0; i < 16; i++) storm.Add(U(i % 3 == 0 ? Kind.Spearman : Kind.Swordsman, 8 + i, 1.5f + i % 2, foe)); for (int i = 0; i < 3; i++) storm.Add(U(Kind.Archer, 12 + i * 2, .6f, foe)); foreach (var u in storm) Move(u, Cmd.AttackMove, u.X / 1024f - ox, 9.5f); int traps = w.Buildings.FindAll(b => b.Kind == Kind.Trap).Count;
+            await Run(110); await Look("56-pech", 15, 5.5f, 13); await Run(60); await Look("57-pech", 15, 5.5f, 13); Check(!w.Buildings.Exists(b => b.Kind == Kind.Pitch && b.Burn == 0) || w.Buildings.Exists(b => b.Burn > 0), "Pech brennt"); Check(w.Buildings.FindAll(b => b.Kind == Kind.Trap).Count < traps, "Fallgrube ausgelöst"); Sky.Fixed = .8f; await Run(42); await Look("58-pech-nacht", 15, 7, 17); { var ram = U(Kind.Ram, 13, 3, foe); ram.MaxHp = ram.Hp = 900; Move(ram, Cmd.AttackMove, 13, 9.5f); await Run(70); m.Client.Paused = false; m.Rig.JumpTo(ox + 13, oy + 8); m.Rig.Zoom(11); await Until(() => w.Projectiles.FindAll(p => p.Fire && w.Tick > p.Born + 2 && w.Tick < p.Lands - 2).Count >= 2, 30); m.Client.Paused = true; await Shot("58b-brandpfeile"); Check(w.Projectiles.Exists(p => p.Fire), "Brandpfeile fliegen"); } Sky.Fixed = Sky.Noon;
+            // Der Sturm auf die Nordmauer, wo kein Graben liegt
+            for (int i = 0; i < 10; i++) { var u = U(Kind.Swordsman, 10.5f + i, 27.5f, foe); u.MaxHp = u.Hp = 400; Move(u, Cmd.Move, 10.5f + i, 23.5f); } int most = 0; m.Client.Paused = false; float t1 = App.Now; RenderingServer.RenderLoopEnabled = false; await Until(() => (most = w.Units.FindAll(u => u.Climb > 18 && u.Climb < 40).Count) >= 5 || App.Now - t1 > 30, 40); RenderingServer.RenderLoopEnabled = true; m.Client.Paused = true; await Look("59-leitern", 15, 24.5f, 9.5f, 180); Check(most >= 5, "Sturmleitern angelegt: " + most);
+            await Run(160); Check(w.Units.Exists(u => u.Owner == foe && u.Up), "Angreifer auf der Mauer"); await Look("60-mauerkampf", 15, 23, 10, 150); m.Client.Paused = false;
+            // Bedienung: Baumenü und Linienzug
+            var s = U(Kind.Settler, 28.5f, 26.5f, m.Me); m.Rig.Yaw = 0; m.Rig.JumpTo(ox + 27, oy + 26); m.Rig.Zoom(14); await Frames(4); m.Selection.Clear(); m.Selection.Add(s); await Tap(Key.B); await Frames(2); await Tap(Key.W); Check(m.Placing == Kind.Wall, "Burgmenü: Taste W wählt die Mauer"); Vector2 Px(float x, float y) { m.Rig.Project(Util.At(ox + x, 0, oy + y), out var p); return p; }
+            async Task Drag(Vector2 a, Vector2 b, string shot) { Input.ParseInputEvent(new InputEventMouseMotion { Position = a, GlobalPosition = a }); await Frames(2); Input.ParseInputEvent(new InputEventMouseButton { Position = a, GlobalPosition = a, ButtonIndex = MouseButton.Left, Pressed = true }); await Frames(2); Input.ParseInputEvent(new InputEventMouseMotion { Position = b, GlobalPosition = b }); await Frames(3); await Shot(shot); Input.ParseInputEvent(new InputEventMouseButton { Position = b, GlobalPosition = b, ButtonIndex = MouseButton.Left, Pressed = false }); await Frames(2); }
+            int walls = w.Buildings.FindAll(b => b.Kind == Kind.Wall).Count; await Drag(Px(25.5f, 25.5f), Px(29.5f, 28.5f), "61-mauer-ziehen"); Check(await Until(() => w.Buildings.FindAll(b => b.Kind == Kind.Wall).Count >= walls + 6, 5), "Mauerlinie gezogen"); m.Client.Paused = true;
+            // Rechtsklick auf die Mauer schickt Schützen hinauf
+            var top = U(Kind.Archer, 15.5f, 20.5f, m.Me); m.Rig.JumpTo(ox + 15, oy + 20); await Frames(4); m.Selection.Clear(); m.Selection.Add(top); m.Rig.Project(Util.At(ox + 12.5f, Art.Models.WallTop, oy + 23.5f), out var click); await Click(click, MouseButton.Right); m.Client.Paused = false; Check(await Until(() => top.Order == Order.Move && top.DestX >> 10 == ox + 12 && top.DestY >> 10 == oy + 23 || top.Dead, 5), "Rechtsklick auf den Wehrgang trifft das Mauerfeld");
         }
         async Task Scene(bool late)
         {

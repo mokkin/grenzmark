@@ -63,6 +63,7 @@ namespace Grenzmark.Sim
     {
         public int Id, X0, Y0, X1, Y1, Target, Owner, Born, Lands, Damage, Splash;
         public Kind Source;
+        public bool Fire;              // am Feuerkorb entzündet
     }
 
     public sealed class Player

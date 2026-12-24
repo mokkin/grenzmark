@@ -5,8 +5,8 @@ using static Grenzmark.Art.Kit;
 
 namespace Grenzmark.Art
 {
-    /// <summary>Bewegte Bauteile an Gebäuden: Turn dreht um X, Spin um Y, Sway pendelt, Pump hebt und senkt.</summary>
-    public enum Motion { None, Turn, Spin, Sway, Pump }
+    /// <summary>Bewegte Bauteile an Gebäuden: Turn dreht um X, Spin um Y, Sway pendelt, Pump hebt und senkt; Grate und Bridge öffnen sich für eigene Leute.</summary>
+    public enum Motion { None, Turn, Spin, Sway, Pump, Grate, Bridge }
     public sealed class Part { public MeshData Mesh = new MeshData(); public V3 Pivot; public Motion Motion; public float Speed = 1; }
     /// <summary>Smoke: Schornsteine; Fire: Stellen, an denen ein beschädigtes Gebäude brennt.</summary>
     public sealed class Model { public Rig Rig; public readonly List<Part> Parts = new List<Part>(); public float Height = 1; public readonly List<V3> Smoke = new List<V3>(), Fire = new List<V3>(); }
@@ -28,7 +28,7 @@ namespace Grenzmark.Art
         {
             var team = (owner == Dyeable ? new Rgb(Rgb.Full, Rgb.Full, Rgb.Full) { Team = true } : TeamColor(owner)).As(Mat.Cloth);
             var m = new Model(); m.Parts.Add(new Part());
-            if ((byte)k < 20) Unit(m, k, team, variant); else if (k >= Kind.Sheep) Animal(m, k, variant); else if (k >= Kind.Tree && k != Kind.Marker) Nature(m, k, variant); else House(m, k, team, (int)faction, variant);
+            if ((byte)k < 20) Unit(m, k, team, variant); else if (k >= Kind.Sheep) Animal(m, k, variant); else if (k >= Kind.Tree && k != Kind.Marker) Nature(m, k, variant); else if (Fits(k)) Raise(m, k, team, Of((int)faction), variant); else House(m, k, team, (int)faction, variant);
             return m;
         }
 
@@ -148,14 +148,6 @@ namespace Grenzmark.Art
                         b.At(0, 0, 1.42f).Box(.7f, 1.05f, .05f, Dark); for (int i = 0; i < 6; i++) { b.At(0, 0, 0).Beam(P(-.29f + i * .116f, .12f, 1.74f), P(-.29f + i * .116f, 1.06f, 1.74f), .03f, .03f, Iron * .6f); b.Limb(P(-.29f + i * .116f, .12f, 1.74f), P(-.29f + i * .116f, .03f, 1.74f), .02f, .002f, Iron * .6f, 4); } for (int i = 0; i < 4; i++) b.Beam(P(-.34f, .25f + i * .24f, 1.75f), P(.34f, .25f + i * .24f, 1.75f), .025f, .035f, Iron * .55f); for (int i = 0; i < 7; i++) { float a = MathF.PI * (i + .5f) / 7; b.At(MathF.Cos(a) * .38f, .8f + MathF.Sin(a) * .3f, 1.8f).Block(.15f, .13f, .1f, Rock * 1.08f, i + 120, .06f); } Window(b, s, 0, 1.3f, 1.785f, 0, .16f, .24f, false); b.At(0, 1.28f, 1.8f); Shield(b, 0, 1.66f, 1.8f, .11f, paint);
                         Barrel(b, -.95f, 0, .95f); Barrel(b, -.8f, 0, 1.08f, .11f, .26f); Crate(b, .95f, 0, .95f, .28f, 20); Hay(b, 1.0f, 0, .3f, 80); Logs(b, -1.05f, 0, .2f, 3, .6f, .06f); Smoke(.35f, 3.3f, -.6f); Fire(.5f, 2.7f, .2f); Fire(-1.4f, 2.4f, 1.4f); Fire(-.4f, 2.6f, -.5f); m.Height = 4.2f; break;
                     }
-                case Kind.Wall:
-                    b.At(0, -.1f, 0).Box(.98f, .88f, .98f, Stone * .8f); int seed = v * 40;
-                    for (int side = 0; side < 4; side++) for (int row = 0; row < 3; row++) for (int c = 0; c < 3; c++) { float a = side * MathF.PI / 2, lx = -.34f + c * .34f + (row % 2 == 0 ? .04f : -.04f), lz = .46f; b.At(lx * MathF.Cos(a) + lz * MathF.Sin(a), -.06f + row * .285f, -lx * MathF.Sin(a) + lz * MathF.Cos(a), side * 90).Block(.325f, .275f, .11f, Rock * (.96f + .1f * MeshData.Hash(seed, side * 9 + row * 3 + c)), seed + side * 9 + row * 3 + c, .07f); }
-                    Paving2(b, seed); foreach (int x in new[] { -1, 1 }) foreach (int z in new[] { -1, 1 }) b.At(x * .36f, .82f, z * .36f, x * z * 4).Block(.29f, .24f, .29f, Rock * 1.03f, seed + x * 3 + z + 9, .07f); b.At(0, 0, 0); m.Height = 1; break;
-                case Kind.Gate:
-                    foreach (int x in new[] { -1, 1 }) foreach (int z in new[] { -1, 1 }) for (int i = 0; i < 5; i++) b.At(x * .39f, -.05f + i * .24f, z * .39f, i % 2 * 90).Block(.25f, .245f, .23f, Rock, i + x * 3 + z * 7 + 30, .06f);
-                    b.At(0, 0, 0); for (int i = 0; i < 6; i++) b.Beam(P(-.53f, 1.18f, -.43f + i * .172f), P(.53f, 1.18f, -.43f + i * .172f), .165f, .07f, Wood * (.92f + .1f * (i % 2))); foreach (int z in new[] { -1, 1 }) { b.Beam(P(-.54f, 1.12f, z * .5f), P(.54f, 1.12f, z * .5f), .09f, .13f, s.Timber); b.Beam(P(z * .5f, 1.12f, -.54f), P(z * .5f, 1.12f, .54f), .09f, .13f, s.Timber); foreach (int x in new[] { -1, 1 }) b.At(x * .4f, 1.21f, z * .4f).Block(.22f, .2f, .22f, Rock, x + z * 5 + 90, .06f); foreach (int x in new[] { -1, 1 }) b.At(0, 0, 0).Beam(P(x * .3f, .8f, z * .45f), P(x * .1f, 1.08f, z * .45f), .06f, .06f, s.Timber); }
-                    Drape(b, 0, 1.12f, .52f, team, .34f); Banner(b, .4f, 1.4f, .4f, team, .5f); m.Height = 1.4f; break;
                 case Kind.Marker:
                     var gray = new Rgb(0x9DA0A4, Mat.Rock); for (int i = 0; i < 9; i++) { float a = i * .698f; b.At(MathF.Cos(a) * .52f, -.05f, MathF.Sin(a) * .52f, 90 - i * 40).Block(.32f, .16f + .05f * (i % 2), .22f, Rock, i, .14f); } b.At(0, -.03f, 0).Cone(.5f, .46f, .15f, 14, new Rgb(0x8A8478, Mat.Masonry));
                     b.At(0, .1f, 0, 20).Lathe(6, gray, 1, .72f, (.33f, 0), (.31f, .3f), (.27f, 1.1f), (.21f, 1.72f), (.1f, 1.95f), (0, 1.99f)); b.At(0, 0, 0); foreach (float y in new[] { .68f, 1.22f }) { float r = y < 1 ? .31f : .278f; b.At(0, y, 0, 20).Lathe(6, team, 1, .74f, (r * .8f, 0), (r, .01f), (r * .985f, .13f), (r * .8f, .14f)); b.At(0, y - .02f, 0, 20).Lathe(6, Brass, 1, .74f, (r * .8f, 0), (r * 1.02f, 0), (r * 1.02f, .025f), (r * .8f, .025f)); }
@@ -163,7 +155,6 @@ namespace Grenzmark.Art
                     b.At(0, 2.22f, 0).Lathe(6, Rgb.Mix(team, new Rgb(0xFFFFFF), .25f).As(Mat.Glow), 1, 1, (0, -.17f), (.12f, 0), (0, .2f)); for (int i = 0; i < 3; i++) Torch(b, MathF.Cos(i * 2.094f) * .68f, 0, MathF.Sin(i * 2.094f) * .68f); m.Height = 2.5f; break;
             }
         }
-        static void Paving2(MeshData b, int seed) { for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) b.At(-.32f + i * .32f, .76f, -.32f + j * .32f).Block(.31f, .075f, .31f, Rock * .95f, seed + i * 3 + j + 60, .06f); b.At(0, 0, 0); }
         static void Pyramid(MeshData b, Style s, float e, float y, float h)
         {
             for (int side = 0; side < 4; side++) for (int i = 0; i < s.Courses; i++)

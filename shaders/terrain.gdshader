@@ -10,6 +10,8 @@ void vertex() {
 
 void fragment() {
 	vec2 p = vec2(world.x, -world.z);
+	// Gräben und Fallgruben sind Löcher im Gelände, darin liegt das Modell der Grube
+	if (fog_scale > 0.0 && texelFetch(fog_map, ivec2(floor(p)), 0).a > 0.5) discard;
 	vec3 f = fog_at(world);
 	float seen = f.r * f.r;
 	vec4 g1 = texture(detail, vec3(p * 0.47, float(GRASS))), g2 = texture(detail, vec3(p.yx * 0.113, float(GRASS)));

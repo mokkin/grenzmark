@@ -16,7 +16,7 @@ namespace Grenzmark.Sim
         // Gebäude
         Hall = 20, Hut, Depot, Field, Barracks, Range, Stable, Workshop, Smithy, Tower, Wall, Gate, Market, Fortress,
         // Burgbau
-        Palisade, Stair, Bastion, Cauldron, Moat, Drawbridge, Trap, Pitch,
+        Palisade, Stair, Bastion, Cauldron, Moat, Drawbridge, Trap, Pitch, Brazier,
         // Umgebung
         Tree = 50, Berries, StoneRock, SilverRock, Marker,
         // Tiere
@@ -78,6 +78,8 @@ namespace Grenzmark.Sim
         public bool Deck;          // oben begehbar: Mauer, Tor, Bastion, Pechkessel
         public bool Work;          // Erdwerk ohne Aufbau: kein Ziel für Geschosse, versperrt höchstens den Weg
         public bool Line;          // wird durch Ziehen in einer Linie gebaut
+        public bool Arrows;        // verschießt Pfeile oder Bolzen, die sich am Feuerkorb entzünden lassen
+        public bool Wooden;        // brennt: Brandpfeile richten Schaden an
         public int Only = -1;      // nur für dieses Volk
     }
 
@@ -112,7 +114,7 @@ namespace Grenzmark.Sim
         /// <summary>Zweite Seite des Baumenüs: alles, was zu einer Burg gehört.</summary>
         public static readonly Kind[] Castle =
         {
-            Kind.Palisade, Kind.Wall, Kind.Gate, Kind.Stair, Kind.Tower, Kind.Bastion, Kind.Cauldron, Kind.Fortress, Kind.Moat, Kind.Drawbridge, Kind.Trap, Kind.Pitch
+            Kind.Palisade, Kind.Wall, Kind.Gate, Kind.Stair, Kind.Tower, Kind.Bastion, Kind.Cauldron, Kind.Fortress, Kind.Moat, Kind.Drawbridge, Kind.Trap, Kind.Pitch, Kind.Brazier
         };
 
         public static readonly string[] FactionNames = { "Talweber", "Eisenklamm", "Steppenwacht", "Nebelküste", "Sonnenhof", "Waldsassen" };
@@ -184,6 +186,10 @@ namespace Grenzmark.Sim
             Add(new Def { Kind = Kind.Drawbridge, Name = "Zugbrücke", Info = "Übergang über den eigenen Graben, nur für dich und Verbündete. Wird auf ein fertiges Grabenstück gesetzt.", Tags = Tag.Building, Cost = new Cost(0, 40), BuildTicks = Sec(14), Hp = 500, Armor = 3, PierceArmor = 12, Size = 1, Sight = 3 });
             Add(new Def { Kind = Kind.Trap, Name = "Fallgrube", Info = "Für Gegner unsichtbar, nur Späher erkennen sie aus der Nähe. Der erste Feind darauf bricht ein und stürzt auf Pfähle, wer dicht dabei ist, ebenfalls. Danach ist sie verbraucht.", Tags = Tag.Building, Cost = new Cost(0, 25), BuildTicks = Sec(10), Hp = 60, Attack = 70, Size = 1, Sight = 1, Work = true });
             Add(new Def { Kind = Kind.Pitch, Name = "Pechfeld", Info = "Mit Pech getränkter Boden. Brennt auf Befehl, oder von selbst, wenn mindestens drei Feinde darauf vorrücken und Schützen, Türme oder Bastionen in der Nähe sind. Feuer trifft auch eigene Leute.", Tags = Tag.Building, Cost = new Cost(0, 10, 0, 3), BuildTicks = Sec(5), Hp = 60, Era = 2, Attack = 7, Size = 1, Sight = 1, Work = true, Line = true });
+            Add(new Def { Kind = Kind.Brazier, Name = "Feuerkorb", Info = "Bogen- und Armbrustschützen, Bolzenwerfer, Türme und Bastionen im Umkreis von 4 Feldern verschießen Brandpfeile: stärker gegen Belagerungsgerät und Bauten aus Holz. Mit Rechtsklick auf ein Pechfeld schießen sie es in Brand.", Tags = Tag.Building, Cost = new Cost(0, 15, 5), BuildTicks = Sec(7), Hp = 140, Armor = 1, PierceArmor = 8, Era = 2, Size = 1, Sight = 4 });
+
+            foreach (var k in new[] { Kind.Archer, Kind.Crossbow, Kind.HorseArcher, Kind.BoltThrower, Kind.Hall, Kind.Tower, Kind.Bastion, Kind.Fortress }) map[k].Arrows = true;
+            foreach (var k in new[] { Kind.Hut, Kind.Depot, Kind.Barracks, Kind.Range, Kind.Stable, Kind.Workshop, Kind.Market, Kind.Palisade, Kind.Drawbridge }) map[k].Wooden = true;
 
             // ---- Tiere ----
             Add(new Def { Kind = Kind.Sheep, Name = "Schaf", Info = "Zahm. Siedler holen sich hier schnell Nahrung.", Hp = 8, Food = 100, Speed = 40 });

@@ -248,7 +248,7 @@ namespace Grenzmark.Sim
             if (e.Auto && !e.ResumeAttackMove && FMath.Dist(e.X, e.Y, e.HomeX, e.HomeY) > 11 * One) { EndAttack(e); return; }
             int d = DistTo(e.X, e.Y, t), range = RangeOf(e);
             if (t.IsBuilding && (range < TouchRange || t.Kind == Kind.Moat)) range = TouchRange;
-            if (t.Def.Work && !(t.Kind == Kind.Moat && CanFill(e))) { EndAttack(e); return; }
+            if (t.Def.Work && !(t.Kind == Kind.Moat && CanFill(e)) && !(t.Kind == Kind.Pitch && t.Built && t.Burn == 0 && Lit(e))) { EndAttack(e); return; }
             if (e.Climb > 0) { Approach(e, t); return; }
             if (d < e.Def.MinRange)
             {
@@ -280,8 +280,9 @@ namespace Grenzmark.Sim
             if (e.Def.Pierce || e.Def.Lob)
             {
                 int speed = e.Kind == Kind.Cannon ? 1100 : e.Kind == Kind.Catapult ? 300 : e.Def.Skewer ? 760 : 520;
+                bool fire = Lit(e);
                 for (int i = 0; i < e.Def.Volley; i++)
-                    Projectiles.Add(new Projectile { Id = nextId++, X0 = e.X, Y0 = e.Y, X1 = t.X, Y1 = t.Y, Target = t.Id, Owner = e.Owner, Born = Tick + i * 3, Lands = Tick + i * 3 + 2 + dist / speed, Damage = AttackOf(e), Splash = e.Def.Splash, Source = e.Kind });
+                    Projectiles.Add(new Projectile { Id = nextId++, X0 = e.X, Y0 = e.Y, X1 = t.X, Y1 = t.Y, Target = t.Id, Owner = e.Owner, Born = Tick + i * 3, Lands = Tick + i * 3 + 2 + dist / speed, Damage = AttackOf(e), Splash = e.Def.Splash, Source = e.Kind, Fire = fire });
                 Raise(Ev.Shot, e.X, e.Y, e.Owner, e.Kind);
             }
             else
@@ -322,10 +323,10 @@ namespace Grenzmark.Sim
                     // Alles auf der Bahn, das eigentliche Ziel mit vollem Schaden
                     foreach (var u in Units)
                         if (u != t && (t == null || u.Up == t.Up) && Hostile(p.Owner, u.Owner) && NearPath(p, u)) Hurt(u, p.Damage * 2 / 3, true, def, p.Owner, null);
-                    if (t != null) Hurt(t, p.Damage, true, def, p.Owner, null);
+                    if (t != null && !t.Def.Work) Hurt(t, p.Damage, true, def, p.Owner, null);
                     Raise(Ev.Hit, p.X1, p.Y1, p.Owner, p.Source);
                 }
-                else if (p.Splash == 0) { if (t != null) Hurt(t, p.Damage, true, def, p.Owner, NearestShooter(p, t)); }
+                else if (p.Splash == 0) { if (t != null && !t.Def.Work) Hurt(t, p.Damage, true, def, p.Owner, NearestShooter(p, t)); }
                 else
                 {
                     foreach (var u in Units) if (Hostile(p.Owner, u.Owner) && DistTo(p.X1, p.Y1, u) <= p.Splash) Hurt(u, p.Damage, true, def, p.Owner, null);
@@ -334,6 +335,7 @@ namespace Grenzmark.Sim
                     if (hit != null) Hurt(hit, p.Damage, true, def, p.Owner, null);
                     Raise(Ev.Hit, p.X1, p.Y1, p.Owner, p.Source);
                 }
+                if (p.Fire) Scorch(p, t);
             }
             Projectiles.RemoveAll(p => Tick >= p.Lands);
         }

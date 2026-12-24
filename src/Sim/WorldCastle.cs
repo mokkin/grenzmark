@@ -94,6 +94,12 @@ namespace Grenzmark.Sim
             for (int gy = Math.Max(0, cy - 1); gy <= Math.Min(cellN - 1, cy + 1); gy++) for (int gx = Math.Max(0, cx - 1); gx <= Math.Min(cellN - 1, cx + 1); gx++)
                     foreach (var u in cells[gy * cellN + gx]) if (!u.Dead && !u.Up && FMath.Dist(u.X, u.Y, x, y) <= range) yield return u;
         }
+        /// <summary>Kennt dieses Team die Fallgrube? Eigene immer, fremde nur mit einem Späher in der Nähe.</summary>
+        public bool Spotted(Entity trap, int team)
+        {
+            if (TeamOf(trap.Owner) == team) return true;
+            foreach (var u in Units) if (u.Kind == Kind.Scout && !u.Dead && TeamOf(u.Owner) == team && FMath.Dist(u.X, u.Y, trap.X, trap.Y) < 5 * One) return true; return false;
+        }
         void StepTrap(Entity b)
         {
             if ((Tick + b.Id) % 3 != 0) return; bool sprung = false; foreach (var u in Around(b.X, b.Y, 480)) if (Hostile(b.Owner, u.Owner) && u.Kind != Kind.Scout) { sprung = true; break; }
@@ -121,6 +127,21 @@ namespace Grenzmark.Sim
             foreach (var u in Units) if (!u.Dead && u.Def.Pierce && TeamOf(u.Owner) == TeamOf(b.Owner) && FMath.Dist(u.X, u.Y, b.X, b.Y) < 9 * One) return true;
             foreach (var o in Buildings) if (o.Built && !o.Dead && o.Def.Attack > 0 && !o.Def.Work && TeamOf(o.Owner) == TeamOf(b.Owner) && FMath.Dist(o.X, o.Y, b.X, b.Y) < 9 * One) return true;
             return false;
+        }
+        /// <summary>Brandpfeile: Reichweite des Feuerkorbs, Zusatzschaden gegen Belagerungsgerät und gegen Holzbauten.</summary>
+        public const int BrazierRange = 4 * One, FireSiege = 4, FireWood = 3;
+        /// <summary>Steht ein eigener oder verbündeter Feuerkorb nah genug, um die Pfeile zu entzünden?</summary>
+        public bool Lit(Entity e)
+        {
+            if (!e.Def.Arrows || !e.Built) return false;
+            foreach (var b in Buildings) if (b.Kind == Kind.Brazier && b.Built && !b.Dead && TeamOf(b.Owner) == TeamOf(e.Owner) && DistTo(b.X, b.Y, e) <= BrazierRange) return true; return false;
+        }
+        void Scorch(Projectile p, Entity t)
+        {
+            // Pech fängt Feuer: fremdes immer, eigenes nur, wenn darauf gezielt wurde
+            int x = p.X1 >> 10, y = p.Y1 >> 10; var b = InMap(x, y) ? Get(Occ[y * Size + x]) : null; if (b != null && b.Kind == Kind.Pitch && (b == t || Hostile(p.Owner, b.Owner))) Light(b);
+            if (t == null || t.Dead || t.Def.Work || !((t.Def.Tags & Tag.Siege) != 0 || t.Def.Wooden)) return;
+            t.Hp -= t.IsUnit ? FireSiege : FireWood; if (t.Hp <= 0) Kill(t, p.Owner);
         }
         void Pour(Entity b, Entity t)
         {

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Grenzmark.Art;
 using Grenzmark.Net;
 using Grenzmark.Sim;
 using Godot;
@@ -54,11 +55,14 @@ namespace Grenzmark.Game
                     case Ev.Death: if (seen) Hear(e.Kind == Kind.Sheep ? Sfx.Bleat : e.Kind == Kind.Boar ? Sfx.Grunt : Sfx.Death, vol * .7f); break;
                     case Ev.Collapse: if (seen) Hear(Sfx.Collapse, vol); break;
                     case Ev.Chop: if (seen) Hear(e.Kind == Kind.StoneRock || e.Kind == Kind.SilverRock ? Sfx.Dig : Sfx.Chop, vol * .35f); if (seen && Rig.Distance < 30) View.Chips(x, z, e.Kind); break;
-                    case Ev.Built: if (mine) { Sound.I.Play(Sfx.Built, .7f); if (e.Kind != Kind.Wall) Note(Defs.Get(e.Kind).Name + " fertiggestellt.", Colors.White); } break;
+                    case Ev.Built: if (mine) { Sound.I.Play(Sfx.Built, .7f); if (!Defs.Get(e.Kind).Line) Note(Defs.Get(e.Kind).Name + " fertiggestellt.", Colors.White); } break;
                     case Ev.Trained: if (mine) Sound.I.Play(Sfx.Ready, .5f); break;
                     case Ev.Researched: if (mine) { Sound.I.Play(Sfx.Research, .9f); Note(e.Text, new Color(.7f, 1, .8f)); } break;
                     case Ev.Captured: Sound.I.Play(Sfx.Capture, .9f); Note(e.Text, Util.Team(e.Player)); break;
                     case Ev.Info: Note(e.Text, Util.Team(e.Player)); break;
+                    case Ev.Trapped: View.Sprung(e.X, e.Y); if (seen) Hear(Sfx.Trap, vol); if (mine) Note("Eine Fallgrube hat zugeschnappt!", new Color(1, .85f, .5f)); break;
+                    case Ev.Fire: if (seen && App.Now - fireAt > .9f) { fireAt = App.Now; Hear(Sfx.Ignite, vol); if (mine) Note("Das Pech brennt!", new Color(1, .7f, .3f)); } break;
+                    case Ev.Pour: if (seen) { Hear(Sfx.Pour, vol); View.Poured(x, z); } break;
                     case Ev.Attacked:
                         if (mine) Music.I.Fight(e.Kind == Kind.Settler ? .06f : .15f);
                         if (!mine || Mathf.Abs(x - Rig.Focus.X) < 14 && Mathf.Abs(z - Rig.Focus.Y) < 14) break;
@@ -69,7 +73,7 @@ namespace Grenzmark.Game
                 }
             }
         }
-        float alarmTime = -99;
+        float alarmTime = -99, fireAt = -9;
 
         /// <summary>Ein Bild: Eingaben auswerten, Darstellung nachführen.</summary>
         public void Frame(float dt)
@@ -200,6 +204,12 @@ namespace Grenzmark.Game
             return null;
         }
 
+        /// <summary>Kartenpunkt unter dem Zeiger; auf Mauern und Bastionen der Punkt auf dem Wehrgang.</summary>
+        bool Aim(Vector2 m, Entity t, out Vector2 g)
+        {
+            if (t == null || !t.IsBuilding || !t.Def.Deck) return Rig.Ground(m, out g);
+            if (!Rig.Ground(m, out g, Models.DeckOf(t.Kind))) return false; g = new Vector2(Mathf.Clamp(g.X, t.TX + .1f, t.TX + t.Size - .1f), Mathf.Clamp(g.Y, t.TY + .1f, t.TY + t.Size - .1f)); return true;
+        }
         void Mouse(bool over)
         {
             var m = In.Mouse; bool left = In.Down(MouseButton.Left), up = In.Up(MouseButton.Left);
@@ -209,7 +219,7 @@ namespace Grenzmark.Game
                 else if (AttackMode)
                 {
                     AttackMode = false;
-                    if (Rig.Ground(m, out var g)) { var t = Pick(m); if (t != null && W.Hostile(Me, t.Owner)) Issue(Cmd.Attack, t.Id); else Issue(Cmd.AttackMove, 0, Fix(g.X), Fix(g.Y)); View.Ping(g, true); Sound.I.Play(Sfx.Order, .5f); }
+                    var t = Pick(m); if (Aim(m, t, out var g)) { if (t != null && W.Hostile(Me, t.Owner) && t.Kind != Kind.Pitch) Issue(Cmd.Attack, t.Id); else Issue(Cmd.AttackMove, 0, Fix(g.X), Fix(g.Y)); View.Ping(g, true); Sound.I.Play(Sfx.Order, .5f); }
                     return;
                 }
                 else { Dragging = true; DragStart = m; }
@@ -219,7 +229,7 @@ namespace Grenzmark.Game
             if (In.Down(MouseButton.Right) && !over)
             {
                 if (Placing != Kind.None || AttackMode) { Placing = Kind.None; AttackMode = false; wallDrag = false; return; }
-                if (Rig.Ground(m, out var g)) Context(g, Pick(m));
+                var hit = Pick(m); if (Aim(m, hit, out var g)) Context(g, hit);
             }
         }
         static int Fix(float v) => Mathf.RoundToInt(v * Defs.One);
@@ -230,14 +240,16 @@ namespace Grenzmark.Game
             if (Selection.Count == 0 || Selection[0].Owner != Me) return;
             if (Selection.TrueForAll(e => e.IsBuilding)) { Issue(Cmd.Rally, t != null ? t.Id : 0, Fix(g.X), Fix(g.Y)); View.Ping(g, false); return; }
             Predicate<Entity> settler = e => e.Kind == Kind.Settler, rest = e => e.IsUnit && e.Kind != Kind.Settler;
-            bool hostile = t != null && W.Hostile(Me, t.Owner) && t.Kind != Kind.Marker;
-            if (hostile) Issue(Cmd.Attack, t.Id);
+            bool hostile = t != null && W.Hostile(Me, t.Owner) && t.Kind != Kind.Marker && t.Kind != Kind.Trap && t.Kind != Kind.Pitch;
+            // Brandpfeile auf ein Pechfeld: Schützen am Feuerkorb schießen, alle anderen gehen hin
+            if (t != null && t.Kind == Kind.Pitch && t.Built && t.Burn == 0 && Selection.Exists(e => e.IsUnit && W.Lit(e))) { Issue(Cmd.Attack, t.Id, who: e => W.Lit(e)); hostile = true; }
+            else if (hostile) Issue(Cmd.Attack, t.Id);
             else
             {
                 bool work = true;
                 if (t != null && t.Yields != Res.None && t.Owner < 0) Issue(Cmd.Gather, t.Id, who: settler);
                 else if (t != null && t.IsBuilding && t.Built && t.Kind == Kind.Field && t.Owner == Me && t.Hp >= t.MaxHp) Issue(Cmd.Gather, t.Id, who: settler);
-                else if (t != null && t.IsBuilding && t.Kind != Kind.Gate | !t.Built) Issue(Cmd.Assist, t.Id, who: settler);
+                else if (t != null && t.IsBuilding && t.Owner >= 0 && !W.Hostile(Me, t.Owner) && (!t.Built || t.Hp < t.MaxHp || !t.Def.Deck && !t.Def.Work && t.Kind != Kind.Drawbridge && t.Kind != Kind.Stair)) Issue(Cmd.Assist, t.Id, who: settler);
                 else if (t != null && t.IsUnit && W.TeamOf(t.Owner) == P.Team && Selection.Exists(e => e.Kind == Kind.Healer)) { Issue(Cmd.Assist, t.Id, who: e => e.Kind == Kind.Healer); rest = e => e.IsUnit && e.Kind != Kind.Healer; }
                 else work = false;
                 if (work) Issue(Cmd.Move, 0, Fix(g.X), Fix(g.Y), who: rest); else Issue(Cmd.Move, 0, Fix(g.X), Fix(g.Y), who: e => e.IsUnit);
@@ -291,8 +303,8 @@ namespace Grenzmark.Game
         void StartPlace(Vector2 m)
         {
             if (!Tile(m, Placing, out var t)) return;
-            if (Placing == Kind.Wall) { wallFrom = t; wallDrag = true; return; }
-            if (!Allowed(Placing, t)) { Denied("Hier kann nicht gebaut werden."); return; }
+            if (Defs.Get(Placing).Line) { wallFrom = t; wallDrag = true; return; }
+            if (!Allowed(Placing, t)) { Denied(Placing == Kind.Stair ? "Die Treppe muss direkt an einer Mauer, einem Tor oder einer Bastion stehen." : Placing == Kind.Drawbridge ? "Die Zugbrücke braucht ein fertiges Stück deines Grabens." : "Hier kann nicht gebaut werden."); return; }
             if (!W.CanPay(Me, W.CostOf(Me, Placing))) { Denied("Nicht genug Rohstoffe."); Placing = Kind.None; return; }
             Issue(Cmd.Build, 0, t.X, t.Y, (byte)Placing, Shift, e => e.Kind == Kind.Settler);
             Sound.I.Play(Sfx.Order, .5f);
@@ -313,29 +325,38 @@ namespace Grenzmark.Game
         void FinishWall(Vector2 m)
         {
             wallDrag = false;
-            if (!Tile(m, Kind.Wall, out var t)) return;
-            foreach (var p in Line(wallFrom, t)) if (Allowed(Kind.Wall, p)) Issue(Cmd.Build, 0, p.X, p.Y, (byte)Kind.Wall, true, e => e.Kind == Kind.Settler);
+            if (!Tile(m, Placing, out var t)) return;
+            foreach (var p in Line(wallFrom, t)) if (Allowed(Placing, p)) Issue(Cmd.Build, 0, p.X, p.Y, (byte)Placing, true, e => e.Kind == Kind.Settler);
             Sound.I.Play(Sfx.Order, .5f);
             if (!Shift) Placing = Kind.None;
         }
         void Ghost(bool hide)
         {
             if (Placing != Kind.None && !Selection.Exists(e => e.Kind == Kind.Settler && e.Owner == Me)) { Placing = Kind.None; wallDrag = false; }
-            if (Placing != ghostKind) { foreach (var g in ghosts) g.QueueFree(); ghosts.Clear(); ghostKind = Placing; }
+            if (Placing != ghostKind) { foreach (var g in ghosts) g.QueueFree(); ghosts.Clear(); ghostForm.Clear(); ghostKind = Placing; }
             var spots = new List<Vector2I>();
             if (Placing != Kind.None && !hide && Tile(In.Mouse, Placing, out var t)) { if (wallDrag) spots = Line(wallFrom, t); else spots.Add(t); }
-            while (ghosts.Count < spots.Count)
-            {
-                var g = new Node3D { Rotation = Util.Yaw(180) }; AddChild(g);
-                ModelCache.Spawn(ModelCache.Get(Placing, Me, P.Faction, 0), g, ghostOk); ghosts.Add(g);
-            }
+            Planning = spots.Count; Models.Planned.Clear(); var def = Placing == Kind.None ? null : Defs.Get(Placing); if (def != null && def.Line) foreach (var p in spots) Models.Planned[(p.X, p.Y)] = new Entity { Kind = Placing, Def = def, Owner = Me, TX = p.X, TY = p.Y };
+            while (ghosts.Count < spots.Count) { var g = new Node3D(); AddChild(g); ghosts.Add(g); ghostForm.Add(-1); }
             for (int i = 0; i < ghosts.Count; i++)
             {
                 ghosts[i].Visible = i < spots.Count; if (i >= spots.Count) continue;
-                float h = Defs.Get(Placing).Size * .5f; ghosts[i].Position = Util.At(spots[i].X + h, .06f, spots[i].Y + h);
+                float h = def.Size * .5f; ghosts[i].Position = Util.At(spots[i].X + h, .06f, spots[i].Y + h); int form = 0; float yaw = 180;
+                if (Models.Fits(Placing)) (form, yaw) = Models.Shape(W, new Entity { Kind = Placing, Def = def, Owner = Me, TX = spots[i].X, TY = spots[i].Y, Facing = Placing == Kind.Stair ? Mathf.Max(0, W.StairFacing(Me, spots[i].X, spots[i].Y)) : 0 });
+                ghosts[i].Rotation = Util.Yaw(yaw);
+                if (form != ghostForm[i])
+                {
+                    ghostForm[i] = form; foreach (var c in ghosts[i].GetChildren()) c.Free();
+                    // Ein Graben läge unter dem Boden: stattdessen das Feld markieren
+                    if (Placing == Kind.Moat) ghosts[i].AddChild(new MeshInstance3D { Mesh = tile ??= Util.ToMesh(new MeshData().Box(.94f, .05f, .94f, new Rgb(1, 1, 1))) }); else ModelCache.Spawn(ModelCache.Get(Placing, Me, P.Faction, form), ghosts[i], ghostOk);
+                }
                 var mat = Allowed(Placing, spots[i]) ? ghostOk : ghostBad;
                 foreach (var c in ghosts[i].GetChildren()) ((MeshInstance3D)c).MaterialOverride = mat;
             }
+            Models.Planned.Clear();
         }
+        readonly List<int> ghostForm = new List<int>(); static ArrayMesh tile;
+        /// <summary>Zahl der Felder, die gerade für eine Baulinie gezogen werden.</summary>
+        public int Planning; public bool Lining => wallDrag;
     }
 }

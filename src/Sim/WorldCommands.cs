@@ -50,7 +50,9 @@ namespace Grenzmark.Sim
                     }
                     break;
                 case Cmd.Attack:
-                    if (target == null || !Hostile(p.Id, target.Owner) || target.Kind == Kind.Marker || target.Kind == Kind.Trap || target.Kind == Kind.Pitch) return;
+                    // Pech in Brand schießen: eigenes wie fremdes, nur mit Brandpfeilen
+                    if (target != null && target.Kind == Kind.Pitch) { foreach (var e in group) if (e.IsUnit && Lit(e)) SetOrder(e, Order.Attack, target.Id, target.X, target.Y); return; }
+                    if (target == null || !Hostile(p.Id, target.Owner) || target.Kind == Kind.Marker || target.Kind == Kind.Trap) return;
                     foreach (var e in group) if (e.IsUnit && e.Def.Attack > 0) SetOrder(e, Order.Attack, target.Id, target.X, target.Y);
                     break;
                 case Cmd.Gather:

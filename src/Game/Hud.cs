@@ -37,20 +37,26 @@ namespace Grenzmark.Game
         }
         public void OpenChat() { chat = true; focusChat = true; chatText = ""; }
 
+        /// <summary>Zeigt das Baumenü die Burgteile?</summary>
+        bool castle;
+
         // ------------------------------------------------------------ Befehlskarten
         void BuildCards()
         {
             cards.Clear();
-            var sel = m.Selection; if (sel.Count == 0 || sel[0].Owner != m.Me || m.P.Defeated) return;
+            var sel = m.Selection; if (!sel.Exists(e => e.Kind == Kind.Settler && e.Owner == m.Me)) castle = false; if (sel.Count == 0 || sel[0].Owner != m.Me || m.P.Defeated) return;
             var p = m.P;
             if (sel.Exists(e => e.Kind == Kind.Settler))
             {
-                foreach (var k in Defs.Buildable)
+                foreach (var k in castle ? Defs.Castle : Defs.Buildable)
                 {
                     var d = Defs.Get(k); var kk = k;
                     cards.Add(new Card { Label = d.Name, Icon = k, Cost = W.CostOf(m.Me, k), HasCost = true, Enabled = p.Era >= d.Era, Info = d.Info + (p.Era < d.Era ? "\nBenötigt Epoche: " + Defs.EraNames[d.Era] : ""), Do = () => m.BeginPlace(kk) });
                 }
+                // Umschalter und Halt liegen auf beiden Seiten an derselben Stelle
+                while (cards.Count < 13) cards.Add(null);
                 cards.Add(new Card { Label = "Halt", Info = "Alle Tätigkeiten abbrechen.", Do = () => m.Issue(Cmd.Stop) });
+                cards.Add(new Card { Label = castle ? "Siedlung" : "Burg", Icon = castle ? Kind.Hut : Kind.Bastion, Info = castle ? "Zurück zu Häusern und Werkstätten." : "Mauern, Türme, Gräben, Fallen und Pech.", Do = () => { castle = !castle; Sound.I.Play(Sfx.Click); } });
             }
             else if (sel[0].IsUnit)
             {
@@ -59,7 +65,7 @@ namespace Grenzmark.Game
             }
             else if (sel[0].Built)
             {
-                var b = sel[0];
+                var b = sel[0]; if (b.Kind == Kind.Pitch && b.Burn == 0) cards.Add(new Card { Label = "An-\nzünden", Info = "Das Pech in Brand stecken. Das Feuer springt auf angrenzende Pechfelder über und trifft alle, die darin stehen.", Do = () => m.Issue(Cmd.Ignite) });
                 foreach (var k in b.Def.Trains)
                 {
                     if (!W.Knows(m.Me, k)) continue;
@@ -86,7 +92,7 @@ namespace Grenzmark.Game
             if (In.Ctrl) return;
             BuildCards();
             for (int i = 0; i < cards.Count && i < Slots.Length; i++)
-                if (In.Pressed(Slots[i])) { if (cards[i].Enabled) cards[i].Do(); else m.Denied("Noch nicht verfügbar."); return; }
+                if (cards[i] != null && In.Pressed(Slots[i])) { if (cards[i].Enabled) cards[i].Do(); else m.Denied("Noch nicht verfügbar."); return; }
         }
 
         // ------------------------------------------------------------ Zeichnen
@@ -109,6 +115,8 @@ namespace Grenzmark.Game
             if (!m.Solo && m.Client.WaitingFor != "") Banner("Warte auf " + m.Client.WaitingFor + " …");
             else if (m.Client.Paused && !menu) Banner("Pause (P)");
             else if (m.AttackMode) Banner("Ziel für den Angriffsmarsch wählen");
+            else if (m.Lining && m.Planning > 0) { var c = W.CostOf(m.Me, m.Placing); string k = ""; for (int j = 0; j < 4; j++) if (c[j] > 0) k += (k == "" ? ": " : ", ") + c[j] * m.Planning + " " + Defs.ResNames[j]; Banner(m.Planning + " × " + Defs.Get(m.Placing).Name + k); }
+            else if (m.Placing != Kind.None && Defs.Get(m.Placing).Line) Banner(Defs.Get(m.Placing).Name + ": mit gedrückter Maustaste eine Linie ziehen");
             Ui.Live = true;
             if (ShowHelp) Help(() => ShowHelp = false); else if (menu) Menu(); else if (ShowEnd) End();
         }
@@ -187,7 +195,7 @@ namespace Grenzmark.Game
             string tip = null; const float S = 54;
             for (int i = 0; i < cards.Count && i < 15; i++)
             {
-                var c = cards[i]; var r = new Rect(10 + i % 5 * (S + 3), Bottom.y + 6 + i / 5 * (S + 2), S, S);
+                var c = cards[i]; if (c == null) continue; var r = new Rect(10 + i % 5 * (S + 3), Bottom.y + 6 + i / 5 * (S + 2), S, S);
                 bool pay = !c.HasCost || W.CanPay(m.Me, c.Cost);
                 if (Ui.SlotBtn(r, c.Enabled)) c.Do();
                 var tint = !c.Enabled ? new Color(1, 1, 1, .3f) : pay ? Colors.White : new Color(1, .55f, .5f);
@@ -230,6 +238,9 @@ namespace Grenzmark.Game
                 t += $"\nLeben {s.Hp}/{s.MaxHp}";
                 if (s.Def.Attack > 0) t += $"   Angriff {W.AttackOf(s)}   Rüstung {W.ArmorOf(s, false)}/{W.ArmorOf(s, true)}" + (s.Def.Pierce || s.Def.Lob ? $"   Reichweite {W.RangeOf(s) / 1024f:0.#}" : "");
                 if (s.CarryAmount > 0) t += $"\nTrägt {s.CarryAmount} {Defs.ResNames[(int)s.Carry]}";
+                if (s.Up) t += "\nSteht auf dem Wehrgang.";
+                if (W.Lit(s)) t += "\nVerschießt Brandpfeile (Feuerkorb in der Nähe).";
+                if (s.Kind == Kind.Pitch && s.Burn > 0) t += "\nBrennt!";
                 if (!s.Built) t += $"\nIm Bau: {100 * s.Progress / s.Def.BuildTicks} %";
             }
             Ui.Label(new Rect(x + 102, y + 30, 640, 80), t, Ui.Text);
@@ -276,7 +287,7 @@ namespace Grenzmark.Game
                 if (st[i] == 0) { Put(i, new Color(.05f, .05f, .055f)); continue; }
                 var g = W.Ground[i]; Color c = g == Ground.Water ? new Color(.25f, .55f, .68f) : g == Ground.Dirt ? new Color(.62f, .53f, .36f) : new Color(.45f, .6f, .3f);
                 var o = W.Get(W.Occ[i]);
-                if (o != null) { if (o.Kind == Kind.Tree) c = new Color(.16f, .36f, .22f); else if (o.Kind == Kind.SilverRock) c = new Color(.85f, .92f, 1); else if (o.Kind == Kind.StoneRock) c = new Color(.7f, .68f, .62f); else if (o.Kind == Kind.Berries) c = new Color(.85f, .3f, .5f); else if (o.IsBuilding && m.View.Shown(o)) c = Util.Team(o.Owner); }
+                if (o != null) { if (o.Kind == Kind.Tree) c = new Color(.16f, .36f, .22f); else if (o.Kind == Kind.SilverRock) c = new Color(.85f, .92f, 1); else if (o.Kind == Kind.StoneRock) c = new Color(.7f, .68f, .62f); else if (o.Kind == Kind.Berries) c = new Color(.85f, .3f, .5f); else if (o.IsBuilding && m.View.Shown(o)) c = o.Kind == Kind.Moat ? new Color(.2f, .36f, .4f) : o.Kind == Kind.Pitch ? new Color(.14f, .11f, .1f) : Util.Team(o.Owner); }
                 Put(i, st[i] == 1 ? c * .6f : c);
             }
             void Dot(int x, int y, int r, Color c) { for (int b = y - r; b <= y + r; b++) for (int a = x - r; a <= x + r; a++) if (a >= 0 && b >= 0 && a < n && b < n) Put(b * n + a, c); }
