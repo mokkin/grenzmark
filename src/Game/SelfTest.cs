@@ -41,7 +41,7 @@ namespace Grenzmark.Game
         async Task Run()
         {
             if (Part != "spaet" && Part != "schau" && Part != "nacht" && Part != "menue") Options.Detail = 0; if (Part == "partie") Options.Shadows = false;     // Rechner ohne Grafikkarte zeichnen das Gras sehr langsam
-            App.Bare = Part == "gastgeber" || Part == "gast" || Part == "nachzuegler" || Part == "galerie" || Part == "partie"; lazy = Part == "menue" || Part == "partie" || App.Bare && Part != "galerie"; if (lazy) RenderingServer.RenderLoopEnabled = false;
+            App.Bare = Part == "gastgeber" || Part == "gast" || Part == "nachzuegler" || Part == "galerie" || Part == "partie" || Part == "klang" || Part == "kampfklang"; lazy = Part == "menue" || Part == "partie" || App.Bare && Part != "galerie"; if (lazy) RenderingServer.RenderLoopEnabled = false;
             await Frames(10); float cx = Ui.W / 2;
             switch (Part)
             {
@@ -50,6 +50,8 @@ namespace Grenzmark.Game
                 case "tempo": await Start(cx); await Speed(); break;
                 case "partie": await Start(cx); await Play(cx); break;
                 case "spaet": await Start(cx); await Late(); break;
+                case "klang": await Sounds(); break;
+                case "kampfklang": await Start(cx); await BattleSound(); break;
                 case "schau": case "nacht": await Start(cx); await Scene(Part == "nacht"); break;
                 case "gastgeber": case "gast": case "nachzuegler": await Online(cx); break;
                 default: Check(false, "unbekannter Abschnitt " + Part); break;
@@ -160,7 +162,32 @@ namespace Grenzmark.Game
             GD.Print($"  Info: {w.Units.Count} Einheiten, {w.Buildings.Count} Gebäude, {Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame)} Zeichenaufrufe, Kampf im Bild: {fight != null}");
         }
         /// <summary>Gestellte Szene für Bilder: Feste, Heere, Tiere, Abend und Nacht.</summary>
-        async Task Scene(bool late)
+        /// <summary>Nimmt auf, was die Tonausgabe wirklich verlässt, und schreibt es als WAV (Gleitkomma, damit Übersteuerung sichtbar bleibt).</summary>
+        async Task Record(string name, Func<Task> run)
+        {
+            var cap = new AudioEffectCapture { BufferLength = 8 }; AudioServer.AddBusEffect(0, cap); var all = new System.Collections.Generic.List<Vector2>(); bool on = true;
+            async Task Drain() { while (on) { int n = cap.GetFramesAvailable(); if (n > 0) all.AddRange(cap.GetBuffer(n)); await Frames(1); } }
+            var drain = Drain(); await run(); on = false; await drain;
+            float peak = 0, gain = Mathf.DbToLinear(AudioServer.GetBusVolumeDb(0)); int over = 0, rate = (int)AudioServer.GetMixRate();
+            using (var f = new System.IO.BinaryWriter(System.IO.File.Create(Folder + "/" + name + ".wav")))
+            {
+                f.Write("RIFF".ToCharArray()); f.Write(36 + all.Count * 8); f.Write("WAVEfmt ".ToCharArray()); f.Write(16); f.Write((short)3); f.Write((short)2); f.Write(rate); f.Write(rate * 8); f.Write((short)8); f.Write((short)32); f.Write("data".ToCharArray()); f.Write(all.Count * 8);
+                foreach (var v in all) { float a = v.X * gain, b = v.Y * gain, p = Mathf.Max(Mathf.Abs(a), Mathf.Abs(b)); peak = Mathf.Max(peak, p); if (p > 1) over++; f.Write(a); f.Write(b); }
+            }
+            GD.Print($"  Info: {name}: {all.Count / (float)rate:0.0} s, Spitze {peak:0.00}, übersteuerte Abtastwerte {over}");
+            Check(all.Count > rate && peak > .02f, "Ton aufgenommen: " + name); Check(over == 0, "keine Übersteuerung");
+        }
+        async Task Sounds() { Check(await Until(() => Sound.I.Complete, 40), "alle Geräusche errechnet"); await Record("klang", async () =>
+        {
+            foreach (Sfx s in Enum.GetValues(typeof(Sfx))) { GD.Print($"  Info: {s}"); Sound.I.Play(s, .7f); float t = App.Now; await Until(() => App.Now - t > (s == Sfx.Win || s == Sfx.Lose || s == Sfx.Cannon || s == Sfx.Collapse ? 3.2f : 1.5f), 5); }
+        }); }
+        async Task BattleSound()
+        {
+            var m = App.I.Match; var w = m.W; Check(await Until(() => Sound.I.Complete, 60), "alle Geräusche errechnet"); Stage(out int bx, out int by); m.Client.Paused = false; m.Rig.JumpTo(bx, by); m.Rig.Zoom(17); int t0 = w.Tick;
+            await Record("kampfklang", () => Until(() => w.Tick > t0 + 20 * 22, 40)); Check(w.Units.Exists(u => u.Order == Order.Attack) || w.Tick > t0 + 200, "Schlacht lief");
+        }
+        /// <summary>Stellt eine Siedlung mit Feste und davor zwei Heere auf; das Spiel ist danach angehalten.</summary>
+        void Stage(out int cx, out int cy)
         {
             var m = App.I.Match; var w = m.W; var me = w.Players[m.Me]; m.View.Vision.RevealAll = true; me.Era = 3; me.Techs[(int)Tech.Powder] = true; m.Client.Paused = true; int sx = me.StartX, sy = me.StartY;
             void Build(Kind k, int dx, int dy) { for (int r = 0; r < 7; r++) for (int b = -r; b <= r; b++) for (int a = -r; a <= r; a++) if (w.CanPlace(m.Me, k, sx + dx + a, sy + dy + b)) { w.AddBuilding(k, m.Me, sx + dx + a, sy + dy + b, true); return; } }
@@ -169,6 +196,11 @@ namespace Grenzmark.Game
             void Troop(int owner, Kind k, int count, float side, int row) { for (int i = 0; i < count; i++) w.AddUnit(k, owner, (int)((bx + side * dx * (3 + row * 1.4f)) * 1024), (by + i - count / 2) * 1024 + 512); }
             foreach (var (o, s, set) in new[] { (m.Me, -1f, new[] { (Kind.Swordsman, 7), (Kind.Spearman, 6), (Kind.Crossbow, 7), (Kind.BoltThrower, 2), (Kind.Cannon, 3) }), (foe, 1f, new[] { (Kind.Lancer, 6), (Kind.Swordsman, 6), (Kind.Hammerer, 5), (Kind.Archer, 7), (Kind.Catapult, 2) }) }) { int row = 0; foreach (var (k, c) in set) Troop(o, k, c, s, row++); }
             foreach (var u in w.Units.ToArray()) if (u.IsMilitary && u.Kind != Kind.Scout && (u.Owner == foe || u.Owner == m.Me)) w.Execute(new Command { Type = Cmd.AttackMove, Player = (byte)u.Owner, Ids = new[] { u.Id }, X = bx * 1024, Y = by * 1024 });
+            cx = bx; cy = by;
+        }
+        async Task Scene(bool late)
+        {
+            var m = App.I.Match; var w = m.W; int sx = w.Players[m.Me].StartX, sy = w.Players[m.Me].StartY; Stage(out int bx, out int by);
             if (!late) { m.Client.Paused = false; m.Log.Clear(); m.Rig.JumpTo(sx - 5, sy + 1); m.Rig.Zoom(25); Sky.Fixed = Sky.Noon; await Shot("22-feste"); int t0 = w.Tick; m.Rig.JumpTo(bx, by); m.Rig.Zoom(17); RenderingServer.RenderLoopEnabled = false; await Until(() => w.Tick > t0 + 55, 20); RenderingServer.RenderLoopEnabled = true; await Shot("23-schlacht"); await Frames(2); await Shot("24-schlacht"); Check(w.Units.Exists(u => u.Order == Order.Attack), "Schlacht läuft"); return; }
             Sky.Fixed = .635f; m.Rig.JumpTo(sx - 3, sy); m.Rig.Zoom(24); await Shot("25-abend"); Sky.Fixed = .8f; m.Client.Paused = false; await Frames(3); await Until(() => w.Tick % 41 == 0, 5); m.Client.Paused = true; await Frames(14); await Shot("26-nacht"); m.Rig.Zoom(13); await Shot("27-nacht-nah"); Sky.Fixed = Sky.Noon;
             foreach (var (k, name) in new[] { (Kind.Deer, "28-rotwild"), (Kind.Sheep, "29-schafe"), (Kind.Boar, "30-schwein") }) { Entity a = null; float d = 1e9f; foreach (var o in w.Animals) if (o.Kind == k && o.Hp > 0) { float q = new Vector2(o.X * Util.F - sx, o.Y * Util.F - sy).Length(); if (q < d) { d = q; a = o; } } if (a == null) continue; m.Rig.JumpTo(a.X * Util.F, a.Y * Util.F); m.Rig.Zoom(9.5f); await Shot(name); }

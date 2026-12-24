@@ -44,13 +44,15 @@ namespace Grenzmark.Game
                 float x = e.X * Util.F, z = e.Y * Util.F;
                 float vol = Util.Clamp01(1.25f - (new Vector2(x, z) - Rig.Focus).Length() / 26) * Util.Clamp01(26 / Rig.Distance);
                 bool seen = View.Vision.Visible(e.X, e.Y), mine = e.Player == Me;
+                float side = 0; if (vol > 0 && Rig.Project(new Vector3(x, 0, -z), out var on)) side = on.X / GetViewport().GetVisibleRect().Size.X * 2 - 1;
+                void Hear(Sfx s, float v) => Sound.I.Play(s, v, side, true);
                 switch (e.Type)
                 {
-                    case Ev.Hit: if (seen) { Sound.I.Play(Defs.Get(e.Kind).Lob ? Sfx.Boulder : Sfx.Clash, vol * .7f); if (Defs.Get(e.Kind).Lob) View.Impact(x, z, e.Kind == Kind.Cannon); else View.Sparks(x, z, e.Kind); } break;
-                    case Ev.Shot: if (seen) { if (e.Kind == Kind.Cannon) { Sound.I.Play(Sfx.Cannon, vol); View.Muzzle(e.X, e.Y); } else Sound.I.Play(Sfx.Bow, vol * .6f); } break;
-                    case Ev.Death: if (seen) Sound.I.Play(e.Kind == Kind.Sheep ? Sfx.Bleat : e.Kind == Kind.Boar ? Sfx.Grunt : Sfx.Death, vol * .7f); break;
-                    case Ev.Collapse: if (seen) Sound.I.Play(Sfx.Collapse, vol); break;
-                    case Ev.Chop: if (seen) Sound.I.Play(e.Kind == Kind.StoneRock || e.Kind == Kind.SilverRock ? Sfx.Dig : Sfx.Chop, vol * .35f); if (seen && Rig.Distance < 30) View.Chips(x, z, e.Kind); break;
+                    case Ev.Hit: if (seen) { Hear(Defs.Get(e.Kind).Lob ? Sfx.Boulder : Sfx.Clash, vol * .7f); if (Defs.Get(e.Kind).Lob) View.Impact(x, z, e.Kind == Kind.Cannon); else View.Sparks(x, z, e.Kind); } break;
+                    case Ev.Shot: if (seen) { if (e.Kind == Kind.Cannon) { Hear(Sfx.Cannon, vol); View.Muzzle(e.X, e.Y); } else Hear(Sfx.Bow, vol * .6f); } break;
+                    case Ev.Death: if (seen) Hear(e.Kind == Kind.Sheep ? Sfx.Bleat : e.Kind == Kind.Boar ? Sfx.Grunt : Sfx.Death, vol * .7f); break;
+                    case Ev.Collapse: if (seen) Hear(Sfx.Collapse, vol); break;
+                    case Ev.Chop: if (seen) Hear(e.Kind == Kind.StoneRock || e.Kind == Kind.SilverRock ? Sfx.Dig : Sfx.Chop, vol * .35f); if (seen && Rig.Distance < 30) View.Chips(x, z, e.Kind); break;
                     case Ev.Built: if (mine) { Sound.I.Play(Sfx.Built, .7f); if (e.Kind != Kind.Wall) Note(Defs.Get(e.Kind).Name + " fertiggestellt.", Colors.White); } break;
                     case Ev.Trained: if (mine) Sound.I.Play(Sfx.Ready, .5f); break;
                     case Ev.Researched: if (mine) { Sound.I.Play(Sfx.Research, .9f); Note(e.Text, new Color(.7f, 1, .8f)); } break;

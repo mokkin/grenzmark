@@ -19,6 +19,7 @@ static partial class Program
         string only = args.Length > 0 ? args[0] : "";
         if (only == "" || only == "net") NetTests();
         if (only == "" || only == "regeln") RuleTests();
+        if (only == "" || only == "toene") ToneTests(args.Length > 1 ? args[1] : null);
         if (only == "" || only.StartsWith("sim")) SimTests(only.Length > 3 ? only[3] - '1' : -1);
         Console.WriteLine(failed == 0 ? "ALLE TESTS BESTANDEN" : failed + " TEST(S) FEHLGESCHLAGEN");
         return failed == 0 ? 0 : 1;
