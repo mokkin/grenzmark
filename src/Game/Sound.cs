@@ -4,7 +4,7 @@ using Godot;
 
 namespace Grenzmark.Game
 {
-    enum Sfx { Click, Order, Chop, Dig, Clash, Bow, Boulder, Death, Collapse, Built, Ready, Research, Alarm, Capture, Win, Lose, Denied, Chat }
+    enum Sfx { Click, Order, Chop, Dig, Clash, Bow, Boulder, Death, Collapse, Built, Ready, Research, Alarm, Capture, Win, Lose, Denied, Chat, Cannon, Bleat, Grunt, Chirp, Cricket }
 
     /// <summary>Alle Geräusche werden beim Start berechnet; es gibt keine Audiodateien.</summary>
     sealed partial class Sound : Node
@@ -56,7 +56,19 @@ namespace Grenzmark.Game
             Make(Sfx.Win, 2.4f, t => .5f * (Horn(262, t, .4f) + Horn(330, t - .4f, .4f) + Horn(392, t - .8f, .4f) + Horn(523, t - 1.2f, 1.1f) + .6f * Horn(330, t - 1.2f, 1.1f)));
             Make(Sfx.Lose, 2.2f, t => .5f * (Horn(262, t, .6f) + Horn(233, t - .6f, .6f) + Horn(175, t - 1.2f, .95f)));
             Make(Sfx.Denied, .2f, t => .3f * Mathf.Sign(Sin(150, t)) * Env(t, 16));
+            Make(Sfx.Cannon, 1.3f, t => { lp += (N() - lp) * .16f; return 2.2f * lp * Env(t, 5) + .8f * Sin(74 - 26 * t, t) * Env(t, 5) + .5f * N() * Env(t, 55); });
+            Make(Sfx.Bleat, .55f, t => { float f = 520 + 26 * Sin(8.5f, t); return .22f * (Sin(f, t) + .7f * Sin(2 * f, t) + .5f * Sin(3 * f, t)) * Mathf.Min(1, t * 25) * Mathf.Min(1, (.55f - t) * 9) * (.7f + .3f * Sin(8.5f, t)); });
+            Make(Sfx.Grunt, .3f, t => { lp += (N() - lp) * .12f; return (1.1f * lp + .3f * Sin(92, t)) * Mathf.Min(1, t * 30) * Env(t, 8) * (.6f + .4f * Sin(27, t)); });
+            Make(Sfx.Chirp, .7f, t => { float v = 0; for (int i = 0; i < 4; i++) { float q = t - i * .15f; if (q > 0 && q < .09f) v += Sin(3100 + 900 * Mathf.Sin(q * 70 + i), q) * Mathf.Sin(q / .09f * Mathf.Pi); } return .16f * v; });
+            Make(Sfx.Cricket, .9f, t => .07f * Sin(4300, t) * Mathf.Max(0, Sin(24, t)) * Mathf.Max(0, Sin(2.2f, t)));
             Make(Sfx.Chat, .15f, t => .3f * Pluck(990, t));
+        }
+        float until = 3;
+        /// <summary>Vereinzelte Vogelrufe am Tag, Grillen bei Nacht.</summary>
+        public void Nature(float dt, float distance)
+        {
+            if ((until -= dt) > 0) return; bool dark = Sky.Night > .55f;
+            until = (float)GD.RandRange(dark ? 1.2 : 2.5, dark ? 3 : 8); Play(dark ? Sfx.Cricket : Sfx.Chirp, .5f * Util.Clamp01(18 / distance));
         }
         public void Play(Sfx s, float volume = 1)
         {

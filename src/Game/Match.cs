@@ -46,11 +46,11 @@ namespace Grenzmark.Game
                 bool seen = View.Vision.Visible(e.X, e.Y), mine = e.Player == Me;
                 switch (e.Type)
                 {
-                    case Ev.Hit: if (seen) Sound.I.Play(e.Kind == Kind.Catapult ? Sfx.Boulder : Sfx.Clash, vol * .7f); break;
-                    case Ev.Shot: if (seen) Sound.I.Play(Sfx.Bow, vol * .6f); break;
-                    case Ev.Death: if (seen) Sound.I.Play(Sfx.Death, vol * .7f); break;
+                    case Ev.Hit: if (seen) { Sound.I.Play(Defs.Get(e.Kind).Lob ? Sfx.Boulder : Sfx.Clash, vol * .7f); if (Defs.Get(e.Kind).Lob) View.Impact(x, z, e.Kind == Kind.Cannon); else View.Sparks(x, z, e.Kind); } break;
+                    case Ev.Shot: if (seen) { if (e.Kind == Kind.Cannon) { Sound.I.Play(Sfx.Cannon, vol); View.Muzzle(e.X, e.Y); } else Sound.I.Play(Sfx.Bow, vol * .6f); } break;
+                    case Ev.Death: if (seen) Sound.I.Play(e.Kind == Kind.Sheep ? Sfx.Bleat : e.Kind == Kind.Boar ? Sfx.Grunt : Sfx.Death, vol * .7f); break;
                     case Ev.Collapse: if (seen) Sound.I.Play(Sfx.Collapse, vol); break;
-                    case Ev.Chop: if (seen) Sound.I.Play(e.Kind == Kind.StoneRock || e.Kind == Kind.SilverRock ? Sfx.Dig : Sfx.Chop, vol * .35f); break;
+                    case Ev.Chop: if (seen) Sound.I.Play(e.Kind == Kind.StoneRock || e.Kind == Kind.SilverRock ? Sfx.Dig : Sfx.Chop, vol * .35f); if (seen && Rig.Distance < 30) View.Chips(x, z, e.Kind); break;
                     case Ev.Built: if (mine) { Sound.I.Play(Sfx.Built, .7f); if (e.Kind != Kind.Wall) Note(Defs.Get(e.Kind).Name + " fertiggestellt.", Colors.White); } break;
                     case Ev.Trained: if (mine) Sound.I.Play(Sfx.Ready, .5f); break;
                     case Ev.Researched: if (mine) { Sound.I.Play(Sfx.Research, .9f); Note(e.Text, new Color(.7f, 1, .8f)); } break;
@@ -85,7 +85,7 @@ namespace Grenzmark.Game
             if (!typing) Keys(modal);
             if (!modal) Mouse(over);
             Ghost(over || modal);
-            ulong began = Time.GetTicksUsec(); View.Tick(dt, Client.Alpha, Selection); App.ViewMs += (Time.GetTicksUsec() - began) / 1000.0;
+            ulong began = Time.GetTicksUsec(); View.Focus = Rig.Focus; View.Distance = Rig.Distance; View.Tick(dt, Client.Alpha, Selection); Sound.I.Nature(dt, Rig.Distance); App.ViewMs += (Time.GetTicksUsec() - began) / 1000.0;
         }
 
         // ------------------------------------------------------------ Befehle
@@ -178,6 +178,12 @@ namespace Grenzmark.Game
                 float d = (s - m).Length();
                 if (d < reach && d < bd) { bd = d; best = u; }
             }
+            foreach (var a in W.Animals)
+            {
+                if (!View.Shown(a) || !Rig.Project(View.PosOf(a, Client.Alpha) + Vector3.Up * .3f, out var s)) continue;
+                float d = (s - m).Length();
+                if (d < reach * .9f && d < bd) { bd = d; best = a; }
+            }
             if (best != null) return best;
             for (float h = 3.2f; h >= 0; h -= .2f)
             {
@@ -252,7 +258,7 @@ namespace Grenzmark.Game
             }
             if (Shift && e != null && e.Owner == Me && Selection.TrueForAll(o => o.Owner == Me && o.IsUnit == e.IsUnit)) { if (!Selection.Remove(e)) Selection.Add(e); return; }
             Selection.Clear();
-            if (e != null) { Selection.Add(e); Sound.I.Play(Sfx.Click, .5f); }
+            if (e != null) { Selection.Add(e); Sound.I.Play(Sfx.Click, .5f); if (e.Hp > 0 && e.IsAnimal && e.Kind != Kind.Deer) Sound.I.Play(e.Kind == Kind.Sheep ? Sfx.Bleat : Sfx.Grunt, .5f); }
         }
         void BoxSelect(Vector2 a, Vector2 b)
         {

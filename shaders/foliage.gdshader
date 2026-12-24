@@ -4,9 +4,11 @@ render_mode diffuse_lambert, specular_disabled;
 varying vec3 world;
 varying flat int id;
 varying float shade;
+uniform float decor = 0.0;
 
 void vertex() {
 	id = int(COLOR.a * 255.0 / 8.0 + 0.5);
+	if (decor > 0.0) VERTEX *= 1.0 - smoothstep(0.1, 0.45, fog_at(MODEL_MATRIX[3].xyz).g);
 	vec3 base = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float g = gust(base, TIME), k = max(VERTEX.y, 0.0);
 	VERTEX.x += g * k * k * 0.013;
@@ -17,14 +19,15 @@ void vertex() {
 }
 
 void fragment() {
-	vec2 f = fog_at(world);
+	vec3 f = fog_at(world);
 	float seen = f.r * f.r;
 	vec4 t = texture(detail, vec3(UV * SCALE[id], float(id)));
 	bool leaf = id == LEAF || id == NEEDLE;
 	if (leaf && t.a < 0.42) discard;
-	vec3 c = COLOR.rgb * tint * (0.2 + t.r * 1.6) * (0.72 + 0.34 * shade);
+	vec3 c = COLOR.rgb * tint * (0.2 + t.r * 1.6) * (0.72 + 0.34 * shade) * clouds(world, TIME);
 	if (!leaf && id > 0) { NORMAL_MAP = vec3(t.gb, 1.0); NORMAL_MAP_DEPTH = BUMP[id]; }
 	ALBEDO = c * seen;
+	EMISSION = lamplight(c, f.b, world, TIME) * seen;
 	if (leaf) BACKLIGHT = c * seen * vec3(0.35, 0.38, 0.12);
 	ROUGHNESS = 1.0;
 }

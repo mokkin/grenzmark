@@ -21,7 +21,9 @@ void fragment() {
 	float wave = sin(depth * 95.0 - TIME * 1.5 + a.r * 5.0) * 0.5 + 0.5;
 	float foam = smoothstep(0.075, 0.0, depth) * smoothstep(0.35, 0.75, wave * 0.6 + b.r * 0.6) + smoothstep(0.022, 0.0, depth);
 	c = mix(c, vec3(0.93, 0.97, 0.95), clamp(foam, 0.0, 0.85));
+	c *= clouds(world, TIME);
 	ALBEDO = c * seen;
+	EMISSION = (lamplight(c, fog_at(world).b, world, TIME) + vec3(0.55, 0.68, 1.0) * night * pow(a.a * b.a, 4.0) * 0.5) * seen;
 	ALPHA = clamp(mix(0.45, 0.93, smoothstep(0.0, 0.7, d)) + foam * 0.5, 0.0, 1.0) * smoothstep(-0.004, 0.012, depth);
 	NORMAL_MAP = vec3((a.gb + b.gb) * 0.5, 1.0);
 	NORMAL_MAP_DEPTH = 0.55;

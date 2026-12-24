@@ -68,7 +68,7 @@ namespace Grenzmark.Art
             for (int i = 1; i < n; i++) { var a = V3.Mix(p, q, i / (float)n); b.Beam(a, a + up, .065f, .065f, s.Timber); }
             var c = V3.Mix(p, q, 1f / n); b.Beam(p + up * .06f, c + up * .54f, .05f, .05f, s.Timber); c = V3.Mix(p, q, 1 - 1f / n); b.Beam(q + up * .06f, c + up * .54f, .05f, .05f, s.Timber);
         }
-        static void Quoins(MeshData b, float x, float y, float z, float h, int seed)
+        public static void Quoins(MeshData b, float x, float y, float z, float h, int seed)
         { int n = Math.Max(3, (int)(h / .17f)); for (int i = 0; i < n; i++) b.At(x, y + i * h / n, z, i % 2 * 90).Block(.24f, h / n * .97f, .15f, Rock * 1.08f, seed * 31 + i, .08f); b.At(0, 0, 0); }
         /// <summary>Sockel aus einzelnen Feldsteinen.</summary>
         public static void Footing(MeshData b, float w, float d, float h, int seed, float y = 0)

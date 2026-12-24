@@ -133,7 +133,7 @@ namespace Grenzmark.Game
             int key = (int)k | (owner + 1) << 8 | (int)f << 12;
             if (cache.TryGetValue(key, out var vp)) return vp.GetTexture();
             vp = new SubViewport { Size = new Vector2I(160, 160), TransparentBg = true, OwnWorld3D = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Once, Msaa3D = Viewport.Msaa.Msaa4X };
-            bool unit = (byte)k < 20;
+            bool unit = (byte)k < 20 || k >= Kind.Sheep;
             var baked = ModelCache.Get(k, owner, f, 0);
             var root = new Node3D { Rotation = Util.Yaw(unit ? 205 : 180) }; vp.AddChild(root);
             ModelCache.Spawn(baked, root, Util.Lit());
@@ -166,11 +166,12 @@ namespace Grenzmark.Game
         public static bool Edge { get => Get("edge", true); set => Set("edge", value); }
         /// <summary>0 = niedrig (ohne Gras), 1 = mittel, 2 = hoch.</summary>
         public static int Detail { get => Get("detail", 2); set => Set("detail", value); }
+        public static bool Daytime { get => Get("day", true); set => Set("day", value); }
         public static bool Shadows { get => Get("shadow", true); set => Set("shadow", value); }
         public static void Apply()
         {
             AudioServer.SetBusVolumeDb(0, Mathf.LinearToDb(Mathf.Max(.0001f, Volume)));
-            if (App.I?.Sun != null) App.I.Sun.ShadowEnabled = Shadows;
+            if (App.I?.Sun != null) { App.I.Sun.ShadowEnabled = Shadows; App.I.Env.GlowEnabled = Detail > 1; }
         }
     }
 }

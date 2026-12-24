@@ -3,15 +3,17 @@ render_mode diffuse_lambert, specular_disabled, cull_disabled;
 #include "common.gdshaderinc"
 #include "ground.gdshaderinc"
 varying vec3 tone;
+varying float lamp;
 
 void vertex() {
 	vec3 root = MODEL_MATRIX[3].xyz;
 	vec2 p = vec2(root.x, -root.z);
-	vec2 f = fog_at(root);
+	vec3 f = fog_at(root);
 	float n = textureLod(detail, vec3(p.yx * 0.113, float(GRASS)), 2.0).r;
-	vec3 w = ground_mix(p, n, f.g);
+	vec4 w = ground_mix(p, n, f.g);
 	float keep = 1.0 - smoothstep(0.22, 0.5, w.y);
 	keep *= 1.0 - smoothstep(0.02, 0.12, f.g);
+	keep *= 1.0 - 0.6 * smoothstep(0.3, 0.7, w.w);
 	float k = UV.x;                                   // 0 Wurzel, 1 Spitze
 	VERTEX *= keep;
 	vec3 at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -20,10 +22,13 @@ void vertex() {
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
 	NORMAL = normalize(inverse(mat3(MODEL_MATRIX)) * vec3(0.0, 1.0, 0.0));
 	float v = fract(sin(dot(p, vec2(12.9, 78.2))) * 43758.5);
-	tone = mix(GRASS_A, GRASS_B, clamp(w.x + (v - 0.5) * 0.5, 0.0, 1.0)) * (0.74 + 0.52 * k + 0.5 * (n - 0.45)) * (0.9 + 0.25 * v) * f.r * f.r;
+	tone = mix(GRASS_A, GRASS_B, clamp(w.x + (v - 0.5) * 0.5, 0.0, 1.0)) * (0.74 + 0.52 * k + 0.5 * (n - 0.45)) * (0.9 + 0.25 * v) * f.r * f.r * clouds(root, TIME);
+	lamp = f.b;
 }
 
 void fragment() {
+	if (!FRONT_FACING) NORMAL = -NORMAL;               // Halme von beiden Seiten gleich hell
 	ALBEDO = tone;
+	EMISSION = lamplight(tone, lamp, vec3(0.0), TIME);
 	ROUGHNESS = 1.0;
 }

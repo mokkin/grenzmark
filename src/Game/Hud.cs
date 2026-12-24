@@ -64,7 +64,7 @@ namespace Grenzmark.Game
                 {
                     if (!W.Knows(m.Me, k)) continue;
                     var d = Defs.Get(k); var kk = k;
-                    cards.Add(new Card { Label = d.Name, Icon = k, Cost = W.CostOf(m.Me, k), HasCost = true, Enabled = p.Era >= d.Era, Info = d.Info + Stats(d) + (p.Era < d.Era ? "\nBenötigt Epoche: " + Defs.EraNames[d.Era] : ""), Do = () => m.Train(kk) });
+                    cards.Add(new Card { Label = d.Name, Icon = k, Cost = W.CostOf(m.Me, k), HasCost = true, Enabled = p.Era >= d.Era && W.Learned(m.Me, k), Info = d.Info + Stats(d) + (p.Era < d.Era ? "\nBenötigt Epoche: " + Defs.EraNames[d.Era] : W.Learned(m.Me, k) ? "" : "\nBenötigt Forschung: " + Defs.Get(d.Needs).Name), Do = () => m.Train(kk) });
                 }
                 if (b.Kind == Kind.Market)
                     for (int i = 0; i < 6; i++)
@@ -106,7 +106,7 @@ namespace Grenzmark.Game
             BuildCards(); string tip = CardGrid(); Info(); Minimap(); Points();
             if (tip != null) { float h = Ui.Height(tip, Ui.Text, 340) + 18; var r = new Rect(8, Bottom.y - h - 6, 360, h); Ui.Panel(r); Ui.Label(new Rect(r.x + 10, r.y + 8, 340, h), tip, Ui.Text); }
             Chat();
-            if (m.Client.WaitingFor != "") Banner("Warte auf " + m.Client.WaitingFor + " …");
+            if (m.Client.WaitingFor != "" && !m.Client.Paused) Banner("Warte auf " + m.Client.WaitingFor + " …");
             else if (m.Client.Paused && !menu) Banner("Pause (P)");
             else if (m.AttackMode) Banner("Ziel für den Angriffsmarsch wählen");
             Ui.Live = true;
@@ -159,6 +159,7 @@ namespace Grenzmark.Game
         {
             foreach (var e in m.Selection) if (e.Owner >= 0 && e.Kind != Kind.Marker) Bar(e);
             foreach (var u in W.Units) if (u.Hp < u.MaxHp && !m.Selection.Contains(u) && m.View.Shown(u)) Bar(u);
+            foreach (var a in W.Animals) if (a.Hp > 0 && a.Hp < a.MaxHp && m.View.Shown(a)) Bar(a);
             foreach (var b in W.Markers)
                 if (b.Capture > 0 && m.View.Shown(b) && Screen_(b, out var p)) { Ui.Fill_(new Rect(p.X - 31, p.Y - 1, 62, 8), Colors.Black); Ui.Fill_(new Rect(p.X - 30, p.Y, .6f * b.Capture, 6), Util.Team(b.CaptureBy)); }
         }
@@ -170,7 +171,7 @@ namespace Grenzmark.Game
         void Bar(Entity e)
         {
             if (!Screen_(e, out var p)) return;
-            float w = e.IsUnit ? 26 : 26 + e.Size * 14, f = Util.Clamp01(e.Hp / (float)e.MaxHp);
+            float w = e.IsUnit || e.IsAnimal ? 26 : 26 + e.Size * 14, f = Util.Clamp01(e.Hp / (float)e.MaxHp);
             Ui.Fill_(new Rect(p.X - w / 2 - 1, p.Y - 1, w + 2, 6), new Color(0, 0, 0, .7f)); Ui.Fill_(new Rect(p.X - w / 2, p.Y, w * f, 4), Mix(new Color(.9f, .25f, .2f), new Color(.4f, .85f, .35f), f));
         }
         void DragBox()
@@ -222,12 +223,12 @@ namespace Grenzmark.Game
             var s = sel[0]; var f = s.Owner < 0 ? Faction.Talweber : W.Players[s.Owner].Faction;
             Ui.Image(new Rect(x, y, 90, 90), Icons.Get(s.Kind, s.Owner, f));
             Ui.Label(new Rect(x + 102, y, 330, 26), s.Def.Name, Ui.Head);
-            string t = s.Owner >= 0 ? W.Players[s.Owner].Name + " · " + Defs.FactionNames[(int)f] : s.Kind == Kind.Marker ? "Noch in niemandes Hand" : "Vorrat: " + s.Amount;
+            string t = s.Owner >= 0 ? W.Players[s.Owner].Name + " · " + Defs.FactionNames[(int)f] : s.Kind == Kind.Marker ? "Noch in niemandes Hand" : s.IsAnimal ? (s.Hp > 0 ? $"Leben {s.Hp}/{s.MaxHp}   Nahrung: {s.Amount}\n" : $"Erlegt – noch {s.Amount} Nahrung, verdirbt langsam.\n") + s.Def.Info : "Vorrat: " + s.Amount;
             if (s.Kind == Kind.Marker) t += "\nZum Einnehmen Krieger in die Nähe stellen. Bringt laufend Silber und Siegpunkte.";
             else if (s.Owner >= 0)
             {
                 t += $"\nLeben {s.Hp}/{s.MaxHp}";
-                if (s.Def.Attack > 0) t += $"   Angriff {W.AttackOf(s)}   Rüstung {W.ArmorOf(s, false)}/{W.ArmorOf(s, true)}" + (s.Def.Pierce || s.Kind == Kind.Catapult ? $"   Reichweite {W.RangeOf(s) / 1024f:0.#}" : "");
+                if (s.Def.Attack > 0) t += $"   Angriff {W.AttackOf(s)}   Rüstung {W.ArmorOf(s, false)}/{W.ArmorOf(s, true)}" + (s.Def.Pierce || s.Def.Lob ? $"   Reichweite {W.RangeOf(s) / 1024f:0.#}" : "");
                 if (s.CarryAmount > 0) t += $"\nTrägt {s.CarryAmount} {Defs.ResNames[(int)s.Carry]}";
                 if (!s.Built) t += $"\nIm Bau: {100 * s.Progress / s.Def.BuildTicks} %";
             }
@@ -280,6 +281,7 @@ namespace Grenzmark.Game
             }
             void Dot(int x, int y, int r, Color c) { for (int b = y - r; b <= y + r; b++) for (int a = x - r; a <= x + r; a++) if (a >= 0 && b >= 0 && a < n && b < n) Put(b * n + a, c); }
             foreach (var k in W.Markers) if (m.View.Shown(k) && m.View.Vision.Explored(k.TX, k.TY)) { Dot(k.TX, k.TY, 2, Colors.Black); Dot(k.TX, k.TY, 1, Util.Team(k.Owner)); }
+            foreach (var a in W.Animals) if (m.View.Shown(a)) Dot(a.X >> 10, a.Y >> 10, 0, new Color(.95f, .86f, .62f));
             foreach (var u in W.Units) if (m.View.Shown(u)) Dot(u.X >> 10, u.Y >> 10, 0, Mix(Util.Team(u.Owner), Colors.White, .35f));
             mapImg.SetData(n, n, false, Image.Format.Rgb8, px); map.Update(mapImg);
         }
@@ -297,7 +299,7 @@ namespace Grenzmark.Game
         static Rect Window(float w, float h) { Ui.Fill_(new Rect(0, 0, Ui.W, Ui.H), new Color(0, 0, 0, .5f)); var r = new Rect((Ui.W - w) / 2, (Ui.H - h) / 2, w, h); Ui.Panel(r); return r; }
         void Menu()
         {
-            if (options) { var o = Window(560, 420); App.DrawOptions(new Rect(o.x + 30, o.y + 20, 500, 330)); if (Ui.Btn(new Rect(o.x + 180, o.yMax - 54, 200, 38), "Zurück")) options = false; return; }
+            if (options) { var o = Window(560, 512); App.DrawOptions(new Rect(o.x + 30, o.y + 20, 500, 422)); if (Ui.Btn(new Rect(o.x + 180, o.yMax - 54, 200, 38), "Zurück")) options = false; return; }
             var r = Window(340, 380); Ui.Label(new Rect(r.x, r.y + 14, r.width, 34), "Pause", Ui.CenterHead); float y = r.y + 62;
             bool B(string s, bool on = true) { bool h = Ui.Btn(new Rect(r.x + 40, y, 260, 40), s, on); y += 50; return h; }
             if (B("Weiterspielen")) ToggleMenu();
@@ -322,7 +324,7 @@ namespace Grenzmark.Game
             Ui.Label(new Rect(r.x + 30, r.y + 62, 390, 520),
                 "Linksklick / Rahmen – auswählen\nDoppelklick – alle dieser Art im Bild\nUmschalt – Auswahl erweitern\nRechtsklick – gehen, sammeln, bauen, angreifen;\n    bei Gebäuden: Sammelpunkt setzen\nQ W E R T / A S D F G / Y X C V B – Befehlsfelder\nEntf – ausgewähltes abreißen / entlassen\nStrg+Zahl, Zahl – Gruppe setzen, wählen\n\nPfeiltasten, Bildrand, mittlere Maustaste – Kamera\nMausrad – Abstand,  Komma/Punkt – drehen, Pos1 – zurück\nTab – untätige Siedler,  H – Markhalle\nLeertaste – letzter Angriff\nEnter – Nachricht,  Esc – abbrechen / Menü\n\nNur im Einzelspiel:\nP – Pause,  + / − – Tempo,  F5 – speichern", Ui.Text);
             Ui.Label(new Rect(r.x + 440, r.y + 62, 390, 520),
-                "Ziel\nJeder gegen jeden oder in Teams: Besiege alle Gegner oder erreiche mit Marksteinen die nötigen Siegpunkte. Einen Markstein nimmst du ein, indem nur deine Krieger in seiner Nähe stehen.\n\nWirtschaft\nSiedler sammeln Nahrung, Holz, Stein und Silber und bringen alles zur Markhalle oder zum Lagerhaus. Kurze Wege lohnen sich. Beeren sind schnell, aber endlich; Äcker bleiben. Hütten schaffen Wohnraum.\n\nKampf\nSpeerträger schlagen Berittene, Berittene schlagen Schützen, Schützen und Schildkämpfer schlagen Speerträger. Rammböcke und Steinwerfer brechen Mauern. Heilkundige versorgen Verletzte. Jedes Volk hat eine Spezialtruppe.\n\nHandel\nDer Handelsplatz tauscht Rohstoffe gegen Silber und zurück.\n\nEpochen\nIn der Markhalle steigst du von der Siedlung zur Mark und zum Reich auf.", Ui.Text);
+                "Ziel\nJeder gegen jeden oder in Teams: Besiege alle Gegner oder erreiche mit Marksteinen die nötigen Siegpunkte. Einen Markstein nimmst du ein, indem nur deine Krieger in seiner Nähe stehen.\n\nWirtschaft\nSiedler sammeln Nahrung, Holz, Stein und Silber und bringen alles zur Markhalle oder zum Lagerhaus. Kurze Wege lohnen sich. Schafe, Rotwild und Wildschweine liefern viel Nahrung – Schweine wehren sich. Beeren sind schnell, aber endlich; Äcker bleiben. Hütten schaffen Wohnraum.\n\nKampf\nSpeerträger schlagen Berittene, Berittene schlagen Schützen, Schützen und Schildkämpfer schlagen Speerträger. Rammböcke und Steinwerfer brechen Mauern. Heilkundige versorgen Verletzte. Jedes Volk hat eine Spezialtruppe.\n\nHandel\nDer Handelsplatz tauscht Rohstoffe gegen Silber und zurück.\n\nEpochen\nIn der Markhalle steigst du von der Siedlung zur Mark und zum Reich auf.", Ui.Text);
             if (Ui.Btn(new Rect(r.x + 330, r.yMax - 54, 200, 38), "Schließen")) close();
         }
     }

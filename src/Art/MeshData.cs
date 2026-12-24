@@ -18,7 +18,7 @@ namespace Grenzmark.Art
     }
 
     /// <summary>Oberfläche; bestimmt Textur und Glanz. Reihenfolge = Ebene in <see cref="Textures"/>.</summary>
-    public enum Mat : byte { Plain, Thatch, Shingle, Tile, Planks, Masonry, Plaster, Cloth, Metal, Skin, Leather, Bark, Rock, Straw, Leaf, Needle, Glow, Fur, Flag, Grass, Dirt, Water }
+    public enum Mat : byte { Plain, Thatch, Shingle, Tile, Planks, Masonry, Plaster, Cloth, Metal, Skin, Leather, Bark, Rock, Straw, Leaf, Needle, Glow, Fur, Flag, Grass, Dirt, Water, Silver }
 
     /// <summary>Farbe samt Oberfläche.</summary>
     public struct Rgb

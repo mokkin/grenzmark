@@ -172,8 +172,8 @@ namespace Grenzmark.Sim
             byId[e.Id] = e;
             return e;
         }
-        Entity AddUnit(Kind k, int owner, int x, int y) { var e = NewEntity(k, owner, x, y); Units.Add(e); return e; }
-        Entity AddBuilding(Kind k, int owner, int tx, int ty, bool built)
+        internal Entity AddUnit(Kind k, int owner, int x, int y) { var e = NewEntity(k, owner, x, y); Units.Add(e); return e; }
+        internal Entity AddBuilding(Kind k, int owner, int tx, int ty, bool built)
         {
             var d = Defs.Get(k);
             var e = NewEntity(k, owner, tx * One + d.Size * One / 2, ty * One + d.Size * One / 2);

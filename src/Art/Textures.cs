@@ -9,7 +9,7 @@ namespace Grenzmark.Art
     /// </summary>
     public static class Textures
     {
-        public const int Size = 256;
+        public const int Size = 512;
         public static byte[][] All()
         {
             var r = new byte[Enum.GetValues(typeof(Mat)).Length][];
@@ -102,10 +102,18 @@ namespace Grenzmark.Art
                                     a = .5f * q + .5f * peb + .1f * fine; t = .32f + .22f * q + .08f * fine + peb * (.1f + .12f * H(c.id, 1, 53)); depth = 3; break;
                                 }
                             case Mat.Water: { float q = Fbm(u, v, 5, 54, 4), p = Fbm(u + .3f * q, v + .3f * q, 7, 55, 3); a = p; t = q; depth = 3; g = 1 - MathF.Abs(p * 2 - 1); break; }
+                            case Mat.Silver:
+                                {
+                                    // Dunkles Gestein, darin geäderte Bänder: A = Silberanteil
+                                    float q = Fbm(u, v, 5, 60, 6), w1 = Fbm(u, v, 3, 61, 4), w2 = Fbm(u, v, 3, 62, 4); var c = Cells(u + .06f * q, v + .06f * q, 4, 63); float cr = Smooth(0, .05f, c.d2 - c.d1);
+                                    float vein = 1 - Smooth(.01f, .085f, MathF.Abs(Fbm(u + .16f * w1, v + .16f * w2, 3, 64, 4) - .5f)); vein *= Smooth(.3f, .52f, N(u, v, 5, 5, 65)); float hair = Smooth(.52f, .74f, Fbm(u + .1f * w2, v + .1f * w1, 6, 66, 5)) * .6f; float speck = N(u, v, 96, 96, 67) > .86f ? .55f : 0;
+                                    g = Math.Clamp(MathF.Max(vein, MathF.Max(hair, speck * Smooth(.45f, .6f, q))), 0, 1); a = q * .9f + cr * .12f + g * .16f; t = (.26f + .32f * q) * (.74f + .26f * cr); depth = 4; break;
+                                }
                             default: a = 0; t = .5f; break;
                         }
                         h[y * n + x] = a; tone[y * n + x] = t; alpha[y * n + x] = g;
                     }
+            depth *= n / 256f;
             var o = new byte[n * n * 4]; static byte B(float v) => (byte)Math.Clamp(v * 255 + .5f, 0, 255);
             for (int y = 0; y < n; y++) for (int x = 0; x < n; x++)
                 {

@@ -13,7 +13,9 @@ namespace Grenzmark.Game
     /// <summary>Einstiegspunkt (Wurzel von Main.tscn): verwaltet Menüs, Verbindung und Partie.</summary>
     sealed partial class App : Node3D
     {
-        public static App I; public DirectionalLight3D Sun;
+        public static App I; public DirectionalLight3D Sun; public Godot.Environment Env;
+        /// <summary>Probeläufe im Netz lassen die Menükulisse weg.</summary>
+        public static bool Bare;
         /// <summary>Aufsummierte Rechenzeit der Darstellung in Millisekunden, für den Probelauf.</summary>
         public static double ViewMs;
         public static float Now { get; private set; }
@@ -32,7 +34,7 @@ namespace Grenzmark.Game
             I = this; joinHost = Options.LastHost; Icons.Host = this; Icons.Clear();
             AddChild(new Sound());
             cam = new Camera3D { Fov = 35, Near = .5f, Far = 260 }; AddChild(cam); cam.Current = true;
-            Sun = Light(this);
+            Sun = Light(this, out Env);
             var layer = new CanvasLayer(); AddChild(layer);
             canvas = new Ui.Canvas { MouseFilter = Control.MouseFilterEnum.Ignore }; canvas.SetAnchorsPreset(Control.LayoutPreset.FullRect); layer.AddChild(canvas);
             GetWindow().MinSize = new Vector2I(960, 600);
@@ -43,11 +45,13 @@ namespace Grenzmark.Game
             if (folder != null) AddChild(new SelfTest { Folder = folder, Part = part });
         }
         /// <summary>Warme Sonne und kühles Himmelslicht; gibt die Sonne zurück.</summary>
-        public static DirectionalLight3D Light(Node parent)
+        public static DirectionalLight3D Light(Node parent) => Light(parent, out _);
+        static DirectionalLight3D Light(Node parent, out Godot.Environment env)
         {
-            var sun = new DirectionalLight3D { LightColor = new Color(1, .94f, .82f), LightEnergy = .7f, ShadowEnabled = true, ShadowOpacity = .82f, DirectionalShadowMaxDistance = 80, DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel4Splits, DirectionalShadowBlendSplits = true, ShadowBias = .04f, ShadowNormalBias = 1.2f, ShadowBlur = 1.3f, Rotation = new Vector3(-Mathf.DegToRad(47), -Mathf.DegToRad(80), 0) };
+            var sun = new DirectionalLight3D { LightColor = new Color(1, .94f, .82f), LightEnergy = .7f, ShadowEnabled = true, ShadowOpacity = .82f, DirectionalShadowMaxDistance = 46, DirectionalShadowMode = DirectionalLight3D.ShadowMode.Orthogonal, ShadowBias = .04f, ShadowNormalBias = 1.2f, ShadowBlur = 1.3f, Rotation = new Vector3(-Mathf.DegToRad(47), -Mathf.DegToRad(80), 0) };
             parent.AddChild(sun);
-            parent.AddChild(new WorldEnvironment { Environment = new Godot.Environment { BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new Color(.05f, .06f, .07f), AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new Color(.66f, .76f, .95f), AmbientLightEnergy = .37f } });
+            env = new Godot.Environment { BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new Color(.010f, .012f, .016f), AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new Color(.66f, .76f, .95f), AmbientLightEnergy = .37f, AdjustmentEnabled = true, AdjustmentContrast = 1.06f, AdjustmentSaturation = 1.08f, GlowEnabled = Options.Detail > 1, GlowIntensity = .55f, GlowBloom = .03f, GlowHdrThreshold = .92f, GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Screen };
+            parent.AddChild(new WorldEnvironment { Environment = env });
             return sun;
         }
         public override void _Input(InputEvent e) => In.Feed(e);
@@ -126,7 +130,10 @@ namespace Grenzmark.Game
             Ui.Begin(Size);
             Network(delta);
             if (match != null) match.Frame((float)delta);
-            if (match == null) { if (scene == null) { scene = new Backdrop { Cam = cam }; AddChild(scene); } scene.Turn((float)delta); } else if (scene != null) { scene.QueueFree(); scene = null; }
+            // Eine Schattenstufe genau über dem sichtbaren Bereich: scharf und sparsam
+            Sun.DirectionalShadowMaxDistance = match?.Rig == null ? 40 : match.Rig.Distance * 1.75f + 5;
+            Sky.Apply(Sun, Env, match == null ? Sky.Evening : Options.Daytime && match.W != null ? .08f + match.W.Tick / (float)Sky.Day : Sky.Noon);
+            if (match == null && !Bare) { if (scene == null) { scene = new Backdrop { Cam = cam }; AddChild(scene); } scene.Turn((float)delta); } else if (match != null && scene != null) { scene.QueueFree(); scene = null; }
             Draw();
             canvas.QueueRedraw(); In.EndFrame();
         }
@@ -160,7 +167,7 @@ namespace Grenzmark.Game
                 case Page.Multi: Multi(cx); break;
                 case Page.Lobby: Lobby(cx); break;
                 case Page.Load: Load(cx); break;
-                case Page.Options: { var r = Box(cx, 560, 466); DrawOptions(new Rect(r.x + 30, r.y + 20, 500, 376)); if (Ui.Btn(new Rect(cx - 100, r.yMax - 54, 200, 38), "Zurück")) Go(Page.Main); break; }
+                case Page.Options: { var r = Box(cx, 560, 512); DrawOptions(new Rect(r.x + 30, r.y + 20, 500, 422)); if (Ui.Btn(new Rect(cx - 100, r.yMax - 54, 200, 38), "Zurück")) Go(Page.Main); break; }
                 case Page.Help: Hud.Help(() => Go(Page.Main)); break;
             }
         }
@@ -286,7 +293,7 @@ namespace Grenzmark.Game
         {
             Ui.Label(new Rect(r.x, r.y, 300, 30), "Optionen", Ui.Head); float y = r.y + 48; Rect L() { var q = new Rect(r.x, y, r.width, 32); y += 46; return q; }
             Options.Volume = Ui.Slider(L(), "Lautstärke", Options.Volume, 0, 1); Options.UiScale = Mathf.Round(Ui.Slider(L(), $"Größe der Oberfläche ({Options.UiScale:0.00})", Options.UiScale, .75f, 1.25f) * 20) / 20; Options.Scroll = Ui.Slider(L(), "Kameratempo", Options.Scroll, .4f, 2);
-            Options.Edge = Ui.Toggle(L(), "Kamera am Bildrand bewegen", Options.Edge); Options.Shadows = Ui.Toggle(L(), "Schatten", Options.Shadows);
+            Options.Edge = Ui.Toggle(L(), "Kamera am Bildrand bewegen", Options.Edge); Options.Shadows = Ui.Toggle(L(), "Schatten", Options.Shadows); Options.Daytime = Ui.Toggle(L(), "Tag und Nacht", Options.Daytime);
             Options.Detail = Ui.Next(L(), new[] { "Grafik: niedrig (ohne Gras)", "Grafik: mittel", "Grafik: hoch" }, Options.Detail);
             bool full = DisplayServer.WindowGetMode() == DisplayServer.WindowMode.Fullscreen;
             if (Ui.Btn(L(), full ? "Zum Fenstermodus" : "Zum Vollbild")) DisplayServer.WindowSetMode(full ? DisplayServer.WindowMode.Windowed : DisplayServer.WindowMode.Fullscreen);

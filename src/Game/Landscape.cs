@@ -65,7 +65,7 @@ namespace Grenzmark.Game
         }
 
         // ------------------------------------------------------------ Bewuchs
-        static ArrayMesh tuft, flower, pebble, reed;
+        static ArrayMesh tuft, flower, pebble, reed, lily, fern, log;
         static ArrayMesh Blades(int blades, float height, float spread, float width)
         {
             var v = new List<Vector3>(); var u = new List<Vector2>(); var nn = new List<Vector3>();
@@ -90,11 +90,15 @@ namespace Grenzmark.Game
                 flower = Util.ToMesh(f); var st = new MeshData(); st.At(0, -.012f, 0).Block(.09f, .055f, .07f, new Rgb(0xB0A998, Mat.Rock), 4, .25f); st.At(.08f, -.01f, .03f, 40).Block(.05f, .035f, .045f, new Rgb(0xA39C8C, Mat.Rock), 7, .25f); pebble = Util.ToMesh(st);
                 var rd = new MeshData(); for (int i = 0; i < 9; i++) { float a = i * 2.4f, r = .13f * MathF.Sqrt(MeshData.Hash(i, 81)), h = .34f + .22f * MeshData.Hash(i, 82); V3 p = new V3(MathF.Cos(a) * r, -.1f, MathF.Sin(a) * r), q = new V3(p.X * 1.5f, h, p.Z * 1.5f); rd.At(0, 0, 0).Limb(p, q, .009f, .005f, new Rgb(0x8EA34E), 4); if (i % 3 == 0) rd.Limb(V3.Mix(p, q, .82f), V3.Mix(p, q, .98f), .016f, .014f, new Rgb(0x6E4A30), 5); }
                 reed = Util.ToMesh(rd);
+                var ly = new MeshData(); var pad = new Rgb(0x4F8A44, Mat.Plaster); for (int i = 0; i < 5; i++) { float a = i * 2.4f, r = .06f + .055f * i, q = .055f + .03f * MeshData.Hash(i, 91); V3 c = new V3(MathF.Cos(a) * r, .004f + .001f * i, MathF.Sin(a) * r); for (int j = 0; j < 11; j++) { float b0 = a + .35f + j * .507f, b1 = b0 + .507f; ly.At(0, 0, 0).Triangle(c, c + new V3(MathF.Cos(b0) * q, .004f, MathF.Sin(b0) * q), c + new V3(MathF.Cos(b1) * q, .004f, MathF.Sin(b1) * q), c + new V3(0, -1, 0), pad * (.9f + .2f * MeshData.Hash(i, 92))); } }
+                for (int j = 0; j < 12; j++) { float a = j * .5236f, up = j % 2 * .5f + .35f; ly.At(0, 0, 0).Limb(new V3(.08f, .01f, .03f), new V3(.08f + MathF.Cos(a) * .042f, .01f + .05f * up, .03f + MathF.Sin(a) * .042f), .012f, .002f, new Rgb(j % 2 == 0 ? 0xF6D3E2 : 0xFFF2F6), 5); } ly.At(.08f, .022f, .03f).Blob(.011f, .012f, .011f, new Rgb(0xF2C43A), 0, 0, 6); lily = Util.ToMesh(ly);
+                var fe = new MeshData(); for (int i = 0; i < 8; i++) { float a = i * .7854f; V3 o = new V3(MathF.Cos(a), 0, MathF.Sin(a)), side = new V3(-o.Z, 0, o.X), dir = (o + new V3(0, .7f + .3f * (i % 2), 0)).Normalized(); fe.Card(dir * .13f, dir * .14f, side * .07f, new V3(0, 1, 0), new Rgb(0x5E9044, Mat.Needle) * (.85f + .3f * MeshData.Hash(i, 95))); } fern = Util.ToMesh(fe);
+                var lo = new MeshData(); var bk = new Rgb(0x6A503A, Mat.Bark); lo.Limb(new V3(-.42f, .055f, 0), new V3(.4f, .05f, .08f), .07f, .055f, bk, 10); lo.At(-.425f, .055f, 0, 0, 0).Blob(.006f, .064f, .064f, new Rgb(0xD2A872), 0, 0, 10); lo.At(0, 0, 0).Limb(new V3(.05f, .08f, .03f), new V3(.12f, .2f, -.06f), .02f, .008f, bk, 6); for (int i = 0; i < 6; i++) lo.At(-.3f + .11f * i, .105f, .01f * i).Blob(.06f, .018f, .04f, new Rgb(0x7F9E48, Mat.Grass), i, .3f, 7); for (int i = 0; i < 3; i++) lo.At(-.12f + .07f * i, .07f + .012f * i, .075f, 0, 0).Blob(.035f, .009f, .028f, new Rgb(0xD9A860), 0, 0, 8); log = Util.ToMesh(lo);
             }
             var rng = new Random(7); float Rnd() => (float)rng.NextDouble();
             for (int cy = 0; cy < n; cy += Chunk) for (int cx = 0; cx < n; cx += Chunk)
                 {
-                    var g = new List<Transform3D>(); var fl = new[] { new List<Transform3D>(), new List<Transform3D>(), new List<Transform3D>() }; var pb = new List<Transform3D>(); var rs = new List<Transform3D>();
+                    var g = new List<Transform3D>(); var fl = new[] { new List<Transform3D>(), new List<Transform3D>(), new List<Transform3D>() }; var pb = new List<Transform3D>(); var rs = new List<Transform3D>(); var li = new List<Transform3D>(); var fe = new List<Transform3D>(); var lg = new List<Transform3D>();
                     var origin = Util.At(cx, 0, cy);
                     for (int y = cy; y < Math.Min(n, cy + Chunk); y++) for (int x = cx; x < Math.Min(n, cx + Chunk); x++)
                         {
@@ -104,10 +108,13 @@ namespace Grenzmark.Game
                             {
                                 bool shore = !land.Water(x - 1, y) || !land.Water(x + 1, y) || !land.Water(x, y - 1) || !land.Water(x, y + 1);
                                 if (shore && MeshData.Hash(x / 2, y / 2) > .5f) for (int i = 0; i < 3; i++) { var t = At(.8f + .5f * Rnd()); if (t.Origin.Y > -.27f && t.Origin.Y < -.08f) rs.Add(t); }
+                                if (MeshData.Hash(x / 3 + 40, y / 3) > .62f) for (int i = 0; i < 2; i++) { var t = At(.9f + .7f * Rnd()); if (t.Origin.Y < Terrain.WaterLevel - .05f && t.Origin.Y > -.75f) { t.Origin.Y = Terrain.WaterLevel + .004f; li.Add(t); } }
                                 continue;
                             }
                             int num = kind == Sim.Ground.Dirt ? density / 3 : density;
                             for (int i = 0; i < num; i++) { var t = At(.75f + .6f * Rnd()); if (t.Origin.Y > -.06f) g.Add(t); }
+                            int wood = 0; for (int b = -1; b <= 1; b++) for (int a = -1; a <= 1; a++) { if (!w.InMap(x + a, y + b)) continue; var o = w.Get(w.Occ[(y + b) * n + x + a]); if (o != null && o.Kind == Kind.Tree) wood++; }
+                            if (wood > 0 && kind != Sim.Ground.Dirt) { for (int i = 0; i < 1 + wood / 3; i++) if (Rnd() < .7f) { var t = At(.7f + .7f * Rnd()); if (t.Origin.Y > -.05f) fe.Add(t); } if (wood < 7 && w.Occ[y * n + x] == 0 && Rnd() < .06f) lg.Add(At(.8f + .4f * Rnd())); }
                             // Blumen wachsen in Gruppen
                             float patch = MeshData.Hash(x / 3 + 90, y / 3); if (kind != Sim.Ground.Dirt && patch > .72f && Rnd() < .75f) { var t = At(1.3f + .7f * Rnd()); if (t.Origin.Y > -.05f && w.Occ[y * n + x] == 0) fl[(int)(patch * 97) % 3].Add(t); }
                             if (Rnd() < (kind == Sim.Ground.Dirt ? .6f : .07f)) { var t = At(.6f + 1.1f * Rnd()); pb.Add(t); }
@@ -118,11 +125,13 @@ namespace Grenzmark.Game
                         for (int i = 0; i < l.Count; i++) Batch.Write(buf, i * 12, new Transform3D(l[i].Basis, l[i].Origin - origin)); mm.Buffer = buf;
                         var node = new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = mat, Position = origin, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeEnd = range, VisibilityRangeEndMargin = 4 }; AddChild(node); plants.Add(node);
                     }
-                    Emit(g, tuft, Grass, 52); for (int i = 0; i < 3; i++) Emit(fl[i], flower, petals[i] ??= Petal(leaf, i), 48); Emit(pb, pebble, lit, 48); Emit(rs, reed, leaf, 70);
+                    Emit(g, tuft, Grass, 52); for (int i = 0; i < 3; i++) Emit(fl[i], flower, petals[i] ??= Petal(leaf, i), 48); Emit(pb, pebble, litDecor ??= Decor(lit), 48); Emit(rs, reed, leaf, 70); Emit(li, lily, lit, 70); Emit(fe, fern, leafDecor ??= Decor(leaf), 60); Emit(lg, log, litDecor, 70);
                 }
         }
+        ShaderMaterial litDecor, leafDecor;
+        static ShaderMaterial Decor(ShaderMaterial m) { m = (ShaderMaterial)m.Duplicate(); m.SetShaderParameter("decor", 1f); return m; }
         readonly ShaderMaterial[] petals = new ShaderMaterial[3];
-        static ShaderMaterial Petal(ShaderMaterial leaf, int i) { var m = (ShaderMaterial)leaf.Duplicate(); m.SetShaderParameter("tint", i == 0 ? new Vector3(1, .97f, .9f) : i == 1 ? new Vector3(.98f, .72f, .3f) : new Vector3(.75f, .62f, .98f)); return m; }
+        static ShaderMaterial Petal(ShaderMaterial leaf, int i) { var m = Decor(leaf); m.SetShaderParameter("tint", i == 0 ? new Vector3(1, .97f, .9f) : i == 1 ? new Vector3(.98f, .72f, .3f) : new Vector3(.75f, .62f, .98f)); return m; }
     }
 
     /// <summary>Zeichnet viele gleiche Netze in einem Aufruf; Lagen werden jedes Bild neu gesammelt.</summary>
