@@ -6,6 +6,28 @@ using Grenzmark.Sim;
 
 static partial class Program
 {
+    /// <summary>Baut alle Gebäude und Burgteile in allen Baustilen: Kein Teil darf weit neben dem Bauplatz liegen oder in der Luft hängen.</summary>
+    static void BuildingTests()
+    {
+        Console.WriteLine("Gebäude"); var worst = new System.Collections.Generic.SortedDictionary<string, (float over, string where)>(); int count = 0, broken = 0; string bad = "";
+        foreach (Kind k in Enum.GetValues(typeof(Kind)))
+        {
+            if (k < Kind.Hall || k > Kind.Brazier) continue; var d = Defs.Get(k); bool fits = Models.Fits(k); int forms = !fits ? 1 : k == Kind.Bastion ? 256 : k == Kind.Wall || k == Kind.Moat ? 256 : k == Kind.Cauldron ? 4096 : k == Kind.Pitch || k == Kind.Palisade ? 48 : 16;
+            for (int f = 0; f < 6; f++) for (int v = 0; v < forms; v += forms > 1000 ? 73 : f > 0 && forms > 16 ? 37 : 1)
+                {
+                    var m = Models.Build(k, 0, (Faction)f, v); count++; float half = d.Size * .5f, over = 0;
+                    foreach (var part in m.Parts) foreach (var p in part.Mesh.Pos)
+                        {
+                            float x = p.X + part.Pivot.X, y = p.Y + part.Pivot.Y, z = p.Z + part.Pivot.Z; if (!(x > -99 && x < 99 && y > -99 && y < 99 && z > -99 && z < 99)) { broken++; bad = k + " " + v; continue; }
+                            over = Math.Max(over, Math.Max(Math.Abs(x), Math.Abs(z)) - half);
+                        }
+                    string key = k.ToString(); if (!worst.TryGetValue(key, out var w) || over > w.over) worst[key] = (over, (Faction)f + " Form " + v);
+                }
+        }
+        foreach (var kv in worst) Console.WriteLine($"  Info: {kv.Key,-12} ragt {kv.Value.over:0.00} Felder über den Bauplatz ({kv.Value.where})");
+        Check(broken == 0, $"{count} Bauformen ohne ungültige Ecken {bad}"); Check(worst.Values.All(w => w.over < .55f), "kein Bauteil liegt neben dem Bauplatz");
+    }
+
     /// <summary>Baut alle Figuren und spielt alle Bewegungen durch: gültige Knochen, fester Stand, Waffe in der Hand, Rechenzeit.</summary>
     static void FigureTests()
     {

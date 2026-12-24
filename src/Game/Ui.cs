@@ -130,11 +130,13 @@ namespace Grenzmark.Game
                 k.DrawSetTransform(Vector2.Zero);
             });
         }
-        public static float Height(string s, Style st, float width) => font.GetMultilineStringSize(s, st.Align, width * Scale, Px(st)).Y / Scale;
+        public static float Height(string s, Style st, float width) => font.GetMultilineStringSize(Glue(s), st.Align, width * Scale, Px(st)).Y / Scale;
+        /// <summary>Zahl und Prozentzeichen bleiben beim Umbruch zusammen.</summary>
+        static string Glue(string s) => s?.Replace(" %", "\u00A0%");
         static int Px(Style st) => Mathf.Max(6, Mathf.RoundToInt(st.Size * Scale));
         public static void Label(Rect r, string s, Style st, Color? color = null)
         {
-            if (string.IsNullOrEmpty(s)) return;
+            if (string.IsNullOrEmpty(s)) return; s = Glue(s);
             var f = st.Bold ? bold : font; int px = Px(st); var q = S(r); var c = color ?? st.Color;
             float y = q.Position.Y + f.GetAscent(px);
             if (st.Middle) y += Mathf.Max(0, (q.Size.Y - f.GetMultilineStringSize(s, st.Align, q.Size.X, px).Y) / 2);

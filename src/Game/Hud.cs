@@ -106,6 +106,7 @@ namespace Grenzmark.Game
                 if (Ui.Btn(new Rect(Ui.W / 2 - 90, Ui.H / 2 + 50, 180, 40), "Abbrechen")) App.I.Leave();
                 return;
             }
+            if (App.Clean) return;
             Ui.Live = !Modal;
             HealthBars(); DragBox(); TopBar(); LogLines();
             Ui.Panel(Bottom);
@@ -333,7 +334,7 @@ namespace Grenzmark.Game
         static readonly Kind[] folk = { Kind.Thresher, Kind.Hammerer, Kind.HorseArcher, Kind.Harpooner, Kind.Cataphract, Kind.Stalker };
         public static void Help(Action close)
         {
-            var r = Window(860, 720); Ui.Label(new Rect(r.x + 30, r.y + 16, 700, 34), "Steuerung und Regeln", Ui.Head);
+            var r = Window(860, 720); Ui.Label(new Rect(r.x + 30, r.y + 16, 700, 34), "Hilfe", Ui.Head);
             for (int i = 0; i < helpTabs.Length; i++) if (Ui.Btn(new Rect(r.x + 30 + i * 203, r.y + 58, 191, 34), helpTabs[i], i != helpPage)) helpPage = i;
             // Absätze, die mit # beginnen, haben eine Überschrift
             void Column(float x, string text)

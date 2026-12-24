@@ -77,7 +77,9 @@ namespace Grenzmark.Sim
             foreach (var a in Units)
             {
                 if (a.Dead || a.Working || a.Climb > 0) continue;
-                int cx = a.X >> 12, cy = a.Y >> 12, px = 0, py = 0;
+                int cx = a.X >> 12, cy = a.Y >> 12, px = 0, py = 0, tx = a.X >> 10, ty = a.Y >> 10;
+                // Auf dem Wehrgang: zu welchen Seiten geht es weiter? Überall sonst stehen Zinnen
+                bool west = !a.Up || Paths.Deck(tx - 1, ty) == 1, east = !a.Up || Paths.Deck(tx + 1, ty) == 1, south = !a.Up || Paths.Deck(tx, ty - 1) == 1, north = !a.Up || Paths.Deck(tx, ty + 1) == 1, wide = west || east, deep = south || north;
                 for (int gy = Math.Max(0, cy - 1); gy <= Math.Min(cellN - 1, cy + 1); gy++)
                     for (int gx = Math.Max(0, cx - 1); gx <= Math.Min(cellN - 1, cx + 1); gx++)
                         foreach (var b in cells[gy * cellN + gx])
@@ -91,13 +93,24 @@ namespace Grenzmark.Sim
                             if (d >= min) continue;
                             if (d == 0) { dx = a.Id > b.Id ? 1 : -1; dy = (a.Id + b.Id) % 2 == 0 ? 1 : -1; d = 1; }
                             int f = Math.Min((min - d) / 5, 60);
+                            // Auf gerader Mauer nur längs ausweichen
+                            if (wide != deep) { int s = wide ? dx : dy; s = s != 0 ? Math.Sign(s) : a.Id > b.Id ? 1 : -1; if (wide) px += s * f; else py += s * f; continue; }
                             px += dx * f / d; py += dy * f / d;
                         }
                 if (px == 0 && py == 0) continue;
                 int nx = a.X + FMath.Clamp(px, -60, 60), ny = a.Y + FMath.Clamp(py, -60, 60);
+                if (a.Up) { nx = Within(nx, a.X, tx, west, east); ny = Within(ny, a.Y, ty, south, north); }
                 if (Slides(a, nx >> 10, a.Y >> 10)) a.X = nx;
                 if (Slides(a, a.X >> 10, ny >> 10)) a.Y = ny;
             }
+        }
+
+        /// <summary>Hält beim Ausweichen Abstand zu den Zinnen; wer schon dort steht, rückt wenigstens nicht weiter hinaus.</summary>
+        static int Within(int to, int now, int tile, bool low, bool high)
+        {
+            const int rim = 350; int a = tile * One + rim, b = tile * One + One - rim;
+            if (!low && to < a) return Math.Max(to, Math.Min(now, a));
+            return !high && to > b ? Math.Min(to, Math.Max(now, b)) : to;
         }
 
         /// <summary>Darf eine Einheit durch Gedränge auf dieses Feld geraten? Auf Treppen und von ihnen herunter nicht.</summary>

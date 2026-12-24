@@ -41,8 +41,8 @@ namespace Grenzmark.Game
 
         async Task Run()
         {
-            if (Part != "spaet" && Part != "schau" && Part != "nacht" && Part != "burg" && Part != "menue") Options.Detail = 0; if (Part == "partie") Options.Shadows = false;     // Rechner ohne Grafikkarte zeichnen das Gras sehr langsam
-            App.Bare = Part == "bewegung" || Part == "gastgeber" || Part == "gast" || Part == "nachzuegler" || Part == "galerie" || Part == "partie" || Part == "klang" || Part == "musik" || Part == "kampfklang" || Part == "burg" || Part == "sturm" || Part == "leitern"; lazy = Part == "menue" || Part == "partie" || App.Bare && Part != "galerie" && Part != "bewegung"; if (lazy) RenderingServer.RenderLoopEnabled = false;
+            if (Part != "spaet" && Part != "schau" && Part != "nacht" && Part != "burg" && Part != "kiburg" && Part != "menue") Options.Detail = 0; if (Part == "partie") Options.Shadows = false;     // Rechner ohne Grafikkarte zeichnen das Gras sehr langsam
+            App.Bare = Part == "bewegung" || Part == "gastgeber" || Part == "gast" || Part == "nachzuegler" || Part == "galerie" || Part == "partie" || Part == "klang" || Part == "musik" || Part == "kampfklang" || Part == "burg" || Part == "kiburg" || Part == "sturm" || Part == "leitern"; lazy = Part == "menue" || Part == "partie" || App.Bare && Part != "galerie" && Part != "bewegung"; if (lazy) RenderingServer.RenderLoopEnabled = false;
             await Frames(10); float cx = Ui.W / 2;
             switch (Part)
             {
@@ -57,6 +57,7 @@ namespace Grenzmark.Game
                 case "kampfklang": await Start(cx); await BattleSound(); break;
                 case "schau": case "nacht": await Start(cx); await Scene(Part == "nacht"); break;
                 case "burg": case "sturm": case "leitern": await Start(cx); await CastleScene(); break;
+                case "kiburg": await AiCastle(); break;
                 case "gastgeber": case "gast": case "nachzuegler": await Online(cx); break;
                 default: Check(false, "unbekannter Abschnitt " + Part); break;
             }
@@ -168,6 +169,20 @@ namespace Grenzmark.Game
             Check(w.Tick > 6000, "Schnelldurchlauf bis Tick " + w.Tick);
             GD.Print($"  Info: {w.Units.Count} Einheiten, {w.Buildings.Count} Gebäude, {Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame)} Zeichenaufrufe, Kampf im Bild: {fight != null}");
         }
+        /// <summary>Die Burg, die ein schwerer Computergegner nach gut zwanzig Minuten von sich aus gebaut hat.</summary>
+        async Task AiCastle()
+        {
+            var s = new GameSetup { Seed = 7, Map = MapType.Heide, PointLimit = 0 }; for (int i = 0; i < GameSetup.MaxPlayers; i++) s.Slots[i] = new Slot { Type = SlotType.Closed, Team = (byte)i };
+            s.Slots[0] = new Slot { Type = SlotType.Human }; s.Slots[1] = new Slot { Type = SlotType.Ai, Name = "Computer 2", Team = 1, Faction = Faction.Normannen, AiLevel = 3 }; App.I.StartSolo(s); await Until(() => App.I.Match != null, 20);
+            var m = App.I.Match; var w = m.W; m.View.Vision.RevealAll = true; RenderingServer.RenderLoopEnabled = false; Sky.Fixed = Sky.Noon;
+            await Until(() => { m.Client.Speed = 60; foreach (var b in w.Buildings) if (b.Owner == m.Me) b.Hp = b.MaxHp = 60000; return w.Tick > 20 * 60 * 22 || w.Over; }, 100); m.Client.Speed = 1; m.Client.Paused = true; RenderingServer.RenderLoopEnabled = true; m.Hud.ShowEnd = false; m.Log.Clear();
+            int Num(Kind k) => w.Buildings.FindAll(b => b.Owner == 1 && b.Built && b.Kind == k).Count; Check(Num(Kind.Gate) > 0 && Num(Kind.Wall) > 10, $"Computergegner hat eine Burg: Mauer {Num(Kind.Wall)}, Tore {Num(Kind.Gate)}, Bastionen {Num(Kind.Bastion)}, Treppen {Num(Kind.Stair)}, Tick {w.Tick}");
+            var q = w.Players[1]; async Task Look(string name, float x, float y, float zoom, float yaw) { m.Rig.JumpTo(x, y); m.Rig.Zoom(zoom); m.Rig.Yaw = yaw; await Frames(8); await Shot(name); }
+            // Blick von außen über die Mauer auf die Markhalle; der Mauszeiger darf nicht am Rand stehen, sonst rollt die Ansicht weg
+            var mid = GetViewport().GetVisibleRect().Size / 2; Input.ParseInputEvent(new InputEventMouseMotion { Position = mid, GlobalPosition = mid }); float sx = 0, sy = 0; int sn = 0; foreach (var b in w.Buildings) if (b.Owner == 1 && (b.Kind == Kind.Wall || b.Kind == Kind.Gate)) { sx += b.X * Util.F; sy += b.Y * Util.F; sn++; }
+            if (sn == 0) return; sx /= sn; sy /= sn; App.Clean = true; float turn = Mathf.RadToDeg(Mathf.Atan2(q.StartX - sx, q.StartY - sy));
+            await Look("70-kiburg", (sx + q.StartX) / 2, (sy + q.StartY) / 2, 34, turn); await Look("70b-kiburg-nah", sx, sy, 20, turn); var g = w.Buildings.Find(b => b.Owner == 1 && b.Kind == Kind.Gate); if (g != null) await Look("71-kiburg-tor", g.X * Util.F, g.Y * Util.F, 13, 45); var t = w.Buildings.Find(b => b.Owner == 1 && b.Kind == Kind.Bastion); if (t != null) await Look("72-kiburg-bastion", t.X * Util.F, t.Y * Util.F, 14, 45);
+        }
         /// <summary>Gestellte Szene für Bilder: Feste, Heere, Tiere, Abend und Nacht.</summary>
         /// <summary>Nimmt auf, was die Tonausgabe wirklich verlässt, und schreibt es als WAV (Gleitkomma, damit Übersteuerung sichtbar bleibt).</summary>
         async Task Record(string name, Func<Task> run)
@@ -233,6 +248,7 @@ namespace Grenzmark.Game
             await Run(420); Check(crew.FindAll(u => u.Up).Count >= 9, "Besatzung steht auf der Mauer: " + crew.FindAll(u => u.Up).Count); m.Selection.Clear(); m.Log.Clear();
             if (Part == "burg")
             {
+                App.Clean = true;
                 await Look("50-burg", 15, 14, 27); await Look("51-burg-tor", 15.5f, 8, 11); await Look("52-burg-ecke", 21.5f, 9.5f, 12, -35); await Look("53-burg-hof", 15, 13, 14, 180); await Look("54-graben", 9, 6.5f, 9, 25);
                 Move(knight, Cmd.Move, 15.5f, 5.5f); await Run(90); await Look("55-ausfall", 15.5f, 7.5f, 8.5f, 40); Move(knight, Cmd.Move, 15.5f, 12.5f); await Run(100);
                 B(Kind.Drawbridge, 5, 7); await Look("55b-zugbruecke", 15.5f, 7.3f, 5, 60); return;
@@ -250,7 +266,17 @@ namespace Grenzmark.Game
             async Task Drag(Vector2 a, Vector2 b, string shot) { Input.ParseInputEvent(new InputEventMouseMotion { Position = a, GlobalPosition = a }); await Frames(2); Input.ParseInputEvent(new InputEventMouseButton { Position = a, GlobalPosition = a, ButtonIndex = MouseButton.Left, Pressed = true }); await Frames(2); Input.ParseInputEvent(new InputEventMouseMotion { Position = b, GlobalPosition = b }); await Frames(3); await Shot(shot); Input.ParseInputEvent(new InputEventMouseButton { Position = b, GlobalPosition = b, ButtonIndex = MouseButton.Left, Pressed = false }); await Frames(2); }
             int walls = w.Buildings.FindAll(b => b.Kind == Kind.Wall).Count; await Drag(Px(25.5f, 25.5f), Px(29.5f, 28.5f), "61-mauer-ziehen"); Check(await Until(() => w.Buildings.FindAll(b => b.Kind == Kind.Wall).Count >= walls + 6, 5), "Mauerlinie gezogen"); m.Client.Paused = true;
             // Rechtsklick auf die Mauer schickt Schützen hinauf
-            var top = U(Kind.Archer, 15.5f, 20.5f, m.Me); m.Rig.JumpTo(ox + 15, oy + 20); await Frames(4); m.Selection.Clear(); m.Selection.Add(top); m.Rig.Project(Util.At(ox + 12.5f, Art.Models.WallTop, oy + 23.5f), out var click); await Click(click, MouseButton.Right); m.Client.Paused = false; Check(await Until(() => top.Order == Order.Move && top.DestX >> 10 == ox + 12 && top.DestY >> 10 == oy + 23 || top.Dead, 5), "Rechtsklick auf den Wehrgang trifft das Mauerfeld");
+            var top = U(Kind.Archer, 15.5f, 20.5f, m.Me); m.Rig.JumpTo(ox + 11, oy + 19); await Frames(4);
+            // Die Nordmauer ist gerade umkämpft, dort gälte der Klick einem Gegner: also auf die ruhige Westmauer
+            foreach (var (x, y) in new[] { (12, 23), (7, 18) })
+            {
+                var there = w.Units.Find(u => u.Owner == foe && u.Up && u.X >> 10 == ox + x && u.Y >> 10 == oy + y); if (x == 12 && there == null) continue; top.Order = Order.Idle; top.Target = 0; m.Client.Paused = true;
+                m.Selection.Clear(); m.Selection.Add(top); m.Rig.Project(Util.At(ox + x + .5f, Art.Models.WallTop, oy + y + .5f), out var click); await Click(click, MouseButton.Right); m.Client.Paused = false;
+                // Von selbst schießt der Schütze auch; hier zählt nur der erteilte Befehl
+                bool hit = await Until(() => x == 12 ? top.Order == Order.Attack && !top.Auto && w.Get(top.Target)?.Owner == foe : top.Order == Order.Move && top.DestX >> 10 == ox + x && top.DestY >> 10 == oy + y, 6); m.Client.Paused = true;
+                string got = $"{top.Order} nach {(top.DestX >> 10) - ox}|{(top.DestY >> 10) - oy}, Ziel {w.Get(top.Target)?.Def.Name ?? "keins"}";
+                Check(hit, (x == 12 ? "Rechtsklick auf einen Gegner auf der Mauer greift ihn an: " : "Rechtsklick auf den Wehrgang trifft das Mauerfeld: ") + got);
+            }
             }
         }
         async Task Scene(bool late)

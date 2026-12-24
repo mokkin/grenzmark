@@ -74,13 +74,13 @@ In `Sim` niemals Gleitkommazahlen, Uhrzeit, Zufall der Engine oder die Reihenfol
     dotnet run -c Release -- net     # nur Netzwerk und Spielstände
     dotnet run -c Release -- musik ORDNER   # Musik als WAV ablegen, ebenso: toene ORDNER
 
-Einzelne Gruppen: `net`, `regeln`, `burg`, `figuren`, `toene`, `musik`, `kiburg1` bis `kiburg4` (Computergegner baut eine Burg), `stufen1` bis `stufen4` (Zweikämpfe der Schwierigkeitsgrade), `sim1` bis `sim7`. `duell 2 3 5` zeigt einen Zweikampf Minute für Minute (niedrigere Stufe, höhere Stufe, Partie).
+Einzelne Gruppen: `net`, `regeln`, `burg`, `figuren`, `bauten`, `toene`, `musik`, `kiburg1` bis `kiburg4` (Computergegner baut eine Burg), `stufen1` bis `stufen4` (Zweikämpfe der Schwierigkeitsgrade), `sim1` bis `sim7`. `duell 2 3 5` zeigt einen Zweikampf Minute für Minute (niedrigere Stufe, höhere Stufe, Partie).
 
 Probelauf des echten Programms mit Maus- und Tastatureingaben, legt Bildschirmfotos ab:
 
     Grenzmark.x86_64 -- --probelauf=ORDNER --abschnitt=partie
 
-Abschnitte: `menue`, `partie`, `spaet`, `schau`, `nacht`, `burg`, `sturm`, `leitern`, `galerie`, `bewegung`, `klang`, `kampfklang`, `musik`, `tempo`; zusammen gestartet: `gastgeber`, `gast`, `nachzuegler`.
+Abschnitte: `menue`, `partie`, `spaet`, `schau`, `nacht`, `burg`, `kiburg`, `sturm`, `leitern`, `galerie`, `bewegung`, `klang`, `kampfklang`, `musik`, `tempo`; zusammen gestartet: `gastgeber`, `gast`, `nachzuegler`.
 
 ## Geplant
 

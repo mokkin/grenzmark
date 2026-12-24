@@ -20,6 +20,7 @@ static partial class Program
         if (only == "" || only == "net") NetTests();
         if (only == "" || only == "regeln") RuleTests();
         if (only == "" || only == "figuren") FigureTests();
+        if (only == "" || only == "bauten") BuildingTests();
         if (only == "" || only == "toene") ToneTests(args.Length > 1 ? args[1] : null);
         if (only == "" || only == "musik") SongTests(args.Length > 1 ? args[1] : null);
         if (only == "" || only == "burg") CastleTests();

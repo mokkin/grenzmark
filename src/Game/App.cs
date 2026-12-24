@@ -16,6 +16,8 @@ namespace Grenzmark.Game
         public static App I; public DirectionalLight3D Sun; public Godot.Environment Env;
         /// <summary>Probeläufe im Netz lassen die Menükulisse weg.</summary>
         public static bool Bare;
+        /// <summary>Nur für Bilder: Partie ohne Bedienleiste.</summary>
+        public static bool Clean;
         /// <summary>Aufsummierte Rechenzeit der Darstellung in Millisekunden, für den Probelauf.</summary>
         public static double ViewMs;
         public static float Now { get; private set; }
@@ -90,7 +92,7 @@ namespace Grenzmark.Game
         }
 
         // ------------------------------------------------------------ Spielstart
-        void StartSolo(GameSetup s, SaveGame save = null)
+        internal void StartSolo(GameSetup s, SaveGame save = null)
         {
             try { server = new GameServer(Copy(s), "", false, 0, save == null ? 0 : save.Turns.Count); }
             catch (SocketException e) { error = "Lokaler Server startet nicht: " + e.Message; return; }

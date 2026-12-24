@@ -31,6 +31,17 @@ namespace Grenzmark.Art
         public static readonly Dictionary<(int, int), Entity> Planned = new Dictionary<(int, int), Entity>();
         static Entity At(World w, int x, int y) => Planned.Count > 0 && Planned.TryGetValue((x, y), out var plan) ? plan : w.InMap(x, y) ? w.Get(w.Occ[y * w.Size + x]) : null;
 
+        /// <summary>
+        /// Wo ist innen? Die Mitte der eigenen Häuser im Umkreis, ohne Häuser der Startplatz. Danach richten sich Pechkessel, Zugbrücke und Wachen,
+        /// auch bei einer Burg fern der eigenen Siedlung.
+        /// </summary>
+        public static (float x, float y) Inside(World w, int owner, int x, int y)
+        {
+            float sx = 0, sy = 0; int n = 0;
+            foreach (var b in w.Buildings)
+                if (b.Owner == owner && !b.Def.Deck && !b.Def.Work && b.Kind != Kind.Palisade && b.Kind != Kind.Drawbridge && b.Kind != Kind.Field && Math.Abs(b.TX - x) < 15 && Math.Abs(b.TY - y) < 15) { sx += b.TX + b.Size * .5f; sy += b.TY + b.Size * .5f; n++; }
+            if (n > 0) return (sx / n, sy / n); var p = w.Players[Math.Max(0, owner)]; return (p.StartX + .5f, p.StartY + .5f);
+        }
         /// <summary>Bauform (Bitfeld) und Drehung in Grad aus den Nachbarfeldern.</summary>
         public static (int form, float yaw) Shape(World w, Entity e)
         {
@@ -48,7 +59,7 @@ namespace Grenzmark.Art
                     {
                         for (int d = 0; d < 4; d++) if (Deck(x + DX[d], y + DY[d]) || Stairs(d)) f |= 1 << d; f |= Corners(Deck);
                         // Der Kessel hängt nach außen: weg von der Treppe und von der eigenen Siedlung
-                        int best = 0; float bs = -1e9f; var p = w.Players[Math.Max(0, e.Owner)]; for (int d = 0; d < 4; d++) { float s = ((x - p.StartX) * DX[d] + (y - p.StartY) * DY[d]) * .1f - ((f >> d & 1) != 0 ? 1000 : 0) - (At(w, x + DX[d], y + DY[d]) != null ? 5 : 0); if (s > bs) { bs = s; best = d; } }
+                        int best = 0; float bs = -1e9f; var (hx, hy) = Inside(w, e.Owner, x, y); for (int d = 0; d < 4; d++) { float s = ((x + .5f - hx) * DX[d] + (y + .5f - hy) * DY[d]) * .1f - ((f >> d & 1) != 0 ? 1000 : 0) - (At(w, x + DX[d], y + DY[d]) != null ? 5 : 0); if (s > bs) { bs = s; best = d; } }
                         return (f | best << 10, 0);
                     }
                 case Kind.Gate:
@@ -71,9 +82,13 @@ namespace Grenzmark.Art
                     for (int d = 0; d < 4; d++) if (Pit(x + DX[d], y + DY[d])) f |= 1 << d; return (f | Corners(Pit), 0);
                 case Kind.Drawbridge:
                     {
-                        // Quer zum Graben; das Gelenk liegt auf der Seite des eigenen Tors, sonst der eigenen Siedlung
-                        bool ns = Pit(x + 1, y) || Pit(x - 1, y) || !(Pit(x, y + 1) || Pit(x, y - 1)); int a = ns ? 2 : 0, b = a + 1; var p = w.Players[Math.Max(0, e.Owner)];
-                        int Home(int d) { var o = At(w, x + DX[d], y + DY[d]); int s = o != null && (o.Kind == Kind.Gate || o.Def.Deck) ? 100000 : 0; return s - (int)(MathF.Abs(x + DX[d] - p.StartX) + MathF.Abs(y + DY[d] - p.StartY)); }
+                        // Quer zum Graben; das Gelenk liegt auf der Seite des nächsten eigenen Tors oder der Mauer, sonst auf der Seite der eigenen Häuser
+                        bool ns = Pit(x + 1, y) || Pit(x - 1, y) || !(Pit(x, y + 1) || Pit(x, y - 1)); int a = ns ? 2 : 0, b = a + 1; var (hx, hy) = Inside(w, e.Owner, x, y);
+                        float Home(int d)
+                        {
+                            for (int i = 1; i < 8; i++) { var o = At(w, x + DX[d] * i, y + DY[d] * i); if (o != null && o.Owner == e.Owner && o.IsBuilding && (o.Def.Deck || o.Kind == Kind.Palisade)) return 1000 - i; }
+                            return -MathF.Abs(x + .5f + DX[d] - hx) - MathF.Abs(y + .5f + DY[d] - hy);
+                        }
                         int outward = Home(a) > Home(b) ? b : a; return (0, new[] { 90f, 270, 0, 180 }[outward]);
                     }
                 case Kind.Pitch:
@@ -206,7 +221,7 @@ namespace Grenzmark.Art
                     {
                         Pit(b, 3, 0, false); foreach (int z in new[] { -1, 1 }) for (int i = 0; i < 4; i++) b.At(-.36f + i * .24f, -.12f, z * .5f).Block(.235f, .19f, .16f, Rock, i + z * 5 + 9, .07f);
                         foreach (int x in new[] { -1, 1 }) { b.At(0, 0, 0).Beam(P(x * .47f, -.1f, -.47f), P(x * .47f, 1.52f, -.47f), .1f, .1f, s.Timber); b.Beam(P(x * .47f, 1.1f, -.47f), P(x * .28f, 1.42f, -.47f), .05f, .05f, s.Timber); b.At(x * .47f, 1.52f, -.47f).Box(.14f, .05f, .14f, Iron * .5f); } b.At(0, 0, 0).Beam(P(-.58f, 1.47f, -.47f), P(.58f, 1.47f, -.47f), .1f, .1f, s.Timber); foreach (int x in new[] { -1, 1 }) { b.At(x * .3f, 1.47f, -.47f, 90).Lathe(9, Iron * .55f, 1, 1, (.0f, -.02f), (.06f, -.02f), (.06f, .02f), (0, .02f)); }
-                        Drape(b, 0, 1.38f, -.43f, team, .3f); var g = new Part { Pivot = P(0, .07f, -.44f), Motion = Motion.Bridge }; for (int i = 0; i < 7; i++) g.Mesh.At(0, 0, 0).Beam(P(-.41f, .03f, .07f + i * .148f), P(.41f, .03f, .07f + i * .148f), .14f, .05f, Wood * (.86f + .16f * MeshData.Hash(i, 2))); foreach (int x in new[] { -1, 1 }) { g.Mesh.Beam(P(x * .36f, -.02f, 0), P(x * .36f, -.02f, 1.04f), .08f, .07f, s.Timber); g.Mesh.Beam(P(x * .3f, .062f, .02f), P(x * .3f, .062f, 1.02f), .035f, .012f, Iron * .5f); g.Mesh.At(x * .4f, .06f, .92f).Box(.05f, .06f, .05f, Iron * .5f); } m.Parts.Add(g);
+                        Drape(b, 0, 1.38f, -.43f, team, .3f); var g = new Part { Pivot = P(0, .07f, -.44f), Motion = Motion.Bridge }; for (int i = 0; i < 7; i++) g.Mesh.At(0, 0, 0).Beam(P(-.41f, .03f, .07f + i * .148f), P(.41f, .03f, .07f + i * .148f), .14f, .05f, Wood * (.86f + .16f * MeshData.Hash(i, 2))); foreach (int x in new[] { -1, 1 }) { g.Mesh.At(0, 0, 0).Beam(P(x * .36f, -.02f, 0), P(x * .36f, -.02f, 1.04f), .08f, .07f, s.Timber); g.Mesh.Beam(P(x * .3f, .062f, .02f), P(x * .3f, .062f, 1.02f), .035f, .012f, Iron * .5f); g.Mesh.At(x * .4f, .06f, .92f).Box(.05f, .06f, .05f, Iron * .5f); } m.Parts.Add(g);
                         Fire(0, .3f, 0); m.Height = 1.6f; break;
                     }
                 case Kind.Trap:

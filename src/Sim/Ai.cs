@@ -163,7 +163,9 @@ namespace Grenzmark.Sim
                     var node = Near(k, 40);
                     if (node == null) continue;
                     var drop = w.NearestDropOff(P.Id, node.X, node.Y);
-                    if (drop != null && w.DistTo(node.X, node.Y, drop) > 5 * One) { Place(Kind.Depot, node.X >> 10, node.Y >> 10, 1); return; }
+                    int far = drop == null ? 0 : w.DistTo(node.X, node.Y, drop); if (far <= 5 * One) continue;
+                    // Das neue Lager muss deutlich näher am Vorkommen liegen als das alte; findet sich dort kein Platz, bleibt es beim alten
+                    if (Place(Kind.Depot, node.X >> 10, node.Y >> 10, 1, far > 8 * One ? 5 : 3) || !w.CanPay(P.Id, w.CostOf(P.Id, Kind.Depot))) return;
                 }
             }
             int fields = Count(Kind.Field), wantFields = Near(Kind.Berries, 12) != null ? Math.Max(0, n - 12) / 3 : n * 45 / 100;
@@ -233,11 +235,11 @@ namespace Grenzmark.Sim
             }
             return best;
         }
-        bool Place(Kind k, int cx, int cy, int minR)
+        bool Place(Kind k, int cx, int cy, int minR, int maxR = 40)
         {
             if (Defs.Get(k).Era > P.Era || !w.CanPay(P.Id, w.CostOf(P.Id, k))) return false;
             int s = Defs.Get(k).Size, home = w.RegionAt(P.StartX, P.StartY);
-            for (int r = minR; r < minR + 16; r++)
+            for (int r = minR; r < minR + 16 && r <= maxR; r++)
                 for (int y = cy - r; y <= cy + r; y++) for (int x = cx - r; x <= cx + r; x++)
                     {
                         if (Math.Abs(x - cx) != r && Math.Abs(y - cy) != r) continue;

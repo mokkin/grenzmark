@@ -46,6 +46,14 @@ static partial class Program
         w.Execute(new Command { Type = Cmd.Build, Player = 0, Ids = new[] { smith.Id }, X = ox + 9, Y = oy + 14, Arg = (byte)Kind.Drawbridge }); Check(Step(900, () => w.Buildings.Exists(b => b.Kind == Kind.Drawbridge && b.Built)), "Zugbrücke gebaut"); knight = U(Kind.Rider, 9, 10); Go(knight, Cmd.Move, 9, 18); Check(Step(500, () => At(knight, 9, 18)), "eigene Reiter reiten hinüber"); rider = U(Kind.Rider, 12, 18, 1); rider.Def.ToString(); Go(rider, Cmd.Move, 9, 10); Step(400); Check(rider.Y >> 10 > oy + 14, "fremde nicht");
         var bridge = w.Buildings.Find(b => b.Kind == Kind.Drawbridge); w.Execute(new Command { Type = Cmd.Delete, Player = 0, Ids = new[] { bridge.Id } }); Step(3); Check(w.Buildings.Count(b => b.Kind == Kind.Moat) == 40, "unter der zerstörten Brücke liegt wieder der Graben");
 
+        // Das Gerüst der Zugbrücke steht auf der Burgseite und der Pechkessel hängt nach außen, egal wo der eigene Startplatz liegt
+        foreach (int side in new[] { 1, -1 })
+        {
+            Fresh(); for (int x = 4; x < 15; x++) { if (x != 9) B(Kind.Moat, x, 9); B(x == 9 ? Kind.Gate : x == 7 ? Kind.Cauldron : Kind.Wall, x, 9 + 2 * side); } B(Kind.Hut, 9, side > 0 ? 14 : 3); var span = B(Kind.Drawbridge, 9, 9);
+            var pot = w.Get(w.Occ[(oy + 9 + 2 * side) * w.Size + ox + 7]); string where = side > 0 ? "Burg im Norden" : "Burg im Süden";
+            Check(Grenzmark.Art.Models.Shape(w, span).yaw == (side > 0 ? 180 : 0), where + ": Zugbrücke öffnet sich zum Vorfeld"); Check(Grenzmark.Art.Models.Shape(w, pot).form >> 10 == (side > 0 ? 3 : 2), where + ": Pechkessel hängt nach außen");
+        }
+
         // Fallgrube und Pech
         Fresh(); B(Kind.Trap, 9, 9); var own = U(Kind.Spearman, 9, 12); Go(own, Cmd.Move, 9, 6); Step(400); Check(own.Hp == own.MaxHp && w.Buildings.Exists(b => b.Kind == Kind.Trap), "eigene Leute gehen über die Fallgrube"); foe = U(Kind.Spearman, 9, 12, 1); foe.MaxHp = foe.Hp = 100; own.Dead = true; Go(foe, Cmd.Move, 9, 5); Step(400); Check(foe.Hp == 30 && !w.Buildings.Exists(b => b.Kind == Kind.Trap), "der Feind bricht ein, die Falle ist verbraucht");
         Fresh(); for (int i = 6; i < 12; i++) B(Kind.Pitch, i, 9); var group = Enumerable.Range(0, 4).Select(i => U(Kind.Spearman, 6 + i, 9, 1)).ToArray(); Step(60); Check(group.All(u => u.Hp == u.MaxHp), "Pech ohne Schützen in der Nähe bleibt ruhig"); var tower = B(Kind.Tower, 9, 3); Check(Step(200, () => w.Buildings.Exists(b => b.Burn > 0)), "mit einem Turm daneben fängt es Feuer"); Step(60); Check(w.Buildings.FindAll(b => b.Burn > 0).Count >= 5, "das Feuer springt über"); Check(group.All(u => u.Dead || u.Hp < u.MaxHp), "wer darin steht, verbrennt sich"); Step(400); Check(!w.Buildings.Exists(b => b.Kind == Kind.Pitch), "danach ist es ausgebrannt");
@@ -58,6 +66,14 @@ static partial class Program
         {
             Fresh(); var mason = U(Kind.Settler, 9, 9); mason.X = (ox + 9) * F + sx; mason.Y = (oy + 9) * F + sy; int tx = sx < 512 ? 10 : 8, ty = sy < 512 ? 10 : 8;
             w.Execute(new Command { Type = Cmd.Build, Player = 0, Ids = new[] { mason.Id }, X = ox + tx, Y = oy + ty, Arg = (byte)Kind.Palisade }); Check(Step(900, () => w.Buildings.Exists(b => b.Kind == Kind.Palisade && b.TX == ox + tx && b.TY == oy + ty && b.Built)), $"Siedler übereck am Feldrand ({sx}|{sy}) baut die Palisade");
+        }
+
+        // Gedränge auf dem Wehrgang: Man weicht längs der Mauer aus und steht nie in den Zinnen
+        {
+            Fresh(); Ring(Kind.Wall); var watch = new List<Entity>(); foreach (var (x, y, c) in new[] { (9, 14, 5), (4, 14, 3), (14, 8, 4) }) for (int i = 0; i < c; i++) { var u = U(Kind.Archer, x, y); u.Up = true; watch.Add(u); }
+            Step(200); int least = int.MaxValue; foreach (var a in watch) foreach (var b in watch) if (a != b) least = Math.Min(least, FMath.Dist(a.X, a.Y, b.X, b.Y)); bool Clear(int at, int lo, int hi) => at >= lo * F + 340 && at <= hi * F + F - 340;
+            Check(watch.All(u => u.Up && Clear(u.X, ox + 4, ox + 14) && Clear(u.Y, oy + 4, oy + 14) && ((u.X >> 10) == ox + 4 || (u.X >> 10) == ox + 14 || Clear(u.Y, oy + 14, oy + 14)) && ((u.Y >> 10) == oy + 4 || (u.Y >> 10) == oy + 14 || Clear(u.X, ox + 14, ox + 14) || Clear(u.X, ox + 4, ox + 4))), "Gedränge schiebt niemanden in die Zinnen");
+            Check(least > 480, "und die Wachen verteilen sich längs der Mauer (kleinster Abstand " + least * 100 / F + " % eines Felds)");
         }
 
         // Dichtes Gebüsch mit einem Loch in der Mitte: die Sträucher rund um das Loch sind unerreichbar, die am Rand nicht

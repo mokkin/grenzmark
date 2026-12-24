@@ -14,7 +14,7 @@ namespace Grenzmark.Game
         {
             public Entity E; public ModelCache.Baked Model; public float Yaw, DeadAt, HurtAt = -9; public int Owner, Hp; public bool Seen, Shown;
             /// <summary>Lage der Figur und ihre Bewegung (Einheiten werden gebündelt gezeichnet).</summary>
-            public Transform3D Pose; public Act Act; public Vector3 Last; public MeshInstance3D[] Parts;
+            public Transform3D Pose; public Act Act; public Vector3 Last; public MeshInstance3D[] Parts; public float Gaze, GazeAt = -9;
             /// <summary>Nur Gebäude und Marksteine haben eigene Knoten.</summary>
             public Node3D Go, Scaffold; public CpuParticles3D Smoke, Fire, Soot, Blaze;
             /// <summary>Burgteile: Bauform nach den Nachbarn, Öffnung von Fallgitter und Brücke. Einheiten: Höhe auf Mauer, Treppe oder Leiter.</summary>
@@ -322,11 +322,20 @@ namespace Grenzmark.Game
             Shots(alpha); Rings(alpha, selection);
         }
 
+        /// <summary>Wachen auf dem Wehrgang blicken ins Vorfeld: zu den Seiten ohne Anschluss, die von den eigenen Häusern wegführen.</summary>
+        float Gaze(Visual v)
+        {
+            if (now - v.GazeAt < 2) return v.Gaze; var e = v.E; v.GazeAt = now; v.Gaze = v.Yaw; int x = e.X >> 10, y = e.Y >> 10; var dir = Vector2.Zero;
+            var (hx, hy) = Models.Inside(W, e.Owner, x, y); var away = new Vector2(e.X * Util.F - hx, e.Y * Util.F - hy);
+            foreach (var (sx, sy) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) }) if (W.Paths.Deck(x + sx, y + sy) == 0 && sx * away.X + sy * away.Y > 0) dir += new Vector2(sx, sy);
+            if (dir != Vector2.Zero) v.Gaze = Mathf.RadToDeg(Mathf.Atan2(dir.X, dir.Y)) + (MeshData.Hash(e.Id, 9) - .5f) * 44; return v.Gaze;
+        }
+
         /// <summary>Überträgt den Zustand der Simulation auf die Figur; die Bewegung selbst rechnet <see cref="Act"/>.</summary>
         void Animate(Visual v, float alpha, float dt)
         {
             var e = v.E; var a = v.Act; const float Sec = 1f / 20; float dx = e.X - e.PX, dy = e.Y - e.PY, want = v.Yaw, step = Mathf.Sqrt(dx * dx + dy * dy); bool moving = e.Moving && step > (e.IsAnimal ? 3.5f : 7.7f); var target = e.Target != 0 ? W.Get(e.Target) : null;
-            if (moving) want = Mathf.RadToDeg(Mathf.Atan2(dx, dy)); else if (target != null && (target.X != e.X || target.Y != e.Y) && !(e.IsAnimal && e.Hp <= 0)) want = Mathf.RadToDeg(Mathf.Atan2(target.X - e.X, target.Y - e.Y));
+            if (moving) want = Mathf.RadToDeg(Mathf.Atan2(dx, dy)); else if (target != null && (target.X != e.X || target.Y != e.Y) && !(e.IsAnimal && e.Hp <= 0)) want = Mathf.RadToDeg(Mathf.Atan2(target.X - e.X, target.Y - e.Y)); else if (e.Up && e.Order == Order.Idle) want = Gaze(v); if (moving) v.GazeAt = -9;
             bool horse = (e.Def.Tags & Tag.Mounted) != 0, siege = (e.Def.Tags & Tag.Siege) != 0; v.Yaw = Mathf.RadToDeg(Mathf.LerpAngle(Mathf.DegToRad(v.Yaw), Mathf.DegToRad(want), 1 - Mathf.Exp(-(siege ? 5 : horse ? 7 : e.IsAnimal ? 8 : 12) * dt)));
             var side = Lift(v, alpha, dt); bool ladder = e.Climb > 0 && !e.Up; var pos = PosOf(e, alpha) + new Vector3(side.X, 0, -side.Y); if (ladder) moving = true; float moved = new Vector2(pos.X - v.Last.X, pos.Z - v.Last.Z).Length(); v.Last = pos; if (moved > 1.5f) moved = 0; v.Pose = new Transform3D(Basis.FromEuler(Util.Yaw(v.Yaw)), pos);
             if (e.Hp < v.Hp) v.HurtAt = now; v.Hp = e.Hp; if (!InView(pos)) return;
