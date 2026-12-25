@@ -171,12 +171,12 @@ namespace Grenzmark.Sim
         public static readonly string[] FactionNames = { "Böhmen", "Sachsen", "Mongolen", "Normannen", "Byzantiner", "Schotten" };
         public static readonly string[] FactionInfo =
         {
-            "Nahrung und Holz +15 %. Spezialtruppe: Dreschflegler.",
-            "Stein und Silber +20 %, Fußtruppen +10 % Leben. Spezialtruppe: Hammerträger.",
-            "Berittene 10 % schneller und günstiger. Spezialtruppe: Bogenreiter.",
-            "Bogenschützen +1 Reichweite, Türme −25 %. Spezialtruppe: Harpunier, eigenes Schiff: Langschiff.",
-            "Heilung doppelt so schnell, besserer Tauschkurs. Spezialtruppe: Kataphrakt, eigenes Schiff: Dromone.",
-            "Gebäude kosten 15 % weniger Holz. Spezialtruppe: Dickichtjäger."
+            "Nahrung und Holz +15 %. Einzigartig: Dreschflegler.",
+            "Stein und Silber +20 %, Fußtruppen +10 % Leben. Einzigartig: Hammerträger.",
+            "Berittene 10 % schneller und günstiger. Einzigartig: Bogenreiter.",
+            "Bogenschützen +1 Reichweite, Türme −25 %. Einzigartig: Harpunier, Langschiff.",
+            "Heilung doppelt so schnell, besserer Tauschkurs. Einzigartig: Kataphrakt, Dromone.",
+            "Gebäude kosten 15 % weniger Holz. Einzigartig: Dickichtjäger."
         };
         /// <summary>Das Wunder jedes Volkes, nach einem Bauwerk seiner Zeit.</summary>
         public static readonly string[] WonderNames = { "Veitsdom zu Prag", "Kaiserpfalz zu Goslar", "Palast von Karakorum", "Abtei Mont-Saint-Michel", "Hagia Sophia", "Wasserburg Caerlaverock" };
