@@ -242,7 +242,7 @@ namespace Grenzmark.Art
             Dt = Math.Clamp(Dt, 0, .1f); float size = Models.Size(Kind) * (r.Engine < 0 && r.Horse < 0 && r.Beast < 0 ? .965f + .07f * Rnd(15) : 1), real = Moved; Moved /= size; if (!begun) { begun = true; phase = Rnd(1); cape = 4; go = Moving ? 1 : 0; }
             float over = MathF.Min(.95f, Cool * .55f); if (lastSince < over && Since >= over) blow++; lastSince = Since;
             Heavy(ref go, ref goV, Moving && Dead < 0 ? 1 : 0, Moving ? 17 : 13); Heavy(ref run, ref runV, S01(1.15f, 1.7f, Speed) * go, 9); Heavy(ref ready, ref readyV, Combat && Dead < 0 ? 1 : 0, Combat ? 13 : 5); HideTool = false; for (int i = 0; i < r.Count; i++) Skin[i] = Xf.Id;
-            if (r.Ship) Vessel(r); else if (r.Engine >= 0) Machine(r); else if (r.Beast >= 0) Beast(r); else if (r.Horse >= 0) Mounted(r); else OnFoot(r);
+            if (r.Ship) Vessel(r); else if (r.Engine >= 0) Machine(r); else if (r.Beast >= 0) Beast(r); else if (r.Cart >= 0) Carter(r); else if (r.Horse >= 0) Mounted(r); else OnFoot(r);
             Moved = real; if (size != 1) { var big = Xf.Id.Scaled(size); for (int i = 0; i < r.Count; i++) Skin[i] = big * Skin[i]; }
         }
         void OnFoot(Rig r)

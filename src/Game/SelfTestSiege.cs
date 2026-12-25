@@ -15,7 +15,10 @@ namespace Grenzmark.Game
         {
             int ox = -1, oy = -1, least = 9999; for (int y = 4; y < w.Size - N - 4; y += 2) for (int x = 4; x < w.Size - N - 4; x += 2) { int bad = 0; for (int b = 0; b < N; b++) for (int a = 0; a < N; a++) { int t = (y + b) * w.Size + x + a; var o = w.Get(w.Occ[t]); if (w.Ground[t] == Ground.Water) bad += 9; else if (o != null) bad += o.Owner >= 0 || o.Kind == Kind.Marker ? 99 : 1; } if (bad < least) { least = bad; ox = x; oy = y; } }
             foreach (var n in w.Nodes) if (n.TX >= ox && n.TX < ox + N && n.TY >= oy && n.TY < oy + N) { n.Dead = true; w.Occ[n.TY * w.Size + n.TX] = 0; w.Block[n.TY * w.Size + n.TX] = 0; }
-            w.Nodes.RemoveAll(n => n.Dead); w.Animals.RemoveAll(a => a.X >> 10 >= ox && a.X >> 10 < ox + N && a.Y >> 10 >= oy && a.Y >> 10 < oy + N); return (ox, oy);
+            w.Nodes.RemoveAll(n => n.Dead); w.Animals.RemoveAll(a => a.X >> 10 >= ox && a.X >> 10 < ox + N && a.Y >> 10 >= oy && a.Y >> 10 < oy + N);
+            // Schreine stünden dem Bau im Weg: an den linken Rand außerhalb des Feldes damit
+            int row = oy; foreach (var r in w.Relics) if (r.Inside == 0 && r.TX >= ox && r.TX < ox + N && r.TY >= oy && r.TY < oy + N) { while (row < w.Size - 3 && (w.Occ[row * w.Size + ox - 2] != 0 || w.Ground[row * w.Size + ox - 2] == Ground.Water)) row++; r.TX = ox - 2; r.TY = row; r.X = r.PX = r.TX * 1024 + 512; r.Y = r.PY = r.TY * 1024 + 512; row += 2; }
+            return (ox, oy);
         }
         async Task SiegeScene(bool mines)
         {
@@ -37,7 +40,7 @@ namespace Grenzmark.Game
             await Run(() => false, 90); m.Log.Clear(); m.Selection.Clear();
 
             // Bedienung: „Bemannen“ füllt den ersten Turm, Rechtsklick auf den Turm schickt die anderen hinein
-            m.Rig.Yaw = 0; m.Rig.JumpTo(ox + 14, oy + 6); m.Rig.Zoom(17); await Frames(4); m.Selection.Add(towers[0]); await Tap(Key.E); m.Client.Paused = false; await Until(() => men[0].Exists(u => u.Order == Order.Board), 4); m.Client.Paused = true;
+            m.Rig.Yaw = 0; m.Rig.JumpTo(ox + 14, oy + 6); m.Rig.Zoom(17); await Frames(4); m.Selection.Add(towers[0]); await Tap(Key.R); m.Client.Paused = false; await Until(() => men[0].Exists(u => u.Order == Order.Board), 4); m.Client.Paused = true;
             Check(men[0].FindAll(u => u.Order == Order.Board).Count >= 6, "„Bemannen“ ruft Fußvolk in den Turm: " + men[0].FindAll(u => u.Order == Order.Board).Count);
             m.Selection.Clear(); m.Selection.AddRange(men[1]); await Click(On(towers[1], 1.6f), MouseButton.Right); m.Client.Paused = false; await Until(() => men[1].Exists(u => u.Order == Order.Board), 4); m.Client.Paused = true; Check(men[1].FindAll(u => u.Order == Order.Board).Count == 8, "Rechtsklick auf den Turm: einsteigen");
             Check(await Run(() => towers[0].Crew.Count >= 4, 200), "die ersten steigen ein"); App.Clean = true; m.Selection.Clear(); m.Log.Clear(); await Look("90-einsteigen", 9.5f, 5.6f, 7.5f, 15);

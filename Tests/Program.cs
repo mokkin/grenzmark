@@ -35,6 +35,8 @@ static partial class Program
         if (only == "" || only == "wache") GuardTests();
         if (only == "" || only == "posten") PostTests();
         if (only == "" || only == "kiposten") PostAiTests();
+        if (only == "" || only == "glanz") GloryTests();
+        if (only == "" || only.StartsWith("kiglanz")) AiGloryTests(only.Length > 7 ? int.Parse(only[7..]) - 1 : -1);
         if (only == "" || only == "kisturm") AiSiegeTests();
         if (only == "" || only.StartsWith("kiburg")) AiCastleTests(only.Length > 6 ? only[6] - '1' : -1);
         if (only == "" || only.StartsWith("kisee")) AiSeaTests(only.Length > 5 ? only[5] - '1' : -1);

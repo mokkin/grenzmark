@@ -13,12 +13,12 @@ namespace Grenzmark.Art
         public static V3 Cross(V3 a, V3 b) => new V3(a.Y * b.Z - a.Z * b.Y, a.Z * b.X - a.X * b.Z, a.X * b.Y - a.Y * b.X);
         public static float Dot(V3 a, V3 b) => a.X * b.X + a.Y * b.Y + a.Z * b.Z;
         public float Length() => MathF.Sqrt(Dot(this, this));
-        public V3 Normalized() { float l = Length(); return l < 1e-9f ? new V3(0, 1, 0) : this * (1 / l); }
+        public V3 Normalized() { float l = Length(); return !(l > 1e-9f) ? new V3(0, 1, 0) : this * (1 / l); }
         public static V3 Mix(V3 a, V3 b, float t) => a + (b - a) * t;
     }
 
     /// <summary>Oberfläche; bestimmt Textur und Glanz. Reihenfolge = Ebene in <see cref="Textures"/>.</summary>
-    public enum Mat : byte { Plain, Thatch, Shingle, Tile, Planks, Masonry, Plaster, Cloth, Metal, Skin, Leather, Bark, Rock, Straw, Leaf, Needle, Glow, Fur, Flag, Grass, Dirt, Water, Silver }
+    public enum Mat : byte { Plain, Thatch, Shingle, Tile, Planks, Masonry, Plaster, Cloth, Metal, Skin, Leather, Bark, Rock, Straw, Leaf, Needle, Glow, Fur, Flag, Grass, Dirt, Water, Silver, Hewn }
 
     /// <summary>Farbe samt Oberfläche.</summary>
     public struct Rgb
@@ -29,7 +29,7 @@ namespace Grenzmark.Art
         public Rgb(float r, float g, float b, Mat m = Mat.Plain) { R = r; G = g; B = b; M = m; Team = false; }
         public Rgb(int hex, Mat m = Mat.Plain) { R = (hex >> 16 & 255) / 255f; G = (hex >> 8 & 255) / 255f; B = (hex & 255) / 255f; M = m; Team = false;
             // Naturstoffe: weniger bunt und dunkler, als man sie mischt; (Entsättigung, Helligkeit)
-            var (mute, dim) = m == Mat.Leaf || m == Mat.Needle || m == Mat.Grass ? (.24f, .70f) : m == Mat.Thatch || m == Mat.Straw ? (.42f, .74f) : m == Mat.Tile || m == Mat.Shingle ? (.34f, .84f) : m == Mat.Masonry || m == Mat.Rock ? (.15f, .74f) : m == Mat.Plaster ? (.22f, .84f) : m == Mat.Planks || m == Mat.Bark ? (.2f, .88f) : m == Mat.Fur || m == Mat.Leather ? (.18f, .92f) : m == Mat.Cloth ? (.12f, .92f) : m == Mat.Metal ? (.2f, .94f) : (0f, 1f);
+            var (mute, dim) = m == Mat.Leaf || m == Mat.Needle || m == Mat.Grass ? (.24f, .70f) : m == Mat.Thatch || m == Mat.Straw ? (.42f, .74f) : m == Mat.Tile || m == Mat.Shingle ? (.34f, .84f) : m == Mat.Masonry || m == Mat.Rock ? (.15f, .74f) : m == Mat.Plaster || m == Mat.Hewn ? (.22f, .84f) : m == Mat.Planks || m == Mat.Bark ? (.2f, .88f) : m == Mat.Fur || m == Mat.Leather ? (.18f, .92f) : m == Mat.Cloth ? (.12f, .92f) : m == Mat.Metal ? (.2f, .94f) : (0f, 1f);
             float l = .3f * R + .55f * G + .15f * B; R = (R + (l - R) * mute) * dim; G = (G + (l - G) * mute) * dim; B = (B + (l - B) * mute) * dim;
         }
         public readonly Rgb As(Mat m) { var c = this; c.M = m; return c; }

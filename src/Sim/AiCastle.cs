@@ -119,7 +119,7 @@ namespace Grenzmark.Sim
 
             bool Put(Kind k, int x, int y)
             {
-                if (room <= 0 || !w.Borders(x, y, Defs.Get(k).Size, home)) return false; var cost = w.CostOf(P.Id, k); if (!w.CanPay(P.Id, cost) || !Spare(cost) || P.Stock[2] - cost[2] < 30 && cost[2] > 0 || P.Stock[1] - cost[1] < (stone ? 15 : 8) && cost[1] > 0) { room = 0; return false; }
+                if (room <= 0 || !w.Borders(x, y, Defs.Get(k).Size, home)) return false; var cost = w.CostOf(P.Id, k); if (!w.CanPay(P.Id, cost) || !Spare(cost) || P.Stock[2] - cost[2] < (Modern && S.Learns && P.Era >= 2 && !Islands && Count(Kind.Tower) == 0 ? 120 : 30) && cost[2] > 0 || P.Stock[1] - cost[1] < (stone ? 15 : 8) && cost[1] > 0) { room = 0; return false; }
                 Entity h = null; int bd = int.MaxValue; if (crew.Count >= hands) { foreach (var u in crew) { int d = FMath.Dist(u.X, u.Y, x * One, y * One); if (d < bd) { bd = d; h = u; } } } else h = Builder(x * One, y * One);
                 if (h == null) { room = 0; return false; }
                 w.Execute(new Command { Type = Cmd.Build, Player = (byte)P.Id, Ids = new[] { h.Id }, X = x, Y = y, Arg = (byte)k, Append = true }); if (!crew.Contains(h)) crew.Add(h); room--; return true;
@@ -180,8 +180,8 @@ namespace Grenzmark.Sim
             foreach (var u in guards) if (u.Order == Order.Idle && !u.Up && spots.Count > 0) Send(u, spots);
             if (danger || spots.Count == 0 || guards.Count >= S.Guards || army.Count < 12) return;
             foreach (var u in army)
-                if (u.Order != Order.Attack && (u.Kind == Kind.Archer || u.Kind == Kind.Crossbow) && FMath.Dist(u.X >> 10, u.Y >> 10, P.StartX, P.StartY) < 24) { posted.Add(u.Id); Send(u, spots); army.Remove(u); return; }
-            // Keiner da: eigens einen ausbilden
+                if ((u.Order != Order.Attack || Modern && army.Count > 30) && (u.Kind == Kind.Archer || u.Kind == Kind.Crossbow) && (FMath.Dist(u.X >> 10, u.Y >> 10, P.StartX, P.StartY) < 24 || Modern && army.Count > 30)) { posted.Add(u.Id); Send(u, spots); army.Remove(u); return; }
+            // Keiner da: eigens einen ausbilden. Ein großes Heer hat vorher schon welche nach Hause geschickt
             var range = First(Kind.Range); if (range != null && range.Queue.Count == 0 && Spare(w.CostOf(P.Id, Kind.Archer))) Do(Cmd.Train, range, 0, 0, 0, (byte)Kind.Archer);
         }
         void Send(Entity u, List<(int x, int y)> spots)

@@ -11,7 +11,7 @@ namespace Grenzmark.Sim
         /// <summary>Größtes Heer; frühester Angriff in Minuten; Größe der ersten Welle und Zuwachs je Welle.</summary>
         public int Army, Calm, Wave, Growth;
         /// <summary>Höchste Epoche, Türme, Ausbildungsstätten je Art.</summary>
-        public int Era = 3, Towers, Camps = 1;
+        public int Era = 4, Towers, Camps = 1;
         /// <summary>Burgbau: 0 keiner, 1 Palisade mit Toren, 2 Steinmauer mit Bastion, Treppen und Feuerkörben; Schützen, die darauf Wache halten.</summary>
         public int Castle, Guards;
         /// <summary>Belagerungstürme gegen ummauerte Gegner; dazu ein Mineur mehr.</summary>

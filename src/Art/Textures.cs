@@ -79,6 +79,12 @@ namespace Grenzmark.Art
                                     float s = Smooth(.03f, .17f, e + .05f * (Fbm(u, v, 16, 19) - .5f)), rough = Fbm(u, v, 14, 20, 5);
                                     a = s * (.7f + .15f * H(r, k, 21)) + .25f * rough; t = s * (.32f + .24f * H(r, k, 22) + .16f * rough) + (1 - s) * .27f; g = .12f; depth = 5; break;
                                 }
+                            case Mat.Hewn:
+                                {   // sauber behauene Quader mit schmalen, hellen Fugen, vom Wetter gestreift
+                                    float row = v * 8; int r = (int)MathF.Floor(row) % 8; float f = Frac(row), c = Frac(u + .5f * (r % 2) / 5 + .05f * H(r, 1, 61)) * 5; int k = (int)c; float w = .24f * (H(r, k, 62) - .5f), fc = c - k, e = MathF.Min(MathF.Min(f, 1 - f) / 8, MathF.Min(fc - MathF.Max(0, w) * .5f, 1 - fc - MathF.Max(0, -w) * .5f) / 5) * 8;
+                                    float s = Smooth(.015f, .075f, e), rough = Fbm(u, v, 18, 63, 4), run = N(u, v, 40, 3, 64) * Fbm(u, v, 5, 65);
+                                    a = s * .7f + .12f * rough; t = (.40f + .10f * (H(r, k, 66) - .5f) + .16f * rough - .13f * run) * (.8f + .2f * s); g = .16f; depth = 2.6f; break;
+                                }
                             case Mat.Plaster:
                                 {
                                     float q = Fbm(u, v, 4, 23, 5), fine = N(u, v, 100, 100, 24); var c = Cells(u, v, 4, 25); float crack = 1 - Smooth(0, .02f, c.d2 - c.d1) ; crack *= Smooth(.55f, .7f, N(u, v, 5, 5, 26));

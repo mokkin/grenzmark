@@ -42,7 +42,16 @@ namespace Grenzmark.Art
             {
                 Limbs(r, h, Topple(Dead, .19f, out var d, r, h), d); float u = S01(.08f, .55f, Dead); var off = Xf.Move(P(.72f * u, Lerp(.405f, 0, u) + .14f * MathF.Sin(MathF.PI * u), .18f * u)) * Xf.Rot(0, 70 * u + 20 * (Seed % 3)); FallOver(r, o, off, MathF.Max(0, Dead - .12f), Seed % 2, StyleOf(Kind)); return;
             }
-            float g = Lerp(S01(.35f, .9f, Speed), 2, S01(1.0f, 1.45f, Speed)), stride = g > 1 ? Lerp(.85f, r.Stride, g - 1) : Lerp(.62f, .85f, g); phase += Moved / stride; float gal = MathF.Max(0, g - 1) * go, trot = (g < 1 ? g : 2 - g) * go, idle = 1 - go; var q = new Quad(); Hooves(ref q, phase, g, go, stride, .15f, .066f, false);
+            var q = Paces(r, 2, out float gal, out float trot, out float idle); Limbs(r, h, Xf.Id, q);
+            // Reiter: sitzt im Sattel, geht federnd mit
+            var e = new Extra(); Breathe(ref e, idle); e.HipR = 0; e.Hip = P(0, .008f * trot * Cos(phase * 2 - .1f) + .012f * gal * (1 + Cos(phase - .8f)), 0); var s = Armed(r, true, ref e, out float two, out _); s.Hip = P(0, 0, 0); s.HipP = 7 * gal; s.HipY = s.HipR = 0; s.ChestP += 9 * gal + 3 * trot + 4 * gal * Cos(phase - .9f) - q.Pitch * .5f; s.HeadP -= 5 * gal;
+            if (V3.Dot(s.LU, s.LU) < .01f && ready < .4f) { s.L = P(-.045f, .54f, .24f); s.LD = P(.2f, .9f, .3f); }
+            s.FootR = P(r.FootX, .095f, .1f); s.FootL = P(-r.FootX, .095f, .1f); s.ToeR = s.ToeL = -8 + 6 * gal * Cos(phase); s.TurnR = 9; s.TurnL = -9; var seat = Skin[h] * Xf.Move(0, .405f, -.03f); var arm = StyleOf(Kind); flag = arm == Style.Lance || arm == Style.Banner ? P(0, -.5f, -1) : default; Man(r, o, seat, s, e, two, 24, 1); Finish(r, seat);
+        }
+        /// <summary>Gangart eines Pferdes vom Schritt bis zum Galopp, dazu Kopf, Schweif und Ruhe; top 0 = nur Schritt, 1 = bis Trab, 2 = bis Galopp.</summary>
+        Quad Paces(Rig r, float top, out float gal, out float trot, out float idle)
+        {
+            float g = MathF.Min(top, Lerp(S01(.35f, .9f, Speed), 2, S01(1.0f, 1.45f, Speed))), stride = g > 1 ? Lerp(.85f, r.Stride, g - 1) : Lerp(.62f, .85f, g); phase += Moved / stride; gal = MathF.Max(0, g - 1) * go; trot = (g < 1 ? g : 2 - g) * go; idle = 1 - go; var q = new Quad(); Hooves(ref q, phase, g, go, stride, .15f, .066f, false);
             q.Body = P(0, -.012f * go - .028f * gal + .034f * gal * Cos(phase - .87f) + .016f * trot * Cos(phase * 2 - .25f), 0); q.Pitch = -5.5f * gal * Cos(phase - .2f); q.Flex = -8 * gal * Cos(phase - .87f); q.Roll = 1.6f * (go - gal) * Sin(phase); q.NeckP = 10 * gal + 7 * gal * Cos(phase - .62f) + 3.5f * (go - gal) * Cos(phase * 2) - 2 * idle; q.HeadP = -5 * gal - 5 * gal * Cos(phase - .7f) - 2 * (go - gal) * Cos(phase * 2);
             q.TailP = 6 + 34 * gal + 12 * trot + 6 * gal * Cos(phase); q.TailY = (3 + 9 * idle) * Sin(Time * .37f + Rnd(21)) + 22 * idle * MathF.Pow(MathF.Max(0, Sin(Time * .13f + Rnd(22))), 6) * Sin(Time * 1.6f);
             // Ruhe: schnauben, nicken, umsehen, ein Hinterbein entlasten, scharren
@@ -51,11 +60,25 @@ namespace Grenzmark.Art
             if (ready > .1f) { float paw = MathF.Max(0, Sin(Time * .9f + Rnd(29))) * S01(.3f, .7f, Sin(Time * .11f + Rnd(30))) * ready * idle; q.A += P(0, .07f * paw, .06f * paw * Cos(Time * .9f + Rnd(29))); q.Ta += 40 * paw; }
             // Im Nahkampf wirft sich das Pferd in den Stoß
             if (Kind != Kind.HorseArcher && Since < .7f) { float k = MathF.Sin(MathF.PI * MathF.Sqrt(Ramp(0, .7f, Since))) * idle; q.Pitch -= 9 * k; q.Body += P(0, .03f * k, .05f * k); q.A += P(0, .1f * k, .06f * k); q.B += P(0, .06f * k, .05f * k); q.Ta += 40 * k; q.Tb += 30 * k; q.NeckP -= 8 * k; } q.Pitch -= 5 * Hurt * Hurt * idle; q.NeckP -= 16 * Hurt * Hurt;
-            Limbs(r, h, Xf.Id, q);
-            // Reiter: sitzt im Sattel, geht federnd mit
-            var e = new Extra(); Breathe(ref e, idle); e.HipR = 0; e.Hip = P(0, .008f * trot * Cos(phase * 2 - .1f) + .012f * gal * (1 + Cos(phase - .8f)), 0); var s = Armed(r, true, ref e, out float two, out _); s.Hip = P(0, 0, 0); s.HipP = 7 * gal; s.HipY = s.HipR = 0; s.ChestP += 9 * gal + 3 * trot + 4 * gal * Cos(phase - .9f) - q.Pitch * .5f; s.HeadP -= 5 * gal;
-            if (V3.Dot(s.LU, s.LU) < .01f && ready < .4f) { s.L = P(-.045f, .54f, .24f); s.LD = P(.2f, .9f, .3f); }
-            s.FootR = P(r.FootX, .095f, .1f); s.FootL = P(-r.FootX, .095f, .1f); s.ToeR = s.ToeL = -8 + 6 * gal * Cos(phase); s.TurnR = 9; s.TurnL = -9; var seat = Skin[h] * Xf.Move(0, .405f, -.03f); var arm = StyleOf(Kind); flag = arm == Style.Lance || arm == Style.Banner ? P(0, -.5f, -1) : default; Man(r, o, seat, s, e, two, 24, 1); Finish(r, seat);
+            return q;
+        }
+        // ------------------------------------------------------------ Handelskarren
+        /// <summary>Das Pferd zieht, der Wagen wiegt sich um die Deichsel, die Räder rollen, der Fuhrmann hält die Zügel.</summary>
+        void Carter(Rig r)
+        {
+            int h = r.Horse, o = r.Man, c = r.Cart; var J = r.Joint; var ahead = Xf.Move(0, 0, Models.CartHorse);
+            if (Dead >= 0)
+            {
+                // Pferd stürzt, der Karren kippt auf ein Rad, der Fuhrmann springt ab
+                Limbs(r, h, ahead * Topple(Dead, .19f, out var d, r, h), d); float side = Seed % 2 == 0 ? 1 : -1, k = Ramp(.2f, .95f, Dead); k *= k; float hit = MathF.Max(0, Dead - .95f), jump = Dead > .95f ? MathF.Exp(-5 * hit) * MathF.Abs(MathF.Sin(hit * 13)) : 0; var tilt = Xf.Rot(6 * S01(0, .4f, Dead), 0, -side * (62 * k - 6 * jump)).Around(P(side * .38f, 0, Models.CartAxle)); Skin[c] = tilt; Skin[c + 1] = tilt * Xf.Rot(wheel + 200 * (1 - MathF.Exp(-1.2f * Dead))).Around(J[c + 1]);
+                float u = S01(.05f, .5f, Dead); FallOver(r, o, Xf.Move(P(-side * .7f * u, Lerp(Models.CartSeat, 0, u) + .16f * MathF.Sin(MathF.PI * u), Models.CartBench + .1f * u)) * Xf.Rot(0, -side * 60 * u), MathF.Max(0, Dead - .16f), Seed % 2, Style.Tool); return;
+            }
+            var q = Paces(r, 1, out _, out float trot, out float idle); q.HeadP += 3 * go; Limbs(r, h, ahead, q); wheel += Moved / r.WheelRadius * 57.3f; float bump = go * (.5f * Sin(phase * 2 + .4f) + .8f * Sin(Time * 1.9f + Rnd(70)) + .5f * Sin(Time * 3.1f + Rnd(71)));
+            var body = Xf.Move(P(0, .004f * go * Sin(Time * 2.7f), 0)) * Xf.Rot(.5f * bump, 0, .9f * go * Sin(Time * 1.3f + Rnd(72))).Around(P(0, .31f, Models.CartAxle)); Skin[c] = body; Skin[c + 1] = Xf.Rot(wheel).Around(J[c + 1]);
+            // Fuhrmann: sitzt, federt nach, treibt an; im Stand legt er die Hände in den Schoß und blickt sich um
+            var e = new Extra(); Breathe(ref e, idle); e.HipR = 0; e.Hip = P(0, 0, 0); var s = Stand(); s.Fix = 0; float lash = go * MathF.Pow(MathF.Max(0, Sin(Time * .21f + Rnd(73))), 12), look = MathF.Tanh(2.4f * Sin(Time * .07f + Rnd(74)));
+            s.R = P(.12f, .45f + .1f * lash + .012f * trot * Sin(phase * 2), .2f + .03f * lash); s.RD = P(-.25f, .75f - 1.1f * lash, .7f); s.L = P(-.1f, .44f + .012f * trot * Sin(phase * 2 + .5f), .21f); s.LD = P(0, .1f, 1); s.FootR = P(.085f, .105f, .235f); s.FootL = P(-.085f, .105f, .235f); s.ToeR = s.ToeL = -12; s.TurnR = 8; s.TurnL = -8; s.ChestP = 9 + 2 * bump - 5 * lash; s.HeadP = -4; s.HeadY = 24 * look * idle; e.ChestR += 1.2f * bump;
+            var seat = body * Xf.Move(P(0, Models.CartSeat, Models.CartBench)); Man(r, o, seat, s, e, 0, 24, 1); Finish(r, seat);
         }
         /// <summary>Tier bricht vorn ein und rollt auf die Seite; thick = halbe Körperbreite.</summary>
         static Xf Topple(float t, float thick, out Quad q, Rig r, int o)

@@ -21,8 +21,8 @@ namespace Grenzmark.Game
         }
         /// <summary>Zugezogene auf dem Weg zur Halle und Leute, die fortgehen: mit Stab und Bündel.</summary>
         static bool Travels(Entity e) => e.Order == Order.Leave || e.Fresh && e.Order == Order.Move;
-        /// <summary>Was ein Siedler auf dem Rücken trägt; -1 = nichts.</summary>
-        static int Pack(Entity e) => e.Kind != Kind.Settler ? -1 : Travels(e) ? 9 : e.Order == Order.Work && e.Working ? -1 : e.CarryAmount >= 4 && e.Carry != Res.None ? (int)e.Carry : -1;
+        /// <summary>Was ein Siedler oder Heilkundiger auf dem Rücken trägt; -1 = nichts.</summary>
+        static int Pack(Entity e) => e.Relic != 0 ? 11 : e.Kind != Kind.Settler ? -1 : Travels(e) ? 9 : e.Order == Order.Work && e.Working ? -1 : e.CarryAmount >= 4 && e.Carry != Res.None ? (int)e.Carry : -1;
         /// <summary>
         /// Für die Simulation arbeitet der Handwerker auf dem Feld vor dem Haus; zu sehen ist er an Ofen oder Kessel, der Müller geht durch die Tür.
         /// Setzt den Versatz dorthin und zurück und liefert die gewünschte Drehung.

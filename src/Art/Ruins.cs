@@ -12,7 +12,7 @@ namespace Grenzmark.Art
         {
             switch (k)
             {
-                case Kind.Wall: case Kind.Gate: case Kind.Bastion: case Kind.Stair: case Kind.Tower: case Kind.Fortress: return 0;
+                case Kind.Wall: case Kind.Gate: case Kind.Bastion: case Kind.Stair: case Kind.Tower: case Kind.Fortress: case Kind.Abbey: case Kind.Wonder: return 0;
                 case Kind.Palisade: case Kind.Tunnel: return 2;
                 case Kind.Harbor: case Kind.Weir: return -1;     // davon treiben nur Trümmer auf dem Wasser
                 default: return k.Structure() && !Defs.Get(k).Work && !Defs.Get(k).Tilled && k != Kind.Brazier && k != Kind.Cauldron && k != Kind.Drawbridge ? 1 : -1;
@@ -28,7 +28,7 @@ namespace Grenzmark.Art
         {
             var b = new MeshData(); float reach = size * .5f + .2f; float H(int i, int j) => MeshData.Hash(seed * 97 + i, j + stuff * 13); float Rough(float x, float z) => .5f + .25f * MathF.Sin(x * 11 + seed) * MathF.Cos(z * 9 + seed * 2) + .25f * MathF.Sin(x * 23 + z * 17 + seed * 5);
             float Top(float x, float z) => RubbleAt(size, stuff, x, z) * (.75f + .35f * Rough(x, z)); var dust = stuff == 0 ? new Rgb(0x958B7B, Mat.Dirt) : stuff == 1 ? new Rgb(0x71604A, Mat.Dirt) : new Rgb(0x6B5338, Mat.Dirt); int n = 6 + 5 * size;
-            b.At(0, 0, 0).Relief(n, n, (u, v) => { float x = (u - .5f) * 2 * reach, z = (v - .5f) * 2 * reach; return P(x, Top(x, z) - .035f + .02f * Rough(x * 1.7f, z * 1.7f), z); }, (u, v) => dust * (.82f + .3f * Rough(u * 5, v * 5)));
+            b.At(0, 0, 0).Relief(n, n, (u, v) => { float x = (u - .5f) * 2 * reach, z = (v - .5f) * 2 * reach; float q = MathF.Pow(MathF.Pow(MathF.Abs(x) / reach, 2.6f) + MathF.Pow(MathF.Abs(z) / reach, 2.6f), 1 / 2.6f), out_ = Math.Clamp((q - .74f) / .26f, 0, 1); return P(x, Top(x, z) - .035f + .02f * Rough(x * 1.7f, z * 1.7f) - .2f * out_ * out_ * (.35f + 1.3f * Rough(x * .5f, z * .5f)), z); }, (u, v) => dust * (.82f + .3f * Rough(u * 5, v * 5)));
             // Zufälliger Ort auf dem Haufen, zur Mitte hin dichter
             V3 Spot(int i, float wide) { float x = (H(i, 1) + H(i, 2) - 1) * wide, z = (H(i, 3) + H(i, 4) - 1) * wide; return P(x, Top(x, z), z); }
             int area = size * size; float half = size * .5f; var stone = new Rgb(0xA9A296, Mat.Rock);

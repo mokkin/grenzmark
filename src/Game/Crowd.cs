@@ -33,7 +33,7 @@ namespace Grenzmark.Game
         /// <summary>Ganze Figur samt Werkzeug und Last; load -1 = keine.</summary>
         public void Draw(ModelCache.Baked m, in Transform3D at, Act act, bool far = false, int load = -1)
         {
-            int row = Bones(act.Skin, m.Source.Rig.Count); Draw(far ? m.Far : m.Meshes[0], at, row, m.Team); if (act.Kind != Sim.Kind.Settler) return; if (!act.HideTool && !act.Bare) Draw(Tool(act.Job), at, row); if (load >= 0 && act.Job != Models.Job.Basket && act.Job != Models.Job.Hops) Draw(Load(load), at, row);
+            int row = Bones(act.Skin, m.Source.Rig.Count); Draw(far ? m.Far : m.Meshes[0], at, row, m.Team); if (act.Kind != Sim.Kind.Settler) { if (load >= 0) Draw(Load(load), at, row); return; } if (!act.HideTool && !act.Bare) Draw(Tool(act.Job), at, row); if (load >= 0 && act.Job != Models.Job.Basket && act.Job != Models.Job.Hops) Draw(Load(load), at, row);
         }
         /// <summary>Schickt alles Gesammelte an die Grafikkarte.</summary>
         public void Flush()

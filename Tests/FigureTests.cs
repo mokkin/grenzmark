@@ -37,17 +37,17 @@ static partial class Program
     /// <summary>Baut alle Figuren und spielt alle Bewegungen durch: gültige Knochen, fester Stand, Waffe in der Hand, Rechenzeit.</summary>
     static void FigureTests()
     {
-        Console.WriteLine("Figuren und Bewegungen"); var sw = Stopwatch.StartNew(); double near = 0, far = 0, worst = 0; string slow = ""; int n = 0, badBone = 0, badSkin = 0, thick = 0; long tn = 0, tf = 0;
+        Console.WriteLine("Figuren und Bewegungen"); var sw = Stopwatch.StartNew(); double near = 0, far = 0, worst = 0; string slow = ""; int n = 0, badBone = 0, badSkin = 0, badSpot = 0, thick = 0; string spot = ""; long tn = 0, tf = 0;
         var kinds = ((Kind[])Enum.GetValues(typeof(Kind))).Where(k => k.Mobile() || k.Beast()).ToArray();
         Models.Build(Kind.Settler, 0, Faction.Boehmen, 0);
         foreach (var k in kinds) for (int v = 0; v < 3; v++)
             {
                 double t0 = sw.Elapsed.TotalMilliseconds; var m = Models.Build(k, 0, Faction.Boehmen, v); double t1 = sw.Elapsed.TotalMilliseconds; MeshData.Coarse = true; var c = Models.Build(k, 0, Faction.Boehmen, v); MeshData.Coarse = false; double t2 = sw.Elapsed.TotalMilliseconds; near += t1 - t0; far += t2 - t1; n++; if (t2 - t0 > worst) { worst = t2 - t0; slow = k + " " + v; }
-                foreach (var d in new[] { m.Parts[0].Mesh, c.Parts[0].Mesh }) { if (d.Skin.Count != d.Pos.Count) badSkin++; foreach (var (a, b, w) in d.Skin) if (a < 0 || b < 0 || a >= m.Rig.Count || b >= m.Rig.Count || !(w >= 0 && w <= 1)) badBone++; }
+                foreach (var d in new[] { m.Parts[0].Mesh, c.Parts[0].Mesh }) { if (d.Skin.Count != d.Pos.Count) badSkin++; for (int i = 0; i < d.Pos.Count; i++) if (!(d.Pos[i].Length() < 20) || !(d.Nor[i].Length() < 3)) { badSpot++; spot = k.ToString(); } foreach (var (a, b, w) in d.Skin) if (a < 0 || b < 0 || a >= m.Rig.Count || b >= m.Rig.Count || !(w >= 0 && w <= 1)) badBone++; }
                 int a0 = m.Parts[0].Mesh.Pos.Count, a1 = c.Parts[0].Mesh.Pos.Count; tn += a0; tf += a1; if (a1 > a0 * .7f) thick++;
             }
         foreach (var k in kinds.Where(k => Defs.Get(k).IsShip)) { var m = Models.Build(k, 0, Faction.Boehmen, 0); MeshData.Coarse = true; var c = Models.Build(k, 0, Faction.Boehmen, 0); MeshData.Coarse = false; Console.WriteLine($"  Info: {k,-12} {m.Parts[0].Mesh.Pos.Count / 3,6} Dreiecke nah, {c.Parts[0].Mesh.Pos.Count / 3,6} fern, {m.Rig.Count} Knochen"); }
-        Console.WriteLine($"  Info: {n} Figuren, je {near / n:0.0} + {far / n:0.0} ms Bauzeit, längste {worst:0} ms ({slow}); Ecken nah {tn / n}, fern {tf / n}"); Check(badSkin == 0 && badBone == 0, "alle Ecken hängen an gültigen Knochen"); Check(thick == 0, "grobe Fassung deutlich leichter");
+        Console.WriteLine($"  Info: {n} Figuren, je {near / n:0.0} + {far / n:0.0} ms Bauzeit, längste {worst:0} ms ({slow}); Ecken nah {tn / n}, fern {tf / n}"); Check(badSkin == 0 && badBone == 0, "alle Ecken hängen an gültigen Knochen"); Check(badSpot == 0, $"alle Ecken und Flächenrichtungen sind gültige Zahlen {spot}"); Check(thick == 0, "grobe Fassung deutlich leichter");
         int broken = 0, steps = 0; double sum = 0; float slip = 0, deep = 0, lost = 0; string where = "", whereSlip = "", whereDeep = "", whereLost = "";
         foreach (var k in kinds)
         {

@@ -56,7 +56,7 @@ namespace Grenzmark.Game
             // Erst die ausgewählten, damit an gemeinsamen Punkten deren Fahne steht
             for (int pass = 0; pass < 2; pass++) foreach (var b in W.Buildings)
                 {
-                    if (b.Owner != Me || b.Def.Trains.Length == 0 || b.Dead) continue; bool chosen = sel.Contains(b); if (chosen != (pass == 0) || !chosen && !b.HasRally) continue;
+                    if (b.Owner != Me || W.TrainsOf(b.Kind).Length == 0 || b.Dead) continue; bool chosen = sel.Contains(b); if (chosen != (pass == 0) || !chosen && !b.HasRally) continue;
                     var at = FlagAt(b); if (chosen && b.HasRally) Lead(b, at); bool twin = false; foreach (var q in taken) twin |= (q - at).LengthSquared() < .16f; if (twin) continue; taken.Add(at);
                     bool first = !pennons.TryGetValue(b.Id, out var p); if (first) { pennons[b.Id] = p = new Pennon { Go = new Node3D(), Landed = true }; p.Lance = new MeshInstance3D { MaterialOverride = lit }; p.Ring = new MeshInstance3D { Mesh = ring, MaterialOverride = target, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off }; p.Go.AddChild(p.Lance); AddChild(p.Go); AddChild(p.Ring); }
                     if (first || (p.At - at).LengthSquared() > .003f || p.Set != b.HasRally)
@@ -73,10 +73,11 @@ namespace Grenzmark.Game
             stale.Clear(); foreach (var (id, t) in trails) if (t.Seen != frame) { t.Near.QueueFree(); t.Behind.QueueFree(); stale.Add(id); } foreach (int id in stale) trails.Remove(id);
         }
         /// <summary>Weg vom Ausgang eines ausgewählten Gebäudes zu seiner Fahne.</summary>
-        void Lead(Entity b, Vector2 to)
+        void Lead(Entity b, Vector2 to) => Lead(b.Id, new Vector2(b.X * Util.F + DX[b.Facing] * (b.Size * .5f + .1f), b.Y * Util.F + DY[b.Facing] * (b.Size * .5f + .1f)), to);
+        void Lead(int key, Vector2 from, Vector2 to)
         {
-            var from = new Vector2(b.X * Util.F + DX[b.Facing] * (b.Size * .5f + .1f), b.Y * Util.F + DY[b.Facing] * (b.Size * .5f + .1f)); MeshInstance3D New(Material m) { var g = new MeshInstance3D { MaterialOverride = m, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off }; AddChild(g); return g; }
-            if (!trails.TryGetValue(b.Id, out var t)) trails[b.Id] = t = new Trail { Near = New(trailNear), Behind = New(trailBehind), A = new Vector2(-9, -9) }; t.Seen = frame; if (t.A == from && t.B == to) return;
+            MeshInstance3D New(Material m) { var g = new MeshInstance3D { MaterialOverride = m, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off }; AddChild(g); return g; }
+            if (!trails.TryGetValue(key, out var t)) trails[key] = t = new Trail { Near = New(trailNear), Behind = New(trailBehind), A = new Vector2(-9, -9) }; t.Seen = frame; if (t.A == from && t.B == to) return;
             t.A = from; t.B = to; t.Near.Mesh = t.Behind.Mesh = Strip(from, to);
         }
         /// <summary>Schmales Band über Berg und Tal von a nach b.</summary>

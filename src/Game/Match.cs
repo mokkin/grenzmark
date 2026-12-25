@@ -45,6 +45,7 @@ namespace Grenzmark.Game
             foreach (var u in W.Units) if (u.Moving && (u.Def.Tags & Tag.Siege) != 0 && (W.Tick + u.Id * 17) % 46 == 0 && View.Vision.Visible(u.X, u.Y)) From(u.X, u.Y, Sfx.Creak, u.Kind == Kind.SiegeTower ? .55f : .3f);
             // Vor der Schenke klappern Krüge, dazu leise eine Laute
             foreach (var b in W.Buildings) if (b.Def.Guests > 0 && b.Built && W.Players[b.Owner].Merry > 20 && (W.Tick + b.Id * 31) % 190 == 0 && View.Vision.Visible(b.X, b.Y)) From(b.X, b.Y, Sfx.Tavern, .5f);
+            Bustle();
             foreach (var b in W.Buildings) if (b.Kind == Kind.Tunnel && (W.Tick + b.Id * 7) % 27 == 0 && View.Vision.Visible(b.X, b.Y)) From(b.X, b.Y, Sfx.Dig, b.WorkAcc < 100 * World.MineStart ? .4f : .16f);
             // Auf See: Der Rumpf ächzt, Riemen tauchen ein, in der Werft schlagen die Holzhämmer
             if (W.Nautical)
@@ -68,7 +69,7 @@ namespace Grenzmark.Game
                     case Ev.Death: if (seen) Hear(e.Kind == Kind.Sheep ? Sfx.Bleat : e.Kind == Kind.Boar ? Sfx.Grunt : Sfx.Death, vol * .7f); break;
                     case Ev.Collapse: if (seen) Hear(Sfx.Collapse, vol); break;
                     case Ev.Chop: if (seen) Hear(e.Kind == Kind.StoneRock || e.Kind == Kind.SilverRock ? Sfx.Dig : e.Kind == Kind.Harbor ? Sfx.Mallet : Sfx.Chop, vol * .35f); if (seen && Rig.Distance < 30) View.Chips(x, z, e.Kind); break;
-                    case Ev.Built: if (mine) { Sound.I.Play(Sfx.Built, .7f); if (!Defs.Get(e.Kind).Line) Note(Defs.Get(e.Kind).Name + " fertiggestellt.", Colors.White); } break;
+                    case Ev.Built: if (mine) { Sound.I.Play(Sfx.Built, .7f); if (!Defs.Get(e.Kind).Line && e.Kind != Kind.Wonder) Note(Defs.Get(e.Kind).Name + " fertiggestellt.", Colors.White); } break;
                     case Ev.Trained: if (mine) Sound.I.Play(Sfx.Ready, .5f); break;
                     case Ev.Researched: if (mine) { Sound.I.Play(Sfx.Research, .9f); Note(e.Text, new Color(.7f, 1, .8f)); } break;
                     case Ev.Captured: Sound.I.Play(Sfx.Capture, .9f); Note(e.Text, Util.Team(e.Player)); break;
@@ -97,6 +98,7 @@ namespace Grenzmark.Game
                         { Note((Defs.Get(e.Kind).IsBuilding ? "Deine Siedlung" : "Deine Leute") + " werden angegriffen! (Leertaste)", new Color(1, .5f, .35f)); Sound.I.Play(Sfx.Alarm, .7f); }
                         alarmAt = new Vector2(x, z); hasAlarm = true; alarmTime = App.Now;
                         break;
+                    default: Tidings(e, x, z, seen, mine, vol, side); break;
                 }
             }
         }
@@ -207,7 +209,7 @@ namespace Grenzmark.Game
                     lastGroup = i; lastGroupAt = App.Now;
                 }
             }
-            // Beim Platzieren gehört R dem Drehen, sonst ist es die Taste des vierten Befehlsfelds
+            // Beim Platzieren gehört R dem Drehen, sonst ist es die Taste des dritten Befehlsfelds
             if (Placing != Kind.None && World.Turns(Placing) && In.Pressed(Key.R) && !In.Ctrl) Rotate(Shift); else Hud.Hotkeys();
         }
         static bool Shift => In.Shift;
@@ -251,15 +253,26 @@ namespace Grenzmark.Game
                 if (d < reach * .9f && d < bd) { bd = d; best = a; }
             }
             if (best != null) return best;
-            for (float h = 3.2f; h >= 0; h -= .2f)
+            foreach (var r in W.Relics)
+            {
+                if (!View.Shown(r) || !Rig.Project(View.PosOf(r, 1) + Vector3.Up * .5f, out var s)) continue; float d = (s - m).Length(); if (d < reach * 1.1f && d < bd) { bd = d; best = r; }
+            }
+            if (best != null) return best;
+            for (float h = W.Buildings.Exists(b => b.Kind == Kind.Wonder) ? 6 : 3.2f; h >= 0; h -= .2f)
             {
                 if (!Rig.Ground(m, out var p, h)) continue;
                 int x = Mathf.FloorToInt(p.X), z = Mathf.FloorToInt(p.Y);
                 if (!W.InMap(x, z)) continue;
                 var e = W.Get(W.Occ[z * W.Size + x]);
-                if (e != null && ModelCache.Height(e) * .85f >= h && View.Vision.Explored(x, z) && View.Shown(e)) return e;
+                if (e != null && ModelCache.Height(e, W) * .85f >= h && View.Vision.Explored(x, z) && View.Shown(e) && Slender(e, p, h)) return e;
             }
             return null;
+        }
+
+        /// <summary>Ein Wunder läuft nach oben schmal zu: Wer neben den Türmen in den Himmel klickt, meint etwas anderes.</summary>
+        bool Slender(Entity e, Vector2 p, float h)
+        {
+            if (e.Kind != Kind.Wonder) return true; float near = Mathf.Max(Mathf.Abs(p.X - e.X * Util.F), Mathf.Abs(p.Y - e.Y * Util.F)); return near < e.Size * .5f * (1.12f - h / ModelCache.Height(e, W));
         }
 
         /// <summary>Kartenpunkt unter dem Zeiger; auf Mauern und Bastionen der Punkt auf dem Wehrgang.</summary>
@@ -320,7 +333,8 @@ namespace Grenzmark.Game
             else
             {
                 bool work = true;
-                if (t != null && t.Yields != Res.None && t.Owner < 0) { if (t.Kind == Kind.Shoal && !Selection.Exists(hand)) Note("So weit draußen fischt nur ein Fischerkahn.", Hint); Issue(Cmd.Gather, t.Id, who: hand); }
+                if (Pious(t, ref rest)) { }
+                else if (t != null && t.Yields != Res.None && t.Owner < 0) { if (t.Kind == Kind.Shoal && !Selection.Exists(hand)) Note("So weit draußen fischt nur ein Fischerkahn.", Hint); Issue(Cmd.Gather, t.Id, who: hand); }
                 else if (t != null && t.IsBuilding && t.Built && (t.Def.Tilled || t.Def.Crafts) && t.Owner == Me && t.Hp >= t.MaxHp) { if ((t.Def.Crafts || t.Kind == Kind.Weir) && Taken(t)) Note("Hier arbeitet schon jemand.", Hint); Issue(Cmd.Gather, t.Id, who: hand); }
                 else if (t != null && t.IsBuilding && t.Owner >= 0 && !W.Hostile(Me, t.Owner) && (!t.Built || t.Hp < t.MaxHp || !t.Def.Deck && !t.Def.Work && t.Kind != Kind.Drawbridge && t.Kind != Kind.Stair)) Issue(Cmd.Assist, t.Id, who: hand);
                 else if (t != null && t.IsUnit && W.TeamOf(t.Owner) == P.Team && Selection.Exists(e => e.Kind == Kind.Healer)) { Issue(Cmd.Assist, t.Id, who: e => e.Kind == Kind.Healer); rest = e => e.IsUnit && e.Kind != Kind.Healer; }
@@ -333,7 +347,7 @@ namespace Grenzmark.Game
         /// <summary>Setzt den Sammelpunkt aller ausgewählten Gebäude, die jemanden ausbilden. Auf eines davon selbst geklickt, wird er aufgehoben.</summary>
         void Muster(Vector2 g, Entity t)
         {
-            var from = Selection.FindAll(e => e.Owner == Me && e.Def.Trains.Length > 0); if (from.Count == 0) return; bool Makes(Entity e) => from.Contains(e);
+            var from = Selection.FindAll(e => e.Owner == Me && W.TrainsOf(e.Kind).Length > 0); if (from.Count == 0) return; bool Makes(Entity e) => from.Contains(e);
             if (from.Contains(t)) { if (from.Exists(e => e.HasRally)) Note(from.Count == 1 ? "Sammelpunkt aufgehoben: Neue warten vor der Tür." : "Sammelpunkte aufgehoben: Neue warten vor der Tür.", Hint); Issue(Cmd.Rally, t.Id, t.X, t.Y, who: Makes); Sound.I.Play(Sfx.Click); return; }
             // Durch Wände geht niemand: Bei einem Haus trifft man sich vor dessen Tür
             if (t != null && !W.Hostile(Me, t.Owner) && WorldView.Solid(t)) g = View.Threshold(t, from[0].Kind == Kind.Harbor);

@@ -44,7 +44,7 @@ namespace Grenzmark.Game
             // Links, was die Leute bewegt, rechts die Waren
             float half = w / 2 - 10, top = y; void Row(string a, string b, Color c, float at) { Ui.Label(new Rect(at, y, half, 18), a, Ui.Text); Ui.Label(new Rect(at, y - 1, half, 20), b, Ui.Right, c); y += 19; }
             Ui.Label(new Rect(x, y, half, 20), "Was sie bewegt", Ui.Text, Ui.Gold); y += 22; Row("Grundstimmung", "50", Ui.Text.Color, x);
-            foreach (var (name, v) in new[] { ("Steuern", sway.Tax), ("Rationen", sway.Food), ("Frisches Brot", sway.Bread), ("Bier", sway.Beer), ("Marksteine", sway.Marks), ("Trauer", sway.Grief), ("Wohnungsnot", sway.Crowd) }) Row(name, Signed(v), Tint(v), x);
+            foreach (var (name, v) in new[] { ("Steuern", sway.Tax), ("Rationen", sway.Food), ("Frisches Brot", sway.Bread), ("Bier", sway.Beer), ("Marksteine", sway.Marks), ("Reliquien, Wunder", sway.Faith), ("Trauer", sway.Grief), ("Wohnungsnot", sway.Crowd) }) Row(name, Signed(v), Tint(v), x);
             float end = y; y = top; float right = x + w / 2 + 10; Ui.Label(new Rect(right, y, half, 20), "Waren im Lager", Ui.Text, Ui.Gold); y += 22; for (var r = Res.Grain; r <= Res.Beer; r++) Row(Name(r), p.Stock[(int)r].ToString(), Ui.Text.Color, right);
             int guests = W.GuestsOf(m.Me); y += 3; void Lasts(string what, int stock, int per) { if (per > 0 && stock > 0) { Ui.Label(new Rect(right, y, half, 18), $"{what} reicht {Math.Min(99, stock / per)} min", Ui.Small); y += 16; } }
             Lasts("Brot", p.Stock[(int)Res.Bread] * World.BreadRations * 2, eat); Lasts("Bier", p.Stock[(int)Res.Beer] * World.HeadsPerBeer, guests); y = Mathf.Max(end, y) + 6;

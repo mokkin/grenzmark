@@ -103,7 +103,7 @@ namespace Grenzmark.Sim
                         foreach (var b in cells[gy * cellN + gx])
                         {
                             if (b == a || b.Dead || b.Working || b.Up != a.Up || b.Climb > 0 || b.IsShip) continue;
-                            int dx = a.X - b.X, dy = a.Y - b.Y, min = bulky && Engine(b) && Rests(a) && Rests(b) ? 1000 : 600;
+                            int dx = a.X - b.X, dy = a.Y - b.Y, min = bulky && Engine(b) && Rests(a) && Rests(b) || a.Kind == Kind.TradeCart && b.Kind == Kind.TradeCart && a.Way == b.Way ? 1000 : 600;
                             if (dx > min || dx < -min || dy > min || dy < -min) continue;
                             // Gleichgerichtete Marschkolonnen nicht ausbremsen
                             if (a.Kind == Kind.Settler && b.Kind == Kind.Settler && (a.Moving || b.Moving)) continue;
@@ -211,6 +211,9 @@ namespace Grenzmark.Sim
                 case Order.Mine: StepMine(e); break;
                 case Order.Work: StepWork(e); break;
                 case Order.Leave: StepLeave(e); break;
+                case Order.Fetch: StepFetch(e); break;
+                case Order.Enshrine: StepEnshrine(e); break;
+                case Order.Haul: StepHaul(e); break;
             }
         }
 
@@ -252,6 +255,7 @@ namespace Grenzmark.Sim
             else if (melee && (ClimbOf(e) & Climb.Ladders) == 0 && !RampNear(e)) level = 0;
             if (e.Kind == Kind.Healer)
             {
+                if (e.Relic != 0) return false;      // beide Hände voll
                 var hurt = NearestWounded(e, sight);
                 if (hurt == null) return false;
                 AutoAttack(e, hurt); e.Order = Order.Heal;
@@ -581,7 +585,7 @@ namespace Grenzmark.Sim
             if ((Tick + e.Id) % 16 == 0) Raise(Ev.Chop, e.X, e.Y, e.Owner, b.Kind);
             if (b.Progress >= b.Def.BuildTicks)
             {
-                b.Built = true; SetBlock(b); if (b.Kind == Kind.Moat) Evict();
+                b.Built = true; SetBlock(b); if (b.Kind == Kind.Moat) Evict(); if (b.Kind == Kind.Wonder) Crown(b);
                 Raise(Ev.Built, b.X, b.Y, b.Owner, b.Kind);
                 AfterBuild(e, b);
             }
@@ -630,13 +634,14 @@ namespace Grenzmark.Sim
                 p.Techs[(int)q.Tech] = true;
                 if (q.Tech == Tech.Era2) p.Era = 2;
                 if (q.Tech == Tech.Era3) p.Era = 3;
+                if (q.Tech == Tech.Era4) p.Era = 4;
                 void Adapt(Entity o) { if (o.Owner != p.Id || o.Dead) return; int old = o.MaxHp, now = MaxHpOf(p.Id, o.Def); if (now != old) { o.MaxHp = now; o.Hp += (now - old) * o.Hp / old; } if (o.Crew != null) foreach (var c in o.Crew) Adapt(c); }
                 foreach (var l in new[] { Buildings, Units }) foreach (var o in l) Adapt(o);
                 Raise(Ev.Researched, b.X, b.Y, p.Id, b.Kind, Defs.Get(q.Tech).Name + " abgeschlossen.");
                 return;
             }
             // Drill und Stimmung bestimmen das Tempo; der letzte Tick wartet auf Wohnraum
-            if (q.Left > 1) { b.WorkAcc += Vigor(p.Id) * (p.Has(Tech.Drill) && b.Kind != Kind.Hall && b.Kind != Kind.Harbor ? 125 : 100) / 100; while (b.WorkAcc >= 100) { b.WorkAcc -= 100; if (q.Left > 1) q.Left--; } return; }
+            if (q.Left > 1) { b.WorkAcc += Vigor(p.Id) * (p.Has(Tech.Drill) && b.Kind != Kind.Hall && b.Kind != Kind.Harbor ? p.Has(Tech.Levy) ? 160 : 125 : 100) / 100; while (b.WorkAcc >= 100) { b.WorkAcc -= 100; if (q.Left > 1) q.Left--; } return; }
             var d = Defs.Get(q.Kind);
             if (p.Pop + d.Pop > p.PopCap) return;     // wartet auf Wohnraum
             Doorstep(b, out int rx, out int ry); if (b.HasRally) { rx = b.RallyX; ry = b.RallyY; } int fx, fy;
@@ -646,6 +651,7 @@ namespace Grenzmark.Sim
             p.Pop += d.Pop;
             var u = AddUnit(q.Kind, p.Id, fx * One + 512, fy * One + 512); if (u.IsShip) u.Course = b.Facing == 0 ? 0 : b.Facing == 1 ? 512 : b.Facing == 2 ? 256 : 768;
             Raise(Ev.Trained, u.X, u.Y, p.Id, u.Kind);
+            if (u.Kind == Kind.TradeCart) { var m = b.HasRally ? Get(b.RallyTarget) : null; Dispatch(new List<Entity> { u }, Trades(m) && m != b ? m : null); if (u.Order == Order.Haul) return; }
             if (!b.HasRally) return;
             var rt = Get(b.RallyTarget); if (rt != null && Manned(rt.Kind) && Boards(u, rt)) { Garrison(new List<Entity> { u }, rt); if (u.Order == Order.Board) return; }
             if (u.IsShip) { if (u.Kind == Kind.FishingBoat && rt != null && (rt.Kind.Fishy() || Employ(u, rt))) { if (rt.Kind.Fishy()) StartGather(u, rt); } else Voyage(new List<Entity> { u }, b.RallyX, b.RallyY, true); return; }

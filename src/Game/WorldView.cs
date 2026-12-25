@@ -109,7 +109,7 @@ namespace Grenzmark.Game
         }
         /// <summary>Burgteile stehen alle auf gleicher Höhe, damit Mauern ohne Stufen durchlaufen.</summary>
         const float Base = .03f;
-        public bool Shown(Entity e) => e.Inside == 0 && (e.Kind == Kind.Trap ? Vision.RevealAll || W.Spotted(e, W.TeamOf(Me)) : e.IsAnimal ? Vision.RevealAll || Vision.Visible(e.X, e.Y) : e.Owner < 0 || W.TeamOf(e.Owner) == W.TeamOf(Me) || Vision.RevealAll || Vision.Visible(e) || e.Kind == Kind.Marker && Vision.Explored(e.TX, e.TY)
+        public bool Shown(Entity e) => e.Inside == 0 && (e.Kind == Kind.Relic ? Vision.RevealAll || Vision.Explored(e.TX, e.TY) : e.Kind == Kind.Trap ? Vision.RevealAll || W.Spotted(e, W.TeamOf(Me)) : e.IsAnimal ? Vision.RevealAll || Vision.Visible(e.X, e.Y) : e.Owner < 0 || W.TeamOf(e.Owner) == W.TeamOf(Me) || Vision.RevealAll || Vision.Visible(e) || e.Kind == Kind.Marker && Vision.Explored(e.TX, e.TY)
             || e.IsBuilding && visuals.TryGetValue(e.Id, out var v) && v.Seen);
         public void Ping(Vector2 p, bool hostile) { ping.Position = Util.At(p.X, Top(p.X, p.Y) + .06f, p.Y); pingAt = now; pingMat.AlbedoColor = hostile ? new Color(1, .35f, .2f, .9f) : new Color(.5f, 1, .5f, .9f); }
 
@@ -135,18 +135,18 @@ namespace Grenzmark.Game
                             h.Mesh.VisibleInstanceCount = last;
                         }
             }
-            alive.Clear(); Sync(W.Markers); Sync(W.Buildings); Sync(W.Units); Sync(W.Animals); foreach (var u in W.Units) if (u.Crew != null && u.Crew.Count > 0) Sync(u.Crew); foreach (var b in W.Buildings) if (b.Crew != null && b.Crew.Count > 0) Sync(b.Crew);
+            alive.Clear(); Sync(W.Markers); Sync(W.Buildings); Sync(W.Units); Sync(W.Animals); Shrines(); foreach (var u in W.Units) if (u.Crew != null && u.Crew.Count > 0) Sync(u.Crew); foreach (var b in W.Buildings) if (b.Crew != null && b.Crew.Count > 0) Sync(b.Crew);
             gone.Clear(); foreach (var kv in visuals) if (!alive.Contains(kv.Key)) gone.Add(kv.Key);
-            foreach (int id in gone) { var v = visuals[id]; visuals.Remove(id); if (v.E.IsAnimal || v.E.Left) continue; if (v.Go != null ? v.Go.Visible : v.Shown) { v.DeadAt = now; v.Beat = v.E.IsUnit ? 0 : v.Beat; dying.Add(v); if (v.Go != null) { if (v.E.Kind != Kind.Weir) Dust(v); Strew(v.E); if (v.E.Kind == Kind.Harbor || v.E.Kind == Kind.Weir) Wreck(v.E.X * Util.F, v.E.Y * Util.F, v.E.Size * .55f, v.Yaw, v.E.Size * 6, v.E.Id, true); } } else { v.Go?.QueueFree(); v.Deck?.QueueFree(); } }
+            foreach (int id in gone) { var v = visuals[id]; visuals.Remove(id); if (v.E.Kind == Kind.Relic) { v.Go.QueueFree(); continue; } if (v.E.IsAnimal || v.E.Left) continue; if (v.Go != null ? v.Go.Visible : v.Shown) { v.DeadAt = now; v.Beat = v.E.IsUnit ? 0 : v.Beat; dying.Add(v); if (v.Go != null) { if (v.E.Kind != Kind.Weir) Dust(v); Strew(v.E); if (v.E.Kind == Kind.Harbor || v.E.Kind == Kind.Weir) Wreck(v.E.X * Util.F, v.E.Y * Util.F, v.E.Size * .55f, v.Yaw, v.E.Size * 6, v.E.Id, true); } } else { v.Go?.QueueFree(); v.Deck?.QueueFree(); } }
         }
         void Sync(List<Entity> list)
         {
             foreach (var e in list)
             {
                 alive.Add(e.Id);
-                if (visuals.TryGetValue(e.Id, out var v)) { if (v.Owner == e.Owner) continue; v.Go?.QueueFree(); }
-                v = new Visual { E = e, Owner = e.Owner, Yaw = e.IsUnit || e.IsAnimal ? e.Id * 77 % 360 : e.IsBuilding ? Sides[e.Facing] : 0, Hp = e.Hp };
-                v.Model = ModelCache.Get(e.Kind, e.Owner, e.Owner < 0 ? Faction.Boehmen : W.Players[e.Owner].Faction, e.Id);
+                if (visuals.TryGetValue(e.Id, out var v)) { if (v.Owner == e.Owner && (e.Kind != Kind.Relic || v.Form == e.Term)) continue; v.Go?.QueueFree(); }
+                v = new Visual { E = e, Owner = e.Owner, Yaw = e.IsUnit || e.IsAnimal ? e.Id * 77 % 360 : e.IsBuilding ? Sides[e.Facing] : e.Kind == Kind.Relic ? 160 + e.Id * 77 % 40 : 0, Hp = e.Hp };
+                v.Model = ModelCache.Get(e.Kind, e.Owner, e.Owner < 0 ? Faction.Boehmen : W.Players[e.Owner].Faction, e.Kind == Kind.Relic ? e.Id % 3 + 3 * e.Term : e.Id); if (e.Kind == Kind.Relic) v.Form = e.Term;
                 visuals[e.Id] = v; if (e.IsUnit || e.IsAnimal) { v.Act = new Act { Kind = e.Kind, Seed = e.Id }; v.Last = PosOf(e, 1); if (e.Inside != 0) { v.Host = e.Inside; v.Open = 1; } continue; }
                 if (Models.Fits(e.Kind)) { (v.Form, v.Yaw) = Models.Shape(W, e); v.Model = ModelCache.Get(e.Kind, e.Owner, W.Players[e.Owner].Faction, v.Form); }
                 v.Go = new Node3D { Position = PosOf(e, 1), Rotation = Util.Yaw(v.Yaw) }; AddChild(v.Go);
@@ -347,7 +347,7 @@ namespace Grenzmark.Game
             {
                 var e = v.E; if (e.Inside != 0) { aboard.Add(v); continue; }
                 if (e.IsUnit || e.IsAnimal) { v.Shown = Shown(e); if (v.Shown) { if (e.IsShip) Sailing(v, alpha, dt); else Animate(v, alpha, dt); } else if (v.Deck != null) v.Deck.Visible = false; }
-                else if (e.IsBuilding) Building(v, dt);
+                else if (e.IsBuilding) Building(v, dt); else if (e.Kind == Kind.Relic) Shrine(v);
             }
             foreach (var v in aboard) Aboard(v, alpha, dt); aboard.Clear();
             for (int i = dying.Count - 1; i >= 0; i--)
@@ -370,7 +370,7 @@ namespace Grenzmark.Game
             Seep(); Ruins(); critters.Tick(dt, Focus, Distance); AtSea();
             foreach (var b in batches.Values) b.Flush(); crowd.Flush();
             if (planted != Options.Detail) { planted = Options.Detail; scape.Plant(lit, leaf, planted == 0 ? 0 : planted == 1 ? 5 : 12); }
-            Shots(alpha); Rings(alpha, selection); Rallies(dt, selection); Zones(selection);
+            Shots(alpha); Rings(alpha, selection); Routes(selection); Rallies(dt, selection); Zones(selection);
         }
 
         /// <summary>Wachen auf dem Wehrgang blicken ins Vorfeld: zu den Seiten ohne Anschluss, die von den eigenen Häusern wegführen.</summary>
@@ -438,7 +438,7 @@ namespace Grenzmark.Game
                 if (i >= rings.Count) rings.Add(Flat(ringMat));
                 rings[i].Visible = i < sel.Count; if (i >= sel.Count) continue;
                 var e = sel[i]; rings[i].Position = PosOf(e, alpha) + Vector3.Up * .07f; rings[i].Rotation = Vector3.Zero; if (e.IsShip && visuals.TryGetValue(e.Id, out var hull)) { float l = e.Def.Length * Util.F; rings[i].Mesh = wide; rings[i].Position = hull.Pose.Origin with { Y = hull.Tilt.Z + .05f }; rings[i].Rotation = Util.Yaw(hull.Yaw); rings[i].Scale = new Vector3(l * .66f, 1, l * 1.22f); continue; }
-                bool small = e.IsUnit || e.IsAnimal; rings[i].Mesh = small ? ring : wide; float s = e.IsAnimal ? .95f : e.IsUnit ? e.Kind == Kind.SiegeTower ? 1.6f : (e.Def.Tags & (Tag.Mounted | Tag.Siege)) != 0 ? 1.25f : .8f : e.Size * 1.35f; rings[i].Scale = new Vector3(s, 1, s);
+                bool small = e.IsUnit || e.IsAnimal; rings[i].Mesh = small ? ring : wide; float s = e.IsAnimal ? .95f : e.IsUnit ? e.Kind == Kind.SiegeTower ? 1.6f : e.Kind == Kind.TradeCart ? 1.9f : (e.Def.Tags & (Tag.Mounted | Tag.Siege)) != 0 ? 1.25f : .8f : e.Size * 1.35f; rings[i].Scale = new Vector3(s, 1, s);
             }
             float t = now - pingAt; ping.Visible = t < .45f; if (ping.Visible) ping.Scale = Vector3.One * (1.3f - t * 2.4f);
         }

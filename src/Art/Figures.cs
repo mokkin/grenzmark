@@ -210,7 +210,7 @@ namespace Grenzmark.Art
         static V3 Flip(V3 p) => P(-p.X, p.Y, p.Z);
         static void Barreled(MeshData b, int o, float z0, float z1) => b.Weigh = p => (o + Bones.Rump, o + Bones.Body, Step(z0, z1, p.Z));
 
-        static int Steed(Model m, Rgb c, Rgb mane, Rgb team, int armor, int v)
+        static int Steed(Model m, Rgb c, Rgb mane, Rgb team, int armor, int v, bool draught = false)
         {
             m.Rig ??= new Rig(); V3 s0 = P(-.078f, .47f, .25f), k0 = P(-.078f, .262f, .262f), f0 = P(-.078f, .066f, .252f), s1 = P(-.088f, .5f, -.25f), k1 = P(-.088f, .27f, -.325f), f1 = P(-.088f, .066f, -.3f);
             int o = AddQuad(m.Rig, P(0, .6f, .12f), P(0, .6f, -.12f), P(0, .66f, .3f), P(0, .935f, .475f), P(0, .655f, -.4f), P(0, .47f, -.5f), s0, k0, f0, Flip(s0), Flip(k0), Flip(f0), s1, k1, f1, Flip(s1), Flip(k1), Flip(f1)); m.Rig.Horse = o; m.Rig.Stride = 1.25f;
@@ -229,6 +229,9 @@ namespace Grenzmark.Art
             b.Weigh = p => (o + Bones.Tail, o + Bones.Tail2, Step(.56f, .4f, p.Y)); b.At(0, 0, 0).Tube(mane, 8, (P(0, .665f, -.385f), .022f, .022f), (P(0, .65f, -.43f), .032f, .034f), (P(0, .57f, -.475f), .042f, .044f), (P(0, .46f, -.505f), .046f, .046f), (P(0, .34f, -.52f), .036f, .036f), (P(0, .22f, -.52f), .012f, .012f)); for (int i = 0; i < 7; i++) { float a = i * .9f; b.At(0, 0, 0).Limb(P(MathF.Cos(a) * .03f, .55f, -.48f + MathF.Sin(a) * .03f), P(MathF.Cos(a) * .042f, .27f - .03f * (i % 3), -.515f + MathF.Sin(a) * .036f), .014f, .004f, mane * (.88f + .05f * (i % 4)), 5); }
             // Zaumzeug und Zügel
             On(b, o + Bones.Skull); var strap = Leather * .65f; foreach (int s in new[] { -1, 1 }) { b.At(0, 0, 0).Beam(P(s * .054f, .965f, .478f), P(s * .042f, .835f, .645f), .013f, .008f, strap); b.At(s * .044f, .825f, .65f).Blob(.007f, .016f, .016f, Brass, 0, 0, 7); b.At(0, 0, 0).Beam(P(s * .056f, .955f, .53f), P(s * .004f, .986f, .535f), .012f, .008f, strap); } b.Limb(P(0, .846f, .613f), P(0, .838f, .626f), .055f, .053f, strap, 11); b.At(0, .978f, .54f).Blob(.013f, .013f, .008f, team.As(Mat.Metal), 0, 0, 7);
+            if (draught) Harness(b, o, team);
+            else
+            {
             b.Weigh = p => (o + Bones.Body, o + Bones.Skull, Step(.18f, .62f, p.Z)); foreach (int s in new[] { -1, 1 }) for (int i = 0; i < 6; i++) { float t = i / 6f, t2 = (i + 1) / 6f; V3 Q(float q) => V3.Mix(P(s * .03f, .84f, .14f), P(s * .045f, .82f, .645f), q) + P(s * .035f * MathF.Sin(q * 3.14f), -.05f * MathF.Sin(q * 3.14f), 0); b.At(0, 0, 0).Limb(Q(t), Q(t2), .0055f, .0055f, strap, 4); }
             // Decke, Sattel, Gurt, Steigbügel
             Barreled(b, o, -.16f, .14f); b.At(0, .545f, -.03f).Lathe(20, team, 1, 1.42f, (.183f, -.13f), (.176f, -.05f), (.168f, .06f), (.135f, .15f), (.07f, .195f), (0, .205f)); b.At(0, .545f, -.03f).Lathe(20, Rgb.Mix(team, Linen, .7f), 1, 1.42f, (.176f, -.137f), (.191f, -.134f), (.189f, -.102f), (.174f, -.1f)); for (int i = 0; i < 16; i++) { float a = i * .3927f; b.At(MathF.Cos(a) * .188f, .383f, -.03f + MathF.Sin(a) * .267f, 90 - a * 57.3f).Box(.03f, .03f, .006f, Brass * .95f, .5f); }
@@ -236,6 +239,7 @@ namespace Grenzmark.Art
             b.At(0, 0, 0); foreach (int s in new[] { -1, 1 }) b.At(s * .13f, .63f, -.2f).Blob(.045f, .06f, .055f, Leather * 1.05f, 2, .03f, 9);            // Satteltaschen
             // Brust- und Hinterzeug mit Schellen
             Barreled(b, o, -.16f, .14f); for (int i = 0; i < 9; i++) { float a = -1.5f + i * .333f, d = a + .333f; V3 Q(float q) => P(MathF.Sin(q) * .14f, .59f - .035f * MathF.Cos(q), .21f + MathF.Cos(q) * .18f); b.At(0, 0, 0).Beam(Q(a), Q(d), .02f, .009f, team * .9f); var h = Q(a); b.At(h.X, h.Y - .018f, h.Z).Blob(.009f, .012f, .009f, Brass, 0, 0, 6); }
+            }
             // Beine: vier Mal Schulter, Knie, Fessel, Huf
             for (int i = 0; i < 4; i++)
             {
@@ -324,6 +328,7 @@ namespace Grenzmark.Art
                 case Kind.Catapult: Catapult(m, b, team, v); return;
                 case Kind.Ram: Ram(m, b, team, v); return;
                 case Kind.SiegeTower: Belfry(m, b, team, v); return;
+                case Kind.TradeCart: TradeCart(m, b, team, v); return;
                 case Kind.BoltThrower: BoltThrower(m, b, team, v); return;
                 case Kind.Cannon: Cannon(m, b, team, v); return;
             }

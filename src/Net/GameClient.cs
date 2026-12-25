@@ -181,7 +181,7 @@ namespace Grenzmark.Net
             if (c.Ids.Length > 400) Array.Resize(ref c.Ids, 400);
             if (pending.Count < 200) pending.Add(c);
         }
-        public void Configure(GameSetup s) => link?.Send(Msg.Configure, s.Write);
+        public void Configure(GameSetup s) => link?.Send(Msg.Configure, w => s.Write(w));
         public void SetSlot(Faction f, int team) => link?.Send(Msg.SetSlot, w => { w.Write((byte)f); w.Write((byte)team); });
         public void SetReady(bool v) => link?.Send(Msg.Ready, w => w.Write(v));
         public void StartGame() => link?.Send(Msg.StartGame);
@@ -208,7 +208,7 @@ namespace Grenzmark.Net
         public void Write(Stream s)
         {
             var w = new BinaryWriter(s);
-            w.Write(Magic); w.Write(Protocol.Oldest + Setup.Rules - 1); w.Write((byte)Slot); Setup.Write(w); w.Write(Turns.Count);
+            w.Write(Magic); w.Write(Protocol.Oldest + Setup.Rules - 1); w.Write((byte)Slot); Setup.Write(w, Setup.Rules > 3); w.Write(Turns.Count);
             foreach (var t in Turns) Command.WriteList(w, t);
             w.Flush();
         }
@@ -217,7 +217,7 @@ namespace Grenzmark.Net
             var r = new BinaryReader(s);
             if (r.ReadInt32() != Magic) throw new InvalidDataException("Kein passender Spielstand."); int version = r.ReadInt32();
             if (version > Protocol.Version || version < Protocol.Oldest) throw new InvalidDataException("Er stammt aus einer anderen Fassung des Spiels.");
-            var g = new SaveGame { Slot = r.ReadByte(), Setup = GameSetup.Read(r) }; g.Setup.Rules = version - Protocol.Oldest + 1;
+            var g = new SaveGame { Slot = r.ReadByte(), Setup = GameSetup.Read(r, version - Protocol.Oldest + 1 > 3) }; g.Setup.Rules = version - Protocol.Oldest + 1;
             int n = r.ReadInt32();
             for (int i = 0; i < n; i++) g.Turns.Add(Command.ReadList(r));
             return g;

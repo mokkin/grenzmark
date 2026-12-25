@@ -8,7 +8,9 @@ namespace Grenzmark.Sim
         /// <summary>Einsteigen (Turm, Stollen), Anlegen und Aussteigen lassen (Turm), Stollen anlegen (Mineur).</summary>
         Board, Dock, Unload, Mine,
         /// <summary>In einer Werkstatt arbeiten und Waren hin- und hertragen; die Siedlung aus Unmut verlassen.</summary>
-        Work, Leave
+        Work, Leave,
+        /// <summary>Heilkundige: eine Reliquie holen, sie ins Kloster bringen. Handelskarren: zwischen zwei Handelsplätzen pendeln.</summary>
+        Fetch, Enshrine, Haul
     }
 
     public sealed class QueueItem { public Kind Kind; public Tech Tech; public int Left, Total; public Cost Paid; }
@@ -67,8 +69,15 @@ namespace Grenzmark.Sim
         /// <summary>Siedler, der sich gerade wehrt: die Arbeit, zu der er danach zurückkehrt.</summary>
         public Order Duty; public int DutyAt;
 
+        /// <summary>Heilkundige: Nummer der Reliquie, die sie gerade tragen. Bei der Reliquie selbst steht in Inside, wer oder welches Kloster sie hat.</summary>
+        public int Relic;
+        /// <summary>Handelskarren: eigener Handelsplatz und der, mit dem er Handel treibt. Die Ladung steht in CarryAmount.</summary>
+        public int Home, Partner;
+
         // Gebäude
         public bool Built = true;
+        /// <summary>Fertiges Wunder: Tick, an dem es die Partie entscheidet.</summary>
+        public int Term;
         public int Progress;
         public List<QueueItem> Queue;
         public int RallyX, RallyY, RallyTarget; public bool HasRally;
@@ -114,7 +123,7 @@ namespace Grenzmark.Sim
         public bool Active, IsAi, Defeated;
         public int AiLevel;
         public int[] Stock = new int[Defs.Goods];
-        public bool[] Techs = new bool[32];
+        public bool[] Techs = new bool[48];
         public int Era = 1;
         public int Pop, PopCap;
         public int Kills, Losses;
@@ -140,6 +149,10 @@ namespace Grenzmark.Sim
         /// <summary>In einer Werkstatt wird gearbeitet; die Leute hungern; ein Siedler geht fort oder zieht zu (alle nur für den Spieler selbst von Belang).</summary>
         Craft, Hunger, Leave, Arrive,
         /// <summary>Netz oder Angel eingeholt; Leute gehen an Bord oder an Land; ein Schiff geht unter; Griechisches Feuer; ein Brander fliegt auf.</summary>
-        Catch, Embark, Sink, Flame, Blast }
+        Catch, Embark, Sink, Flame, Blast,
+        /// <summary>Eine Reliquie wechselt den Platz (Player: wessen Leute); eine Frist beginnt, läuft ab oder reißt ab (für alle); ein Wunder wird begonnen, vollendet oder fällt (für alle); Handelssilber kommt an.</summary>
+        Relic, Glory, WonderBegun, WonderDone, WonderLost, Coins }
+    /// <summary>Wodurch die Partie entschieden wurde.</summary>
+    public enum Triumph : byte { None, Conquest, Points, Wonder, Relics }
     public struct SimEvent { public Ev Type; public int X, Y, Player; public Kind Kind; public string Text; }
 }

@@ -197,6 +197,7 @@ namespace Grenzmark.Sim
             if (held < 3 || !Islands) foreach (var m in w.Markers) { int land = w.IsleOf(m); if (land != 0 && land != from && land != isle && w.TeamOf(m.Owner) != P.Team && !(Islands == false && trips > 0 && m.Owner >= 0 && !S.Clever)) goals.Add((FMath.Dist(mx, my, m.X, m.Y), m)); }
             bool rocks = goals.Count > 0; if (!rocks && Islands) foreach (var b in w.Buildings) { int land = w.IsleOf(b); if (!b.Dead && w.Hostile(P.Id, b.Owner) && land != 0 && land != from && !World.Rampart(b.Kind) && !b.Def.Tilled && b.Kind != Kind.Tunnel) goals.Add((FMath.Dist(mx, my, b.X, b.Y) + (b.Kind == Kind.Hall ? -4 * One : 0) + Bonus(b), b)); }
             if (goals.Count == 0 && Islands) foreach (var u in w.Units) { int land = w.IsleOf(u); if (!u.Dead && w.Hostile(P.Id, u.Owner) && land != 0 && land != from) goals.Add((FMath.Dist(mx, my, u.X, u.Y), u)); }
+            if (menace != null && urgent) { int land = w.IsleOf(menace); if (land != 0 && land != from && land != isle) goals.Add((-1000 * One, menace)); }
             goals.Sort((a, b) => a.cost != b.cost ? a.cost.CompareTo(b.cost) : a.e.Id.CompareTo(b.e.Id)); int own = 0; if (First(Kind.Harbor) is Entity port) own = w.BasinOf(port); if (own == 0) return null;
             for (int i = 0; i < goals.Count && i < 4; i++) if (w.Beach(own, w.IsleOf(goals[i].e), goals[i].e.X >> 10, goals[i].e.Y >> 10, out _, out _)) { small = rocks; return goals[i].e; }
             return null;
@@ -228,6 +229,7 @@ namespace Grenzmark.Sim
                     goal = null; var (mx, my) = Middle(men); int bd = int.MaxValue;
                     foreach (var m in w.Markers) if (w.IsleOf(m) == land && w.TeamOf(m.Owner) != P.Team) { int d = FMath.Dist(mx, my, m.X, m.Y); if (d < bd) { bd = d; goal = m; } }
                     foreach (var b in w.Buildings) if (!b.Dead && w.IsleOf(b) == land && w.Hostile(P.Id, b.Owner) && !World.Rampart(b.Kind) && !b.Def.Tilled && b.Kind != Kind.Tunnel) { int d = FMath.Dist(mx, my, b.X, b.Y); if (d < bd) { bd = d; goal = b; } }
+                    if (menace != null && w.IsleOf(menace) == land) goal = menace;
                     if (goal == null) foreach (var u in w.Units) if (!u.Dead && w.IsleOf(u) == land && w.Hostile(P.Id, u.Owner)) { int d = FMath.Dist(mx, my, u.X, u.Y); if (d < bd) { bd = d; goal = u; } }
                 }
                 next.Add((land, goal == null ? 0 : goal.Id)); if (goal == null) continue;

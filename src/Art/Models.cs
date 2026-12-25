@@ -35,7 +35,7 @@ namespace Grenzmark.Art
         {
             var team = (owner == Dyeable ? new Rgb(Rgb.Full, Rgb.Full, Rgb.Full) { Team = true } : TeamColor(owner)).As(Mat.Cloth);
             var m = new Model(); m.Parts.Add(new Part());
-            if (k.Mobile()) { Unit(m, k, team, variant); Natural(m); } else if (k.Beast()) Animal(m, k, variant); else if (k.Scenery()) Nature(m, k, variant); else if (Fits(k)) Raise(m, k, team, Of((int)faction), variant); else { House(m, k, team, (int)faction, variant); Moving(m, k, team, (int)faction, variant); }
+            if (k.Mobile()) { Unit(m, k, team, variant); Natural(m); } else if (k.Beast()) Animal(m, k, variant); else if (k.Scenery()) Nature(m, k, variant); else if (k == Kind.Relic) Relic(m, m.Parts[0].Mesh, variant); else if (Fits(k)) Raise(m, k, team, Of((int)faction), variant); else { House(m, k, team, (int)faction, variant); Moving(m, k, team, (int)faction, variant); }
             return m;
         }
 
@@ -153,6 +153,8 @@ namespace Grenzmark.Art
                         b.At(0, 0, 1.42f).Box(.7f, 1.05f, .05f, Dark); for (int i = 0; i < 6; i++) { b.At(0, 0, 0).Beam(P(-.29f + i * .116f, .12f, 1.74f), P(-.29f + i * .116f, 1.06f, 1.74f), .03f, .03f, Iron * .6f); b.Limb(P(-.29f + i * .116f, .12f, 1.74f), P(-.29f + i * .116f, .03f, 1.74f), .02f, .002f, Iron * .6f, 4); } for (int i = 0; i < 4; i++) b.Beam(P(-.34f, .25f + i * .24f, 1.75f), P(.34f, .25f + i * .24f, 1.75f), .025f, .035f, Iron * .55f); for (int i = 0; i < 7; i++) { float a = MathF.PI * (i + .5f) / 7; b.At(MathF.Cos(a) * .38f, .8f + MathF.Sin(a) * .3f, 1.8f).Block(.15f, .13f, .1f, Rock * 1.08f, i + 120, .06f); } Window(b, s, 0, 1.3f, 1.785f, 0, .16f, .24f, false); b.At(0, 1.28f, 1.8f); Shield(b, 0, 1.66f, 1.8f, .11f, paint);
                         Barrel(b, -.95f, 0, .95f); Barrel(b, -.8f, 0, 1.08f, .11f, .26f); Crate(b, .95f, 0, .95f, .28f, 20); Hay(b, 1.0f, 0, .3f, 80); Logs(b, -1.05f, 0, .2f, 3, .6f, .06f); Smoke(.35f, 3.3f, -.6f); Fire(.5f, 2.7f, .2f); Fire(-1.4f, 2.4f, 1.4f); Fire(-.4f, 2.6f, -.5f); m.Height = 4.2f; break;
                     }
+                case Kind.Wonder: Wonder(m, b, team, faction % 6); break;
+                case Kind.Abbey: Abbey(m, b, team, faction); break;
                 case Kind.Marker:
                     var gray = new Rgb(0x9DA0A4, Mat.Rock); for (int i = 0; i < 9; i++) { float a = i * .698f; b.At(MathF.Cos(a) * .52f, -.05f, MathF.Sin(a) * .52f, 90 - i * 40).Block(.32f, .16f + .05f * (i % 2), .22f, Rock, i, .14f); } b.At(0, -.03f, 0).Cone(.5f, .46f, .15f, 14, new Rgb(0x8A8478, Mat.Masonry));
                     b.At(0, .1f, 0, 20).Lathe(6, gray, 1, .72f, (.33f, 0), (.31f, .3f), (.27f, 1.1f), (.21f, 1.72f), (.1f, 1.95f), (0, 1.99f)); b.At(0, 0, 0); foreach (float y in new[] { .68f, 1.22f }) { float r = y < 1 ? .31f : .278f; b.At(0, y, 0, 20).Lathe(6, team, 1, .74f, (r * .8f, 0), (r, .01f), (r * .985f, .13f), (r * .8f, .14f)); b.At(0, y - .02f, 0, 20).Lathe(6, Brass, 1, .74f, (r * .8f, 0), (r * 1.02f, 0), (r * 1.02f, .025f), (r * .8f, .025f)); }

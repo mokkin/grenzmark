@@ -16,6 +16,7 @@ namespace Grenzmark.Sim
         Crossbow, Lancer, BoltThrower, Cannon, SiegeTower, Sapper,
         // Schiffe
         FishingBoat, Ferry, Cog, FireShip, ThunderCog, Longship, Dromon,
+        TradeCart,
         // Gebäude
         Hall = 40, Hut, Depot, Field, Barracks, Range, Stable, Workshop, Smithy, Tower, Wall, Gate, Market, Fortress,
         // Burgbau
@@ -26,10 +27,14 @@ namespace Grenzmark.Sim
         Wheat, Hopyard, Mill, Bakery, Brewery, Tavern,
         // Am und im Wasser
         Harbor, Weir,
+        /// <summary>Kloster: verwahrt Reliquien. Wunder: je Volk ein eigenes Bauwerk, siehe Defs.WonderNames.</summary>
+        Abbey, Wonder,
         // Umgebung
         Tree = 80, Berries, StoneRock, SilverRock, Shoal, ShoreFish, Marker,
         // Tiere
-        Sheep, Deer, Boar
+        Sheep, Deer, Boar,
+        /// <summary>Liegt frei herum, wird getragen oder ruht in einem Kloster, siehe World.Relics.</summary>
+        Relic
     }
 
     /// <summary>Zu welcher Gruppe eine Art gehört; so stehen die Zahlenwerte nur in der Aufzählung.</summary>
@@ -38,7 +43,7 @@ namespace Grenzmark.Sim
         public static bool Mobile(this Kind k) => k > Kind.None && k < Kind.Hall;
         public static bool Structure(this Kind k) => k >= Kind.Hall && k < Kind.Tree;
         public static bool Scenery(this Kind k) => k >= Kind.Tree && k < Kind.Marker;
-        public static bool Beast(this Kind k) => k >= Kind.Sheep;
+        public static bool Beast(this Kind k) => k >= Kind.Sheep && k <= Kind.Boar;
         /// <summary>Vorkommen im Wasser.</summary>
         public static bool Fishy(this Kind k) => k == Kind.Shoal || k == Kind.ShoreFish;
     }
@@ -53,7 +58,10 @@ namespace Grenzmark.Sim
     {
         None = 0, Era2, Era3, Blades1, Blades2, Armor1, Armor2, Arrows1, Arrows2, Tools1, Tools2, Masonry,
         Horseshoes, Breeding, Windlass, Drill, Pikes, Powder, Frames, Herbs, Ladders,
-        Nets, Hull, Rigging
+        Nets, Hull, Rigging,
+        Caravan, Pilgrims,
+        // Vierte Epoche und dritte Stufen
+        Era4, Blades3, Armor3, Arrows3, Tools3, Masonry2, Barding, Levy, Champions, Arbalest, Paladins, Elite, SiegeCraft, Fleet, Keeps
     }
 
     public struct Cost
@@ -144,7 +152,7 @@ namespace Grenzmark.Sim
 
         public static readonly Kind[] Buildable =
         {
-            Kind.Hut, Kind.Depot, Kind.Field, Kind.Barracks, Kind.Range, Kind.Stable, Kind.Smithy, Kind.Workshop, Kind.Market, Kind.Harbor, Kind.Hall
+            Kind.Hut, Kind.Depot, Kind.Field, Kind.Barracks, Kind.Range, Kind.Stable, Kind.Smithy, Kind.Workshop, Kind.Market, Kind.Harbor, Kind.Abbey, Kind.Hall, Kind.Wonder
         };
         /// <summary>Zweite Seite des Baumenüs: was die Leute satt und zufrieden macht. Der Acker steht auf beiden Seiten.</summary>
         public static readonly Kind[] Supply =
@@ -170,7 +178,9 @@ namespace Grenzmark.Sim
             "Heilung doppelt so schnell, besserer Tauschkurs. Spezialtruppe: Kataphrakt, eigenes Schiff: Dromone.",
             "Gebäude kosten 15 % weniger Holz. Spezialtruppe: Dickichtjäger."
         };
-        public static readonly string[] EraNames = { "", "Siedlung", "Mark", "Reich" };
+        /// <summary>Das Wunder jedes Volkes, nach einem Bauwerk seiner Zeit.</summary>
+        public static readonly string[] WonderNames = { "Veitsdom zu Prag", "Kaiserpfalz zu Goslar", "Palast von Karakorum", "Abtei Mont-Saint-Michel", "Hagia Sophia", "Wasserburg Caerlaverock" };
+        public static readonly string[] EraNames = { "", "Siedlung", "Mark", "Reich", "Großreich" };
         public static readonly string[] ResNames = { "Nahrung", "Holz", "Stein", "Silber", "Weizen", "Mehl", "Brot", "Hopfen", "Bier" };
 
         static void Add(Def d) => map[d.Kind] = d;
@@ -193,7 +203,7 @@ namespace Grenzmark.Sim
             Add(new Def { Kind = Kind.BoltThrower, Name = "Bolzenwerfer", Info = "Schwere Standarmbrust: der Bolzen durchschlägt alle Feinde auf seiner Bahn. Schwach gegen Gebäude.", Tags = Tag.Siege, Cost = new Cost(0, 110, 0, 80), BuildTicks = Sec(30), Hp = 75, Era = 2, Attack = 15, Pierce = true, Skewer = true, PierceArmor = 5, Range = Tiles(72), MinRange = Tiles(15), Cooldown = 70, Speed = 42, Pop = 2, Sight = 9 });
             Add(new Def { Kind = Kind.Cannon, Name = "Donnerrohr", Info = "Pulvergeschütz mit der größten Reichweite. Bricht Mauern in wenigen Schüssen, feuert aber sehr langsam.", Tags = Tag.Siege, Cost = new Cost(0, 130, 0, 220), BuildTicks = Sec(44), Hp = 85, Era = 3, Needs = Tech.Powder, Attack = 52, PierceArmor = 6, Range = Tiles(100), MinRange = Tiles(25), Cooldown = 150, Speed = 34, Splash = Tiles(8), Lob = true, Pop = 4, Sight = 10, BonusVs = Tag.Building, Bonus = 150 });
 
-            Add(new Def { Kind = Kind.Healer, Name = "Heilkundige", Info = "Versorgt verletzte Verbündete in der Nähe, kämpft nicht.", Tags = Tag.Healer, Cost = new Cost(40, 0, 0, 60), BuildTicks = Sec(24), Hp = 35, Era = 2, Range = Tiles(30), Cooldown = 10, Speed = 58, Pop = 1, Sight = 8 });
+            Add(new Def { Kind = Kind.Healer, Name = "Heilkundige", Info = "Versorgt verletzte Verbündete in der Nähe, kämpft nicht. Trägt Reliquien ins Kloster.", Tags = Tag.Healer, Cost = new Cost(40, 0, 0, 60), BuildTicks = Sec(24), Hp = 35, Era = 2, Range = Tiles(30), Cooldown = 10, Speed = 58, Pop = 1, Sight = 8 });
             Add(new Def { Kind = Kind.Ram, Name = "Rammbock", Info = "Kaum von Pfeilen zu stoppen, reißt Tore und Mauern ein. Wehrlos gegen Nahkämpfer.", Tags = Tag.Siege, Cost = new Cost(0, 140, 0, 50), BuildTicks = Sec(30), Hp = 190, Era = 2, Attack = 3, PierceArmor = 60, Range = Tiles(8), Cooldown = 70, Speed = 36, Pop = 3, BonusVs = Tag.Building, Bonus = 75 });
             Add(new Def { Kind = Kind.SiegeTower, Name = "Belagerungsturm", Info = "Bringt bis zu 8 Fußsoldaten geschützt an die Mauer: Fallbrücke hinab, und sie stürmen den Wehrgang. Danach dient er allen eigenen Fußtruppen als Aufgang. Bis zu 3 Schützen feuern von der Plattform. Gräben halten ihn auf.", Tags = Tag.Siege, Cost = new Cost(0, 180, 0, 60), BuildTicks = Sec(36), Hp = 280, Era = 2, PierceArmor = 60, Speed = 28, Pop = 3, Sight = 8, Crew = 8 });
             Add(new Def { Kind = Kind.Sapper, Name = "Mineur", Info = "Gräbt 3 bis 8 Felder vor Mauern, Toren und Türmen einen Stollen und bringt sie von unten zum Einsturz. Mehrere graben schneller. Ein Graben oder Wasser auf dem Weg flutet den Stollen.", Tags = Tag.Infantry, Cost = new Cost(45, 30, 0, 20), BuildTicks = Sec(18), Hp = 50, Era = 2, Attack = 4, Range = Tiles(6), Cooldown = 36, Speed = 58, Pop = 1, BonusVs = Tag.Building, Bonus = 8 });
@@ -215,21 +225,27 @@ namespace Grenzmark.Sim
             Add(new Def { Kind = Kind.Dromon, Only = (int)Faction.Byzantiner, Name = "Dromone", Info = "Rudergaleere mit Griechischem Feuer: Ein Flammenstrahl auf kurze Entfernung verbrennt Schiffe, Häfen und alles aus Holz.", Tags = Tag.Ship, Cost = new Cost(0, 110, 0, 75), BuildTicks = Sec(28), Hp = 185, Era = 2, Attack = 7, Armor = 1, PierceArmor = 3, Range = Tiles(28), Cooldown = 16, Speed = 76, Turn = 11, Length = Tiles(27), Splash = Tiles(9), Pop = 2, Sight = 8 });
 
             // ---- Gebäude ----
-            Add(new Def { Kind = Kind.Hall, Name = "Markthalle", Info = "Zentrum der Siedlung: bildet Siedler aus, nimmt Rohstoffe an, erforscht Epochen.", Tags = Tag.Building, Cost = new Cost(0, 350, 200), BuildTicks = Sec(90), Hp = 1800, Era = 2, Attack = 6, Pierce = true, Range = Tiles(65), Cooldown = 40, PierceArmor = 8, Armor = 2, Housing = 10, Size = 4, Sight = 9, IsDropOff = true, Trains = new[] { Kind.Settler, Kind.Scout, Kind.Healer }, Techs = new[] { Tech.Era2, Tech.Era3, Tech.Herbs } });
+            Add(new Def { Kind = Kind.Hall, Name = "Markthalle", Info = "Zentrum der Siedlung: bildet Siedler aus, nimmt Rohstoffe an, erforscht Epochen.", Tags = Tag.Building, Cost = new Cost(0, 350, 200), BuildTicks = Sec(90), Hp = 1800, Era = 2, Attack = 6, Pierce = true, Range = Tiles(65), Cooldown = 40, PierceArmor = 8, Armor = 2, Housing = 10, Size = 4, Sight = 9, IsDropOff = true, Trains = new[] { Kind.Settler, Kind.Scout, Kind.Healer }, Techs = new[] { Tech.Era2, Tech.Era3, Tech.Era4, Tech.Herbs } });
             Add(new Def { Kind = Kind.Hut, Name = "Hütte", Info = "Wohnraum für 8 Einheiten.", Tags = Tag.Building, Cost = new Cost(0, 40), BuildTicks = Sec(18), Hp = 350, PierceArmor = 6, Housing = 8, Size = 2, Sight = 4 });
-            Add(new Def { Kind = Kind.Depot, Name = "Lagerhaus", Info = "Abgabestelle für alle Rohstoffe, erforscht Werkzeuge.", Tags = Tag.Building, Cost = new Cost(0, 90), BuildTicks = Sec(22), Hp = 450, PierceArmor = 6, Size = 2, Sight = 5, IsDropOff = true, Techs = new[] { Tech.Tools1, Tech.Tools2 } });
+            Add(new Def { Kind = Kind.Depot, Name = "Lagerhaus", Info = "Abgabestelle für alle Rohstoffe, erforscht Werkzeuge.", Tags = Tag.Building, Cost = new Cost(0, 90), BuildTicks = Sec(22), Hp = 450, PierceArmor = 6, Size = 2, Sight = 5, IsDropOff = true, Techs = new[] { Tech.Tools1, Tech.Tools2, Tech.Tools3 } });
             Add(new Def { Kind = Kind.Field, Name = "Acker", Info = "Kohl und Rüben: unerschöpfliche, aber langsame Nahrungsquelle für einen Siedler.", Tags = Tag.Building, Cost = new Cost(0, 60), BuildTicks = Sec(12), Hp = 150, Size = 2, Sight = 2, Grows = Res.Food });
-            Add(new Def { Kind = Kind.Barracks, Name = "Kaserne", Info = "Bildet Fußtruppen aus.", Tags = Tag.Building, Cost = new Cost(0, 150), BuildTicks = Sec(35), Hp = 1000, PierceArmor = 7, Size = 3, Trains = new[] { Kind.Spearman, Kind.Swordsman, Kind.Thresher, Kind.Hammerer }, Techs = new[] { Tech.Pikes, Tech.Drill } });
-            Add(new Def { Kind = Kind.Range, Name = "Schießstand", Info = "Bildet Bogen- und Armbrustschützen aus.", Tags = Tag.Building, Cost = new Cost(0, 160), BuildTicks = Sec(35), Hp = 900, PierceArmor = 7, Size = 3, Trains = new[] { Kind.Archer, Kind.Crossbow, Kind.Harpooner, Kind.Stalker }, Techs = new[] { Tech.Windlass } });
-            Add(new Def { Kind = Kind.Stable, Name = "Reiterhof", Info = "Bildet Berittene aus.", Tags = Tag.Building, Cost = new Cost(0, 175), BuildTicks = Sec(38), Hp = 1000, Era = 2, PierceArmor = 7, Size = 3, Trains = new[] { Kind.Scout, Kind.Rider, Kind.Lancer, Kind.HorseArcher, Kind.Cataphract }, Techs = new[] { Tech.Horseshoes, Tech.Breeding } });
-            Add(new Def { Kind = Kind.Workshop, Name = "Werkhof", Info = "Baut Belagerungsgerät und Geschütze, bildet Mineure aus.", Tags = Tag.Building, Cost = new Cost(0, 200, 0, 80), BuildTicks = Sec(45), Hp = 1000, Era = 2, PierceArmor = 7, Size = 3, Trains = new[] { Kind.Ram, Kind.SiegeTower, Kind.Sapper, Kind.BoltThrower, Kind.Catapult, Kind.Cannon }, Techs = new[] { Tech.Ladders, Tech.Frames, Tech.Powder } });
-            Add(new Def { Kind = Kind.Market, Name = "Handelsplatz", Info = "Tauscht Rohstoffe gegen Silber und umgekehrt.", Tags = Tag.Building, Cost = new Cost(0, 150), BuildTicks = Sec(32), Hp = 700, Era = 2, PierceArmor = 6, Size = 3 });
-            Add(new Def { Kind = Kind.Smithy, Name = "Schmiede", Info = "Verbessert Waffen und Rüstungen.", Tags = Tag.Building, Cost = new Cost(0, 140), BuildTicks = Sec(32), Hp = 900, PierceArmor = 7, Size = 2, Techs = new[] { Tech.Blades1, Tech.Blades2, Tech.Armor1, Tech.Armor2, Tech.Arrows1, Tech.Arrows2, Tech.Masonry } });
+            Add(new Def { Kind = Kind.Barracks, Name = "Kaserne", Info = "Bildet Fußtruppen aus.", Tags = Tag.Building, Cost = new Cost(0, 150), BuildTicks = Sec(35), Hp = 1000, PierceArmor = 7, Size = 3, Trains = new[] { Kind.Spearman, Kind.Swordsman, Kind.Thresher, Kind.Hammerer }, Techs = new[] { Tech.Pikes, Tech.Drill, Tech.Levy, Tech.Champions } });
+            Add(new Def { Kind = Kind.Range, Name = "Schießstand", Info = "Bildet Bogen- und Armbrustschützen aus.", Tags = Tag.Building, Cost = new Cost(0, 160), BuildTicks = Sec(35), Hp = 900, PierceArmor = 7, Size = 3, Trains = new[] { Kind.Archer, Kind.Crossbow, Kind.Harpooner, Kind.Stalker }, Techs = new[] { Tech.Windlass, Tech.Arbalest } });
+            Add(new Def { Kind = Kind.Stable, Name = "Reiterhof", Info = "Bildet Berittene aus.", Tags = Tag.Building, Cost = new Cost(0, 175), BuildTicks = Sec(38), Hp = 1000, Era = 2, PierceArmor = 7, Size = 3, Trains = new[] { Kind.Scout, Kind.Rider, Kind.Lancer, Kind.HorseArcher, Kind.Cataphract }, Techs = new[] { Tech.Horseshoes, Tech.Breeding, Tech.Barding, Tech.Paladins } });
+            Add(new Def { Kind = Kind.Workshop, Name = "Werkhof", Info = "Baut Belagerungsgerät und Geschütze, bildet Mineure aus.", Tags = Tag.Building, Cost = new Cost(0, 200, 0, 80), BuildTicks = Sec(45), Hp = 1000, Era = 2, PierceArmor = 7, Size = 3, Trains = new[] { Kind.Ram, Kind.SiegeTower, Kind.Sapper, Kind.BoltThrower, Kind.Catapult, Kind.Cannon }, Techs = new[] { Tech.Ladders, Tech.Frames, Tech.Powder, Tech.SiegeCraft } });
+            Add(new Def { Kind = Kind.Market, Name = "Handelsplatz", Info = "Tauscht Rohstoffe gegen Silber und umgekehrt. Schickt Handelskarren zu den Handelsplätzen deiner Verbündeten, notfalls zu einem zweiten eigenen.", Tags = Tag.Building, Cost = new Cost(0, 150), BuildTicks = Sec(32), Hp = 700, Era = 2, PierceArmor = 6, Size = 3, Trains = new[] { Kind.TradeCart }, Techs = new[] { Tech.Caravan } });
+            Add(new Def { Kind = Kind.Smithy, Name = "Schmiede", Info = "Verbessert Waffen und Rüstungen.", Tags = Tag.Building, Cost = new Cost(0, 140), BuildTicks = Sec(32), Hp = 900, PierceArmor = 7, Size = 2, Techs = new[] { Tech.Blades1, Tech.Blades2, Tech.Blades3, Tech.Armor1, Tech.Armor2, Tech.Armor3, Tech.Arrows1, Tech.Arrows2, Tech.Arrows3, Tech.Masonry, Tech.Masonry2 } });
             Add(new Def { Kind = Kind.Tower, Name = "Wachturm", Crew = 5, Info = "Beschießt Feinde in Reichweite. Bis zu 5 Leute zu Fuß passen hinein: Schützen schießen von oben mit, alle anderen reichen Pfeile zu.", Tags = Tag.Building, Cost = new Cost(0, 40, 110), BuildTicks = Sec(38), Hp = 800, Era = 2, Attack = 8, Pierce = true, Range = Tiles(75), Cooldown = 36, Armor = 2, PierceArmor = 9, Size = 1, Sight = 10 });
             Add(new Def { Kind = Kind.Wall, Name = "Mauer", Info = "Versperrt den Weg. Fußtruppen steigen über eine Mauertreppe hinauf: Schützen auf der Mauer schießen weiter und sind besser gedeckt.", Deck = true, Line = true, Tags = Tag.Building, Cost = new Cost(0, 0, 6), BuildTicks = Sec(7), Hp = 900, Armor = 6, PierceArmor = 12, Size = 1, Sight = 2 });
             Add(new Def { Kind = Kind.Gate, Name = "Tor", Info = "Durchgang nur für dich und Verbündete. Oben begehbar wie die Mauer.", Deck = true, Tags = Tag.Building, Cost = new Cost(0, 10, 25), BuildTicks = Sec(16), Hp = 1000, Armor = 5, PierceArmor = 12, Size = 1, Sight = 3 });
 
-            Add(new Def { Kind = Kind.Fortress, Name = "Feste", Crew = 12, Info = "Mächtigstes Bollwerk: verschießt Salven, bietet Wohnraum und bildet die Spezialtruppe deines Volkes aus. Fasst bis zu 12 Leute, auch Berittene; Schützen schießen von oben mit.", Tags = Tag.Building, Cost = new Cost(0, 250, 450), BuildTicks = Sec(110), Hp = 3400, Era = 3, Attack = 9, Pierce = true, Volley = 3, Range = Tiles(85), Cooldown = 44, Armor = 5, PierceArmor = 11, Housing = 15, Size = 4, Sight = 12, Trains = new[] { Kind.Thresher, Kind.Hammerer, Kind.HorseArcher, Kind.Harpooner, Kind.Cataphract, Kind.Stalker } });
+            Add(new Def { Kind = Kind.Fortress, Name = "Feste", Crew = 12, Info = "Mächtigstes Bollwerk: verschießt Salven, bietet Wohnraum und bildet die Spezialtruppe deines Volkes aus. Fasst bis zu 12 Leute, auch Berittene; Schützen schießen von oben mit.", Tags = Tag.Building, Cost = new Cost(0, 250, 450), BuildTicks = Sec(110), Hp = 3400, Era = 3, Attack = 9, Pierce = true, Volley = 3, Range = Tiles(85), Cooldown = 44, Armor = 5, PierceArmor = 11, Housing = 15, Size = 4, Sight = 12, Trains = new[] { Kind.Thresher, Kind.Hammerer, Kind.HorseArcher, Kind.Harpooner, Kind.Cataphract, Kind.Stalker }, Techs = new[] { Tech.Elite, Tech.Keeps } });
+
+            // ---- Glaube und Ruhm ----
+            Add(new Def { Kind = Kind.Abbey, Name = "Kloster", Info = "Bildet Heilkundige aus und verwahrt Reliquien: Jede bringt laufend Silber und hebt die Stimmung. Wer alle Reliquien der Karte lange genug hütet, gewinnt.", Tags = Tag.Building, Cost = new Cost(0, 175, 60), BuildTicks = Sec(40), Hp = 1100, Era = 2, Armor = 1, PierceArmor = 8, Size = 3, Sight = 7, Trains = new[] { Kind.Healer }, Techs = new[] { Tech.Herbs, Tech.Pilgrims } });
+            Add(new Def { Kind = Kind.Wonder, Name = "Wunder", Info = "Das größte Bauwerk deines Volkes. Steht es sechs Minuten lang, hat deine Seite gewonnen. Alle erfahren davon und sehen, wo es steht.", Tags = Tag.Building, Cost = new Cost(0, 1000, 1000, 1000), BuildTicks = Sec(1500), Hp = 5000, Era = 4, Armor = 4, PierceArmor = 14, Size = 5, Sight = 10 });
+            Add(new Def { Kind = Kind.TradeCart, Name = "Handelskarren", Info = "Pendelt zwischen deinem Handelsplatz und dem eines Verbündeten und bringt Silber heim, je weiter der Weg, desto mehr. Zwischen zwei eigenen Handelsplätzen halb so viel. Wehrlos.", Tags = Tag.Worker | Tag.Mounted, Cost = new Cost(0, 100, 0, 40), BuildTicks = Sec(26), Hp = 80, Era = 2, PierceArmor = 2, Speed = 70, Pop = 1, Sight = 6 });
+            Add(new Def { Kind = Kind.Relic, Name = "Reliquie", Info = "Ein Schrein mit heiligen Gebeinen. Heilkundige tragen ihn ins Kloster, dort bringt er laufend Silber und hebt die Stimmung.", Hp = 1 });
 
             // ---- Versorgung ----
             Add(new Def { Kind = Kind.Wheat, Name = "Weizenfeld", Info = "Ein Siedler erntet hier Weizen für die Mühle. Zwei Felder lasten eine Mühle aus.", Tags = Tag.Building, Cost = new Cost(0, 50), BuildTicks = Sec(12), Hp = 150, Size = 2, Sight = 2, Grows = Res.Grain });
@@ -240,7 +256,7 @@ namespace Grenzmark.Sim
             Add(new Def { Kind = Kind.Tavern, Name = "Schenke", Info = "Schenkt Bier aus dem Lager an 40 Leute aus und hebt damit die Stimmung. Braucht keinen Siedler.", Tags = Tag.Building, Cost = new Cost(0, 130, 20), BuildTicks = Sec(30), Hp = 700, Era = 2, PierceArmor = 6, Size = 3, Sight = 5, Guests = 40 });
 
             // ---- Am und im Wasser ----
-            Add(new Def { Kind = Kind.Harbor, Name = "Hafen", Info = "Baut Schiffe, nimmt Fang und Rohstoffe an und bessert eigene Schiffe in der Nähe aus. Muss am Ufer eines größeren Gewässers stehen.", Tags = Tag.Building, Cost = new Cost(0, 150), BuildTicks = Sec(35), Hp = 1100, PierceArmor = 7, Size = 3, Sight = 8, IsDropOff = true, Trains = new[] { Kind.FishingBoat, Kind.Ferry, Kind.Cog, Kind.FireShip, Kind.ThunderCog, Kind.Longship, Kind.Dromon }, Techs = new[] { Tech.Nets, Tech.Hull, Tech.Rigging } });
+            Add(new Def { Kind = Kind.Harbor, Name = "Hafen", Info = "Baut Schiffe, nimmt Fang und Rohstoffe an und bessert eigene Schiffe in der Nähe aus. Muss am Ufer eines größeren Gewässers stehen.", Tags = Tag.Building, Cost = new Cost(0, 150), BuildTicks = Sec(35), Hp = 1100, PierceArmor = 7, Size = 3, Sight = 8, IsDropOff = true, Trains = new[] { Kind.FishingBoat, Kind.Ferry, Kind.Cog, Kind.FireShip, Kind.ThunderCog, Kind.Longship, Kind.Dromon }, Techs = new[] { Tech.Nets, Tech.Hull, Tech.Rigging, Tech.Fleet } });
             Add(new Def { Kind = Kind.Weir, Name = "Fischreuse", Info = "Pfähle und Netze im Wasser: unerschöpfliche Nahrungsquelle für einen Fischerkahn, der sie auch setzt.", Tags = Tag.Building, Cost = new Cost(0, 80), BuildTicks = Sec(14), Hp = 120, Size = 2, Sight = 2, Grows = Res.Food });
 
             // ---- Burgbau ----
@@ -298,6 +314,23 @@ namespace Grenzmark.Sim
             Add(new TechDef { Tech = Tech.Nets, Name = "Schleppnetze", Info = "Fischerkähne fangen 30 % mehr und laden 10 mehr.", Cost = new Cost(60, 120), Ticks = Sec(35) });
             Add(new TechDef { Tech = Tech.Hull, Era = 2, Name = "Geteerter Rumpf", Info = "Schiffe: Leben +25 %, Rüstung +1/+1", Cost = new Cost(0, 180, 0, 90), Ticks = Sec(45) });
             Add(new TechDef { Tech = Tech.Rigging, Era = 2, Name = "Neue Takelage", Info = "Schiffe fahren 12 % schneller und wenden besser.", Cost = new Cost(0, 150, 0, 80), Ticks = Sec(40) });
+            Add(new TechDef { Tech = Tech.Era4, Requires = Tech.Era3, Era = 3, Name = "Epoche: Großreich", Info = "Schaltet die dritten Stufen der Schmiede, die Meisterstufen aller Truppen, den Ausbau der Festungen und das Wunder frei.", Cost = new Cost(1000, 0, 0, 700), Ticks = Sec(110) });
+            Add(new TechDef { Tech = Tech.Blades3, Requires = Tech.Blades2, Era = 4, Name = "Damaszener Stahl", Info = "Nahkampfangriff +4", Cost = new Cost(420, 0, 0, 300), Ticks = Sec(65) });
+            Add(new TechDef { Tech = Tech.Armor3, Requires = Tech.Armor2, Era = 4, Name = "Plattenrüstung", Info = "Rüstung +2/+2 für alle Krieger", Cost = new Cost(440, 0, 0, 300), Ticks = Sec(65) });
+            Add(new TechDef { Tech = Tech.Arrows3, Requires = Tech.Arrows2, Era = 4, Name = "Panzerbrecher", Info = "Schützen, Türme und Hallen: Angriff +2, Reichweite +0,5", Cost = new Cost(280, 200, 0, 280), Ticks = Sec(65) });
+            Add(new TechDef { Tech = Tech.Tools3, Requires = Tech.Tools2, Era = 3, Name = "Schubkarren", Info = "Sammeln +15 %, Siedler tragen weitere 5 mehr", Cost = new Cost(280, 260), Ticks = Sec(55) });
+            Add(new TechDef { Tech = Tech.Masonry2, Requires = Tech.Masonry, Era = 4, Name = "Dombauhütte", Info = "Gebäude: weitere +30 % Leben, Rüstung +1/+1", Cost = new Cost(0, 250, 250), Ticks = Sec(60) });
+            Add(new TechDef { Tech = Tech.Barding, Requires = Tech.Horseshoes, Era = 3, Name = "Rossharnisch", Info = "Berittene: Rüstung +1/+2", Cost = new Cost(220, 0, 0, 160), Ticks = Sec(50) });
+            Add(new TechDef { Tech = Tech.Levy, Requires = Tech.Drill, Era = 4, Name = "Werbeoffiziere", Info = "Kaserne, Schießstand, Reiterhof, Werkhof und Feste bilden 60 statt 25 % schneller aus.", Cost = new Cost(400, 0, 0, 250), Ticks = Sec(60) });
+            Add(new TechDef { Tech = Tech.Champions, Era = 4, Name = "Fechtmeister", Info = "Speerträger und Schildkämpfer: Leben +20, Angriff +2", Cost = new Cost(400, 0, 0, 250), Ticks = Sec(65) });
+            Add(new TechDef { Tech = Tech.Arbalest, Requires = Tech.Windlass, Era = 4, Name = "Stahlbögen", Info = "Bogen- und Armbrustschützen: Leben +12, Angriff +2", Cost = new Cost(300, 200, 0, 250), Ticks = Sec(65) });
+            Add(new TechDef { Tech = Tech.Paladins, Requires = Tech.Breeding, Era = 4, Name = "Ritterschlag", Info = "Lanzen- und Panzerreiter: Leben +35, Angriff +3", Cost = new Cost(500, 0, 0, 350), Ticks = Sec(70) });
+            Add(new TechDef { Tech = Tech.Elite, Era = 4, Name = "Leibgarde", Info = "Spezialtruppe deines Volkes: Leben +30 %, Angriff +3", Cost = new Cost(500, 0, 0, 400), Ticks = Sec(70) });
+            Add(new TechDef { Tech = Tech.SiegeCraft, Requires = Tech.Frames, Era = 4, Name = "Büchsenmeister", Info = "Belagerungsgerät: Angriff +25 %, Geschütze reichen 1 Feld weiter", Cost = new Cost(0, 400, 0, 300), Ticks = Sec(65) });
+            Add(new TechDef { Tech = Tech.Fleet, Requires = Tech.Hull, Era = 4, Name = "Kriegsflotte", Info = "Kriegsschiffe: Leben +20 %, Angriff +2", Cost = new Cost(0, 400, 0, 250), Ticks = Sec(65) });
+            Add(new TechDef { Tech = Tech.Keeps, Era = 4, Name = "Wehrtürme", Info = "Türme, Bastionen, Festen und Hallen: Angriff +3, Reichweite +1", Cost = new Cost(0, 300, 300), Ticks = Sec(60) });
+            Add(new TechDef { Tech = Tech.Caravan, Era = 2, Name = "Karawanen", Info = "Handelskarren fahren 40 % schneller.", Cost = new Cost(150, 0, 0, 150), Ticks = Sec(45) });
+            Add(new TechDef { Tech = Tech.Pilgrims, Era = 3, Name = "Pilgerwege", Info = "Reliquien bringen anderthalbmal so viel Silber.", Cost = new Cost(200, 0, 0, 120), Ticks = Sec(45) });
             Add(new TechDef { Tech = Tech.Masonry, Era = 2, Name = "Behauener Stein", Info = "Gebäude +25 % Leben", Cost = new Cost(0, 150, 100), Ticks = Sec(45) });
         }
     }

@@ -93,7 +93,7 @@ static partial class Program
         }
         Console.WriteLine("Computergegner");
         {
-            var s = Setup(2, 9, MapType.Heide); s.PointLimit = 0; w = new World(s); for (int i = 0; i < 6000; i++) { w.Step(null); w.Events.Clear(); } int right = 0, off = 0; var sides = new int[4];
+            var s = Setup(2, 9, MapType.Heide); s.PointLimit = 0; w = new World(s); for (int i = 0; i < 9000; i++) { w.Step(null); w.Events.Clear(); } int right = 0, off = 0; var sides = new int[4];
             foreach (var b in w.Buildings) { if (b.Owner < 0 || b.Kind == Kind.Hall || !World.Turns(b.Kind) || World.Fitted(b.Kind) || b.Kind == Kind.Brazier) continue; var p = w.Players[b.Owner]; int want = World.Toward(b.X, b.Y, p.StartX * F + 512, p.StartY * F + 512); if (b.Facing == want) right++; else off++; sides[b.Facing]++; }
             Check(right > 12 && off == 0 && sides.Count(n => n > 0) > 2, $"wendet seine Häuser der Markthalle zu ({right} Häuser, nach {string.Join(", ", names.Select((n, i) => n + " " + sides[i]))})");
         }

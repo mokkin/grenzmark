@@ -256,6 +256,8 @@ namespace Grenzmark.Game
             });
         }
         public static void Circle(Vector2 center, float radius, float width, Color c) { var o = center * Scale; float r = radius * Scale, w = Mathf.Max(1, width * Scale); if (r > 1) cmds.Add(k => k.DrawArc(o, r, 0, Mathf.Tau, 40, c, w, true)); }
+        /// <summary>Silbermünze mit Rand und Glanzlicht.</summary>
+        public static void Coin(Vector2 center, float radius, float a = 1) { var o = center * Scale; float r = radius * Scale; cmds.Add(k => { k.DrawCircle(o, r * 1.15f, new Color(.1f, .09f, .1f, .8f * a)); k.DrawCircle(o, r, new Color(.74f, .78f, .84f, a)); k.DrawArc(o, r * .72f, 0, Mathf.Tau, 20, new Color(.5f, .54f, .62f, a), Mathf.Max(1, r * .16f), true); k.DrawCircle(o + new Vector2(-r * .3f, -r * .3f), r * .24f, new Color(1, 1, 1, .85f * a)); }); }
         public static void Arrow(Vector2 center, float size, bool up, Color c) { var o = center * Scale; float s = size * Scale * (up ? 1 : -1); cmds.Add(k => k.DrawColoredPolygon(new[] { o + new Vector2(-s, s * .6f), o + new Vector2(0, -s * .8f), o + new Vector2(s, s * .6f) }, c)); }
         public static float Slider(Rect r, string label, float v, float min, float max)
         {

@@ -33,22 +33,26 @@ namespace Grenzmark.Sim
         public MapType Map;
         public int PointLimit = 1000;      // 0 = nur Eroberung
         /// <summary>
-        /// Stand der Spielregeln: 1 = Fassung 0.9, 2 = 0.9.1 (Gebäude lassen sich drehen, Wachen bleiben oben), 3 = Besatzung in Türmen und Festen, wehrhafte Siedler, Stellung halten, Gebiet bewachen. Geht nicht übers Netz, dort spielen alle nach dem neuesten;
+        /// Stand der Spielregeln: 1 = Fassung 0.9, 2 = 0.9.1 (Gebäude lassen sich drehen, Wachen bleiben oben), 3 = 0.9.2 (Besatzung in Türmen und Festen, wehrhafte Siedler, Stellung halten, Gebiet bewachen), 4 = Reliquien, Handelskarren und Wunder. Geht nicht übers Netz, dort spielen alle nach dem neuesten;
         /// nur ein älterer Spielstand setzt ihn herab, damit er sich beim Laden genauso wiederholt, wie er gespielt wurde.
         /// </summary>
-        public const int Latest = 3; public int Rules = Latest;
+        public const int Latest = 4; public int Rules = Latest;
+        /// <summary>Wunder und der Besitz aller Reliquien entscheiden die Partie, wenn sie lange genug währen.</summary>
+        public bool Glory = true;
         /// <summary>Karte mit offenem Meer.</summary>
         public bool Maritime => Map >= MapType.Binnenmeer;
         public Slot[] Slots = { new Slot(), new Slot(), new Slot(), new Slot(), new Slot(), new Slot(), new Slot(), new Slot() };
 
-        public void Write(BinaryWriter w)
+        /// <param name="full">Mit allem, was nach 0.9.2 dazukam; ältere Spielstände haben das nicht.</param>
+        public void Write(BinaryWriter w, bool full = true)
         {
-            w.Write(Seed); w.Write((byte)Map); w.Write(PointLimit);
+            w.Write(Seed); w.Write((byte)Map); w.Write(PointLimit); if (full) w.Write(Glory);
             foreach (var s in Slots) s.Write(w);
         }
-        public static GameSetup Read(BinaryReader r)
+        public static GameSetup Read(BinaryReader r, bool full = true)
         {
             var g = new GameSetup { Seed = r.ReadUInt32(), Map = (MapType)r.ReadByte(), PointLimit = r.ReadInt32() };
+            if (full) g.Glory = r.ReadBoolean();
             if (g.Map > MapType.Inseln || g.PointLimit < 0) throw new InvalidDataException("Ungültige Spieleinstellungen");
             for (int i = 0; i < MaxPlayers; i++) g.Slots[i] = Slot.Read(r);
             return g;

@@ -229,13 +229,15 @@ namespace Grenzmark.Game
             int show = all >= 0 ? all : Options.AiLevel, pick = Ui.Next(new Rect(r.x + 30, yy + 42, 250, 34), Array.ConvertAll(Skill.Names, x => all == -2 ? "Gegner: gemischt" : "Alle Gegner: " + x), show, host);
             if (pick != show) { Options.AiLevel = pick; foreach (var p in s.Slots) if (p.Type == SlotType.Ai) { p.AiLevel = (byte)pick; changed = true; } }
             Ui.Label(new Rect(r.x + 292, yy + 41, 510, 40), all == -2 ? "Gemischte Stufen: Jeder Gegner spielt mit der Stärke, die in seiner Zeile steht." : Skill.Infos[show], Ui.Small);
+            if (Ui.Btn(new Rect(r.x + 30, yy + 84, 250, 34), "Wunder und Reliquien: " + (s.Glory ? "an" : "aus"), host)) { s.Glory = !s.Glory; changed = true; }
+            Ui.Label(new Rect(r.x + 292, yy + 83, 510, 40), s.Glory ? "Auch wer ein Wunder sechs Minuten lang hält oder alle Reliquien acht Minuten lang hütet, gewinnt die Partie." : "Reliquien bringen nur Silber und gute Stimmung, Wunder lassen sich nicht bauen.", Ui.Small);
             if (Ui.Hover(where)) { string t = MapInfos[(int)s.Map]; float h = Ui.Height(t, Ui.Text, 340) + 18; var q = new Rect(where.x, where.y - h - 6, 360, h); Ui.Panel(q); Ui.Label(new Rect(q.x + 10, q.y + 8, 340, h), t, Ui.Text); }
             return changed;
         }
         static void Computer(Slot p, int i) { p.Type = SlotType.Ai; p.AiLevel = (byte)Options.AiLevel; p.Name = "Computer " + (i + 1); }
         void Solo(float cx)
         {
-            var r = Box(cx, 860, 530); Ui.Label(new Rect(r.x + 24, r.y + 14, 400, 30), "Einzelspiel", Ui.Head);
+            var r = Box(cx, 860, 572); Ui.Label(new Rect(r.x + 24, r.y + 14, 400, 30), "Einzelspiel", Ui.Head);
             Slots(new Rect(r.x + 24, r.y + 60, 810, 250), setup, 0, true, false);
             if (Ui.Btn(new Rect(r.x + 24, r.yMax - 60, 180, 42), "Zurück")) Go(Page.Main);
             if (Ui.Btn(new Rect(r.x + 230, r.yMax - 60, 250, 42), "Alle Plätze: Computer")) for (int i = 1; i < GameSetup.MaxPlayers; i++) if (setup.Slots[i].Type != SlotType.Ai) Computer(setup.Slots[i], i);
@@ -272,17 +274,17 @@ namespace Grenzmark.Game
         }
         void Lobby(float cx)
         {
-            var r = Box(cx, 860, 685);
+            var r = Box(cx, 860, 692);
             if (client == null || client.State == ClientState.Connecting || client.Setup == null || solo) { Ui.Label(new Rect(r.x, r.y + 200, r.width, 40), solo ? "Welt wird erzeugt …" : "Verbinde …", Ui.Center); if (Ui.Btn(new Rect(cx - 90, r.yMax - 60, 180, 42), "Abbrechen")) Leave(); return; }
             Ui.Label(new Rect(r.x + 24, r.y + 14, 500, 30), "Warteraum", Ui.Head);
             if (client.IsHost) Ui.Label(new Rect(r.x + 200, r.y + 20, 636, 24), $"Deine Adresse: {Addresses()}   Port {server.Port}", Ui.Small);
             var s = Copy(client.Setup);
             if (Slots(new Rect(r.x + 24, r.y + 60, 810, 250), s, client.Slot, client.IsHost, true))
             { if (client.IsHost) client.Configure(s); else client.SetSlot(s.Slots[client.Slot].Faction, s.Slots[client.Slot].Team); }
-            float y = r.y + 460;
-            for (int i = Mathf.Max(0, client.Chat.Count - 4); i < client.Chat.Count; i++) { var (sl, t) = client.Chat[i]; Ui.Shadow(new Rect(r.x + 24, y, 810, 22), (sl < 8 ? client.Setup.Slots[sl].Name + ": " : "") + t, Ui.Text, sl < 8 ? Util.Team(sl) : Ui.Gold); y += 22; }
-            chat = Ui.TextField(new Rect(r.x + 24, r.y + 562, 640, 32), "lobbychat", chat, 160, out bool send);
-            if ((Ui.Btn(new Rect(r.x + 676, r.y + 562, 160, 32), "Senden") || send) && chat.Trim() != "") { client.Say(chat); chat = ""; }
+            float y = r.y + 500;
+            for (int i = Mathf.Max(0, client.Chat.Count - 3); i < client.Chat.Count; i++) { var (sl, t) = client.Chat[i]; Ui.Shadow(new Rect(r.x + 24, y, 810, 22), (sl < 8 ? client.Setup.Slots[sl].Name + ": " : "") + t, Ui.Text, sl < 8 ? Util.Team(sl) : Ui.Gold); y += 22; }
+            chat = Ui.TextField(new Rect(r.x + 24, r.y + 574, 640, 32), "lobbychat", chat, 160, out bool send);
+            if ((Ui.Btn(new Rect(r.x + 676, r.y + 574, 160, 32), "Senden") || send) && chat.Trim() != "") { client.Say(chat); chat = ""; }
             if (Ui.Btn(new Rect(r.x + 24, r.yMax - 60, 180, 42), "Verlassen")) { Leave(); return; }
             if (client.IsHost && Ui.Btn(new Rect(r.x + 230, r.yMax - 60, 250, 42), "Offene Plätze: Computer"))
             {

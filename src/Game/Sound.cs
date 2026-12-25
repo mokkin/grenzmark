@@ -85,7 +85,7 @@ namespace Grenzmark.Game
             until = (float)GD.RandRange(dark ? 2.2 : 4, dark ? 4.5 : 12); Play(dark ? Sfx.Cricket : Sfx.Chirp, Util.Clamp01(18 / distance), (float)GD.RandRange(-.9, .9), true);
         }
 
-        static int Most(Sfx s) => s switch { Sfx.Clash => 6, Sfx.Bow => 5, Sfx.Chop or Sfx.Dig => 4, Sfx.Boulder or Sfx.Cannon or Sfx.Death => 4, Sfx.Creak or Sfx.Waves or Sfx.Timber or Sfx.Oars or Sfx.Splash or Sfx.Mallet => 3, _ => 2 };
+        static int Most(Sfx s) => s switch { Sfx.Peal or Sfx.Chant or Sfx.Handbell => 1, Sfx.Clash => 6, Sfx.Bow => 5, Sfx.Chop or Sfx.Dig => 4, Sfx.Boulder or Sfx.Cannon or Sfx.Death => 4, Sfx.Creak or Sfx.Waves or Sfx.Timber or Sfx.Oars or Sfx.Splash or Sfx.Mallet => 3, _ => 2 };
         /// <summary>side: -1 links bis 1 rechts; world: Geschehen auf der Karte statt Meldung.</summary>
         public void Play(Sfx s, float volume = 1, float side = 0, bool world = false)
         {
@@ -99,7 +99,7 @@ namespace Grenzmark.Game
             if (same >= Most(s)) { if (now - oldest.Began < 140) return; free = oldest; }
             free ??= weak; last[s] = now; previous[s] = v + 1; free.Kind = s; free.Began = now; free.Loud = volume; var a = free.Player;
             a.Stream = set[v]; a.Bus = world ? "Karte" + (int)Mathf.Round((Mathf.Clamp(side, -1, 1) + 1) * .5f * (Sides - 1)) : "Master"; a.VolumeDb = Mathf.LinearToDb(volume) - (world && same > 1 ? same * .5f : 0);
-            a.PitchScale = s >= Sfx.Built && s <= Sfx.Lose || s == Sfx.Order || s == Sfx.Chat || s >= Sfx.Tavern && s <= Sfx.Gloom ? 1 : (float)GD.RandRange(.95, 1.05); a.Play();
+            a.PitchScale = s >= Sfx.Built && s <= Sfx.Lose || s == Sfx.Order || s == Sfx.Chat || s >= Sfx.Tavern && s <= Sfx.Gloom || s == Sfx.Peal || s == Sfx.Chant ? 1 : (float)GD.RandRange(.95, 1.05); a.Play();
         }
     }
 }

@@ -80,6 +80,7 @@ namespace Grenzmark.Sim
                     Board(group, target);
                     break;
                 case Cmd.Unload:
+                    foreach (var e in group) if (e.Relic != 0 || e.Kind == Kind.Abbey) { Yield(e); if (e.IsUnit) SetOrder(e, Order.Idle, 0, e.X, e.Y); }
                     foreach (var e in group) if (Manned(e.Kind) && e.Crew != null) { if (target != null && target.Inside == e.Id) StepOut(e, target); else e.Empty = e.Crew.Count > 0; }
                     // Schiffe: Arg 1 = an dieser Küste an Land gehen, 2 = dort im Angriff weiter, 0 = gleich hier
                     var used = new List<(int, int)>(); foreach (var e in group) if (e.IsShip && e.Crew != null && e.Crew.Count > 0) Land(e, c.Arg == 0 ? -1 : c.X, c.Y, c.Arg == 2, used);
@@ -93,8 +94,11 @@ namespace Grenzmark.Sim
                     foreach (var e in group) if (e.Kind == Kind.Settler && target.Kind != Kind.Shoal || e.Kind == Kind.FishingBoat && target.Kind.Fishy()) StartGather(e, target);
                     break;
                 case Cmd.Assist:
+                    if (target != null && target.Kind == Kind.Relic) { SendFor(group, target); return; }
+                    if (target != null && target.Kind == Kind.Abbey && target.Built && TeamOf(target.Owner) == p.Team) foreach (var e in group) if (e.Relic != 0) SetOrder(e, Order.Enshrine, target.Id, target.X, target.Y);
+                    if (Trades(target) && TeamOf(target.Owner) == p.Team) Dispatch(group, target);
                     if (target != null && target.IsUnit && TeamOf(target.Owner) == p.Team)
-                    { foreach (var e in group) if (e.Kind == Kind.Healer && e != target) SetOrder(e, Order.Heal, target.Id, target.X, target.Y); return; }
+                    { foreach (var e in group) if (e.Kind == Kind.Healer && e != target && e.Relic == 0) SetOrder(e, Order.Heal, target.Id, target.X, target.Y); return; }
                     if (target == null || !target.IsBuilding || TeamOf(target.Owner) != p.Team) return;
                     if (target.Kind == Kind.Harbor || target.Kind == Kind.Weir)
                     {
@@ -128,14 +132,14 @@ namespace Grenzmark.Sim
                     // Auf eines der ausgewählten Gebäude selbst gezeigt: Sammelpunkt aufheben, Neue bleiben wieder vor der Tür stehen
                     bool home = Setup.Rules > 1 && group.Contains(target);
                     foreach (var e in group)
-                        if (e.IsBuilding && e.Def.Trains.Length > 0) { e.HasRally = !home; e.RallyX = c.X; e.RallyY = c.Y; e.RallyTarget = target != null && !home ? target.Id : 0; }
+                        if (e.IsBuilding && TrainsOf(e.Kind).Length > 0) { e.HasRally = !home; e.RallyX = c.X; e.RallyY = c.Y; e.RallyTarget = target != null && !home ? target.Id : 0; }
                     break;
                 case Cmd.Train:
                     {
                         // Auf das Gebäude mit der kürzesten Warteschlange verteilen
                         Entity b = null; var k = (Kind)c.Arg;
                         foreach (var e in group)
-                            if (e.IsBuilding && e.Built && Array.IndexOf(e.Def.Trains, k) >= 0 && e.Queue.Count < 10 && (b == null || e.Queue.Count < b.Queue.Count)) b = e;
+                            if (e.IsBuilding && e.Built && Array.IndexOf(TrainsOf(e.Kind), k) >= 0 && e.Queue.Count < 10 && (b == null || e.Queue.Count < b.Queue.Count)) b = e;
                         if (b == null || Defs.Get(k).Era > p.Era || !Knows(p.Id, k) || !Learned(p.Id, k)) return;
                         var cost = CostOf(p.Id, k);
                         if (!CanPay(p.Id, cost)) return;
@@ -147,7 +151,7 @@ namespace Grenzmark.Sim
                 case Cmd.Research:
                     {
                         var b = group[0]; var t = (Tech)c.Arg;
-                        if (!b.IsBuilding || !b.Built || Array.IndexOf(b.Def.Techs, t) < 0 || b.Queue.Count >= 10 || !TechAvailable(p.Id, t)) return;
+                        if (!b.IsBuilding || !b.Built || Array.IndexOf(TechsOf(b.Kind), t) < 0 || b.Queue.Count >= 10 || !TechAvailable(p.Id, t)) return;
                         var d = Defs.Get(t);
                         if (!CanPay(p.Id, d.Cost)) return;
                         Pay(p.Id, d.Cost);
@@ -179,6 +183,7 @@ namespace Grenzmark.Sim
         {
             var k = (Kind)c.Arg; bool afloat = Array.IndexOf(Defs.Afloat, k) >= 0;
             if (!afloat && Array.IndexOf(Defs.Buildable, k) < 0 && Array.IndexOf(Defs.Supply, k) < 0 && Array.IndexOf(Defs.Castle, k) < 0 || Defs.Get(k).Era > p.Era || !CanPlace(p.Id, k, c.X, c.Y)) return;
+            if (k == Kind.Wonder && WonderOf(p.Id) != null) return;
             var cost = CostOf(p.Id, k);
             if (!CanPay(p.Id, cost)) return;
             var builders = new List<Entity>();
@@ -186,7 +191,7 @@ namespace Grenzmark.Sim
             if (builders.Count == 0) return;
             Pay(p.Id, cost);
             if (k == Kind.Drawbridge) { var moat = Get(Occ[c.Y * Size + c.X]); moat.Dead = true; Occ[c.Y * Size + c.X] = 0; }
-            var b = AddBuilding(k, p.Id, c.X, c.Y, false, c.Target >= 1 && c.Target <= 4 ? c.Target - 1 : -1);
+            var b = AddBuilding(k, p.Id, c.X, c.Y, false, c.Target >= 1 && c.Target <= 4 ? c.Target - 1 : -1); if (k == Kind.Wonder) Raise(Ev.WonderBegun, b.X, b.Y, p.Id, Kind.Wonder, $"{p.Name} beginnt mit dem Bau eines Wunders: {Defs.WonderNames[(int)p.Faction]}.");
             foreach (var e in builders)
             {
                 var cur = Get(e.Target);

@@ -38,7 +38,8 @@ namespace Grenzmark.Game
             shake = Mathf.MoveToward(shake, 0, dt * 1.1f); time += dt; var move = Vector2.Zero; var size = Cam.GetViewport().GetVisibleRect().Size; var m = In.Mouse;
             if (keys)
             {
-                if (In.Held(Key.Left)) move.X--; if (In.Held(Key.Right)) move.X++; if (In.Held(Key.Down)) move.Y--; if (In.Held(Key.Up)) move.Y++;
+                bool Held(Key arrow, Key letter) => In.Held(arrow) || In.Held(letter) && !In.Ctrl;
+                if (Held(Key.Left, Key.A)) move.X--; if (Held(Key.Right, Key.D)) move.X++; if (Held(Key.Down, Key.S)) move.Y--; if (Held(Key.Up, Key.W)) move.Y++;
                 if (In.Held(Key.Comma)) Turn(95 * dt); if (In.Held(Key.Period)) Turn(-95 * dt);
                 if (In.Pressed(Key.Home)) Straighten();
             }

@@ -45,6 +45,7 @@ namespace Grenzmark.Sim
             }
             return 0;
         }
+        internal int RegionSize(int id) => regionSize[id];
         /// <summary>Kommt man aus dieser Fläche bis an das Rechteck heran?</summary>
         internal bool Borders(int tx, int ty, int size, int id)
         {

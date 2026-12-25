@@ -5,8 +5,8 @@ namespace Grenzmark.Sim
     /// <summary>Was auf die Stimmung wirkt, in Punkten; die Leute nähern sich Schritt für Schritt dem Ziel.</summary>
     public struct Sway
     {
-        public int Tax, Food, Bread, Beer, Marks, Grief, Crowd;
-        public int Goal => FMath.Clamp(50 + Tax + Food + Bread + Beer + Marks + Grief + Crowd, 0, 100);
+        public int Tax, Food, Bread, Beer, Marks, Grief, Crowd, Faith;
+        public int Goal => FMath.Clamp(50 + Tax + Food + Bread + Beer + Marks + Grief + Crowd + Faith, 0, 100);
     }
 
     /// <summary>
@@ -34,6 +34,7 @@ namespace Grenzmark.Sim
             s.Bread = p.Ration == 0 ? 0 : BreadMood * p.Loaf * Math.Min(2, RationHalves[p.Ration]) / 200;
             foreach (var m in Markers) if (m.Owner >= 0 && TeamOf(m.Owner) == p.Team && s.Marks < 6) s.Marks += 2;
             if (p.Pop >= p.PopCap && p.PopCap < Defs.MaxPop) s.Crowd = CrowdMood;
+            s.Faith = FaithOf(p.Id);
             return s;
         }
         static void Mourn(Player p) => p.Grief = Math.Min(15, p.Grief + 3);
@@ -45,7 +46,7 @@ namespace Grenzmark.Sim
             foreach (var p in Players)
             {
                 if (!p.Active || p.Defeated) continue;
-                Dine(p); Drink(p); p.Purse += SettlersOf(p.Id) * TaxHalves[p.Tax]; p.Stock[3] += p.Purse / 120; p.Purse %= 120;
+                Dine(p); Drink(p); p.Purse += SettlersOf(p.Id) * TaxHalves[p.Tax] + AlmsOf(p); p.Stock[3] += p.Purse / 120; p.Purse %= 120;
                 if (Tick % 40 == 10) p.Mood += Math.Sign(SwayOf(p).Goal - p.Mood);
                 if (Tick % 200 == 10) Reckon(p);
             }

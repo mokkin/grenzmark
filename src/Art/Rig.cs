@@ -39,7 +39,7 @@ namespace Grenzmark.Art
         public const int Most = 48;
         public readonly List<V3> Joint = new List<V3>();
         /// <summary>Erster Knochen je Körper, -1 = nicht vorhanden.</summary>
-        public int Man = -1, Mate = -1, Horse = -1, Engine = -1, Beast = -1;
+        public int Man = -1, Mate = -1, Horse = -1, Engine = -1, Beast = -1, Cart = -1;
         /// <summary>Schrittlänge der Vierbeiner, Fußabstand des Reiters, Radhalbmesser der Geräte.</summary>
         public float Stride = .5f, FootX = .2f, WheelRadius = .2f;
         /// <summary>Schiffe: Standplätze der Mannschaft an Deck und ihre Größe dort.</summary>

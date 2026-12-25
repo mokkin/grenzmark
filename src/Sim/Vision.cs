@@ -16,6 +16,7 @@ namespace Grenzmark.Sim
             for (int i = 0; i < State.Length; i++) if (State[i] == 2) State[i] = 1;
             foreach (var u in w.Units) if (w.TeamOf(u.Owner) == team) Mark(u.X, u.Y, u.Def.Sight + (u.Up ? 2 : 0));
             foreach (var b in w.Buildings) if (w.TeamOf(b.Owner) == team) Mark(b.X, b.Y, b.Built ? b.Def.Sight + b.Size / 2 : 2);
+            foreach (var b in w.Buildings) if (b.Kind == Kind.Wonder) Mark(b.X, b.Y, 4);      // ein Wunder bleibt niemandem verborgen
             foreach (var m in w.Markers) if (w.TeamOf(m.Owner) == team) Mark(m.X, m.Y, m.Def.Sight);
         }
         void Mark(int fx, int fy, int r)

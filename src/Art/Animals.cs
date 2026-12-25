@@ -125,8 +125,8 @@ namespace Grenzmark.Art
             }
             a.Group(); Natural(a, 0); return a;
         }
-        /// <summary>Traglast in der Reihenfolge der Waren, dazu 9 = Bündel eines Wanderers und 10 = Korb mit Fischen.</summary>
-        public const int Loads = 11;
+        /// <summary>Traglast in der Reihenfolge der Waren, dazu 9 = Bündel eines Wanderers, 10 = Korb mit Fischen und 11 = Reliquienschrein.</summary>
+        public const int Loads = 12;
         public static MeshData LoadOf(int res)
         {
             var b = new MeshData { Bone = Bones.Chest }; b.Group(0, .4f, -.17f);
@@ -152,6 +152,8 @@ namespace Grenzmark.Art
                     foreach (int s in new[] { -1, 1 }) { b.At(0, 0, 0).Beam(P(s * .075f, -.17f, .045f), P(s * .07f, .2f, .06f), .02f, .022f, DarkWood); b.Beam(P(s * .075f, -.13f, .04f), P(s * .075f, -.13f, -.12f), .02f, .02f, DarkWood); } b.At(-.14f, -.015f, -.045f, 90, 90).Lathe(13, Wood * .95f, 1, 1, (0, 0), (.08f, 0), (.103f, .07f), (.108f, .14f), (.103f, .21f), (.08f, .28f), (0, .28f));
                     foreach (float k in new[] { .02f, .075f, .185f, .24f }) { float q = .108f * (1.0f - .7f * (k / .28f - .5f) * (k / .28f - .5f)); b.At(-.14f + k, -.015f, -.045f, 90, 90).Lathe(13, Iron * .55f, 1, 1, (q * .95f, 0), (q + .006f, .002f), (q + .006f, .019f), (q * .95f, .021f)); } break;
                 case 10: Catch(b); break;
+                case 11: // Schrein auf einem Tragreff
+                    foreach (int s in new[] { -1, 1 }) { b.At(0, 0, 0).Beam(P(s * .1f, -.17f, .045f), P(s * .09f, .26f, .06f), .022f, .024f, DarkWood); b.Beam(P(s * .1f, -.09f, .04f), P(s * .1f, -.09f, -.2f), .022f, .022f, DarkWood); } b.At(0, -.08f, -.08f).Box(.4f, .025f, .22f, Wood); b.At(0, -.056f, -.08f).Box(.36f, .008f, .21f, new Rgb(0x8E2F38, Mat.Cloth)); Reliquary(b, 0, -.055f, -.08f, .34f); break;
                 case 9: // Bündel und zusammengerollte Decke
                     b.At(0, .0f, -.02f).Blob(.105f, .1f, .085f, new Rgb(0xA8794E, Mat.Cloth), 5, .1f, 10); foreach (int s in new[] { -1, 1 }) b.At(0, 0, 0).Limb(P(0, .085f, -.02f), P(s * .05f, .13f, -.03f), .02f, .012f, new Rgb(0xA8794E, Mat.Cloth) * .9f, 6); b.Limb(P(-.16f, .13f, .01f), P(.16f, .13f, .01f), .046f, .046f, new Rgb(0x6E7E8A, Mat.Cloth), 10); foreach (int s in new[] { -1, 1 }) b.At(s * .09f, .13f, .01f, 90, 90).Lathe(10, Leather, 1, 1, (.04f, 0), (.051f, .002f), (.051f, .018f), (.04f, .02f)); break;
                 default: // Korb mit Broten oder Hopfendolden

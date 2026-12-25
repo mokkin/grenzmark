@@ -6,10 +6,10 @@ uniform vec3 tint = vec3(1.0);
 global uniform float night;
 global uniform vec3 wind;   // xy = wohin er weht (Welt x, z), z = Stärke von 0 bis 1
 
-const int THATCH = 1; const int PLANKS = 4; const int MASONRY = 5; const int CLOTH = 7; const int METAL = 8; const int SKIN = 9; const int ROCK = 12; const int LEAF = 14; const int NEEDLE = 15; const int GLOW = 16; const int FLAG = 18; const int GRASS = 19; const int DIRT = 20; const int WATER = 21; const int SILVER = 22;
-//                                 Plain Thatch Shingle Tile Planks Masonry Plaster Cloth Metal Skin Leather Bark Rock Straw Leaf Needle Glow Fur Flag Grass Dirt Water Silver
-const float SCALE[23] = float[23](1.0, 0.95, 0.75, 0.75, 1.15, 0.85, 0.80, 2.2, 1.6, 3.0, 2.6, 1.8, 1.1, 1.8, 1.0, 1.0, 1.0, 4.5, 1.0, 1.5, 1.4, 1.0, 0.9);
-const float BUMP[23]  = float[23](0.0, 1.00, 1.00, 1.00, 0.80, 1.00, 0.60, 0.6, 0.5, 0.2, 0.6, 1.0, 1.0, 0.9, 0.5, 0.5, 0.0, 0.5, 0.4, 0.8, 0.8, 0.0, 0.9);
+const int THATCH = 1; const int PLANKS = 4; const int MASONRY = 5; const int CLOTH = 7; const int METAL = 8; const int SKIN = 9; const int ROCK = 12; const int LEAF = 14; const int NEEDLE = 15; const int GLOW = 16; const int FLAG = 18; const int GRASS = 19; const int DIRT = 20; const int WATER = 21; const int SILVER = 22; const int HEWN = 23;
+//                                 Plain Thatch Shingle Tile Planks Masonry Plaster Cloth Metal Skin Leather Bark Rock Straw Leaf Needle Glow Fur Flag Grass Dirt Water Silver Hewn
+const float SCALE[24] = float[24](1.0, 0.95, 0.75, 0.75, 1.15, 0.85, 0.80, 2.2, 1.6, 3.0, 2.6, 1.8, 1.1, 1.8, 1.0, 1.0, 1.0, 4.5, 1.0, 1.5, 1.4, 1.0, 0.9, 1.05);
+const float BUMP[24]  = float[24](0.0, 1.00, 1.00, 1.00, 0.80, 1.00, 0.60, 0.6, 0.5, 0.2, 0.6, 1.0, 1.0, 0.9, 0.5, 0.5, 0.0, 0.5, 0.4, 0.8, 0.8, 0.0, 0.9, 0.9);
 const vec3 LAMP = vec3(1.0, 0.60, 0.27);
 
 vec3 fog_at(vec3 w) {

@@ -32,38 +32,42 @@ Spielstände und Einstellungen: Linux `~/.local/share/godot/app_userdata/Grenzma
 
 ## Spiel
 
-- Rohstoffe: Nahrung, Holz, Stein, Silber; dazu Weizen, Mehl, Brot, Hopfen und Bier aus eigener Herstellung. Drei Epochen: Siedlung, Mark, Reich.
-- Sechs Völker des 11. bis 15. Jahrhunderts mit eigener Bauweise, dazu 15 gemeinsame Einheiten, 5 gemeinsame Schiffe, 22 Gebäude, 9 Burgteile, 23 Forschungen, Teams:
+- Rohstoffe: Nahrung, Holz, Stein, Silber; dazu Weizen, Mehl, Brot, Hopfen und Bier aus eigener Herstellung. Vier Epochen: Siedlung, Mark, Reich, Großreich. Die letzte bringt die dritten Stufen der Schmiede, Meisterstufen für alle Truppengattungen, den Ausbau der Festungen und das Wunder.
+- Sechs Völker des 11. bis 15. Jahrhunderts mit eigener Bauweise, dazu 16 gemeinsame Einheiten, 5 gemeinsame Schiffe, 24 Gebäude, 9 Burgteile, 40 Forschungen, Teams:
 
-  | Volk | Vorteil | Spezialtruppe |
-  |---|---|---|
-  | Böhmen | Nahrung und Holz +15 % | Dreschflegler |
-  | Sachsen | Stein und Silber +20 %, Fußtruppen +10 % Leben | Hammerträger |
-  | Mongolen | Berittene 10 % schneller und günstiger | Bogenreiter |
-  | Normannen | Bogenschützen +1 Reichweite, Türme 25 % günstiger | Harpunier, Langschiff |
-  | Byzantiner | Heilung doppelt so schnell, besserer Tauschkurs | Kataphrakt, Dromone |
-  | Schotten | Gebäude kosten 15 % weniger Holz | Dickichtjäger |
+  | Volk | Vorteil | Spezialtruppe | Wunder |
+  |---|---|---|---|
+  | Böhmen | Nahrung und Holz +15 % | Dreschflegler | Veitsdom zu Prag |
+  | Sachsen | Stein und Silber +20 %, Fußtruppen +10 % Leben | Hammerträger | Kaiserpfalz zu Goslar |
+  | Mongolen | Berittene 10 % schneller und günstiger | Bogenreiter | Palast von Karakorum |
+  | Normannen | Bogenschützen +1 Reichweite, Türme 25 % günstiger | Harpunier, Langschiff | Abtei Mont-Saint-Michel |
+  | Byzantiner | Heilung doppelt so schnell, besserer Tauschkurs | Kataphrakt, Dromone | Hagia Sophia |
+  | Schotten | Gebäude kosten 15 % weniger Holz | Dickichtjäger | Wasserburg Caerlaverock |
 
 - **Ausrichten:** Beim Platzieren dreht *R* das Gebäude (Umschalt+R zurück), oder man hält die Maustaste und zieht: Die Vorderseite folgt dem Zeiger, Loslassen baut. Aus der Vorderseite treten die Neuen heraus. Mauern, Tore, Treppen und Häfen richten sich nach ihrer Umgebung.
 - **Sammelpunkt:** Rechtsklick mit einem ausgewählten Gebäude setzt eine Fahne, zu der alle neu Ausgebildeten gehen; solange es ausgewählt ist, führt ein Weg dorthin. Ein Rechtsklick auf das Gebäude selbst hebt den Sammelpunkt auf.
+- **Karte bewegen:** W, A, S, D oder die Pfeiltasten, der Bildrand oder die mittlere Maustaste. Die Tasten der Befehlsfelder stehen auf den Feldern.
 - **Karte drehen:** Strg halten und mit gedrückter linker Maustaste ziehen; ebenso Komma und Punkt, Strg + Mausrad oder die Pfeile an der Übersichtskarte; das N dort oder *Pos1* rückt die Ansicht wieder gerade.
 - **Stimmung:** Steuern bringen Silber, drücken aber auf die Laune; Rationen, frisches Brot, Bier und Marksteine heben sie. Zufriedene Leute arbeiten bis zu 20 % schneller, und ab Stimmung 80 ziehen neue Siedler zu. Unter 25 packen welche ihr Bündel und gehen. Eingestellt wird alles im Stimmungsfeld (Knopf in der Kopfleiste oder Taste L).
 - **Versorgung:** Weizenfeld, Mühle und Bäckerei liefern Brot, das dreimal so viele Leute sättigt wie dieselbe Menge Nahrung. Hopfengarten, Brauhaus und Schenke sorgen für Bier. Jeder Arbeitsplatz beschäftigt einen Siedler: Wer ihn baut, fängt dort gleich an, andere schickt ein Rechtsklick hin. Über unbesetzten Feldern und Werkstätten schwebt ein Schild, das sich anklicken lässt; der Knopf *Unbesetzt* oder Umschalt+Tab springt zum nächsten. Überschuss kauft der Handelsplatz.
 - **Burgbau:** begehbare Mauern mit Treppen, Toren und Bastionen, Palisaden, Wassergräben mit Zugbrücke, Fallgruben, Pechfelder und Pechkessel. Feuerkörbe geben Schützen, Türmen und Bastionen Brandpfeile. Angreifer brechen Mauern, schütten Gräben zu oder steigen mit Sturmleitern hinauf.
 - **Wachen:** Wer auf der eigenen Mauer steht, bleibt oben. Liegt ein befohlenes Ziel außer Reichweite, rücken Schützen auf dem Wehrgang nach. Nahkämpfer verlassen die Mauer nur auf Befehl und kehren danach auf ihren Posten zurück.
 - **Besatzung:** Der Wachturm fasst fünf Leute zu Fuß, die Feste zwölf, auch Reiter. Rechtsklick auf das Bauwerk oder *Besetzen* schickt sie hinein. Schützen schießen sichtbar von oben mit und reichen weiter, Siedler und Nahkämpfer reichen Pfeile zu, Verletzte erholen sich. *Alle heraus* leert es, ein Klick auf ein Bild holt einen Einzelnen. Fällt das Bauwerk, stehen alle verletzt im Freien.
-- **Stellung halten** (A): Die Truppe bekämpft nur, was in Reichweite kommt, und setzt niemandem nach. **Gebiet bewachen** (S): Klick setzt die Mitte, Ziehen den Umkreis. Die Truppe verteilt sich darin, bekämpft jeden Eindringling, verlässt das Gebiet nicht und kehrt danach auf ihre Plätze zurück.
+- **Stellung halten** (F): Die Truppe bekämpft nur, was in Reichweite kommt, und setzt niemandem nach. **Gebiet bewachen** (G): Klick setzt die Mitte, Ziehen den Umkreis. Die Truppe verteilt sich darin, bekämpft jeden Eindringling, verlässt das Gebiet nicht und kehrt danach auf ihre Plätze zurück.
 - **Siedler** schlagen zurück, wenn sie angegriffen werden, und arbeiten danach weiter. Gegen Truppen richten sie wenig aus, Belagerungsgerät ohne Geleit zerlegen sie aus der Nähe.
 - **Rammböcke** stellen sich gerade vor die Wand, bis zu drei Schulter an Schulter an derselben Bresche. Steht eine Mauer zwischen ihnen und dem befohlenen Ziel, brechen sie erst diese und ziehen dann weiter.
 - **Belagerungstürme** fassen acht Fußsoldaten. An der Mauer fällt die Brücke, die Besatzung stürmt den Wehrgang, drei Schützen geben von der Plattform Deckung. Ein angelegter Turm bleibt Aufgang für alle eigenen Fußtruppen. Gräben halten ihn auf.
 - **Mineure** graben sich drei bis acht Felder vor der Mauer ein und bringen sie von unten zum Einsturz. Wer das Beben bemerkt, zerstört den Eingang oder gräbt einen Wassergraben über den Stollen: Dann läuft er voll.
 - **Seefahrt:** Der Hafen am Ufer baut Fischerkahn, Lastkahn, Kriegskogge, Brander und Donnerkogge, nimmt Fang und Rohstoffe an und bessert Schiffe aus. Fischerkähne holen Schwärme ein und setzen Reusen, die nie versiegen. Lastkähne bringen zehn Einheiten samt Reitern und Belagerungsgerät über das Wasser und landen an jedem Ufer. Vom Land aus treffen nur Schützen, Türme und Geschütze ein Schiff.
-- Schwierigkeitsgrad je Computergegner: *friedlich*, *leicht*, *mittel*, *schwer*, *meisterlich*. Bis *schwer* spielt der Computer nach denselben Regeln wie Menschen, nur *meisterlich* sammelt 20 % mehr. Ab *mittel* backt er Brot und umgibt sein Dorf mit einer Palisade. Ab *schwer* braut er auch Bier, baut eine Steinmauer samt Bastion und Wachen und greift Burgen mit Belagerungstürmen und Mineuren an. Auf Seekarten fischt er, baut eine Flotte und landet mit Lastkähnen. Werte in `src/Sim/Skill.cs`.
+- Schwierigkeitsgrad je Computergegner: *friedlich*, *leicht*, *mittel*, *schwer*, *meisterlich*. Bis *schwer* spielt der Computer nach denselben Regeln wie Menschen, nur *meisterlich* sammelt 20 % mehr. Ab *mittel* backt er Brot und umgibt sein Dorf mit einer Palisade. Ab *schwer* braut er auch Bier, baut eine Steinmauer samt Bastion und Wachen und greift Burgen mit Belagerungstürmen und Mineuren an. Ab *leicht* holt er Reliquien, ab *mittel* handelt er mit Verbündeten und baut in langen Partien ein Wunder; droht ein fremdes zu entscheiden, greift er es an. Auf Seekarten fischt er, baut eine Flotte und landet mit Lastkähnen. Werte in `src/Sim/Skill.cs`.
+- **Reliquien:** Auf der Karte stehen goldene Schreine. Heilkundige aus dem Kloster tragen sie per Rechtsklick heim. Jede bringt dort 30 Silber in der Minute und hebt die Stimmung. Stirbt der Träger oder fällt das Kloster, liegen sie wieder frei. Hütet eine Seite alle acht Minuten lang, gewinnt sie.
+- **Handelskarren** pendeln vom Handelsplatz zu dem eines Verbündeten (oder für den halben Ertrag zu einem zweiten eigenen) und bringen Silber heim: je weiter der Weg, desto mehr. Wer einen überfällt, bekommt die Ladung.
+- **Wunder:** Im Großreich baut jedes Volk sein größtes Bauwerk, für je 1000 Holz, Stein und Silber. Steht es sechs Minuten lang, ist die Partie gewonnen; alle sehen die Frist und den Ort. Der Sieg durch Wunder und Reliquien lässt sich vor der Partie abschalten.
 - Heer: Fußvolk, Schützen (Bogen, Armbrust), Reiterei (Lanzenreiter, Panzerreiter), Belagerung (Rammbock, Belagerungsturm, Mineur, Bolzenwerfer, Steinwerfer, Donnerrohr nach *Schießpulver*) und die Feste als stärkstes Bollwerk.
 - Tiere: Schafe sind zahm, Rotwild flieht, Wildschweine wehren sich. Siedler jagen sie per Rechtsklick; Erlegtes verdirbt langsam. Sie halten Abstand voneinander und vom Wasser und gehen Vorbeikommenden aus dem Weg.
 - Tag und Nacht wechseln etwa alle 14 Minuten, nur fürs Auge; abschaltbar unter *Optionen*.
 - Sieben Kartentypen: *Flusstal*, *Hochwald*, *Heide* und *Freiland* (große offene Karte mit reichen Vorkommen in der Mitte), dazu drei Seekarten: *Binnenmeer* (ein Meer in der Mitte), *Küste* (ein Festland, ringsum die See) und *Inseln* (jeder auf seiner eigenen).
-- Sieg durch Eroberung oder durch **Marksteine**: fünf Steine auf der Karte bringen dem Halter laufend Silber und Siegpunkte.
+- Sieg durch Eroberung, durch Wunder oder Reliquien oder durch **Marksteine**: fünf Steine auf der Karte bringen dem Halter laufend Silber und Siegpunkte.
 - Zwölf Musikstücke für Menü, Tag, Nacht, See und Kampf, dazu je eines für Sieg und Niederlage; eigener Regler unter *Optionen*.
 - Steuerung: F1 im Spiel.
 
@@ -71,9 +75,9 @@ Spielstände und Einstellungen: Linux `~/.local/share/godot/app_userdata/Grenzma
 
 | Ordner | Inhalt |
 |---|---|
-| `src/Sim` | Deterministische Simulation (nur Ganzzahlen, ohne Engine): Regeln, Wegsuche, Karten, KI. Werte in `Defs.cs`, Stimmung in `WorldMood.cs`, Werkstätten in `WorldCraft.cs`, Seefahrt in `WorldSea.cs`. |
+| `src/Sim` | Deterministische Simulation (nur Ganzzahlen, ohne Engine): Regeln, Wegsuche, Karten, KI. Werte in `Defs.cs`, Stimmung in `WorldMood.cs`, Werkstätten in `WorldCraft.cs`, Seefahrt in `WorldSea.cs`, Reliquien und Wunder in `WorldGlory.cs`, Handelskarren in `WorldTrade.cs`. |
 | `src/Net` | TCP-Lockstep, Warteraum, LAN-Suche, Spielstände (ohne Engine) |
-| `src/Art` | Modelle (`Models.cs`, `Figures.cs`, `Machines.cs`, `Siege.cs`, `Ruins.cs`, `Animals.cs`), Felder und Werkstätten (`Supply.cs`), Schiffe und Häfen (`Ships.cs`, `Warships.cs`, `Harbor.cs`), Skelett und Bewegungen (`Rig.cs`, `Motion*.cs`), Geräusche (`Tones.cs`), Verzeichnis der Musik (`Songs.cs`), bewegte Gebäudeteile (`Moving.cs`), Bauteile und Bauweise der Völker (`Kit.cs`), Oberflächentexturen (`Textures.cs`), Gelände (ohne Engine) |
+| `src/Art` | Modelle (`Models.cs`, `Figures.cs`, `Machines.cs`, `Siege.cs`, `Ruins.cs`, `Animals.cs`), Felder und Werkstätten (`Supply.cs`), Wunder und Kloster (`Wonders.cs`, `WondersWest.cs`, `Abbey.cs`), Schiffe und Häfen (`Ships.cs`, `Warships.cs`, `Harbor.cs`), Skelett und Bewegungen (`Rig.cs`, `Motion*.cs`), Geräusche (`Tones.cs`), Verzeichnis der Musik (`Songs.cs`), bewegte Gebäudeteile (`Moving.cs`), Bauteile und Bauweise der Völker (`Kit.cs`), Oberflächentexturen (`Textures.cs`), Gelände (ohne Engine) |
 | `src/Game` | Godot: Darstellung, Landschaft, Tageslauf, Kleingetier, Eingabe (`Match.cs`, Bauplatz in `MatchBuild.cs`), Oberfläche (`Hud*.cs`), Ton |
 | `musik` | Die fertig eingespielten Stücke, in `signale` die kurzen Signale für Meldungen |
 | `Kapelle` | Werkzeug, das die Musik einspielt: Noten, Musiker, Raumklang. Das Spiel braucht es nicht. |
@@ -90,14 +94,11 @@ In `Sim` niemals Gleitkommazahlen, Uhrzeit, Zufall der Engine oder die Reihenfol
     dotnet run -c Release -- net     # nur Netzwerk und Spielstände
     dotnet run -c Release -- toene ORDNER   # alle Geräusche als WAV ablegen
 
-Einzelne Gruppen: `net`, `netzsee` (Netzpartie auf einer Seekarte), `regeln`, `richtung` (Ausrichtung der Gebäude, Sammelpunkte), `versorgung`, `karten` (Seekarten), `schiffe`, `landung` (zufällige Befehle auf See, nachgerechnet), `burg`, `wache` (Wachen auf der Mauer, Rammböcke davor), `posten` (Besatzung, Siedler, Stellung und Gebiet), `kiposten` (Computergegner und ihre Türme), `belagerung`, `kisturm` (Computergegner erobern eine Burg), `tiere`, `figuren`, `bauten`, `toene`, `musik`, `kiburg1` bis `kiburg8` (Computergegner baut eine Burg), `kisee1` bis `kisee8` (Computergegner auf See), `stufen1` bis `stufen4` (Zweikämpfe der Schwierigkeitsgrade), `sim1` bis `sim11`. `duell 2 3 5` zeigt einen Zweikampf Minute für Minute (niedrigere Stufe, höhere Stufe, Partie).
+Einzelne Gruppen: `net`, `netzsee` (Netzpartie auf einer Seekarte), `regeln`, `richtung` (Ausrichtung der Gebäude, Sammelpunkte), `versorgung`, `karten` (Seekarten), `schiffe`, `landung` (zufällige Befehle auf See, nachgerechnet), `burg`, `wache` (Wachen auf der Mauer, Rammböcke davor), `posten` (Besatzung, Siedler, Stellung und Gebiet), `kiposten` (Computergegner und ihre Türme), `glanz` (Reliquien, Handelskarren, Wunder, vierte Epoche), `kiglanz` (zehn lange Partien unter Computergegnern), `belagerung`, `kisturm` (Computergegner erobern eine Burg), `tiere`, `figuren`, `bauten`, `toene`, `musik`, `kiburg1` bis `kiburg8` (Computergegner baut eine Burg), `kisee1` bis `kisee8` (Computergegner auf See), `stufen1` bis `stufen4` (Zweikämpfe der Schwierigkeitsgrade), `sim1` bis `sim11`. `duell 2 3 5` zeigt einen Zweikampf Minute für Minute (niedrigere Stufe, höhere Stufe, Partie).
 
 Probelauf des echten Programms mit Maus- und Tastatureingaben, legt Bildschirmfotos ab:
 
     Grenzmark.x86_64 -- --probelauf=ORDNER --abschnitt=partie
 
-Abschnitte: `menue`, `symbole`, `partie`, `spaet`, `schau`, `nacht`, `burg`, `kiburg`, `sturm`, `leitern`, `turm`, `mineure`, `ufer`, `siedlung`, `bau`, `drehen`, `seiten`, `wache`, `posten`, `gebiet`, `seefahrt`, `see`, `seeschlacht`, `werft`, `ende`, `galerie`, `bewegung`, `klang`, `kampfklang`, `musik`, `tempo`; zusammen gestartet: `gastgeber`, `gast`, `nachzuegler`. In `galerie`, `bewegung`, `werft`, `see` und `seeschlacht` beschränkt die Umgebungsvariable `NUR=g18` den Lauf auf Blätter, deren Name das enthält; `NAH=x,y,z,Abstand` rückt in der Galerie näher heran.
+Abschnitte: `menue`, `symbole`, `partie`, `spaet`, `schau`, `nacht`, `burg`, `kiburg`, `sturm`, `leitern`, `turm`, `mineure`, `ufer`, `siedlung`, `bau`, `drehen`, `seiten`, `wache`, `posten`, `gebiet`, `reliquien`, `handel`, `wunder`, `seefahrt`, `see`, `seeschlacht`, `werft`, `ende`, `galerie`, `bewegung`, `klang`, `kampfklang`, `musik`, `tempo`; zusammen gestartet: `gastgeber`, `gast`, `nachzuegler`. In `galerie`, `bewegung`, `werft`, `see` und `seeschlacht` beschränkt die Umgebungsvariable `NUR=g18` den Lauf auf Blätter, deren Name das enthält; `NAH=x,y,z,Abstand` rückt in der Galerie näher heran.
 
-## Geplant
-
-Reliquien, Handelskarren zwischen Verbündeten und Wunder als weiterer Weg zum Sieg.

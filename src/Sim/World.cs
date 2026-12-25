@@ -53,7 +53,7 @@ namespace Grenzmark.Sim
                 };
                 ais[i] = new Ai(this, Players[i]);
             }
-            MapGen.Generate(this, rng); Survey(); MapGen.Stock(this); Recount();
+            MapGen.Generate(this, rng); Survey(); MapGen.Stock(this); if (setup.Rules > 3) MapGen.Hallow(this); Recount();
         }
 
         // ------------------------------------------------------------ Zugriff
@@ -87,37 +87,48 @@ namespace Grenzmark.Sim
             if (player < 0) return d.Hp;
             var p = Players[player]; int hp = d.Hp;
             if (d.IsBuilding && p.Has(Tech.Masonry)) hp = hp * 125 / 100;
+            if (d.IsBuilding && p.Has(Tech.Masonry2)) hp = hp * 130 / 100;
             if (d.IsShip && p.Has(Tech.Hull)) hp = hp * 125 / 100;
             if (k(Tag.Infantry) && p.Faction == Faction.Sachsen) hp = hp * 110 / 100;
             if (k(Tag.Mounted) && p.Has(Tech.Breeding)) hp += 25;
             if (k(Tag.Siege) && p.Has(Tech.Frames)) hp = hp * 130 / 100;
             if (d.Kind == Kind.Spearman && p.Has(Tech.Pikes)) hp += 15;
+            var master = MasteryOf(d);
+            if (master != Tech.None && p.Has(master)) hp = master == Tech.Champions ? hp + 20 : master == Tech.Arbalest ? hp + 12 : master == Tech.Paladins ? hp + 35 : master == Tech.Elite ? hp * 130 / 100 : master == Tech.Fleet ? hp * 120 / 100 : hp;
             bool k(Tag t) => (d.Tags & t) != 0;
             return hp;
         }
+        /// <summary>Meisterstufe der vierten Epoche, von der diese Art etwas hat.</summary>
+        public static Tech MasteryOf(Def d) => d.Kind == Kind.Spearman || d.Kind == Kind.Swordsman ? Tech.Champions : d.Kind == Kind.Archer || d.Kind == Kind.Crossbow ? Tech.Arbalest : d.Kind == Kind.Rider || d.Kind == Kind.Lancer ? Tech.Paladins
+            : d.IsShip ? d.Attack > 0 && d.Kind != Kind.FireShip ? Tech.Fleet : Tech.None : d.Only >= 0 ? Tech.Elite : (d.Tags & Tag.Siege) != 0 && d.Attack > 0 ? Tech.SiegeCraft : d.IsBuilding && d.Attack > 0 && d.Pierce ? Tech.Keeps : Tech.None;
+        /// <summary>Trägt diese Einheit die Zeichen der Meisterstufe?</summary>
+        public bool Veteran(Entity e) { var t = MasteryOf(e.Def); return t != Tech.None && e.Owner >= 0 && Players[e.Owner].Has(t); }
         public int SpeedOf(Entity e)
         {
             if (e.IsAnimal) return e.Auto ? e.Def.Speed : e.Def.Speed * 3 / 10;     // grasend oder auf der Flucht
             if (e.Kind == Kind.SiegeTower) return e.Def.Speed * (100 + 4 * e.Crew.Count) / 100;     // die Insassen schieben mit
             if (e.IsShip) return Players[e.Owner].Has(Tech.Rigging) ? e.Def.Speed * 112 / 100 : e.Def.Speed;
+            if (e.Relic != 0) return e.Def.Speed * 4 / 5;      // der Schrein ist schwer
             if ((e.Def.Tags & Tag.Mounted) == 0) return e.Def.Speed;
-            var p = Players[e.Owner];
+            var p = Players[e.Owner]; if (e.Kind == Kind.TradeCart && p.Has(Tech.Caravan)) return e.Def.Speed * (140 + (p.Faction == Faction.Mongolen ? 10 : 0) + (p.Has(Tech.Horseshoes) ? 10 : 0)) / 100;
             return e.Def.Speed * (100 + (p.Faction == Faction.Mongolen ? 10 : 0) + (p.Has(Tech.Horseshoes) ? 10 : 0)) / 100;
         }
         public int CooldownOf(Entity e) => (e.Def.Tags & Tag.Ranged) != 0 && Players[e.Owner].Has(Tech.Windlass) ? e.Def.Cooldown * 85 / 100 : e.Def.Cooldown;
         public int AttackOf(Entity e)
         {
             var p = Players[e.Owner]; int a = e.Def.Attack;
-            if (e.Def.Pierce) a += (p.Has(Tech.Arrows1) ? 1 : 0) + (p.Has(Tech.Arrows2) ? 2 : 0);
-            else if (e.IsMilitary && (e.Def.Tags & (Tag.Siege | Tag.Ship)) == 0) a += (p.Has(Tech.Blades1) ? 2 : 0) + (p.Has(Tech.Blades2) ? 3 : 0);
+            if (e.Def.Pierce) a += (p.Has(Tech.Arrows1) ? 1 : 0) + (p.Has(Tech.Arrows2) ? 2 : 0) + (p.Has(Tech.Arrows3) ? 2 : 0);
+            else if (e.IsMilitary && (e.Def.Tags & (Tag.Siege | Tag.Ship)) == 0) a += (p.Has(Tech.Blades1) ? 2 : 0) + (p.Has(Tech.Blades2) ? 3 : 0) + (p.Has(Tech.Blades3) ? 4 : 0);
             if (e.Kind == Kind.Spearman && p.Has(Tech.Pikes)) a += 2;
+            var master = MasteryOf(e.Def); if (master != Tech.None && p.Has(master)) a = master == Tech.SiegeCraft ? a * 125 / 100 : a + (master == Tech.Champions || master == Tech.Arbalest || master == Tech.Fleet ? 2 : 3);
             return a;
         }
         public int ArmorOf(Entity e, bool pierce)
         {
             int a = pierce ? e.Def.PierceArmor : e.Def.Armor;
             if (e.IsShip) return a + (Players[e.Owner].Has(Tech.Hull) ? 1 : 0);
-            if (e.Owner >= 0 && e.IsMilitary) a += (Players[e.Owner].Has(Tech.Armor1) ? 1 : 0) + (Players[e.Owner].Has(Tech.Armor2) ? 2 : 0);
+            if (e.IsBuilding) return a + (e.Owner >= 0 && !e.Def.Work && Players[e.Owner].Has(Tech.Masonry2) ? 1 : 0);
+            if (e.Owner >= 0 && e.IsMilitary) a += (Players[e.Owner].Has(Tech.Armor1) ? 1 : 0) + (Players[e.Owner].Has(Tech.Armor2) ? 2 : 0) + (Players[e.Owner].Has(Tech.Armor3) ? 2 : 0) + ((e.Def.Tags & Tag.Mounted) != 0 && Players[e.Owner].Has(Tech.Barding) ? pierce ? 2 : 1 : 0);
             if (pierce && e.Up) a += 3;     // Zinnen
             return a;
         }
@@ -127,19 +138,20 @@ namespace Grenzmark.Sim
             if (e.Def.Pierce)
             {
                 var p = Players[e.Owner];
-                r += (p.Has(Tech.Arrows1) ? One / 2 : 0) + (p.Has(Tech.Arrows2) ? One / 2 : 0);
+                r += (p.Has(Tech.Arrows1) ? One / 2 : 0) + (p.Has(Tech.Arrows2) ? One / 2 : 0) + (p.Has(Tech.Arrows3) ? One / 2 : 0);
                 if (e.Kind == Kind.Archer && p.Faction == Faction.Normannen) r += One;
                 if (e.Up) r += HeightBonus(e);
             }
+            if (e.Owner >= 0 && MasteryOf(e.Def) is Tech t && (t == Tech.Keeps || t == Tech.SiegeCraft && r > 2 * One) && Players[e.Owner].Has(t)) r += One;
             return r;
         }
-        public int CarryCap(int player) => Defs.CarryMax + (Players[player].Has(Tech.Tools2) ? 5 : 0);
+        public int CarryCap(int player) => Defs.CarryMax + (Players[player].Has(Tech.Tools2) ? 5 : 0) + (Players[player].Has(Tech.Tools3) ? 5 : 0);
         /// <summary>Was diese Einheit laden kann; Fischerkähne fassen mehr als ein Siedler trägt.</summary>
         public int CarryCap(Entity e) => !e.IsShip ? CarryCap(e.Owner) : 2 * Defs.CarryMax + (Players[e.Owner].Has(Tech.Nets) ? 10 : 0);
         int GatherPercent(int player, Res r, bool afloat = false)
         {
             var p = Players[player];
-            int v = 100 + (p.Has(Tech.Tools1) ? 15 : 0) + (p.Has(Tech.Tools2) ? 15 : 0) + (afloat && p.Has(Tech.Nets) ? 30 : 0);
+            int v = 100 + (p.Has(Tech.Tools1) ? 15 : 0) + (p.Has(Tech.Tools2) ? 15 : 0) + (p.Has(Tech.Tools3) ? 15 : 0) + (afloat && p.Has(Tech.Nets) ? 30 : 0);
             if (p.Faction == Faction.Boehmen && (r == Res.Food || r == Res.Wood || r == Res.Grain || r == Res.Hops)) v += 15;
             if (p.Faction == Faction.Sachsen && (r == Res.Stone || r == Res.Silver)) v += 20;
             return v * Vigor(player) / 100;
@@ -151,7 +163,7 @@ namespace Grenzmark.Sim
         public bool TechAvailable(int player, Tech t)
         {
             var p = Players[player]; var d = Defs.Get(t);
-            if (p.Has(t) || p.Era < d.Era || d.Requires != Tech.None && !p.Has(d.Requires)) return false;
+            if (p.Has(t) || Setup.Rules < 4 && t >= Tech.Caravan || p.Era < d.Era || d.Requires != Tech.None && !p.Has(d.Requires)) return false;
             foreach (var b in Buildings)
                 if (b.Owner == player && b.Queue != null) foreach (var q in b.Queue) if (q.Tech == t) return false;
             return true;
@@ -191,7 +203,7 @@ namespace Grenzmark.Sim
             var e = NewEntity(k, owner, tx * One + d.Size * One / 2, ty * One + d.Size * One / 2);
             e.TX = tx; e.TY = ty; e.Built = built; e.Progress = built ? d.BuildTicks : 0;
             if (!built) e.Hp = Math.Max(1, e.MaxHp / 10);
-            if (d.Trains.Length + d.Techs.Length > 0) e.Queue = new List<QueueItem>();
+            if (TrainsOf(k).Length + TechsOf(k).Length > 0) e.Queue = new List<QueueItem>();
             Buildings.Add(e); e.Isle = Footing(tx, ty, d.Size);
             e.Wish = wish; e.Facing = Math.Max(0, FaceOf(owner, k, tx, ty, wish)); if (k == Kind.Weir && wish < 0) e.Facing = e.Id % 4;
             SetBlock(e);
@@ -245,7 +257,7 @@ namespace Grenzmark.Sim
 
         public bool CanPlace(int player, Kind k, int tx, int ty)
         {
-            int s = Defs.Get(k).Size;
+            int s = Defs.Get(k).Size; if (!Offers(k)) return false; foreach (var r in Relics) if (r.Inside == 0 && r.TX >= tx && r.TY >= ty && r.TX < tx + s && r.TY < ty + s) return false;
             if (k == Kind.Drawbridge) { var m = InMap(tx, ty) ? Get(Occ[ty * Size + tx]) : null; return m != null && m.Kind == Kind.Moat && m.Built && m.Owner == player; }
             if (k == Kind.Stair && StairFacing(player, tx, ty) < 0) return false;
             if (Wharf(k)) return k == Kind.Harbor ? Quay(tx, ty, out _) : Stakes(tx, ty);
@@ -258,7 +270,7 @@ namespace Grenzmark.Sim
         void Kill(Entity e, int by)
         {
             if (e.Dead) return;
-            e.Dead = true; e.Hp = 0;
+            e.Dead = true; e.Hp = 0; bool ruin = e.Kind == Kind.Wonder && e.Built;
             if (e.IsBuilding) { Clear(e); if (e.Def.Deck || Rampart(e.Kind)) gaps++; Fallen(e); }
             if (e.Crew != null) { CloseRamp(e); if (e.Crew.Count > 0) wrecked.Add((e, by)); }
             if (e.Owner >= 0)
@@ -267,6 +279,7 @@ namespace Grenzmark.Sim
                 if (e.Kind == Kind.Settler && by >= 0 && by != e.Owner) Mourn(Players[e.Owner]);
                 if (e.Kind == Kind.Drawbridge && e.Built) opened.Add(e);
                 if (e.Queue != null) foreach (var q in e.Queue) Pay(e.Owner, q.Paid, 1);
+                if (Relics.Count > 0) Yield(e); if (by >= 0) Plunder(e, by); if (ruin && !Over) Raise(Ev.WonderLost, e.X, e.Y, e.Owner, Kind.Wonder, $"Das Wunder von {Players[e.Owner].Name} ist gefallen.");
             }
             if (!e.Def.Work) Raise(e.IsBuilding ? Ev.Collapse : e.IsShip ? Ev.Sink : Ev.Death, e.X, e.Y, e.Owner, e.Kind);
         }
@@ -294,6 +307,7 @@ namespace Grenzmark.Sim
             for (int i = 0; i < Buildings.Count; i++) if (!Buildings[i].Dead) StepBuilding(Buildings[i]);
             StepProjectiles();
             if (Tick % 20 == 0) StepMarkers();
+            if (Setup.Rules > 3) StepGlory();
             if (Tick % 20 == 10) StepMood();
             Cleanup();
             Recount();
@@ -360,8 +374,8 @@ namespace Grenzmark.Sim
             {
                 if (p.Defeated) continue;
                 bool alive = false;
-                foreach (var u in Units) if (u.Owner == p.Id && u.Kind != Kind.Scout && u.Kind != Kind.FishingBoat && !(u.Kind == Kind.Ferry && u.Crew.Count == 0)) { alive = true; break; }
-                if (!alive) foreach (var b in Buildings) if (b.Owner == p.Id && b.Built && (b.Def.Trains.Length > 0 || b.Crew != null && b.Crew.Count > 0)) { alive = true; break; }
+                foreach (var u in Units) if (u.Owner == p.Id && u.Kind != Kind.Scout && u.Kind != Kind.FishingBoat && !(u.Kind == Kind.Ferry && u.Crew.Count == 0) && u.Kind != Kind.TradeCart) { alive = true; break; }
+                if (!alive) foreach (var b in Buildings) if (b.Owner == p.Id && b.Built && (Musters(b) || b.Crew != null && b.Crew.Count > 0)) { alive = true; break; }
                 if (!alive) Defeat(p);
             }
             // Steht der Sieger fest, geht das Leben weiter: Wer noch steht, spielt, die anderen sehen zu
@@ -374,14 +388,14 @@ namespace Grenzmark.Sim
                 if (was) initial++;
                 if (any) { count++; team = t; }
             }
-            if (count == 1 && initial > 1) WinnerTeam = team;
-            else if (count == 0 && initial > 0) WinnerTeam = 99;     // niemand übrig
+            if (count == 1 && initial > 1) Win(team, Triumph.Conquest);
+            else if (count == 0 && initial > 0) Win(99, Triumph.Conquest);     // niemand übrig
             if (!Over && Setup.PointLimit > 0 && initial > 1)
             {
                 int best = -1, top = 0; bool tie = false;
                 for (int t = 0; t < GameSetup.MaxPlayers; t++)
                     if (TeamPoints[t] > top) { top = TeamPoints[t]; best = t; tie = false; } else if (TeamPoints[t] == top) tie = true;
-                if (top >= Setup.PointLimit && !tie) WinnerTeam = best;
+                if (top >= Setup.PointLimit && !tie) Win(best, Triumph.Points);
             }
         }
         void Defeat(Player p)
@@ -401,12 +415,13 @@ namespace Grenzmark.Sim
             M(Tick); M((int)rng.State); M(nextId);
             foreach (var p in Players) { foreach (int s in p.Stock) M(s); M(p.Era); M(p.Pop); M(p.Defeated ? 1 : 0); M(p.IsAi ? 1 : 0); M(p.Mood); M(p.Tax * 4 + p.Ration); M(p.Fed); M(p.Loaf); M(p.Merry); M(p.Grief); M(p.Drift); M(p.Appetite); M(p.Thirst); M(p.Purse); M(p.Crumbs); }
             void Crew(Entity e) { if (e.Crew != null) foreach (var c in e.Crew) { M(c.Id); M(c.Hp); M(c.NextAttack); } }
-            foreach (var e in Units) { M(e.Id); M(e.X); M(e.Y); M(e.Hp); M((int)e.Order); M(e.Target); M(e.CarryAmount); M((int)e.Carry); M(e.WorkAcc); M(e.Up ? 1000 : e.Climb); M(e.Bridge); if (e.IsShip) { M(e.Course); M(e.Pace); } Crew(e); if (e.Watch != Watch.None) { M((int)e.Watch); M(e.PostX); M(e.PostY); M(e.WardX); M(e.WardY); M(e.WardR); } if (e.Duty != Order.Idle) M((int)e.Duty * 100000 + e.DutyAt % 100000); }
-            foreach (var e in Buildings) { M(e.Id); M(e.Hp); M(e.Progress); M(e.Burn); M(e.WorkAcc); M(e.Amount); M(e.FieldWorker); M(e.Queue == null ? 0 : e.Queue.Count); Crew(e); if (Setup.Rules > 1) { M(e.Facing); if (e.HasRally) { M(e.RallyX); M(e.RallyY); M(e.RallyTarget); } } }
+            foreach (var e in Units) { M(e.Id); M(e.X); M(e.Y); M(e.Hp); M((int)e.Order); M(e.Target); M(e.CarryAmount); M((int)e.Carry); M(e.WorkAcc); M(e.Up ? 1000 : e.Climb); M(e.Bridge); if (e.IsShip) { M(e.Course); M(e.Pace); } Crew(e); if (e.Watch != Watch.None) { M((int)e.Watch); M(e.PostX); M(e.PostY); M(e.WardX); M(e.WardY); M(e.WardR); } if (e.Duty != Order.Idle) M((int)e.Duty * 100000 + e.DutyAt % 100000); if (e.Relic != 0) M(e.Relic); if (e.Home != 0) { M(e.Home); M(e.Partner); } }
+            foreach (var e in Buildings) { M(e.Id); M(e.Hp); M(e.Progress); M(e.Burn); M(e.WorkAcc); M(e.Amount); M(e.FieldWorker); M(e.Queue == null ? 0 : e.Queue.Count); Crew(e); if (Setup.Rules > 1) { M(e.Facing); if (e.HasRally) { M(e.RallyX); M(e.RallyY); M(e.RallyTarget); } } if (e.Term != 0) M(e.Term); }
             foreach (var e in Nodes) M(e.Id * 1000 + e.Amount);
             foreach (var e in Animals) { M(e.Id); M(e.X); M(e.Y); M(e.Hp); M(e.Amount); M(e.Target); }
             foreach (var e in Markers) { M(e.Owner); M(e.Capture); }
             foreach (int t in TeamPoints) M(t);
+            if (Setup.Rules > 3) { foreach (var r in Relics) { M(r.X); M(r.Y); M(r.Inside); } M(RelicTeam); M(RelicTerm); }
             M(Projectiles.Count);
             return h;
         }

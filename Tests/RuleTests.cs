@@ -40,7 +40,7 @@ static partial class Program
             Check(w.Players[0].Stock[1] == wood - 100 && w.Players[0].Stock[3] == silver + 85, "Handelsplatz tauscht zum richtigen Kurs");
             foreach (byte bad in new byte[] { 1, 5, 15, 250 }) w.Execute(new Command { Type = Cmd.Trade, Player = 0, Ids = new[] { m.Id }, Arg = bad });
             Check(w.Players[0].Stock[1] == wood - 100, "ungültige Tauschbefehle werden ignoriert");
-            var hall = w.Buildings.Find(b => b.Owner == 0 && b.Kind == Kind.Hall); var h = Train(w, hall, Kind.Healer);
+            var h = Train(w, Building(w, Kind.Abbey), Kind.Healer);
             var s = w.Units.Find(u => u.Owner == 0 && u.Kind == Kind.Settler); s.Hp = 5;
             w.Execute(new Command { Type = Cmd.Assist, Player = 0, Ids = new[] { h.Id }, Target = s.Id }); Run(w, 900);
             Check(s.Hp == s.MaxHp, "Heilkundige heilt auf Befehl");

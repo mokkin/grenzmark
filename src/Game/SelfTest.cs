@@ -42,7 +42,7 @@ namespace Grenzmark.Game
         async Task Run()
         {
             if (Part != "spaet" && Part != "seefahrt" && Part != "schau" && Part != "nacht" && Part != "burg" && Part != "kiburg" && Part != "menue" && Part != "ufer" && Part != "turm" && Part != "mineure" && Part != "siedlung" && Part != "see" && Part != "wache" && Part != "posten" && Part != "gebiet") Options.Detail = 0; if (Part == "partie") Options.Shadows = false;     // Rechner ohne Grafikkarte zeichnen das Gras sehr langsam
-            App.Bare = Part == "bewegung" || Part == "seefahrt" || Part == "werft" || Part == "see" || Part == "seeschlacht" || Part == "ende" || Part == "gastgeber" || Part == "gast" || Part == "nachzuegler" || Part == "galerie" || Part == "symbole" || Part == "partie" || Part == "klang" || Part == "musik" || Part == "kampfklang" || Part == "burg" || Part == "kiburg" || Part == "sturm" || Part == "leitern" || Part == "ufer" || Part == "turm" || Part == "mineure" || Part == "siedlung" || Part == "bau" || Part == "drehen" || Part == "wache" || Part == "posten" || Part == "gebiet" || Part == "seiten"; lazy = Part == "menue" || Part == "partie" || App.Bare && Part != "galerie" && Part != "symbole" && Part != "bewegung" && Part != "werft"; if (lazy) RenderingServer.RenderLoopEnabled = false;
+            App.Bare = Part == "bewegung" || Part == "seefahrt" || Part == "werft" || Part == "see" || Part == "seeschlacht" || Part == "ende" || Part == "gastgeber" || Part == "gast" || Part == "nachzuegler" || Part == "galerie" || Part == "symbole" || Part == "partie" || Part == "klang" || Part == "musik" || Part == "kampfklang" || Part == "burg" || Part == "kiburg" || Part == "sturm" || Part == "leitern" || Part == "ufer" || Part == "turm" || Part == "mineure" || Part == "siedlung" || Part == "bau" || Part == "drehen" || Part == "wache" || Part == "posten" || Part == "gebiet" || Part == "seiten" || Part == "reliquien" || Part == "handel" || Part == "wunder"; lazy = Part == "menue" || Part == "partie" || App.Bare && Part != "galerie" && Part != "symbole" && Part != "bewegung" && Part != "werft"; if (lazy) RenderingServer.RenderLoopEnabled = false;
             await Frames(10); float cx = Ui.W / 2;
             switch (Part)
             {
@@ -71,6 +71,7 @@ namespace Grenzmark.Game
                 case "drehen": await Start(cx); await Turning(); break;
                 case "wache": await Start(cx); await Watchmen(); break;
                 case "posten": case "gebiet": await Start(cx); await Posts(Part == "gebiet"); break;
+                case "reliquien": case "handel": case "wunder": await Start(cx); await GloryScene(); break;
                 case "seiten": await Start(cx); await Sides(); break;
                 case "kiburg": await AiCastle(); break;
                 case "gastgeber": case "gast": case "nachzuegler": await Online(cx); break;
@@ -84,6 +85,11 @@ namespace Grenzmark.Game
             App.I.StartSolo(s); Check(await Until(() => App.I.Match != null, 20), "Partie gegen einen Computergegner gestartet"); var m = App.I.Match; var w = m.W; await Frames(10); await Until(() => w.Tick > 100, 20);
             // Rückfrage: aus dem Menü, mit Nein, mit Esc, beim Aufgeben
             float mx = Ui.W / 2, my = Ui.H / 2; Vector2 Row(int i) => new Vector2(mx, my - 190 + 62 + 20 + 50 * i); async Task Hit(Vector2 p) { await Gui(p.X, p.Y); await Frames(3); }
+            // Pause: Sie gilt weiter, solange Menü oder Steuerung offen sind, und danach so, wie sie war
+            async Task Still(string what) { await Frames(4); int at = w.Tick; await Frames(40); Check(m.Client.Paused && w.Tick == at, what); }
+            await Tap(Key.Escape); await Hit(Row(3)); Check(m.Hud.ShowHelp, "Menü, dann Steuerung"); await Still("die Partie steht, solange die Steuerung offen ist"); await Shot("e0-steuerung"); await Tap(Key.Escape); Check(!m.Hud.ShowHelp && m.Hud.Modal, "Schließen führt zurück ins Pausenmenü"); await Still("und sie steht weiter"); await Hit(Row(0)); int on = w.Tick; Check(!m.Hud.Modal && await Until(() => w.Tick > on + 10, 10), "„Weiterspielen“ setzt sie fort");
+            await Tap(Key.P); await Tap(Key.Escape); await Hit(Row(3)); await Still("mit P angehalten: steht auch in der Steuerung"); await Tap(Key.Escape); await Tap(Key.Escape); Check(!m.Hud.Modal, "zweimal Esc schließt alles"); await Still("und die Pause gilt noch"); await Tap(Key.P); on = w.Tick; Check(await Until(() => w.Tick > on + 10, 10), "P hebt sie wieder auf");
+            await Tap(Key.F1); await Still("F1 hält ebenfalls an"); await Tap(Key.F1); on = w.Tick; Check(!m.Hud.Modal && await Until(() => w.Tick > on + 10, 10), "und gibt die Partie wieder frei");
             await Tap(Key.Escape); await Hit(Row(5)); Check(App.I.Match == m && m.Hud.Modal && m.Client.Paused, "„Zum Hauptmenü“ fragt erst nach"); await Shot("e0-rueckfrage"); await Hit(new Vector2(mx - 205, my + 64)); Check(App.I.Match == m && !m.Hud.Modal && !m.Client.Paused, "„Nein“: Die Partie läuft weiter");
             await Tap(Key.Escape); await Hit(Row(5)); await Tap(Key.Escape); await Frames(3); Check(App.I.Match == m && !m.Hud.Modal && !m.Client.Paused, "Esc in der Rückfrage: ebenso"); await Tap(Key.Escape); await Hit(Row(4)); await Shot("e0-aufgeben"); await Hit(new Vector2(mx - 112, my + 64)); await Frames(10); Check(!m.Hud.Modal && !m.P.Defeated, "auch „Aufgeben“ fragt nach");
             await Tap(Key.Escape); Check(m.Hud.Modal && m.Client.Paused, "Esc öffnet das Menü und hält die Partie an"); m.Client.Issue(new Command { Type = Cmd.Resign }); await Tap(Key.Escape); Check(await Until(() => m.Hud.ShowEnd && w.Over, 10), "Aufgeben führt zur Niederlage"); await Frames(5); await Shot("e1-niederlage");
@@ -151,6 +157,10 @@ namespace Grenzmark.Game
             l.Clear(); i = 0; foreach (var (k, v) in new[] { (Kind.Sheep, 0), (Kind.Sheep, 1), (Kind.Sheep, 4), (Kind.Deer, 0), (Kind.Deer, 1), (Kind.Deer, 2), (Kind.Boar, 0), (Kind.Boar, 1) }) l.Add((k, -1, Faction.Boehmen, v, -2.5f + .72f * i++, 0, 115)); await Take("g8-tiere", new Vector3(0, .35f, 0), 5.4f, .22f, l);
             l.Clear(); i = 0; foreach (var k in new[] { Kind.Crossbow, Kind.Lancer, Kind.BoltThrower, Kind.Cannon, Kind.Rider, Kind.Catapult }) l.Add((k, i % 2, Faction.Boehmen, i, -3.4f + new[] { 0, 1.15f, 2.6f, 4.15f, 5.6f, 6.9f }[i++], 0, 140)); await Take("g9-neue-truppen", new Vector3(0, .6f, 0), 7f, .3f, l);
             l.Clear(); l.Add((Kind.Fortress, 1, Faction.Boehmen, 0, -4.4f, 0, 200)); l.Add((Kind.Fortress, 0, Faction.Sachsen, 0, .4f, 0, 200)); l.Add((Kind.Fortress, 3, Faction.Byzantiner, 0, 5.2f, 0, 200)); await Take("g10-feste", new Vector3(.4f, 1.3f, 0), 17, .5f, l);
+            l.Clear(); for (i = 0; i < 6; i++) l.Add((Kind.Abbey, i, (Faction)i, 0, (i % 3 - 1) * 3.6f, (i / 3) * -4.0f + 1.4f, i == 1 ? 215 : 180)); await Take("g26-kloster", new Vector3(0, .8f, -.4f), 17, .62f, l);
+            l.Clear(); l.Add((Kind.Relic, -1, 0, 0, -.8f, 0, 180)); l.Add((Kind.Relic, -1, 0, 4, .6f, 0, 210)); await Take("g27-schrein", new Vector3(0, .4f, 0), 3.6f, .4f, l);
+            l.Clear(); l.Add((Kind.TradeCart, 0, 0, 0, -1.3f, 0, 250)); l.Add((Kind.TradeCart, 1, 0, 1, 1.4f, .3f, 60)); l.Add((Kind.TradeCart, 2, 0, 2, .2f, -2.2f, 180)); await Take("g28-karren", new Vector3(0, .5f, -.4f), 6.2f, .42f, l);
+            for (i = 0; i < 6; i++) { l.Clear(); l.Add((Kind.Wonder, i, (Faction)i, 0, -3.2f, 0, 180)); l.Add((Kind.Wonder, i, (Faction)i, 0, 3.4f, 0, 38)); await Take("g2" + i + "-wunder", new Vector3(0, 1.75f, .3f), 17, .46f, l); }
             l.Clear(); i = 0; foreach (var k in new[] { Kind.Smithy, Kind.Workshop, Kind.Depot }) l.Add((k, i, (Faction)i, 0, (i++ - 1) * 3.2f, 0, 180)); await Take("g12-handwerk", new Vector3(0, .6f, 0), 9.5f, .5f, l);
             l.Clear(); i = 0; foreach (var k in new[] { Kind.Barracks, Kind.Market, Kind.Stable }) l.Add((k, i + 3, (Faction)i, 0, (i++ - 1) * 3.3f, 0, 180)); await Take("g13-hof", new Vector3(0, .6f, 0), 9.5f, .5f, l);
             l.Clear(); for (i = 0; i < 3; i++) l.Add((Kind.Hut, i, (Faction)i, i, (i - 1) * 2.4f, 0, 20)); await Take("g14-huetten", new Vector3(0, .5f, 0), 6.6f, .5f, l);
@@ -167,15 +177,15 @@ namespace Grenzmark.Game
         async Task Menus(float cx)
         {
             await Shot("01-hauptmenue");
-            await Gui(cx, 253 + 58 * 4); await Shot("02-hilfe"); for (int i = 1; i < 7; i++) { await Gui(cx - 345 + 115 * i, Ui.H / 2 - 285); await Frames(4); await Shot("02-hilfe" + (i + 1)); } await Gui(cx, Ui.H / 2 + 360 - 35);
+            await Gui(cx, 253 + 58 * 4); await Shot("02-hilfe"); for (int i = 1; i < 9; i++) { await Gui(cx + Hud.TabAt(i), Ui.H / 2 - 295); await Frames(4); await Shot("02-hilfe" + (i + 1)); } await Gui(cx, Ui.H / 2 + 370 - 33);
             await Gui(cx, 253 + 58 * 3); await Shot("03-optionen"); await Gui(cx, 195 + 558 - 35);
             await Gui(cx, 253 + 58); await Shot("04-mehrspieler"); await Gui(cx - 430 + 114, 195 + 500 - 40);
-            await Gui(cx, 253); await Shot("05-einzelspiel"); async Task Flip(int n) { for (int i = 0; i < n; i++) await Gui(cx - 430 + 150, 195 + 60 + 314 + 17); } await Flip(3); await Shot("05-seekarte"); await Flip(4); await Gui(cx - 430 + 114, 195 + 530 - 40);
+            await Gui(cx, 253); await Shot("05-einzelspiel"); async Task Flip(int n) { for (int i = 0; i < n; i++) await Gui(cx - 430 + 150, 195 + 60 + 314 + 17); } await Flip(3); await Shot("05-seekarte"); await Flip(4); await Gui(cx - 430 + 150, 195 + 60 + 314 + 84 + 17); await Shot("05-ohne-wunder"); await Gui(cx - 430 + 114, 195 + 572 - 40);
             await Gui(cx, 253 + 58 * 2); await Shot("06-laden-leer");
         }
         async Task Start(float cx)
         {
-            await Gui(cx, 253); await Gui(cx - 430 + 355, 195 + 530 - 40); await Gui(cx + 430 - 130, 195 + 530 - 40);
+            await Gui(cx, 253); await Gui(cx - 430 + 355, 195 + 572 - 40); await Gui(cx + 430 - 130, 195 + 572 - 40);
             Check(await Until(() => App.I.Match != null, 20), "Einzelspiel mit sieben Computergegnern gestartet");
         }
         async Task Play(float cx)
@@ -206,6 +216,11 @@ namespace Grenzmark.Game
             Check(await Until(() => m.Client.Chat.Exists(c => c.text == "Grüße!"), 5), "Nachricht mit Umlauten gesendet");
             var f0 = m.Rig.Focus; Input.ParseInputEvent(new InputEventKey { Keycode = Key.Right, PhysicalKeycode = Key.Right, Pressed = true }); await Frames(12);
             Input.ParseInputEvent(new InputEventKey { Keycode = Key.Right, PhysicalKeycode = Key.Right, Pressed = false }); Check((m.Rig.Focus - f0).Length() > .3f, "Pfeiltaste bewegt die Kamera");
+            m.Rig.Yaw = 0; await Frames(30); foreach (var (key, arrow) in new[] { (Key.W, Key.Up), (Key.A, Key.Left), (Key.S, Key.Down), (Key.D, Key.Right) })
+            {
+                m.Rig.JumpTo(w.Size * .5f, w.Size * .5f); await Frames(3); async Task<Vector2> Push(Key k) { var at = m.Rig.Focus; Input.ParseInputEvent(new InputEventKey { Keycode = k, PhysicalKeycode = k, Pressed = true }); await Frames(12); Input.ParseInputEvent(new InputEventKey { Keycode = k, PhysicalKeycode = k, Pressed = false }); await Frames(2); return m.Rig.Focus - at; }
+                int picked = m.Selection.Count; var a = await Push(key); var b = await Push(arrow); Check(a.Length() > .3f && a.Normalized().Dot(b.Normalized()) > .99f && m.Placing == Kind.None && !m.GuardMode && m.Selection.Count == picked, $"{key} bewegt die Karte wie die Pfeiltaste und löst sonst nichts aus");
+            }
             var other = new Vector2(w.Size * .5f, w.Size * .5f); await Gui(Ui.W - 131, Ui.H - 126); Check((m.Rig.Focus - other).Length() < w.Size * .12f, "Klick auf die Übersichtskarte springt zur Mitte");
             await Tap(Key.F5); int saved = w.Tick; await Tap(Key.Escape); Check(m.Hud.Modal, "Esc öffnet das Menü"); await Shot("09-menue"); App.I.Leave(); await Frames(10); Check(App.I.Match == null, "zurück im Hauptmenü");
             await Gui(cx, 253 + 58 * 2); await Shot("10-laden"); await Gui(cx - 60, 195 + 76);
@@ -319,7 +334,7 @@ namespace Grenzmark.Game
             for (int i = 0; i < 10; i++) { var u = U(Kind.Swordsman, 10.5f + i, 27.5f, foe); u.MaxHp = u.Hp = 400; Move(u, Cmd.Move, 10.5f + i, 23.5f); } int most = 0; m.Client.Paused = false; float t1 = App.Now; RenderingServer.RenderLoopEnabled = false; await Until(() => (most = w.Units.FindAll(u => u.Climb > 18 && u.Climb < 40).Count) >= 5 || App.Now - t1 > 30, 40); RenderingServer.RenderLoopEnabled = !lazy; m.Client.Paused = true; await Look("59-leitern", 15, 24.5f, 9.5f, 180); Check(most >= 5, "Sturmleitern angelegt: " + most);
             await Run(160); Check(w.Units.Exists(u => u.Owner == foe && u.Up), "Angreifer auf der Mauer"); await Look("60-mauerkampf", 15, 23, 10, 150); m.Client.Paused = false;
             // Bedienung: Baumenü und Linienzug
-            var s = U(Kind.Settler, 28.5f, 26.5f, m.Me); m.Rig.Yaw = 0; m.Rig.JumpTo(ox + 27, oy + 26); m.Rig.Zoom(14); await Frames(4); m.Selection.Clear(); m.Selection.Add(s); await Tap(Key.B); await Frames(2); await Tap(Key.B); await Frames(2); await Tap(Key.W); Check(m.Placing == Kind.Wall, "Burgmenü: Taste W wählt die Mauer"); Vector2 Px(float x, float y) { m.Rig.Project(Util.At(ox + x, 0, oy + y), out var p); return p; }
+            var s = U(Kind.Settler, 28.5f, 26.5f, m.Me); m.Rig.Yaw = 0; m.Rig.JumpTo(ox + 27, oy + 26); m.Rig.Zoom(14); await Frames(4); m.Selection.Clear(); m.Selection.Add(s); await Tap(Key.B); await Frames(2); await Tap(Key.B); await Frames(2); await Tap(Key.E); Check(m.Placing == Kind.Wall, "Burgmenü: Taste E wählt die Mauer"); Vector2 Px(float x, float y) { m.Rig.Project(Util.At(ox + x, 0, oy + y), out var p); return p; }
             async Task Drag(Vector2 a, Vector2 b, string shot) { Input.ParseInputEvent(new InputEventMouseMotion { Position = a, GlobalPosition = a }); await Frames(2); Input.ParseInputEvent(new InputEventMouseButton { Position = a, GlobalPosition = a, ButtonIndex = MouseButton.Left, Pressed = true }); await Frames(2); Input.ParseInputEvent(new InputEventMouseMotion { Position = b, GlobalPosition = b }); await Frames(3); await Shot(shot); Input.ParseInputEvent(new InputEventMouseButton { Position = b, GlobalPosition = b, ButtonIndex = MouseButton.Left, Pressed = false }); await Frames(2); }
             int walls = w.Buildings.FindAll(b => b.Kind == Kind.Wall).Count; await Drag(Px(25.5f, 25.5f), Px(29.5f, 28.5f), "61-mauer-ziehen"); Check(await Until(() => w.Buildings.FindAll(b => b.Kind == Kind.Wall).Count >= walls + 6, 5), "Mauerlinie gezogen"); m.Client.Paused = true;
             // Rechtsklick auf die Mauer schickt Schützen hinauf
@@ -368,9 +383,9 @@ namespace Grenzmark.Game
                 {
                     System.IO.File.WriteAllText(F("offen"), ""); int guest = -1;
                     Check(await Until(() => { for (int i = 1; i < 8; i++) if (App.I.Client.Setup.Slots[i].Type == SlotType.Human && App.I.Client.Ready[i]) guest = i; return guest > 0; }, 60), "Gast beigetreten und bereit");
-                    await Gui(cx - 430 + 355, 195 + 685 - 39); Check(await Until(() => System.Array.TrueForAll(App.I.Client.Setup.Slots, s => s.Type != SlotType.Open), 5), "offene Plätze an Computer vergeben"); await Shot("20-warteraum"); await Gui(cx + 430 - 129, 195 + 685 - 39);
+                    await Gui(cx - 430 + 355, 195 + 692 - 39); Check(await Until(() => System.Array.TrueForAll(App.I.Client.Setup.Slots, s => s.Type != SlotType.Open), 5), "offene Plätze an Computer vergeben"); await Shot("20-warteraum"); await Gui(cx + 430 - 129, 195 + 692 - 39);
                 }
-                else await Gui(cx + 430 - 129, 195 + 685 - 39);
+                else await Gui(cx + 430 - 129, 195 + 692 - 39);
             }
             Check(await Until(() => App.I.Match != null, 60), "Partie gestartet"); var m = App.I.Match; var w = m.W; uint sum = 0;
             void Tick() { if (w.Tick == 700) sum = w.Checksum(); if (host && w.Tick == 200) System.IO.File.WriteAllText(F("laeuft"), ""); }

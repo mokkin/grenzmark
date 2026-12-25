@@ -20,7 +20,7 @@ float built_to(vec3 w, int m) {
 	vec2 cell = floor(w.xz * 4.2 + 0.07);
 	float h = fract(sin(dot(cell, vec2(12.99, 78.23))) * 43758.55);
 	if (m == PLANKS) return reach + 0.32 + 0.08 * h;
-	float course = m == MASONRY || m == ROCK ? 0.13 : 0.08;
+	float course = m == MASONRY || m == ROCK || m == HEWN ? 0.13 : 0.08;
 	return floor((reach + 0.17 * h) / course) * course;
 }
 

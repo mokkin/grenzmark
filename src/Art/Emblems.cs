@@ -177,7 +177,7 @@ namespace Grenzmark.Art
                     b.At(-.25f, -.5f, .02f).Block(.47f, .31f, .36f, Hewn, 3, .025f); b.At(.25f, -.5f, .02f).Block(.47f, .31f, .36f, Hewn * .92f, 5, .025f); b.At(-.02f, -.185f, .02f).Block(.5f, .31f, .36f, Hewn * 1.06f, 8, .025f); b.At(-.02f, -.12f, -.162f).Box(.32f, .19f, .012f, Hewn * .84f); for (int i = 0; i < 6; i++) b.At(0, 0, 0).Beam(P(-.15f + i * .05f, -.11f, -.176f), P(-.11f + i * .05f, .05f, -.176f), .011f, .006f, Hewn * .6f);
                     Lay(b, Made(a => { a.At(0, 0, 0).Limb(P(0, 0, -.2f), P(0, 0, .12f), .024f, .022f, Iron, 8); a.At(0, 0, .1f, 0, 90).Lathe(4, Steel, .4f, 1, (.026f, 0), (.05f, .08f), (.045f, .11f), (0, .112f)); a.At(0, 0, -.205f).Blob(.034f, .034f, .016f, Iron * .8f, 0, 0, 8); }), .12f, .17f, -.2f, 152, 1.15f);
                     Lay(b, Made(a => { Haft(a, -.26f, .14f, .025f, Wood * 1.2f); a.At(0, 0, .1f, 0, 90).Lathe(14, new Rgb(0xA97C50, Mat.Planks), 1, 1, (0, 0), (.105f, 0), (.13f, .04f), (.12f, .2f), (.09f, .23f), (0, .23f)); }), .33f, .42f, -.16f, 58, 1.05f); for (int i = 0; i < 9; i++) { float a = i * 2.4f; b.At(-.1f + MathF.Cos(a) * .42f, -.5f, -.32f + MathF.Sin(a) * .1f, i * 40).Block(.05f, .035f, .045f, Hewn, i, .3f); } break;
-                default: b.At(0, -.4f, 0).Box(.8f, .8f, .1f, Wood); break;
+                default: if (!Great(b, t, team)) b.At(0, -.4f, 0).Box(.8f, .8f, .1f, Wood); break;
             }
             b.Group(); return b;
         }

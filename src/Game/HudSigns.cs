@@ -22,7 +22,7 @@ namespace Grenzmark.Game
             float r = 15 * Mathf.Clamp(26 / m.Rig.Distance, .78f, 1.3f); var folk = m.P.Faction;
             foreach (var b in vacant)
             {
-                bool front = m.Rig.Project(m.View.PosOf(b, 1) + Vector3.Up * (b.Def.Tilled ? .35f : ModelCache.Height(b) + .1f), out var s); s /= Ui.Scale; if (!front || s.X < -40 || s.Y < 0 || s.X > Ui.W + 40 || s.Y > Ui.H) continue;
+                bool front = m.Rig.Project(m.View.PosOf(b, 1) + Vector3.Up * (b.Def.Tilled ? .35f : ModelCache.Height(b, W) + .1f), out var s); s /= Ui.Scale; if (!front || s.X < -40 || s.Y < 0 || s.X > Ui.W + 40 || s.Y > Ui.H) continue;
                 float age = App.Now - since[b.Id] - Patience, pop = Util.Clamp01(age * 4); pop = 1 + .35f * Mathf.Sin(pop * Mathf.Pi) - (1 - pop); var at = s - new Vector2(0, r * 1.95f + 2.2f * Mathf.Sin(App.Now * 2.6f + b.Id) + (m.Selection.Contains(b) ? 9 : 0)); signs.Add((b, at, r * pop));
             }
             // Weiter hinten zuerst, damit sich Schilder richtig überdecken
@@ -47,9 +47,17 @@ namespace Grenzmark.Game
         enum Question { None, Quit, Resign }
         Question ask;
         /// <summary>Fragt nach, bevor es zurück ins Hauptmenü geht.</summary>
-        void AskToQuit() { ask = Question.Quit; if (m.Solo) m.Client.Paused = true; }
+        void AskToQuit() { ask = Question.Quit; Halt(); }
         /// <summary>Zurück ins Spiel: Rückfrage und Menü schließen, die Partie läuft weiter.</summary>
-        void Resume() { ask = Question.None; menu = false; if (m.Solo) m.Client.Paused = false; }
+        void Resume() { before = false; ask = Question.None; menu = false; Halt(); }
+        /// <summary>held: Ein Fenster hält die Partie an; before: Sie stand schon vorher, weil der Spieler P gedrückt hatte.</summary>
+        bool held, before;
+        /// <summary>Solange Menü, Steuerung oder Rückfrage offen sind, steht die eigene Partie. Danach geht es weiter wie zuvor.</summary>
+        void Halt()
+        {
+            bool open = menu || ShowHelp || ask != Question.None; if (!m.Solo || open == held) return; held = open;
+            if (open) { before = m.Client.Paused; m.Client.Paused = true; } else m.Client.Paused = before;
+        }
         void Ask()
         {
             bool quit = ask == Question.Quit, save = quit && m.Solo && !m.P.Defeated && !W.Over; var r = Window(save ? 640 : 500, 214);
