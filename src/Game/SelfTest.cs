@@ -383,7 +383,12 @@ namespace Grenzmark.Game
             System.IO.File.WriteAllText(F("summe-" + Part), sum.ToString());
             Check(await Until(() => Sums().Length == 3, 60), "alle drei fertig");
             foreach (var f in Sums()) Check(System.IO.File.ReadAllText(f) == sum.ToString(), "gleiche Prüfsumme wie " + System.IO.Path.GetFileName(f).Substring(6));
-            Check(!m.Client.Desync, "keine Abweichung gemeldet"); await Frames(60);
+            Check(!m.Client.Desync, "keine Abweichung gemeldet"); if (Part == "nachzuegler") { await Frames(60); return; }
+            // Rückfrage im Netzspiel: Der Gast geht zuerst, der Gastgeber sieht, dass der Computer übernimmt
+            float mx = Ui.W / 2, my = Ui.H / 2; async Task Hit(float x, float y) { await Gui(x, y); await Frames(3); } async Task Leave() { await Tap(Key.Escape); await Hit(mx, my - 190 + 332); }
+            if (host) Check(await Until(() => System.Array.TrueForAll(w.Players, p => p.Id == m.Me || !p.Active || p.IsAi), 90), "Gast und Nachzügler sind fort, der Computer führt ihre Siedlungen weiter");
+            await Leave(); int tick = w.Tick; Check(App.I.Match == m && m.Hud.Modal && App.I.Hosting == host, "„Zum Hauptmenü“ fragt auch hier nach"); await Shot("22-rueckfrage-" + Part); Check(await Until(() => w.Tick > tick + 20, 20), "die Partie läuft dabei für alle weiter"); await Hit(mx - 112, my + 64); Check(App.I.Match == m && !m.Hud.Modal, "„Nein“: weiter im Spiel");
+            await Leave(); await Hit(mx + 112, my + 64); Check(App.I.Match == null, "„Ja, beenden“ führt ins Hauptmenü");
         }
     }
 }
