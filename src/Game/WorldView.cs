@@ -17,6 +17,8 @@ namespace Grenzmark.Game
             public Transform3D Pose; public Act Act; public Vector3 Last; public MeshInstance3D[] Parts; public float Gaze, GazeAt = -9;
             /// <summary>Nur Gebäude und Marksteine haben eigene Knoten.</summary>
             public Node3D Go, Scaffold; public CpuParticles3D Smoke, Fire, Soot, Blaze;
+            /// <summary>Im Bau: Haus und Gerüst werden nur bis zu der Höhe gezeichnet, die schon steht; Fill = Füllung zwischen den Schalen einer Mauer.</summary>
+            public ShaderMaterial Site, Poles; public float Reach = -99; public Node3D Fill;
             /// <summary>Burgteile: Bauform nach den Nachbarn, Öffnung von Fallgitter und Brücke. Einheiten: Höhe auf Mauer, Treppe oder Leiter.</summary>
             public int Form = -1; public float Open, Lift; public bool Wide = true;
             /// <summary>Bewegte Gebäudeteile: wie emsig gearbeitet wird und wie weit das Getriebe gelaufen ist.</summary>
@@ -64,6 +66,8 @@ namespace Grenzmark.Game
             var decor = (ShaderMaterial)lit.Duplicate(); decor.SetShaderParameter("decor", 1f); int trees = 1; foreach (var e in W.Nodes) if (e.Kind == Kind.Tree) trees++;
             stumps = new Herd { Mesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = Util.ToMesh(Models.Stump()), InstanceCount = trees, VisibleInstanceCount = 0 } }; AddChild(new MultiMeshInstance3D { Multimesh = stumps.Mesh, MaterialOverride = decor, CustomAabb = new Aabb(new Vector3(-10, -10, -400), new Vector3(420, 40, 420)) });
             critters = new Critters(W, Land, Vision, lit); AddChild(critters);
+            // Zeichenvorschrift für Baustellen schon beim Laden übersetzen, unter der Erde und nur kurz: Sonst stockt das Bild beim ersten Hausbau
+            var home = W.Players[Me]; var early = new MeshInstance3D { Mesh = stone, MaterialOverride = Foggy(Util.Shaded("site")), Position = Util.At(home.StartX, -.5f, home.StartY) }; AddChild(early); GetTree().CreateTimer(3).Timeout += () => { if (IsInstanceValid(early)) early.QueueFree(); };
             ping = Flat(pingMat); rally = Flat(Util.Overlay(new Color(.4f, 1, .9f, .8f)));
 
             var groups = new Dictionary<int, Herd>();
@@ -146,7 +150,8 @@ namespace Grenzmark.Game
                 visuals[e.Id] = v; if (e.IsUnit || e.IsAnimal) { v.Act = new Act { Kind = e.Kind, Seed = e.Id }; v.Last = PosOf(e, 1); if (e.Inside != 0) { v.Host = e.Inside; v.Open = 1; } continue; }
                 if (Models.Fits(e.Kind)) { (v.Form, v.Yaw) = Models.Shape(W, e); v.Model = ModelCache.Get(e.Kind, e.Owner, W.Players[e.Owner].Faction, v.Form); }
                 v.Go = new Node3D { Position = PosOf(e, 1), Rotation = Util.Yaw(v.Yaw) }; AddChild(v.Go);
-                v.Parts = ModelCache.Spawn(v.Model, v.Go, Coat(e.Kind)); for (int i = 1; i < v.Parts.Length; i++) if (v.Model.Source.Parts[i].Motion == Motion.Stage) v.Parts[i].Visible = false; if (e.IsBuilding && !e.Built && !e.Def.Work && e.Kind != Kind.Weir && e.Kind != Kind.Palisade && e.Kind != Kind.Drawbridge) Scaffold(v);
+                if (e.IsBuilding && !e.Built && !e.Def.Work && e.Kind != Kind.Weir && e.Kind != Kind.Palisade && e.Kind != Kind.Drawbridge) if (e.Def.Tilled) v.Site = Foggy(Util.Grown(e.Kind)); else { v.Site = Foggy(Util.Shaded("site")); v.Site.SetShaderParameter("massive", Models.Fits(e.Kind) || e.Kind == Kind.Tower ? 1f : 0f); v.Poles = Foggy(Util.Shaded("site")); Scaffold(v); }
+                v.Parts = ModelCache.Spawn(v.Model, v.Go, v.Site ?? Coat(e.Kind)); for (int i = 1; i < v.Parts.Length; i++) if (v.Site != null || v.Model.Source.Parts[i].Motion == Motion.Stage) v.Parts[i].Visible = false;
             }
         }
 
@@ -181,14 +186,30 @@ namespace Grenzmark.Game
                 d.Beam(new V3(-r, .1f, r + .03f), new V3(r * .2f, h * .9f, r + .03f), .03f, .03f, wood);
             }
             d.Group(); for (int i = 0; i < 3; i++) d.At(r * .5f - .18f * i, 0, r * .7f, i * 25).Block(.16f, .1f, .12f, new Rgb(0xB0A898, Mat.Rock), i, .15f);
-            v.Scaffold = new Node3D { Position = v.Go.Position }; AddChild(v.Scaffold); v.Scaffold.AddChild(new MeshInstance3D { Mesh = Util.ToMesh(d), MaterialOverride = lit });
+            v.Scaffold = new Node3D { Position = v.Go.Position }; AddChild(v.Scaffold); v.Scaffold.AddChild(new MeshInstance3D { Mesh = Util.ToMesh(d), MaterialOverride = v.Poles });
+            if (v.E.Kind != Kind.Wall) return; if (infill == null) { var f = new MeshData(); for (int i = 0; i < 25; i++) f.At((i % 5 - 2) * .19f, -.11f - .05f * MeshData.Hash(i, 4), (i / 5 - 2) * .19f, i * 37).Block(.23f, .1f, .21f, new Rgb(0x9A9184, Mat.Rock) * (.8f + .3f * MeshData.Hash(i, 2)), i, .3f); infill = Util.ToMesh(f); }
+            v.Scaffold.AddChild(v.Fill = new MeshInstance3D { Mesh = infill, MaterialOverride = lit });
+        }
+        ArrayMesh infill; ShaderMaterial Foggy(ShaderMaterial m) { m.SetShaderParameter("fog_map", fog); m.SetShaderParameter("fog_scale", 1f / W.Size); return m; }
+        /// <summary>
+        /// Gebäude wachsen vom Fundament aufwärts, das Gerüst ist ihnen ein Stockwerk voraus. Bewegte Teile kommen erst zum Schluss dazu.
+        /// Auf Feldern geht der Bewuchs auf, Pfähle werden aus dem Boden gesetzt.
+        /// </summary>
+        void Raise(Visual v)
+        {
+            var e = v.E; float done = e.Built ? 1 : e.Progress / (float)e.Def.BuildTicks, sunk = e.Built || e.Kind != Kind.Palisade && e.Kind != Kind.Weir ? 0 : (.9f - .85f * done) * (v.Model.Source.Height + .1f), y = PosOf(e, 1).Y - sunk;
+            if (!Mathf.IsEqualApprox(v.Go.Position.Y, y)) v.Go.Position = v.Go.Position with { Y = y };
+            if (v.Site == null) return;
+            if (e.Built) { for (int i = 0; i < v.Parts.Length; i++) { v.Parts[i].MaterialOverride = Coat(e.Kind); v.Parts[i].Visible = v.Model.Source.Parts[i].Motion != Motion.Stage; } v.Site = v.Poles = null; v.Fill = null; return; }
+            float reach = e.Def.Tilled ? v.Model.Source.Height * .95f * (1 - done) : y + Mathf.Lerp(.07f, v.Model.Source.Height + .05f, done); if (Mathf.IsEqualApprox(reach, v.Reach)) return; v.Reach = reach;
+            if (e.Def.Tilled) { v.Site.SetShaderParameter("sunk", reach); return; }
+            v.Site.SetShaderParameter("reach", reach); v.Poles.SetShaderParameter("reach", reach + .4f); if (v.Fill != null) v.Fill.Position = Vector3.Up * Mathf.Min(reach - y, v.Model.Source.Height - .5f);
         }
         void Building(Visual v, float dt)
         {
             var e = v.E; if (e.Kind == Kind.Trap) v.Seen = Shown(e); else if (!v.Seen && (W.TeamOf(e.Owner) == W.TeamOf(Me) || Vision.Visible(e))) v.Seen = true;
             if (v.Go.Visible != v.Seen) v.Go.Visible = v.Seen;
-            // Im Bau wächst das Gebäude hinter dem Gerüst aus dem Boden
-            float grow = e.Built || e.Def.Work || e.Kind == Kind.Drawbridge ? 1 : .1f + .85f * e.Progress / e.Def.BuildTicks, y = PosOf(e, 1).Y - (1 - grow) * (v.Model.Source.Height + .1f); if (!Mathf.IsEqualApprox(v.Go.Position.Y, y)) v.Go.Position = v.Go.Position with { Y = y };
+            Raise(v);
             if (Models.Fits(e.Kind)) Castle(v, dt); else if (e.Built && v.Seen && v.Parts.Length > 1 && Distance < 40 && InView(v.Go.Position)) Turn(v, dt);
             if (v.Scaffold != null) { v.Scaffold.Visible = v.Seen; if (e.Built) { v.Scaffold.QueueFree(); v.Scaffold = null; } }
             bool see = e.Built && v.Seen && Shown(e) && (Vision.RevealAll || Vision.Visible(e)); var src = v.Model.Source;
@@ -229,7 +250,7 @@ namespace Grenzmark.Game
         static Vector3 Hang(float t) => new Vector3(.05f * Mathf.Sin(t * 1.9f), 0, .07f * Mathf.Sin(t * 1.5f));
 
         // ------------------------------------------------------------ Burgteile
-        MeshInstance3D[] Reshape(Visual v) { if (v.Parts != null) foreach (var p in v.Parts) p.QueueFree(); v.Go.Rotation = Util.Yaw(v.Yaw); v.Wide = true; return v.Parts = ModelCache.Spawn(v.Model, v.Go, lit); }
+        MeshInstance3D[] Reshape(Visual v) { if (v.Parts != null) foreach (var p in v.Parts) p.QueueFree(); v.Go.Rotation = Util.Yaw(v.Yaw); v.Wide = true; return v.Parts = ModelCache.Spawn(v.Model, v.Go, v.Site ?? lit); }
         ArrayMesh chain, wallLadder, gateLadder, towerLadder; int frame;
         void Castle(Visual v, float dt)
         {

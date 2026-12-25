@@ -9,9 +9,12 @@ uniform float decor = 0.0;
 uniform float sway = 1.0;
 // Höhe, ab der der Bewuchs ganz im Licht steht: Bäume 1.1, Korn und Gemüse weit darunter
 uniform float crown = 1.1;
+// Frisch angelegtes Feld: Boden, Stangen und Zaun stehen schon, der Bewuchs steckt noch so tief in der Erde
+uniform float sunk = 0.0;
 
 void vertex() {
 	id = int(COLOR.a * 255.0 / 8.0 + 0.5);
+	if (id == 0 || id == LEAF || id == GRASS) VERTEX.y -= sunk;
 	if (decor > 0.0) VERTEX *= 1.0 - smoothstep(0.1, 0.45, fog_at(MODEL_MATRIX[3].xyz).g);
 	vec3 base = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float g = gust(base, TIME), k = max(VERTEX.y, 0.0);

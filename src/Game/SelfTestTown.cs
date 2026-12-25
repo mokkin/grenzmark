@@ -10,6 +10,19 @@ namespace Grenzmark.Game
     /// <summary>Probelauf „siedlung“: Felder, Mühle, Bäckerei, Brauhaus und Schenke in Betrieb, dazu Stimmung, Steuern und Verkauf über die Oberfläche.</summary>
     sealed partial class SelfTest
     {
+        /// <summary>Probelauf „bau“: dieselben Gebäude nebeneinander in fünf Bauabschnitten, dazu Mauer, Tor, Palisade und Felder.</summary>
+        async Task Sites()
+        {
+            var m = App.I.Match; var w = m.W; m.View.Vision.RevealAll = true; m.Client.Paused = true; Sky.Fixed = Sky.Noon; w.Players[m.Me].Era = 3; var (ox, oy) = Cleared(w, 26); App.Clean = true; m.Selection.Clear(); m.Log.Clear();
+            var stages = new[] { 0, .2f, .45f, .7f, .93f }; int bad = 0; void B(Kind k, int x, int y, float done) { if (!w.CanPlace(m.Me, k, ox + x, oy + y)) { bad++; return; } var b = w.AddBuilding(k, m.Me, ox + x, oy + y, done >= 1); if (done < 1) b.Progress = (int)(b.Def.BuildTicks * done); }
+            var rows = new[] { (Kind.Hut, 2), (Kind.Smithy, 5), (Kind.Barracks, 9), (Kind.Hall, 13), (Kind.Tower, 17), (Kind.Fortress, 20) }; foreach (var (k, y) in rows) for (int i = 0; i < stages.Length; i++) B(k, 1 + i * 5, y, stages[i]);
+            async Task Look(string name, float x, float y, float zoom, float yaw = 0) { m.Rig.JumpTo(ox + x, oy + y); m.Rig.Zoom(zoom); m.Rig.Yaw = yaw; await Frames(12); await Shot(name); }
+            async Task Let(int ticks) { m.Client.Paused = false; int t0 = w.Tick; await Until(() => w.Tick > t0 + ticks, 20); m.Client.Paused = true; } await Let(2); // Der Nebel lichtet sich erst mit dem nächsten Takt
+            await Look("k0-ueberblick", 13, 11, 27); await Look("k1-huetten", 11, 4, 10); await Look("k2-kaserne", 9, 10, 8.5f); await Look("k3-halle", 14, 14, 9); await Look("k4-turm", 11, 18, 9); await Look("k5-feste", 14, 21.5f, 11);
+            foreach (var b in w.Buildings.FindAll(b => b.Owner == m.Me && b.TX >= ox && b.TY >= oy && b.TX < ox + 26 && b.TY < oy + 26)) w.Execute(new Command { Type = Cmd.Delete, Player = (byte)m.Me, Ids = new[] { b.Id } }); await Let(60);
+            for (int x = 1; x < 11; x++) B(Kind.Wall, x, 8, (x - 1) / 10f); B(Kind.Gate, 12, 8, .5f); B(Kind.Bastion, 15, 8, .5f); B(Kind.Bastion, 18, 8, .85f); for (int x = 1; x < 11; x++) B(Kind.Palisade, x, 5, (x - 1) / 10f); for (int i = 0; i < 5; i++) B(Kind.Field, 1 + i * 4, 11, stages[i]); for (int i = 0; i < 5; i++) B(Kind.Wheat, 1 + i * 4, 15, stages[i]);
+            await Let(2); await Look("k6-mauer", 6, 7.5f, 9); await Look("k7-tor", 15, 9, 9); await Look("k8-felder", 10, 14, 13); Check(bad == 0, $"alle Baustellen passen auf den Platz ({bad} nicht)");
+        }
         async Task Town()
         {
             var m = App.I.Match; var w = m.W; var me = w.Players[m.Me]; m.View.Vision.RevealAll = true; m.Client.Paused = true; Sky.Fixed = Sky.Noon; me.Era = 3; var (ox, oy) = Cleared(w, 24);

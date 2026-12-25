@@ -1,5 +1,8 @@
 // Oberfläche von Gebäuden, Figuren und Zierrat: Textur, Verwitterung, Silberglanz, Licht. Braucht world, id und foot aus dem Eckenteil.
 void fragment() {
+#ifdef SITE
+	if (world.y > built_to(world, id)) discard;
+#endif
 	vec3 f = fog_at(world);
 	float seen = f.r * f.r;
 	vec4 t = texture(detail, vec3(UV * SCALE[id], float(id)));
@@ -7,6 +10,9 @@ void fragment() {
 	if (id == GLOW) {
 		ALBEDO = vec3(0.0);
 		EMISSION = c * seen * mix(0.62, 1.35, night) * (0.92 + 0.08 * sin(TIME * 7.0 + world.x * 9.0));
+#ifdef SITE
+		EMISSION *= 0.05;   // im Rohbau brennt noch kein Licht
+#endif
 	} else {
 		if (id > 0) {
 			c *= 0.12 + t.r * 1.76;
@@ -35,6 +41,13 @@ void fragment() {
 			c = mix(c, vec3(0.80, 0.86, 0.95), vein * 0.85);
 			shine = (vec3(0.62, 0.74, 0.95) * (0.22 + 0.80 * sweep) * vein * vein + vec3(1.0, 1.0, 0.96) * spark * (0.25 + vein) * 1.3) * mix(1.0, 0.6, night);
 		}
+#ifdef SITE
+		if (!FRONT_FACING) {
+			// Blick von oben hinein: bei Balken und massivem Mauerwerk die Schnittfläche, sonst die Innenwand im Schatten
+			NORMAL_MAP = vec3(0.5, 0.5, 1.0);
+			if (id == PLANKS || massive > 0.5) { NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz); c *= id == PLANKS ? 1.2 : 0.92; } else c *= 0.5;
+		}
+#endif
 		c *= clouds(world, TIME);
 		ALBEDO = c * seen;
 		EMISSION = (lamplight(c, f.b, world, TIME) + shine) * seen;
