@@ -6,3 +6,6 @@ Tests/obj/
 Tests/out/
 *.csproj.user
 *.sln.DotSettings.user
+Kapelle/bin/
+Kapelle/obj/
+Kapelle/toene/

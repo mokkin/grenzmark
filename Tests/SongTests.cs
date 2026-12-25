@@ -1,49 +1,53 @@
 using System;
-using System.Diagnostics;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Threading.Tasks;
+using System.Text;
 using Grenzmark.Art;
+using Grenzmark.Kapelle;
 
 static partial class Program
 {
-    /// <summary>Prüft Noten und Klang aller Musikstücke; mit einem Ordner als zweitem Argument werden sie als WAV abgelegt.</summary>
-    static void SongTests(string folder)
+    /// <summary>Prüft Satz und Dateien aller Musikstücke: volle Takte, Zusammenklang der Stimmen, zu jedem Stück eine heile Ogg-Datei.</summary>
+    static void SongTests()
     {
-        Console.WriteLine("Musik"); string bars = "", clash = ""; int n = Songs.List.Length;
+        Console.WriteLine("Musik"); string bars = "", chords = "", clash = "", cross = "", deep = ""; int n = Songs.List.Length, notes = 0;
         for (int id = 0; id < n; id++)
         {
-            var (bar, parts) = Songs.Score(id);
+            var (bar, parts) = Score.Piece(id); bool old = id >= 9 && id <= 11;     // überlieferte Weisen dürfen mehr Vorhalte haben
             for (int k = 0; k < parts.Length; k++)
             {
-                var p = parts[k]; string name = $" {Songs.List[id].name} {(char)('A' + k)}"; if (MathF.Abs(p.Length - bar * p.Chords.Length) > .01f) bars += $"{name} ({p.Length} statt {bar * p.Chords.Length})";
-                // Auf jeder Taktschwere soll ein Akkordton liegen, höchstens ein Vorhalt je Abschnitt
-                int off = 0; foreach (var note in p.Tune) if (note.At % bar < .01f && !p.Chords[(int)(note.At / bar)].Contains(note.Key % 12)) off++; if (off > 1) clash += $"{name} ({off})";
-                foreach (var note in p.Tune) if ((int)(note.At / bar) != (int)((note.At + note.Len - .01f) / bar)) bars += $"{name} (Ton über den Taktstrich bei {note.At})";
+                var p = parts[k]; string name = $" {Songs.List[id].name} {(char)('A' + k)}"; var tune = Score.Read(p.Tune, out _);
+                foreach (var (voice, text) in p.Voices())
+                {
+                    var l = Score.Read(text, out float length); notes += l.Count; if (MathF.Abs(length - bar * p.Chords.Length) > .01f) bars += $"{name} {voice} ({length} statt {bar * p.Chords.Length})";
+                    foreach (var note in l) if ((int)(note.At / bar) != (int)((note.At + note.Len - .01f) / bar)) bars += $"{name} {voice} (Ton über den Taktstrich bei {note.At})";
+                    // Auf jeder Taktschwere soll ein Akkordton liegen, höchstens ein Vorhalt je Abschnitt; der Bass kennt keine Ausnahme
+                    int off = l.Count(x => x.At % bar < .01f && !p.Chords[(int)(x.At / bar)].Open && !p.Chords[(int)(x.At / bar)].Holds(x.Key)); if (off > (old ? 3 : voice == "Bass" ? 0 : 1)) chords += $"{name} {voice} ({off})";
+                    if (voice == "Melodie" || voice == "Auszierung") continue;
+                    foreach (var x in l) foreach (var t in tune)
+                        {
+                            if (t.At > x.At + .01f || t.At + t.Len < x.At + .01f) continue; int gap = t.Key - x.Key, k12 = ((gap % 12) + 12) % 12; bool heavy = x.At % (bar / 2f) < .01f && MathF.Abs(t.At - x.At) < .01f;
+                            if (gap < 0) cross += $"{name} {voice} bei {x.At}"; if (heavy && voice == "Unterstimme" && (k12 == 1 || k12 == 2 || k12 == 6 || k12 == 10 || k12 == 11)) clash += $"{name} bei {x.At}"; if (voice == "Bass" && x.Key > 57) deep += $"{name} bei {x.At}";
+                        }
+                }
             }
         }
-        Check(bars == "", "alle Takte vollständig" + bars); Check(clash == "", "Melodien passen zu den Akkorden" + clash);
-        // Stimmung: Die Instrumente müssen untereinander sauber klingen
-        string flat = ""; float worst = 0; foreach (int key in new[] { 50, 57, 62, 69, 74, 81 }) for (int k = 0; k < 3; k++)
-            { var t = new Track(1.6f, 5); float hz = 440 * MathF.Pow(2, (key - 69) / 12f); if (k == 0) t.Pluck(.1f, hz, .5f, 1.8f, .45f, false); else if (k == 1) t.Bow(.1f, 1.3f, hz, .4f, 0, 0); else t.Flute(.1f, 1.3f, hz, .3f); float c = Cents(t.L, hz); if (MathF.Abs(c) > worst) worst = MathF.Abs(c); if (MathF.Abs(c) > 12) flat += $" {"Laute Fidel Flöte".Split(' ')[k]} {key}: {c:0} Cent"; }
-        Check(flat == "", $"Instrumente gestimmt (größte Abweichung {worst:0.0} Cent){flat}");
-        var made = new float[n][]; var ms = new double[n]; Parallel.For(0, n, new ParallelOptions { MaxDegreeOfParallelism = 4 }, i => { var t = Stopwatch.StartNew(); made[i] = Songs.Render(i); ms[i] = t.Elapsed.TotalMilliseconds; });
-        string bad = "", hole = "", edge = "";
+        Check(bars == "", $"alle Takte vollständig, {notes} Noten" + bars); Check(chords == "", "Stimmen passen zu den Akkorden" + chords); Check(clash == "", "Unterstimmen klingen auf den schweren Zeiten mit der Melodie zusammen" + clash); Check(cross == "", "keine Unterstimme über der Melodie" + cross); Check(deep == "", "Bässe bleiben tief" + deep);
+        string bad = "", odd = ""; float all = 0; double size = 0; string root = Path.Combine(AppContext.BaseDirectory, "../../../../musik"); var known = new HashSet<string>();
         for (int i = 0; i < n; i++)
         {
-            var m = made[i]; float len = m.Length / 2 / (float)Tones.Rate, peak = 0; double sum = 0; foreach (var x in m) { peak = MathF.Max(peak, MathF.Abs(x)); sum += x * x; if (float.IsNaN(x)) peak = 9; }
-            int win = Tones.Rate; float quiet = 9, gap = 0; for (int a = win * 2; a + win * 2 < m.Length - win * 12; a += win) { double e = 0; for (int k = 0; k < win * 2; k++) e += m[a + k] * m[a + k]; float r = (float)Math.Sqrt(e / win / 2); if (r < quiet) { quiet = r; gap = a / 2f / Tones.Rate; } }
-            float rms = (float)Math.Sqrt(sum / m.Length); Console.WriteLine($"   {Songs.List[i].name,-20} {len / 60:0.0} min  Spitze {peak:0.00}  mittlerer Pegel {20 * MathF.Log10(rms):0.0} dB  leiseste Sekunde {20 * MathF.Log10(quiet):0.0} dB bei {gap:0} s  gerechnet in {ms[i] / 1000:0.0} s");
-            if (peak > .95f || rms < .01f) bad += " " + Songs.List[i].name; if (quiet < rms * .06f) hole += $" {Songs.List[i].name} bei {gap:0} s"; if (MathF.Abs(m[0]) > .02f || MathF.Abs(m[^1]) > .002f) edge += " " + Songs.List[i].name; if (folder != null) Wav(Path.Combine(folder, $"{i + 1}-{Songs.List[i].name}.wav"), m);
+            var (name, mood, file) = Songs.List[i]; string path = Path.Combine(root, file + ".ogg"); known.Add(file + ".ogg"); if (!File.Exists(path)) { bad += $" {name} fehlt"; continue; }
+            var b = File.ReadAllBytes(path); var (rate, channels, length, title) = Ogg(b); bool brief = mood == Songs.Mood.Win || mood == Songs.Mood.Lose; all += length; size += b.Length; if (rate != 44100 || channels != 2 || title != name) bad += $" {name} ({rate} Hz, {channels} Kanäle, Titel „{title}“)"; if (brief ? length < 6 || length > 30 : length < 75 || length > 150) odd += $" {name} {length:0} s";
         }
-        Check(bad == "", "keine Übersteuerung, überall hörbarer Pegel" + bad); Check(hole == "", "keine Löcher" + hole); Check(edge == "", "kein Knacken an Anfang und Ende" + edge);
+        foreach (var f in Directory.Exists(root) ? Directory.GetFiles(root, "*.ogg") : Array.Empty<string>()) if (!known.Contains(Path.GetFileName(f))) bad += $" {Path.GetFileName(f)} gehört zu keinem Stück";
+        Check(bad == "", $"zu jedem der {n} Stücke eine heile Datei ({all / 60:0.0} min, {size / 1e6:0.0} MB)" + bad); Check(odd == "", "Längen passen" + odd); foreach (Songs.Mood m in Enum.GetValues(typeof(Songs.Mood))) if (!Songs.List.Any(s => s.mood == m)) bad += " " + m; Check(bad == "", "für jede Stimmung ein Stück" + bad);
     }
-    /// <summary>Abweichung vom Sollton: größte Selbstähnlichkeit nahe zehn Schwingungen.</summary>
-    static float Cents(float[] x, float hz)
+    /// <summary>Liest Abtastrate, Kanäle, Länge und Titel aus einer Ogg-Vorbis-Datei und prüft, dass die Seiten lückenlos aufeinander folgen.</summary>
+    static (int rate, int channels, float length, string title) Ogg(byte[] b)
     {
-        int a = Tones.Rate / 2, n = Tones.Rate / 4; float p = Tones.Rate / hz * 10, best = -9, at = 0; int lo = (int)(p * .965f), hi = (int)(p * 1.035f) + 1; var r = new float[hi - lo + 1];
-        for (int d = lo; d <= hi; d++) { double s = 0, e = 0; for (int i = a; i < a + n; i++) { s += x[i] * x[i + d]; e += x[i + d] * x[i + d]; } r[d - lo] = (float)(s / Math.Sqrt(e + 1e-9)); }
-        for (int i = 1; i + 1 < r.Length; i++) if (r[i] > best && r[i] >= r[i - 1] && r[i] >= r[i + 1]) { best = r[i]; float q = r[i - 1] - 2 * r[i] + r[i + 1]; at = lo + i + (q == 0 ? 0 : .5f * (r[i - 1] - r[i + 1]) / q); }
-        return 1200 * MathF.Log2(p / MathF.Max(1, at));
+        int at = 0, rate = 0, channels = 0; long last = 0; string title = ""; while (at + 27 <= b.Length) { if (b[at] != 'O' || b[at + 1] != 'g' || b[at + 2] != 'g' || b[at + 3] != 'S') return (0, 0, 0, "beschädigt"); long pos = BitConverter.ToInt64(b, at + 6); int segs = b[at + 26], body = 0; for (int i = 0; i < segs; i++) body += b[at + 27 + i]; int data = at + 27 + segs; if (at == 0) { channels = b[data + 11]; rate = BitConverter.ToInt32(b, data + 12); } if (pos > 0) last = pos; at = data + body; }
+        var key = Encoding.ASCII.GetBytes("title="); for (int i = 0; i + key.Length < Math.Min(b.Length, 8000) && title == ""; i++) { int k = 0; while (k < key.Length && char.ToLowerInvariant((char)b[i + k]) == key[k]) k++; if (k == key.Length) title = Encoding.UTF8.GetString(b, i + k, BitConverter.ToInt32(b, i - 4) - k); }
+        return at == b.Length && rate > 0 ? (rate, channels, last / (float)rate, title) : (0, 0, 0, "unvollständig");
     }
 }

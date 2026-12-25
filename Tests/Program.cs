@@ -26,7 +26,7 @@ static partial class Program
         if (only == "" || only == "figuren") FigureTests();
         if (only == "" || only == "bauten") BuildingTests();
         if (only == "" || only == "toene") ToneTests(args.Length > 1 ? args[1] : null);
-        if (only == "" || only == "musik") SongTests(args.Length > 1 ? args[1] : null);
+        if (only == "" || only == "musik") SongTests();
         if (only == "" || only == "burg") CastleTests();
         if (only == "" || only == "belagerung") SiegeTests();
         if (only == "" || only == "kisturm") AiSiegeTests();

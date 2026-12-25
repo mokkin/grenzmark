@@ -41,8 +41,8 @@ namespace Grenzmark.Game
 
         async Task Run()
         {
-            if (Part != "spaet" && Part != "schau" && Part != "nacht" && Part != "burg" && Part != "kiburg" && Part != "menue" && Part != "ufer" && Part != "turm" && Part != "mineure" && Part != "siedlung" && Part != "see") Options.Detail = 0; if (Part == "partie") Options.Shadows = false;     // Rechner ohne Grafikkarte zeichnen das Gras sehr langsam
-            App.Bare = Part == "bewegung" || Part == "werft" || Part == "see" || Part == "seeschlacht" || Part == "ende" || Part == "gastgeber" || Part == "gast" || Part == "nachzuegler" || Part == "galerie" || Part == "partie" || Part == "klang" || Part == "musik" || Part == "kampfklang" || Part == "burg" || Part == "kiburg" || Part == "sturm" || Part == "leitern" || Part == "ufer" || Part == "turm" || Part == "mineure" || Part == "siedlung"; lazy = Part == "menue" || Part == "partie" || App.Bare && Part != "galerie" && Part != "bewegung" && Part != "werft"; if (lazy) RenderingServer.RenderLoopEnabled = false;
+            if (Part != "spaet" && Part != "seefahrt" && Part != "schau" && Part != "nacht" && Part != "burg" && Part != "kiburg" && Part != "menue" && Part != "ufer" && Part != "turm" && Part != "mineure" && Part != "siedlung" && Part != "see") Options.Detail = 0; if (Part == "partie") Options.Shadows = false;     // Rechner ohne Grafikkarte zeichnen das Gras sehr langsam
+            App.Bare = Part == "bewegung" || Part == "seefahrt" || Part == "werft" || Part == "see" || Part == "seeschlacht" || Part == "ende" || Part == "gastgeber" || Part == "gast" || Part == "nachzuegler" || Part == "galerie" || Part == "partie" || Part == "klang" || Part == "musik" || Part == "kampfklang" || Part == "burg" || Part == "kiburg" || Part == "sturm" || Part == "leitern" || Part == "ufer" || Part == "turm" || Part == "mineure" || Part == "siedlung"; lazy = Part == "menue" || Part == "partie" || App.Bare && Part != "galerie" && Part != "bewegung" && Part != "werft"; if (lazy) RenderingServer.RenderLoopEnabled = false;
             await Frames(10); float cx = Ui.W / 2;
             switch (Part)
             {
@@ -51,6 +51,7 @@ namespace Grenzmark.Game
                 case "werft": await Shipyard(); break;
                 case "see": await Sea(); break;
                 case "seeschlacht": await Battle(); break;
+                case "seefahrt": await Seamanship(); break;
                 case "ende": await Aftermath(); break;
                 case "menue": await Menus(cx); break;
                 case "tempo": await Start(cx); await Speed(); break;
@@ -138,10 +139,10 @@ namespace Grenzmark.Game
         async Task Menus(float cx)
         {
             await Shot("01-hauptmenue");
-            await Gui(cx, 253 + 58 * 4); await Shot("02-hilfe"); for (int i = 1; i < 6; i++) { await Gui(cx - 336 + 134 * i, Ui.H / 2 - 285); await Frames(4); await Shot("02-hilfe" + (i + 1)); } await Gui(cx, Ui.H / 2 + 360 - 35);
+            await Gui(cx, 253 + 58 * 4); await Shot("02-hilfe"); for (int i = 1; i < 7; i++) { await Gui(cx - 345 + 115 * i, Ui.H / 2 - 285); await Frames(4); await Shot("02-hilfe" + (i + 1)); } await Gui(cx, Ui.H / 2 + 360 - 35);
             await Gui(cx, 253 + 58 * 3); await Shot("03-optionen"); await Gui(cx, 195 + 558 - 35);
             await Gui(cx, 253 + 58); await Shot("04-mehrspieler"); await Gui(cx - 430 + 114, 195 + 500 - 40);
-            await Gui(cx, 253); await Shot("05-einzelspiel"); await Gui(cx - 430 + 114, 195 + 530 - 40);
+            await Gui(cx, 253); await Shot("05-einzelspiel"); async Task Flip(int n) { for (int i = 0; i < n; i++) await Gui(cx - 430 + 150, 195 + 60 + 314 + 17); } await Flip(3); await Shot("05-seekarte"); await Flip(4); await Gui(cx - 430 + 114, 195 + 530 - 40);
             await Gui(cx, 253 + 58 * 2); await Shot("06-laden-leer");
         }
         async Task Start(float cx)
@@ -166,8 +167,8 @@ namespace Grenzmark.Game
                     Input.ParseInputEvent(new InputEventMouseMotion { Position = p, GlobalPosition = p }); await Shot("07-bauplatz"); await Click(p); placed = true;
                 }
             Check(await Until(() => w.Buildings.Exists(b => b.Owner == m.Me && b.Kind == Kind.Hut), 5), "Hütte wird gebaut");
-            await Click(On(hall, 1)); Check(m.Selection.Count == 1 && m.Selection[0] == hall, "Klick wählt die Markhalle");
-            await Tap(Key.Q); Check(await Until(() => hall.Queue.Count > 0, 5), "Siedler in Ausbildung"); await Shot("08-markhalle");
+            await Click(On(hall, 1)); Check(m.Selection.Count == 1 && m.Selection[0] == hall, "Klick wählt die Markthalle");
+            await Tap(Key.Q); Check(await Until(() => hall.Queue.Count > 0, 5), "Siedler in Ausbildung"); await Shot("08-markthalle");
             Vector2 lo = new Vector2(70, 70), hi = new Vector2(Ui.W - 70, Ui.H - 260) * Ui.Scale;
             Input.ParseInputEvent(new InputEventMouseButton { Position = lo, ButtonIndex = MouseButton.Left, Pressed = true }); await Frames(2);
             Input.ParseInputEvent(new InputEventMouseMotion { Position = hi, GlobalPosition = hi }); await Frames(2);
@@ -204,7 +205,7 @@ namespace Grenzmark.Game
             await Until(() => { m.Client.Speed = 60; foreach (var b in w.Buildings) if (b.Owner == m.Me) b.Hp = b.MaxHp = 60000; return w.Tick > 20 * 60 * 22 || w.Over; }, 100); m.Client.Speed = 1; m.Client.Paused = true; RenderingServer.RenderLoopEnabled = true; m.Hud.ShowEnd = false; m.Log.Clear();
             int Num(Kind k) => w.Buildings.FindAll(b => b.Owner == 1 && b.Built && b.Kind == k).Count; Check(Num(Kind.Gate) > 0 && Num(Kind.Wall) > 10, $"Computergegner hat eine Burg: Mauer {Num(Kind.Wall)}, Tore {Num(Kind.Gate)}, Bastionen {Num(Kind.Bastion)}, Treppen {Num(Kind.Stair)}, Tick {w.Tick}");
             var q = w.Players[1]; async Task Look(string name, float x, float y, float zoom, float yaw) { m.Rig.JumpTo(x, y); m.Rig.Zoom(zoom); m.Rig.Yaw = yaw; await Frames(8); await Shot(name); }
-            // Blick von außen über die Mauer auf die Markhalle; der Mauszeiger darf nicht am Rand stehen, sonst rollt die Ansicht weg
+            // Blick von außen über die Mauer auf die Markthalle; der Mauszeiger darf nicht am Rand stehen, sonst rollt die Ansicht weg
             var mid = GetViewport().GetVisibleRect().Size / 2; Input.ParseInputEvent(new InputEventMouseMotion { Position = mid, GlobalPosition = mid }); float sx = 0, sy = 0; int sn = 0; foreach (var b in w.Buildings) if (b.Owner == 1 && (b.Kind == Kind.Wall || b.Kind == Kind.Gate)) { sx += b.X * Util.F; sy += b.Y * Util.F; sn++; }
             if (sn == 0) return; sx /= sn; sy /= sn; App.Clean = true; float turn = Mathf.RadToDeg(Mathf.Atan2(q.StartX - sx, q.StartY - sy));
             await Look("70-kiburg", (sx + q.StartX) / 2, (sy + q.StartY) / 2, 34, turn); await Look("70b-kiburg-nah", sx, sy, 20, turn); var g = w.Buildings.Find(b => b.Owner == 1 && b.Kind == Kind.Gate); if (g != null) await Look("71-kiburg-tor", g.X * Util.F, g.Y * Util.F, 13, 45); var t = w.Buildings.Find(b => b.Owner == 1 && b.Kind == Kind.Bastion); if (t != null) await Look("72-kiburg-bastion", t.X * Util.F, t.Y * Util.F, 14, 45);
@@ -228,9 +229,11 @@ namespace Grenzmark.Game
         async Task MusicCheck(float cx)
         {
             async Task Hear(Songs.Mood mood, string what) { bool ok = await Until(() => Music.I.Playing >= 0 && Songs.List[Music.I.Playing].mood == mood, 75); Check(ok, $"{what}: {Music.I.Title}"); }
+            for (int i = 0; i < Songs.List.Length; i++) { double len = GD.Load<AudioStream>(Songs.Path(i))?.GetLength() ?? 0; bool signal = Songs.List[i].mood >= Songs.Mood.Win; if (len < (signal ? 6 : 75)) Check(false, $"{Songs.List[i].name}: {len:0.0} s"); }
+            Check(true, $"alle {Songs.List.Length} Musikstücke liegen im Spiel");
             Options.Music = .55f; Options.Apply(); await Hear(Songs.Mood.Title, "Musik im Menü"); await Record("musik-menue", () => Wait(4)); await Start(cx); await Hear(Songs.Mood.Day, "Musik am Tag"); float t0 = App.Now;
             while (App.Now - t0 < 6) { Music.I.Fight(.3f); await Frames(2); } var fight = Hear(Songs.Mood.Battle, "Musik im Kampf"); while (!fight.IsCompleted) { Music.I.Fight(.05f); await Frames(2); } await fight; await Record("musik-kampf", () => Wait(6));
-            await Hear(Songs.Mood.Day, "danach wieder ruhige Musik"); Options.Music = 0; await Frames(5); Check(Music.I.Playing < 0, "Regler auf null schaltet die Musik ab"); Options.Music = .55f;
+            await Hear(Songs.Mood.Day, "danach wieder ruhige Musik"); Check(Music.I.Finale(true) && Songs.List[Music.I.Playing].mood == Songs.Mood.Win, "zum Sieg: " + Music.I.Title); Check(Music.I.Finale(false) && Songs.List[Music.I.Playing].mood == Songs.Mood.Lose, "zur Niederlage: " + Music.I.Title); await Wait(1); Options.Music = 0; await Frames(5); Check(Music.I.Playing < 0, "Regler auf null schaltet die Musik ab"); Options.Music = .55f;
         }
         async Task Wait(float s) { float t = App.Now; await Until(() => App.Now - t > s, s + 5); }
         async Task Sounds() { Options.Music = 0; Check(await Until(() => Sound.I.Complete, 90), "alle Geräusche errechnet"); await Record("klang", async () =>

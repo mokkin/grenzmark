@@ -9,7 +9,7 @@ namespace Grenzmark.Sim
     /// </summary>
     sealed partial class Ai
     {
-        /// <summary>Abstand des Rings von der Markhalle; Seiten, die näher als <see cref="Edge"/> am Kartenrand lägen, entfallen.</summary>
+        /// <summary>Abstand des Rings von der Markthalle; Seiten, die näher als <see cref="Edge"/> am Kartenrand lägen, entfallen.</summary>
         const int RingR = 14, Edge = 5;
         bool planned; int ringStone;
         readonly List<(int x, int y, int dx, int dy)> ring = new List<(int, int, int, int)>();     // Mauerfelder mit Richtung nach innen, in Laufrichtung
@@ -91,7 +91,7 @@ namespace Grenzmark.Sim
                 for (int r = 0; r <= near && todo.Count == 0; r++) for (int b = y - r; b <= y + r; b++) for (int a = x - r; a <= x + r; a++) Go(a, b);
                 while (todo.Count > 0) { int t = todo.Dequeue(), a = t % n, b = t / n; Go(a + 1, b); Go(a - 1, b); Go(a, b + 1); Go(a, b - 1); } return seen;
             }
-            // Frei ist, wer zur Markhalle kommt; durch die eigenen Tore geht es auch nach draußen
+            // Frei ist, wer zur Markthalle kommt; durch die eigenen Tore geht es auch nach draußen
             var free = Area(P.StartX, P.StartY + 3, 6); if (free.Count < 50) return;
             foreach (var list in new[] { workers, army })
                 foreach (var u in list)

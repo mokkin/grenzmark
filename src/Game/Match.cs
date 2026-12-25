@@ -128,8 +128,8 @@ namespace Grenzmark.Game
                 for (; chatSeen < Client.Chat.Count; chatSeen++)
                 { var (s, t) = Client.Chat[chatSeen]; if (s < 8) { Note(W.Players[s].Name + ": " + t, Util.Team(s)); Sound.I.Play(Sfx.Chat); } }
             if (Client.Desync && !desyncTold) { desyncTold = true; Note("Die Spielstände weichen voneinander ab. Diese Partie ist nicht mehr zuverlässig.", new Color(1, .35f, .3f)); }
-            if (W.Over && !wasOver) { wasOver = true; View.Vision.RevealAll = true; Hud.ShowEnd = true; Sound.I.Play(W.WinnerTeam == P.Team ? Sfx.Win : Sfx.Lose); }
-            if (P.Defeated && !wasDefeated && !W.Over) { wasDefeated = true; View.Vision.RevealAll = true; Hud.ShowEnd = true; Sound.I.Play(Sfx.Lose); }
+            if (W.Over && !wasOver) { wasOver = true; View.Vision.RevealAll = true; Hud.ShowEnd = true; bool won = W.WinnerTeam == P.Team; if (!Music.I.Finale(won)) Sound.I.Play(won ? Sfx.Win : Sfx.Lose); }
+            if (P.Defeated && !wasDefeated && !W.Over) { wasDefeated = true; View.Vision.RevealAll = true; Hud.ShowEnd = true; if (!Music.I.Finale(false)) Sound.I.Play(Sfx.Lose); }
 
             if (Client.CatchingUp) { View.Vision.Update(); return; }
             bool typing = Hud.Typing, over = Hud.MouseOver, modal = Hud.Modal;
@@ -210,8 +210,9 @@ namespace Grenzmark.Game
             Hud.Hotkeys();
         }
         static bool Shift => In.Shift;
-        public int IdleCount { get { int n = 0; foreach (var u in W.Units) if (u.Owner == Me && u.Kind == Kind.Settler && u.Order == Order.Idle) n++; return n; } }
-        public void SelectIdle() => Cycle(W.Units.FindAll(u => u.Owner == Me && u.Kind == Kind.Settler && u.Order == Order.Idle), ref idleIndex);
+        bool Idle(Entity u) => u.Owner == Me && (u.Def.Tags & Tag.Worker) != 0 && u.Order == Order.Idle && u.Inside == 0;
+        public int IdleCount { get { int n = 0; foreach (var u in W.Units) if (Idle(u)) n++; return n; } }
+        public void SelectIdle() => Cycle(W.Units.FindAll(Idle), ref idleIndex);
         void Cycle(List<Entity> l, ref int i)
         {
             if (l.Count == 0) return;
@@ -234,6 +235,11 @@ namespace Grenzmark.Game
             {
                 if (!View.Shown(u) || !Rig.Project(View.PosOf(u, Client.Alpha) + Vector3.Up * .45f, out var s)) continue;
                 float d = (s - m).Length(); if (u.Kind == Kind.SiegeTower && Rig.Project(View.PosOf(u, Client.Alpha) + Vector3.Up * 2.3f, out var top)) { var axis = top - s; d = (s + axis * Util.Clamp01((m - s).Dot(axis) / axis.LengthSquared()) - m).Length() * .7f; }     // der Turm auf ganzer Höhe
+                else if (u.IsShip)
+                {
+                    float c = u.Course * Mathf.Tau / 1024; var half = new Vector3(Mathf.Cos(c), 0, -Mathf.Sin(c)) * (u.Def.Length * Util.F * .42f); var mid = View.PosOf(u, Client.Alpha) + Vector3.Up * .3f;
+                    if (Rig.Project(mid + half, out var bow) && Rig.Project(mid - half, out var stern)) { var keel = stern - bow; d = (bow + keel * Util.Clamp01((m - bow).Dot(keel) / Mathf.Max(1, keel.LengthSquared())) - m).Length() * .8f; }
+                }
                 if (d < reach && d < bd) { bd = d; best = u; }
             }
             foreach (var a in W.Animals)
@@ -289,38 +295,54 @@ namespace Grenzmark.Game
         {
             if (Selection.Count == 0 || Selection[0].Owner != Me) return;
             if (Selection.TrueForAll(e => e.IsBuilding)) { Issue(Cmd.Rally, t != null ? t.Id : 0, Fix(g.X), Fix(g.Y)); View.Ping(g, false); return; }
-            Predicate<Entity> settler = e => e.Kind == Kind.Settler, rest = e => e.IsUnit && e.Kind != Kind.Settler;
-            // In den eigenen Turm oder Stollen
+            // Wer hier zupacken kann: Fische und Reusen sind Sache der Kähne, Uferfische holen auch Siedler, am Hafen haben alle zu tun
+            Predicate<Entity> hand = e => t.Kind == Kind.Shoal || t.Kind == Kind.Weir ? e.Kind == Kind.FishingBoat : e.Kind == Kind.Settler || e.Kind == Kind.FishingBoat && t.Kind == Kind.ShoreFish || e.IsShip && t.Kind == Kind.Harbor, rest = e => e.IsUnit && !hand(e);
+            // In den eigenen Turm oder Stollen, an Bord des eigenen Schiffs
             if (t != null && t.Owner == Me && t.Def.Crew > 0 && Selection.Exists(e => W.Boards(e, t)))
             {
-                if (World.Room(t) <= 0) Note(t.Kind == Kind.Tunnel ? "Im Stollen ist kein Platz mehr." : "Der Turm ist voll besetzt.", new Color(1, .8f, .4f)); Issue(Cmd.Board, t.Id, who: e => W.Boards(e, t)); Issue(Cmd.Move, 0, Fix(g.X), Fix(g.Y), who: e => e.IsUnit && e != t && !W.Boards(e, t));
+                if (World.Room(t) <= 0) Note(t.Kind == Kind.Tunnel ? "Im Stollen ist kein Platz mehr." : t.IsShip ? "An Bord ist kein Platz mehr." : "Der Turm ist voll besetzt.", Hint); Issue(Cmd.Board, t.Id, who: e => W.Boards(e, t)); Issue(Cmd.Move, 0, Fix(g.X), Fix(g.Y), who: e => e.IsUnit && e != t && !W.Boards(e, t));
                 View.Ping(g, false); Sound.I.Play(Sfx.Order, .45f); return;
             }
             bool hostile = t != null && W.Hostile(Me, t.Owner) && t.Kind != Kind.Marker && t.Kind != Kind.Trap && t.Kind != Kind.Pitch;
             // Brandpfeile auf ein Pechfeld: Schützen am Feuerkorb schießen, alle anderen gehen hin
             if (t != null && t.Kind == Kind.Pitch && t.Built && t.Burn == 0 && Selection.Exists(e => e.IsUnit && W.Lit(e))) { Issue(Cmd.Attack, t.Id, who: e => W.Lit(e)); hostile = true; }
-            else if (hostile) { Issue(Cmd.Attack, t.Id); Advise(t); }
+            else if (hostile)
+            {
+                // Beladene Schiffe setzen ihre Leute an Land, die dort gleich angreifen
+                bool Lands(Entity e) => e.IsShip && e.Crew != null && e.Crew.Count > 0 && !t.IsShip; Issue(Cmd.Unload, 0, Fix(g.X), Fix(g.Y), 2, who: Lands); Issue(Cmd.Attack, t.Id, who: e => !Lands(e)); Advise(t);
+            }
             else
             {
                 bool work = true;
-                if (t != null && t.Yields != Res.None && t.Owner < 0) Issue(Cmd.Gather, t.Id, who: settler);
-                else if (t != null && t.IsBuilding && t.Built && (t.Def.Tilled || t.Def.Crafts) && t.Owner == Me && t.Hp >= t.MaxHp) { if (t.Def.Crafts && Taken(t)) Note("Hier arbeitet schon jemand.", new Color(1, .8f, .4f)); Issue(Cmd.Gather, t.Id, who: settler); }
-                else if (t != null && t.IsBuilding && t.Owner >= 0 && !W.Hostile(Me, t.Owner) && (!t.Built || t.Hp < t.MaxHp || !t.Def.Deck && !t.Def.Work && t.Kind != Kind.Drawbridge && t.Kind != Kind.Stair)) Issue(Cmd.Assist, t.Id, who: settler);
+                if (t != null && t.Yields != Res.None && t.Owner < 0) { if (t.Kind == Kind.Shoal && !Selection.Exists(hand)) Note("So weit draußen fischt nur ein Fischerkahn.", Hint); Issue(Cmd.Gather, t.Id, who: hand); }
+                else if (t != null && t.IsBuilding && t.Built && (t.Def.Tilled || t.Def.Crafts) && t.Owner == Me && t.Hp >= t.MaxHp) { if ((t.Def.Crafts || t.Kind == Kind.Weir) && Taken(t)) Note("Hier arbeitet schon jemand.", Hint); Issue(Cmd.Gather, t.Id, who: hand); }
+                else if (t != null && t.IsBuilding && t.Owner >= 0 && !W.Hostile(Me, t.Owner) && (!t.Built || t.Hp < t.MaxHp || !t.Def.Deck && !t.Def.Work && t.Kind != Kind.Drawbridge && t.Kind != Kind.Stair)) Issue(Cmd.Assist, t.Id, who: hand);
                 else if (t != null && t.IsUnit && W.TeamOf(t.Owner) == P.Team && Selection.Exists(e => e.Kind == Kind.Healer)) { Issue(Cmd.Assist, t.Id, who: e => e.Kind == Kind.Healer); rest = e => e.IsUnit && e.Kind != Kind.Healer; }
                 else work = false;
-                if (work) Issue(Cmd.Move, 0, Fix(g.X), Fix(g.Y), who: rest); else Issue(Cmd.Move, 0, Fix(g.X), Fix(g.Y), who: e => e.IsUnit);
+                if (work) Issue(Cmd.Move, 0, Fix(g.X), Fix(g.Y), who: rest); else { Issue(Cmd.Move, 0, Fix(g.X), Fix(g.Y), who: e => e.IsUnit); Stranded(W.IsleAt(Mathf.FloorToInt(g.X), Mathf.FloorToInt(g.Y))); }
             }
             View.Ping(g, hostile); Sound.I.Play(Sfx.Order, .45f);
         }
 
         /// <summary>Ist die Werkstatt besetzt und auch keine zweite gleicher Art in der Nähe frei?</summary>
-        bool Taken(Entity t) => W.WorkerOf(t) is Entity u && !Selection.Contains(u) && Selection.Exists(e => e.Kind == Kind.Settler) && !W.Buildings.Exists(b => b != t && b.Kind == t.Kind && b.Owner == Me && b.Built && W.WorkerOf(b) == null && FMath.Dist(b.X, b.Y, t.X, t.Y) < World.Nearby);
-        /// <summary>Sagt, warum ein Turm hier nicht anlegen oder ein Stollen hier nicht beginnen kann.</summary>
+        bool Taken(Entity t) => W.WorkerOf(t) is Entity u && !Selection.Contains(u) && Selection.Exists(e => e.Kind == u.Kind) && !W.Buildings.Exists(b => b != t && b.Kind == t.Kind && b.Owner == Me && b.Built && W.WorkerOf(b) == null && FMath.Dist(b.X, b.Y, t.X, t.Y) < World.Nearby);
+        static readonly Color Hint = new Color(1, .8f, .4f);
+        /// <summary>Weist darauf hin, dass zu diesem Land nur ein Schiff führt. false: Jemand kommt zu Fuß hin.</summary>
+        bool Stranded(int isle)
+        {
+            if (!W.Nautical || isle == 0) return false; var men = Selection.FindAll(e => e.IsUnit && !e.IsShip); if (men.Count == 0 || men.Exists(e => W.IsleOf(e) == isle)) return false;
+            Note("Dorthin führt kein Landweg. Ein Lastkahn bringt deine Leute hinüber.", Hint); return true;
+        }
+        /// <summary>Sagt, warum ein Ziel nicht zu erreichen ist, ein Turm hier nicht anlegen oder ein Stollen hier nicht beginnen kann.</summary>
         void Advise(Entity t)
         {
-            if (!t.Built) return; var tower = Selection.Find(e => e.Kind == Kind.SiegeTower); var miner = Selection.Find(e => e.Kind == Kind.Sapper);
-            if (tower != null && t.Def.Deck && !W.DockSpot(tower, t, out _, out _, out _)) Note("Hier kommt der Turm nicht an die Mauer. Gräben davor müssen erst zugeschüttet werden.", new Color(1, .8f, .4f));
-            if (miner != null && World.Undermines(t.Kind) && !W.MineSpot(miner, t, out _, out _)) Note("Hier lässt sich kein Stollen graben: Wasser davor oder kein freier Platz. Die Mineure greifen zur Hacke.", new Color(1, .8f, .4f));
+            // Über die Uferlinie hinweg treffen nur Schützen, Geschütze und Feuer
+            bool afloat = Selection.Exists(e => e.IsShip);
+            if ((afloat || t.IsShip) && !Selection.Exists(e => World.Hits(e, t) || e.IsShip && e.Crew != null && e.Crew.Count > 0 && !t.IsShip))
+            { Note(!afloat ? "Schiffe treffen nur Schützen, Geschütze und andere Schiffe." : Selection.Exists(e => e.Kind == Kind.FireShip) ? "Der Brander kann nur Schiffe und Bauten am Ufer anstecken." : "Dieses Schiff trägt keine Waffen.", Hint); return; }
+            if (!t.IsShip && !Selection.Exists(e => e.IsUnit && !e.IsShip && (e.Def.Pierce || e.Def.Lob)) && Stranded(W.IsleOf(t)) || !t.Built) return; var tower = Selection.Find(e => e.Kind == Kind.SiegeTower); var miner = Selection.Find(e => e.Kind == Kind.Sapper);
+            if (tower != null && t.Def.Deck && !W.DockSpot(tower, t, out _, out _, out _)) Note("Hier kommt der Turm nicht an die Mauer. Gräben davor müssen erst zugeschüttet werden.", Hint);
+            if (miner != null && World.Undermines(t.Kind) && !W.MineSpot(miner, t, out _, out _)) Note("Hier lässt sich kein Stollen graben: Wasser davor oder kein freier Platz. Die Mineure greifen zur Hacke.", Hint);
         }
         /// <summary>Ruft Fußvolk aus der Nähe in die ausgewählten Türme: drei Schützen für die Plattform, sonst Nahkämpfer.</summary>
         public void ManTowers()
@@ -333,6 +355,17 @@ namespace Grenzmark.Game
                 if (ids.Count > 0) Client.Issue(new Command { Type = Cmd.Board, Ids = ids.ToArray(), Target = t.Id });
             }
             if (called.Count == 0) Denied("Kein freies Fußvolk in der Nähe oder kein Platz im Turm."); else Sound.I.Play(Sfx.Order, .5f);
+        }
+        /// <summary>Ruft Krieger ohne Auftrag aus der Nähe an Bord der ausgewählten Schiffe. Der Kahn kommt ihnen ans Ufer entgegen.</summary>
+        public void Embark()
+        {
+            var called = new HashSet<int>(); foreach (var t in Selection.FindAll(e => e.Owner == Me && e.IsShip && e.Crew != null))
+            {
+                int room = World.Room(t); foreach (var u in W.Units) if (u.Order == Order.Board && u.Target == t.Id) room--;
+                var men = W.Units.FindAll(u => W.Boards(u, t) && u.IsMilitary && u.Order == Order.Idle && !u.Up && !called.Contains(u.Id) && FMath.Dist(u.X, u.Y, t.X, t.Y) < 18 * Defs.One); men.Sort((a, b) => FMath.Dist(a.X, a.Y, t.X, t.Y).CompareTo(FMath.Dist(b.X, b.Y, t.X, t.Y)));
+                if (room <= 0 || men.Count == 0) continue; if (men.Count > room) men.RemoveRange(room, men.Count - room); foreach (var u in men) called.Add(u.Id); Client.Issue(new Command { Type = Cmd.Board, Ids = men.ConvertAll(u => u.Id).ToArray(), Target = t.Id });
+            }
+            if (called.Count == 0) Denied("Keine freien Krieger in der Nähe oder kein Platz an Bord."); else Sound.I.Play(Sfx.Order, .5f);
         }
 
         void ClickSelect(Vector2 m)
@@ -370,8 +403,13 @@ namespace Grenzmark.Game
         {
             t = default; if (!Rig.Ground(m, out var g)) return false;
             float o = (Defs.Get(k).Size - 1) * .5f; t = new Vector2I(Mathf.FloorToInt(g.X - o), Mathf.FloorToInt(g.Y - o));
-            return true;
+            // Hafen und Reuse suchen sich den nächsten Platz, der passt: Die Uferlinie genau zu treffen wäre Glückssache
+            int far = k == Kind.Harbor ? 4 : k == Kind.Weir ? 2 : 0; if (far == 0 || Allowed(k, t)) return true;
+            var near = t; float best = 1e9f; for (int y = -far; y <= far; y++) for (int x = -far; x <= far; x++) { var c = new Vector2I(t.X + x, t.Y + y); float d = new Vector2(c.X + o - g.X, c.Y + o - g.Y).LengthSquared(); if (d < best && Allowed(k, c)) { best = d; near = c; } }
+            t = near; return true;
         }
+        /// <summary>Wer dieses Gebäude errichtet: Reusen setzt der Fischerkahn, alles andere der Siedler.</summary>
+        static Kind Builder(Kind k) => Array.IndexOf(Defs.Afloat, k) >= 0 ? Kind.FishingBoat : Kind.Settler;
         bool Allowed(Kind k, Vector2I t)
         {
             int s = Defs.Get(k).Size;
@@ -382,9 +420,9 @@ namespace Grenzmark.Game
         {
             if (!Tile(m, Placing, out var t)) return;
             if (Defs.Get(Placing).Line) { wallFrom = t; wallDrag = true; return; }
-            if (!Allowed(Placing, t)) { Denied(Placing == Kind.Stair ? "Die Treppe muss direkt an einer Mauer, einem Tor oder einer Bastion stehen." : Placing == Kind.Drawbridge ? "Die Zugbrücke braucht ein fertiges Stück deines Grabens." : "Hier kann nicht gebaut werden."); return; }
+            if (!Allowed(Placing, t)) { Denied(Placing == Kind.Stair ? "Die Treppe muss direkt an einer Mauer, einem Tor oder einer Bastion stehen." : Placing == Kind.Drawbridge ? "Die Zugbrücke braucht ein fertiges Stück deines Grabens." : Placing == Kind.Harbor ? "Der Hafen braucht ein freies Ufer mit offenem Wasser davor." : Placing == Kind.Weir ? "Die Reuse braucht offenes Wasser mit etwas Platz ringsum." : "Hier kann nicht gebaut werden."); return; }
             if (!W.CanPay(Me, W.CostOf(Me, Placing))) { Denied("Nicht genug Rohstoffe."); Placing = Kind.None; return; }
-            Issue(Cmd.Build, 0, t.X, t.Y, (byte)Placing, Shift, e => e.Kind == Kind.Settler);
+            var maker = Builder(Placing); Issue(Cmd.Build, 0, t.X, t.Y, (byte)Placing, Shift, e => e.Kind == maker);
             Sound.I.Play(Sfx.Order, .5f);
             if (!Shift) Placing = Kind.None;
         }
@@ -410,7 +448,7 @@ namespace Grenzmark.Game
         }
         void Ghost(bool hide)
         {
-            if (Placing != Kind.None && !Selection.Exists(e => e.Kind == Kind.Settler && e.Owner == Me)) { Placing = Kind.None; wallDrag = false; }
+            if (Placing != Kind.None && !Selection.Exists(e => e.Kind == Builder(Placing) && e.Owner == Me)) { Placing = Kind.None; wallDrag = false; }
             if (Placing != ghostKind) { foreach (var g in ghosts) g.QueueFree(); ghosts.Clear(); ghostForm.Clear(); ghostKind = Placing; }
             var spots = new List<Vector2I>();
             if (Placing != Kind.None && !hide && Tile(In.Mouse, Placing, out var t)) { if (wallDrag) spots = Line(wallFrom, t); else spots.Add(t); }
@@ -421,6 +459,7 @@ namespace Grenzmark.Game
                 ghosts[i].Visible = i < spots.Count; if (i >= spots.Count) continue;
                 float h = def.Size * .5f; ghosts[i].Position = Util.At(spots[i].X + h, .06f, spots[i].Y + h); int form = 0; float yaw = 180;
                 if (Models.Fits(Placing)) (form, yaw) = Models.Shape(W, new Entity { Kind = Placing, Def = def, Owner = Me, TX = spots[i].X, TY = spots[i].Y, Facing = Placing == Kind.Stair ? Mathf.Max(0, W.StairFacing(Me, spots[i].X, spots[i].Y)) : 0 });
+                else if (Placing == Kind.Harbor) { if (W.Quay(spots[i].X, spots[i].Y, out int sea)) quay = sea; yaw = WorldView.Sides[quay]; }
                 ghosts[i].Rotation = Util.Yaw(yaw);
                 if (form != ghostForm[i])
                 {
@@ -433,7 +472,7 @@ namespace Grenzmark.Game
             }
             Models.Planned.Clear();
         }
-        readonly List<int> ghostForm = new List<int>(); static ArrayMesh tile;
+        readonly List<int> ghostForm = new List<int>(); static ArrayMesh tile; int quay;
         /// <summary>Zahl der Felder, die gerade für eine Baulinie gezogen werden.</summary>
         public int Planning; public bool Lining => wallDrag;
     }

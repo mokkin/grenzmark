@@ -28,7 +28,12 @@ namespace Grenzmark.Game
         GameServer server; GameClient client; public GameClient Client => client; public Match Match => match; LanBrowser browser; Match match; Camera3D cam; Ui.Canvas canvas; Backdrop scene; bool solo, starting; float scroll;
         GameSetup setup = Fresh(false);
         string[] saves = Array.Empty<string>();
-        static readonly string[] Maps = { "Flusstal", "Hochwald", "Heide", "Freiland" }, Teams = { "Team 1", "Team 2", "Team 3", "Team 4", "Team 5", "Team 6", "Team 7", "Team 8" }, Limits = { "nur Eroberung", "600 Punkte", "1000 Punkte", "2000 Punkte" };
+        static readonly string[] Maps = { "Flusstal", "Hochwald", "Heide", "Freiland", "Binnenmeer", "Küste", "Inseln" }, Teams = { "Team 1", "Team 2", "Team 3", "Team 4", "Team 5", "Team 6", "Team 7", "Team 8" }, Limits = { "nur Eroberung", "600 Punkte", "1000 Punkte", "2000 Punkte" };
+        static readonly string[] MapInfos =
+        {
+            "Viele Gewässer gliedern das Land.", "Dichter Wald ringsum, Holz ist reichlich da.", "Offenes Land mit wenig Wald.", "Weites, offenes Land. Die reichsten Vorkommen liegen in der Mitte.",
+            "Ein Meer in der Mitte, darin eine Insel. Der Gegner ist zu Lande und zu Wasser zu erreichen.", "Ein großes Festland, ringsum die See mit ihren Fischgründen.", "Jeder lebt auf seiner eigenen Insel. Ohne Schiffe erreicht man niemanden."
+        };
         static readonly int[] LimitValues = { 0, 600, 1000, 2000 };
 
         public override void _Ready()
@@ -213,7 +218,7 @@ namespace Grenzmark.Game
                 Ui.Label(new Rect(r.x + 492, y + 2, 310, 40), Defs.FactionInfo[(int)p.Faction], Ui.Small);
             }
             float yy = r.y + 314;
-            int m = Ui.Next(new Rect(r.x + 30, yy, 190, 34), Maps, (int)s.Map, host); if (m != (int)s.Map) { s.Map = (MapType)m; changed = true; }
+            var where = new Rect(r.x + 30, yy, 190, 34); int m = Ui.Next(where, Maps, (int)s.Map, host); if (m != (int)s.Map) { s.Map = (MapType)m; changed = true; }
             int li = Array.IndexOf(LimitValues, s.PointLimit), l2 = Ui.Next(new Rect(r.x + 230, yy, 250, 34), Limits, Mathf.Max(0, li), host); if (l2 != li && host && li >= 0) { s.PointLimit = LimitValues[l2]; changed = true; }
             if (Ui.Btn(new Rect(r.x + 492, yy, 200, 34), "Karte Nr. " + s.Seed % 100000, host)) { s.Seed = (uint)GD.RandRange(1, int.MaxValue); changed = true; }
             // Stärke aller Gegner auf einmal; einzeln geht es oben in der Zeile
@@ -221,6 +226,7 @@ namespace Grenzmark.Game
             int show = all >= 0 ? all : Options.AiLevel, pick = Ui.Next(new Rect(r.x + 30, yy + 42, 250, 34), Array.ConvertAll(Skill.Names, x => all == -2 ? "Gegner: gemischt" : "Alle Gegner: " + x), show, host);
             if (pick != show) { Options.AiLevel = pick; foreach (var p in s.Slots) if (p.Type == SlotType.Ai) { p.AiLevel = (byte)pick; changed = true; } }
             Ui.Label(new Rect(r.x + 292, yy + 41, 510, 40), all == -2 ? "Gemischte Stufen: Jeder Gegner spielt mit der Stärke, die in seiner Zeile steht." : Skill.Infos[show], Ui.Small);
+            if (Ui.Hover(where)) { string t = MapInfos[(int)s.Map]; float h = Ui.Height(t, Ui.Text, 340) + 18; var q = new Rect(where.x, where.y - h - 6, 360, h); Ui.Panel(q); Ui.Label(new Rect(q.x + 10, q.y + 8, 340, h), t, Ui.Text); }
             return changed;
         }
         static void Computer(Slot p, int i) { p.Type = SlotType.Ai; p.AiLevel = (byte)Options.AiLevel; p.Name = "Computer " + (i + 1); }

@@ -9,7 +9,7 @@ namespace Grenzmark.Game
     /// <summary>Darstellung der Belagerung: Besatzung und Fallbrücke der Türme, Aufstieg an Turm, Leiter und Seil, Mineure am Stollen.</summary>
     sealed partial class WorldView
     {
-        static readonly float[] Sides = { 90, 270, 0, 180 }; static readonly int[] DX = { 1, -1, 0, 0 }, DY = { 0, 0, 1, -1 };
+        internal static readonly float[] Sides = { 90, 270, 0, 180 }; static readonly int[] DX = { 1, -1, 0, 0 }, DY = { 0, 0, 1, -1 };
         /// <summary>Plätze der Schützen auf der Plattform und der Mineure vor dem Eingang: rechts, vorn, Drehung.</summary>
         static readonly Vector3[] Posts = { new Vector3(-.19f, .14f, -16), new Vector3(.19f, .12f, 18), new Vector3(.02f, -.1f, 5) };
         static readonly Vector3[] Diggers = { new Vector3(-.24f, -.66f, 10), new Vector3(.27f, -.63f, -14), new Vector3(-.62f, -.22f, 74), new Vector3(.62f, -.16f, -78), new Vector3(.02f, -.98f, 0) };

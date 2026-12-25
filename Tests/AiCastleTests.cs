@@ -38,6 +38,6 @@ static partial class Program
         while (todo.Count > 0) { int t = todo.Dequeue(), a = t % w.Size, b = t / w.Size; Go(a + 1, b); Go(a - 1, b); Go(a, b + 1); Go(a, b - 1); }
         return seen;
     }
-    /// <summary>Kommt ein Feind von der Kartenmitte aus nicht mehr zur Markhalle?</summary>
+    /// <summary>Kommt ein Feind von der Kartenmitte aus nicht mehr zur Markthalle?</summary>
     static bool Shut(World w, Player p) => w.Buildings.Any(b => b.Owner == p.Id && b.Kind == Kind.Gate && b.Built) && !Reach(w, w.Size / 2, w.Size / 2, -1).Overlaps(Reach(w, p.StartX, p.StartY + 3, -1));
 }

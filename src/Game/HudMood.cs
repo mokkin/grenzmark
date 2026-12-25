@@ -72,6 +72,7 @@ namespace Grenzmark.Game
         {
             var d = b.Def; var p = m.P; string Has(Res r) => Name(r) + " " + p.Stock[(int)r];
             if (d.Crafts) return $"\nMacht aus {Name(d.In)} {Name(d.Out)}.   Im Lager: {Has(d.In)}, {Has(d.Out)}\n" + (W.WorkerOf(b) == null ? "Kein Arbeiter: Wähle einen Siedler und klicke mit rechts hierher." : Starved(b) ? $"Wartet auf {Name(d.In)}." : "In Betrieb.");
+            if (b.Kind == Kind.Weir) return $"\nBringt {Name(b.Yields)}. " + (W.WorkerOf(b) == null ? "Niemand leert sie: Schicke einen Fischerkahn mit rechts hierher." : "Wird regelmäßig geleert.");
             if (d.Tilled) return $"\nBringt {Name(b.Yields)}. " + (W.WorkerOf(b) == null ? "Liegt brach: Schicke einen Siedler mit rechts hierher." : "Wird bestellt.");
             if (d.Guests > 0) return $"\nPlatz für {d.Guests} Gäste.   Bier im Lager: {p.Stock[(int)Res.Beer]}\n" + (p.Stock[(int)Res.Beer] == 0 && p.Merry == 0 ? "Es gibt kein Bier." : $"{p.Merry} % deiner Leute bekommen Bier.");
             if (d.IsDropOff) return $"\n{Has(Res.Grain)}   {Has(Res.Flour)}   {Has(Res.Bread)}   {Has(Res.Hops)}   {Has(Res.Beer)}";

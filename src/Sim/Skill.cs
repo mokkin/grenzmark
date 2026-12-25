@@ -6,7 +6,7 @@ namespace Grenzmark.Sim
     /// </summary>
     public sealed class Skill
     {
-        /// <summary>Ticks zwischen zwei Überlegungen, angestrebte Siedler, gleichzeitige Baustellen, Markhallen.</summary>
+        /// <summary>Ticks zwischen zwei Überlegungen, angestrebte Siedler, gleichzeitige Baustellen, Markthallen.</summary>
         public int Interval, Workers, Sites, Halls = 1;
         /// <summary>Größtes Heer; frühester Angriff in Minuten; Größe der ersten Welle und Zuwachs je Welle.</summary>
         public int Army, Calm, Wave, Growth;
@@ -33,7 +33,7 @@ namespace Grenzmark.Sim
             "Leicht: wächst langsam, forscht kaum und zieht frühestens nach 14 Minuten mit wenigen Leuten aus.",
             "Mittel: solide Wirtschaft, zieht frühestens nach 9 Minuten aus, danach mit immer mehr Truppen. Umzäunt sein Dorf mit einer Palisade.",
             "Schwer: wächst schnell, wählt passende Truppen, kommt ab Minute 6, baut eine Burgmauer und stürmt deine mit Turm und Mineuren.",
-            "Meisterlich: wie schwer, dazu schneller, mit zweiter Markhalle und 20 % mehr Ertrag beim Sammeln."
+            "Meisterlich: wie schwer, dazu schneller, mit zweiter Markthalle und 20 % mehr Ertrag beim Sammeln."
         };
         static readonly Skill[] all =
         {

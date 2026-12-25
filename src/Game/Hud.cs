@@ -52,11 +52,8 @@ namespace Grenzmark.Game
             var p = m.P;
             if (sel.Exists(e => e.Kind == Kind.Settler))
             {
-                foreach (var k in pages[page].list)
-                {
-                    var d = Defs.Get(k); var kk = k;
-                    cards.Add(new Card { Label = d.Name, Icon = k, Cost = W.CostOf(m.Me, k), HasCost = true, Enabled = p.Era >= d.Era, Info = d.Info + (p.Era < d.Era ? "\nBenötigt Epoche: " + Defs.EraNames[d.Era] : ""), Do = () => m.BeginPlace(kk) });
-                }
+                // Ohne schiffbares Wasser bleibt der Platz des Hafens leer
+                foreach (var k in pages[page].list) if (k == Kind.Harbor && !W.Nautical) cards.Add(null); else Build(k);
                 // Umschalter und Halt liegen auf allen Seiten an derselben Stelle
                 while (cards.Count < 13) cards.Add(null);
                 cards.Add(new Card { Label = "Halt", Info = "Alle Tätigkeiten abbrechen.", Do = () => m.Issue(Cmd.Stop) });
@@ -64,8 +61,14 @@ namespace Grenzmark.Game
             }
             else if (sel[0].IsUnit)
             {
-                cards.Add(new Card { Label = "Angriffs-\nmarsch", Info = "Zum Ziel ziehen und unterwegs jeden Feind bekämpfen.", Do = () => m.AttackMode = true });
+                if (sel.Exists(e => e.Kind == Kind.FishingBoat)) foreach (var k in Defs.Afloat) Build(k);
+                if (sel.Exists(e => e.Def.Attack > 0 || e.Crew != null)) cards.Add(new Card { Label = "Angriffs-\nmarsch", Info = "Zum Ziel ziehen und unterwegs jeden Feind bekämpfen." + (sel.Exists(e => e.IsShip && e.Crew != null) ? " Schiffe mit Kriegern an Bord landen an der Küste, und die Mannschaft greift an." : ""), Do = () => m.AttackMode = true });
                 cards.Add(new Card { Label = "Halt", Info = "Stehen bleiben.", Do = () => m.Issue(Cmd.Stop) });
+                if (sel.Exists(e => e.IsShip && e.Crew != null))
+                {
+                    cards.Add(new Card { Label = "Ein-\nschiffen", Info = "Krieger ohne Auftrag aus der Nähe an Bord rufen; das Schiff kommt ans Ufer. Einzelne schickst du mit Rechtsklick auf das Schiff, auch Siedler.", Enabled = sel.Exists(e => e.IsShip && e.Crew != null && World.Room(e) > 0), Do = m.Embark });
+                    cards.Add(new Card { Label = "An\nLand", Info = "Am nächsten Ufer alle absetzen. Ein Rechtsklick auf Land bringt sie genau dorthin.", Enabled = sel.Exists(e => e.IsShip && e.Crew != null && e.Crew.Count > 0), Do = () => m.Issue(Cmd.Unload, who: e => e.IsShip) });
+                }
                 if (sel.Exists(e => e.Kind == Kind.SiegeTower))
                 {
                     cards.Add(new Card { Label = "Be-\nmannen", Info = "Fußvolk aus der Nähe einsteigen lassen: drei Schützen für die Plattform, sonst Nahkämpfer. Einzelne schickst du mit Rechtsklick auf den Turm hinein.", Enabled = sel.Exists(e => e.Crew != null && World.Room(e) > 0), Do = m.ManTowers });
@@ -99,7 +102,12 @@ namespace Grenzmark.Game
                 }
             }
         }
-        static string Stats(Def d) => $"\nLeben {d.Hp}  Angriff {d.Attack}  Rüstung {d.Armor}/{d.PierceArmor}" + (d.Range > 2000 ? $"  Reichweite {d.Range / 1024f:0.#}" : "") + $"  Bevölkerung {d.Pop}";
+        /// <summary>Karte für ein Gebäude, das die Auswahl errichten kann.</summary>
+        void Build(Kind k)
+        {
+            var d = Defs.Get(k); int era = m.P.Era; cards.Add(new Card { Label = d.Name, Icon = k, Cost = W.CostOf(m.Me, k), HasCost = true, Enabled = era >= d.Era, Info = d.Info + (era < d.Era ? "\nBenötigt Epoche: " + Defs.EraNames[d.Era] : ""), Do = () => m.BeginPlace(k) });
+        }
+        static string Stats(Def d) => $"\nLeben {d.Hp}  Angriff {d.Attack}  Rüstung {d.Armor}/{d.PierceArmor}" + (d.Range > 2000 ? $"  Reichweite {d.Range / 1024f:0.#}" : "") + (d.Crew > 0 ? $"  Plätze {d.Crew}" : "") + $"  Bevölkerung {d.Pop}";
         public void Hotkeys()
         {
             if (In.Ctrl) return;
@@ -143,7 +151,7 @@ namespace Grenzmark.Game
             float x = 12, step = Mathf.Clamp((Ui.W - 640) / 4, 128, 158);
             for (int i = 0; i < 4; i++)
             {
-                int on = 0; foreach (var u in W.Units) if (u.Owner == m.Me && u.Kind == Kind.Settler && (u.Order == Order.Gather || u.Order == Order.Return) && (int)u.Carry == i) on++;
+                int on = 0; foreach (var u in W.Units) if (u.Owner == m.Me && (u.Def.Tags & Tag.Worker) != 0 && (u.Order == Order.Gather || u.Order == Order.Return) && (int)u.Carry == i) on++;
                 string has = $"{Defs.ResNames[i]} {p.Stock[i]}  <{on}>"; Ui.Fill_(new Rect(x, 11, 12, 12), dots[i]); Ui.Label(new Rect(x + 18, 8, 200, 24), has, Ui.Text); x += Mathf.Max(step, Ui.Width(has, Ui.Text) + 28);
             }
             var pop = p.Pop >= p.PopCap ? new Color(1, .5f, .4f) : Colors.White;
@@ -245,7 +253,7 @@ namespace Grenzmark.Game
             var s = sel[0]; var f = s.Owner < 0 ? Faction.Boehmen : W.Players[s.Owner].Faction;
             Ui.Image(new Rect(x, y, 90, 90), Icons.Get(s.Kind, s.Owner, f));
             Ui.Label(new Rect(x + 102, y, 330, 26), s.Def.Name, Ui.Head);
-            string t = s.Owner >= 0 ? W.Players[s.Owner].Name + " · " + Defs.FactionNames[(int)f] : s.Kind == Kind.Marker ? "Noch in niemandes Hand" : s.IsAnimal ? (s.Hp > 0 ? $"Leben {s.Hp}/{s.MaxHp}   Nahrung: {s.Amount}\n" : $"Erlegt – noch {s.Amount} Nahrung, verdirbt langsam.\n") + s.Def.Info : "Vorrat: " + s.Amount;
+            string t = s.Owner >= 0 ? W.Players[s.Owner].Name + " · " + Defs.FactionNames[(int)f] : s.Kind == Kind.Marker ? "Noch in niemandes Hand" : s.IsAnimal ? (s.Hp > 0 ? $"Leben {s.Hp}/{s.MaxHp}   Nahrung: {s.Amount}\n" : $"Erlegt – noch {s.Amount} Nahrung, verdirbt langsam.\n") + s.Def.Info : $"Vorrat: {s.Amount}" + (s.Kind.Fishy() ? "\n" + s.Def.Info : "");
             if (s.Kind == Kind.Marker) t += "\nZum Einnehmen Krieger in die Nähe stellen. Bringt laufend Silber und Siegpunkte.";
             else if (s.Owner >= 0)
             {
@@ -255,9 +263,11 @@ namespace Grenzmark.Game
                 if (s.Up) t += "\nSteht auf dem Wehrgang.";
                 if (s.Crew != null && s.Owner == m.Me)
                 {
-                    t += $"\n{(s.Kind == Kind.Tunnel ? "Mineure" : "Besatzung")} {s.Crew.Count}/{s.Def.Crew}"; if (s.Kind == Kind.SiegeTower && s.RampAt >= 0) t += "   Liegt an: eigenes Fußvolk kann hier hinauf.";
+                    t += $"\n{(s.Kind == Kind.Tunnel ? "Mineure" : s.IsShip ? "An Bord" : "Besatzung")} {s.Crew.Count}/{s.Def.Crew}"; if (s.Kind == Kind.SiegeTower && s.RampAt >= 0) t += "   Liegt an: eigenes Fußvolk kann hier hinauf.";
                     if (s.Kind == Kind.Tunnel) { var wall = W.Get(s.Target); t += $"   Stollen zu {Math.Min(100, 100L * s.WorkAcc / Math.Max(1, s.Amount))} % unter: {wall?.Def.Name}\nEinsturz in etwa {World.Remaining(s) / 20 + 1} Sekunden"; }
                 }
+                if (s.Kind == Kind.Ferry && s.Owner == m.Me) t += s.Crew.Count == 0 ? "   Rechtsklick mit Einheiten auf den Kahn bringt sie an Bord." : "   Rechtsklick auf Land setzt sie dort ab.";
+                if (s.IsShip && s.Owner == m.Me && s.Hp < s.MaxHp) t += "\nWird am Hafen für Holz ausgebessert.";
                 if (W.Lit(s)) t += "\nVerschießt Brandpfeile (Feuerkorb in der Nähe).";
                 if (s.Kind == Kind.Pitch && s.Burn > 0) t += "\nBrennt!";
                 if (!s.Built) t += $"\nIm Bau: {100 * s.Progress / s.Def.BuildTicks} %"; else if (s.IsBuilding && s.Owner == m.Me) t += Trade(s);
@@ -299,22 +309,30 @@ namespace Grenzmark.Game
         }
         bool mapDrag;
         static Vector2 Spin(Vector2 v, float deg) { float a = Mathf.DegToRad(deg), c = Mathf.Cos(a), s = Mathf.Sin(a); return new Vector2(v.X * c - v.Y * s, v.X * s + v.Y * c); }
+        Color[] deep;
+        /// <summary>Wasserfarbe je Feld: am Ufer hell, zur offenen See hin dunkler. Der Boden ändert sich nie, einmal genügt.</summary>
+        Color[] Depths()
+        {
+            int n = W.Size; var far = new byte[n * n]; for (int i = 0; i < far.Length; i++) far[i] = W.Ground[i] == Ground.Water ? (byte)9 : (byte)0;
+            for (int pass = 0; pass < 2; pass++) for (int j = 0; j < far.Length; j++) { int i = pass == 0 ? j : far.Length - 1 - j, x = i % n, y = i / n, d = far[i]; foreach (var (a, b) in pass == 0 ? new[] { (x - 1, y), (x, y - 1), (x - 1, y - 1), (x + 1, y - 1) } : new[] { (x + 1, y), (x, y + 1), (x + 1, y + 1), (x - 1, y + 1) }) if (a >= 0 && b >= 0 && a < n && b < n) d = Math.Min(d, far[b * n + a] + 1); far[i] = (byte)d; }
+            var c = new Color[n * n]; for (int i = 0; i < c.Length; i++) c[i] = Mix(new Color(.33f, .64f, .72f), new Color(.13f, .35f, .5f), Util.Clamp01((far[i] - 1) / 6f)); return c;
+        }
         void PaintMap()
         {
-            var st = m.View.Vision.State; int n = W.Size;
+            var st = m.View.Vision.State; int n = W.Size; deep ??= Depths();
             void Put(int i, Color c) { int o = ((n - 1 - i / n) * n + i % n) * 3; px[o] = (byte)(c.R * 255); px[o + 1] = (byte)(c.G * 255); px[o + 2] = (byte)(c.B * 255); }
             for (int i = 0; i < n * n; i++)
             {
                 if (st[i] == 0) { Put(i, new Color(.05f, .05f, .055f)); continue; }
-                var g = W.Ground[i]; Color c = g == Ground.Water ? new Color(.25f, .55f, .68f) : g == Ground.Dirt ? new Color(.62f, .53f, .36f) : new Color(.45f, .6f, .3f);
+                var g = W.Ground[i]; Color c = g == Ground.Water ? deep != null ? deep[i] : new Color(.25f, .55f, .68f) : g == Ground.Dirt ? new Color(.62f, .53f, .36f) : new Color(.45f, .6f, .3f);
                 var o = W.Get(W.Occ[i]);
-                if (o != null) { if (o.Kind == Kind.Tree) c = new Color(.16f, .36f, .22f); else if (o.Kind == Kind.SilverRock) c = new Color(.85f, .92f, 1); else if (o.Kind == Kind.StoneRock) c = new Color(.7f, .68f, .62f); else if (o.Kind == Kind.Berries) c = new Color(.85f, .3f, .5f); else if (o.IsBuilding && m.View.Shown(o)) c = o.Kind == Kind.Moat ? new Color(.2f, .36f, .4f) : o.Kind == Kind.Pitch ? new Color(.14f, .11f, .1f) : Util.Team(o.Owner); }
+                if (o != null) { if (o.Kind == Kind.Tree) c = new Color(.16f, .36f, .22f); else if (o.Kind == Kind.SilverRock) c = new Color(.85f, .92f, 1); else if (o.Kind == Kind.StoneRock) c = new Color(.7f, .68f, .62f); else if (o.Kind == Kind.Berries) c = new Color(.85f, .3f, .5f); else if (o.Kind.Fishy()) c = new Color(.8f, .93f, .9f); else if (o.IsBuilding && m.View.Shown(o)) c = o.Kind == Kind.Moat ? new Color(.2f, .36f, .4f) : o.Kind == Kind.Pitch ? new Color(.14f, .11f, .1f) : Util.Team(o.Owner); }
                 Put(i, st[i] == 1 ? c * .6f : c);
             }
             void Dot(int x, int y, int r, Color c) { for (int b = y - r; b <= y + r; b++) for (int a = x - r; a <= x + r; a++) if (a >= 0 && b >= 0 && a < n && b < n) Put(b * n + a, c); }
             foreach (var k in W.Markers) if (m.View.Shown(k) && m.View.Vision.Explored(k.TX, k.TY)) { Dot(k.TX, k.TY, 2, Colors.Black); Dot(k.TX, k.TY, 1, Util.Team(k.Owner)); }
             foreach (var a in W.Animals) if (m.View.Shown(a)) Dot(a.X >> 10, a.Y >> 10, 0, new Color(.95f, .86f, .62f));
-            foreach (var u in W.Units) if (m.View.Shown(u)) Dot(u.X >> 10, u.Y >> 10, 0, Mix(Util.Team(u.Owner), Colors.White, .35f));
+            foreach (var u in W.Units) if (m.View.Shown(u)) { int x = u.X >> 10, y = u.Y >> 10; if (u.IsShip && u.Kind != Kind.FishingBoat) Dot(x, y, 1, Util.Team(u.Owner)); Dot(x, y, 0, Mix(Util.Team(u.Owner), Colors.White, .35f)); }
             mapImg.SetData(n, n, false, Image.Format.Rgb8, px); map.Update(mapImg);
         }
 
@@ -350,12 +368,12 @@ namespace Grenzmark.Game
             foreach (var p in W.Players) if (p.Active) Row(p.Name + (p.Defeated ? " (besiegt)" : ""), Defs.EraNames[p.Era], p.Kills.ToString(), p.Losses.ToString(), W.TeamPoints[p.Team].ToString(), Util.Team(p.Id));
             if (Ui.Btn(new Rect(r.x + 130, r.yMax - 60, 230, 40), m.P.Defeated ? "Weiter zusehen" : "Weiterspielen")) ShowEnd = false; if (Ui.Btn(new Rect(r.x + 400, r.yMax - 60, 230, 40), "Zum Hauptmenü")) App.I.Leave();
         }
-        static readonly string[] helpTabs = { "Steuerung", "Regeln", "Versorgung", "Burgbau", "Belagerung", "Völker" }; static int helpPage;
+        static readonly string[] helpTabs = { "Steuerung", "Regeln", "Versorgung", "Burgbau", "Belagerung", "Seefahrt", "Völker" }; static int helpPage;
         static readonly Kind[] folk = { Kind.Thresher, Kind.Hammerer, Kind.HorseArcher, Kind.Harpooner, Kind.Cataphract, Kind.Stalker };
         public static void Help(Action close)
         {
             var r = Window(860, 720); Ui.Label(new Rect(r.x + 30, r.y + 16, 700, 34), "Hilfe", Ui.Head);
-            for (int i = 0; i < helpTabs.Length; i++) if (Ui.Btn(new Rect(r.x + 30 + i * 134, r.y + 58, 128, 34), helpTabs[i], i != helpPage)) helpPage = i;
+            for (int i = 0; i < helpTabs.Length; i++) if (Ui.Btn(new Rect(r.x + 30 + i * 115, r.y + 58, 110, 34), helpTabs[i], i != helpPage)) helpPage = i;
             // Absätze, die mit # beginnen, haben eine Überschrift
             void Column(float x, string text)
             {
@@ -367,11 +385,11 @@ namespace Grenzmark.Game
             }
             void Columns(string a, string b) { Column(r.x + 30, a); Column(r.x + 440, b); }
             if (helpPage == 0) Columns(
-                "#Maus und Befehle\nLinksklick / Rahmen – auswählen\nDoppelklick – alle dieser Art im Bild\nUmschalt – Auswahl erweitern\nRechtsklick – gehen, sammeln, bauen, angreifen;\n    bei Gebäuden: Sammelpunkt setzen\nQ W E R T / A S D F G / Y X C V B – Befehlsfelder\nEntf – ausgewähltes abreißen / entlassen\nStrg+Zahl, Zahl – Gruppe setzen, wählen\n\n#Kamera und Tasten\nPfeiltasten, Bildrand, mittlere Maustaste – Kamera\nMausrad – Abstand,  Komma/Punkt – drehen\nPos1 – Blick nach Norden\nTab – untätige Siedler,  H – Markhalle\nL – Stimmung, Steuern und Rationen\nLeertaste – letzter Angriff\nEnter – Nachricht,  F1 – diese Hilfe\nEsc – abbrechen / Menü",
-                "#Bauen\nSiedler auswählen, Gebäude anklicken, Platz wählen. Das letzte Feld (B) schaltet weiter: Siedlung, Versorgung, Burg.\n\nMauer, Palisade, Graben und Pechfeld ziehst du mit gedrückter linker Maustaste als Linie. Mit gehaltener Umschalttaste baust du mehrere Gebäude nacheinander.\n\n#Auf die Mauer\nSchützen auswählen und mit rechts auf ein Mauerstück klicken: Sie nehmen die nächste Treppe.\n\n#Nur im Einzelspiel\nP – Pause\n+ / − – Tempo\nF5 – speichern");
+                "#Maus und Befehle\nLinksklick / Rahmen – auswählen\nDoppelklick – alle dieser Art im Bild\nUmschalt – Auswahl erweitern\nRechtsklick – gehen, sammeln, bauen, angreifen;\n    bei Gebäuden: Sammelpunkt setzen\nQ W E R T / A S D F G / Y X C V B – Befehlsfelder\nEntf – ausgewähltes abreißen / entlassen\nStrg+Zahl, Zahl – Gruppe setzen, wählen\n\n#Kamera und Tasten\nPfeiltasten, Bildrand, mittlere Maustaste – Kamera\nMausrad – Abstand,  Komma/Punkt – drehen\nPos1 – Blick nach Norden\nTab – untätige Siedler und Kähne,  H – Markthalle\nL – Stimmung, Steuern und Rationen\nLeertaste – letzter Angriff\nEnter – Nachricht,  F1 – diese Hilfe\nEsc – abbrechen / Menü",
+                "#Bauen\nSiedler auswählen, Gebäude anklicken, Platz wählen. Das letzte Feld (B) schaltet weiter: Siedlung, Versorgung, Burg. Der Hafen rastet am Ufer ein.\n\nMauer, Palisade, Graben und Pechfeld ziehst du mit gedrückter linker Maustaste als Linie. Mit gehaltener Umschalttaste baust du mehrere Gebäude nacheinander.\n\n#Auf die Mauer\nSchützen auswählen und mit rechts auf ein Mauerstück klicken: Sie nehmen die nächste Treppe.\n\n#Nur im Einzelspiel\nP – Pause\n+ / − – Tempo\nF5 – speichern");
             else if (helpPage == 1) Columns(
-                "#Ziel\nJeder gegen jeden oder in Teams: Besiege alle Gegner oder erreiche mit Marksteinen die nötigen Siegpunkte. Einen Markstein nimmst du ein, indem nur deine Krieger in seiner Nähe stehen.\n\n#Wirtschaft\nSiedler sammeln Nahrung, Holz, Stein und Silber und bringen alles zur Markhalle oder zum Lagerhaus. Kurze Wege lohnen sich. Schafe, Rotwild und Wildschweine liefern viel Nahrung – Schweine wehren sich. Beeren sind schnell, aber endlich; Äcker bleiben. Hütten schaffen Wohnraum.\n\n#Handel\nDer Handelsplatz tauscht Rohstoffe gegen Silber und zurück und kauft Brot und Bier.\n\n#Epochen\nIn der Markhalle steigst du von der Siedlung zur Mark und zum Reich auf.",
-                "#Kampf\nSpeerträger schlagen Berittene, Berittene schlagen Schützen, Schützen und Schildkämpfer schlagen Speerträger.\n\nArmbrüste durchschlagen Rüstung, Panzerreiter überrennen Fußvolk. Bolzenwerfer lichten Reihen.\n\nRammbock, Steinwerfer und Donnerrohr brechen Mauern, Belagerungsturm und Mineure gehen darüber und darunter hinweg: siehe „Belagerung“. Das Donnerrohr braucht die Forschung Schießpulver im Werkhof.\n\nHeilkundige aus der Markhalle versorgen Verletzte.\n\n#Forschung\nDie Schmiede verbessert Waffen und Rüstungen, das Lagerhaus die Werkzeuge der Siedler. Kaserne, Schießstand, Reiterhof und Werkhof stärken ihre eigenen Truppen.");
+                "#Ziel\nJeder gegen jeden oder in Teams: Besiege alle Gegner oder erreiche mit Marksteinen die nötigen Siegpunkte. Einen Markstein nimmst du ein, indem nur deine Krieger in seiner Nähe stehen.\n\n#Wirtschaft\nSiedler sammeln Nahrung, Holz, Stein und Silber und bringen alles zur Markthalle oder zum Lagerhaus. Kurze Wege lohnen sich. Schafe, Rotwild und Wildschweine liefern viel Nahrung – Schweine wehren sich. Beeren sind schnell, aber endlich; Äcker bleiben. Hütten schaffen Wohnraum.\n\n#Handel\nDer Handelsplatz tauscht Rohstoffe gegen Silber und zurück und kauft Brot und Bier.\n\n#Epochen\nIn der Markthalle steigst du von der Siedlung zur Mark und zum Reich auf.",
+                "#Kampf\nSpeerträger schlagen Berittene, Berittene schlagen Schützen, Schützen und Schildkämpfer schlagen Speerträger.\n\nArmbrüste durchschlagen Rüstung, Panzerreiter überrennen Fußvolk. Bolzenwerfer lichten Reihen.\n\nRammbock, Steinwerfer und Donnerrohr brechen Mauern, Belagerungsturm und Mineure gehen darüber und darunter hinweg: siehe „Belagerung“. Das Donnerrohr braucht die Forschung Schießpulver im Werkhof.\n\nHeilkundige aus der Markthalle versorgen Verletzte.\n\n#Forschung\nDie Schmiede verbessert Waffen und Rüstungen, das Lagerhaus die Werkzeuge der Siedler. Kaserne, Schießstand, Reiterhof und Werkhof stärken ihre eigenen Truppen.");
             else if (helpPage == 2) Columns(
                 "#Stimmung\nZufriedene Leute arbeiten schneller: bei 100 um ein Fünftel, bei 0 um ein Fünftel langsamer. Das gilt fürs Sammeln, in den Werkstätten und bei der Ausbildung.\n\nAb 80 ziehen von selbst Siedler zu, solange Wohnraum frei ist. Unter 25 packen Leute ihr Bündel und gehen. Der Knopf oben oder die Taste L zeigt, was sie bewegt.\n\n#Steuern\nBringen Silber für jeden Siedler, drücken aber auf die Stimmung.\n\n#Rationen\nJeder Kopf isst mit, auch das Heer. Halbe Rationen sparen Vorräte, doppelte heben die Stimmung. Ist das Lager leer, wird gehungert.\n\n#Was sonst noch zählt\nMarksteine heben die Stimmung. Erschlagene Siedler und fehlender Wohnraum drücken sie.",
                 "#Brot\nWeizenfeld, Mühle, Bäckerei: Aus Weizen wird Mehl, aus Mehl wird Brot. Ein Brot sättigt so viele wie drei Nahrung und macht zufriedener.\n\n#Bier\nHopfengarten, Brauhaus und Schenke, ab der Epoche Mark. Jede Schenke hat Platz für 40 Gäste.\n\n#Wer arbeitet wo?\nWer ein Feld oder eine Werkstatt baut, fängt dort gleich an; andere schickst du mit Rechtsklick hin. Jeder Arbeitsplatz beschäftigt einen Siedler. Er holt die Zutaten selbst aus dem nächsten Lager und bringt die Ware zurück; ein Lagerhaus daneben spart Wege.\n\n#Verkaufen\nDer Handelsplatz nimmt Brot und Bier gegen Silber.");
@@ -381,6 +399,9 @@ namespace Grenzmark.Game
             else if (helpPage == 4) Columns(
                 "#Belagerungsturm\nFasst acht Fußsoldaten: mit rechts auf den Turm klicken oder „Bemannen“. Dann mit dem Turm rechts auf die Mauer: Er legt an, die Brücke fällt, und die Besatzung stürmt den Wehrgang. Drei Schützen feuern währenddessen von der Plattform.\n\nEin angelegter Turm bleibt Aufgang für dein ganzes Fußvolk und das deiner Verbündeten. Pfeile richten kaum etwas aus, Gräben halten ihn auf.\n\n#Mineure\nRechtsklick auf Mauer, Tor, Turm oder Feste: Sie heben drei bis acht Felder davor einen Eingang aus und graben sich darunter. Am Ende bricht der Stollen ein und reißt das Mauerstück samt Nachbarn mit. Fünf graben knapp dreimal so schnell wie einer. Schütze den Eingang, bis sie fertig sind.",
                 "#Sturmleitern\nForschung im Werkhof. Nahkämpfer zu Fuß steigen damit von außen auf jede Mauer. Das dauert, und unterwegs können sie sich nicht wehren.\n\n#Mauern brechen\nDer Rammbock muss heran, Steinwerfer und Donnerrohr treffen aus der Ferne.\n\n#Gräben zuschütten\nFußvolk mit rechts auf ein Grabenstück schicken. Erst dann kommen Türme und Rammböcke hinüber.\n\n#Gegenwehr\nEin Wassergraben hält Türme fern und flutet Stollen. Brandpfeile, Pech und Ausfälle setzen Türmen zu. Bebt der Boden, suche den Eingang des Stollens und zerstöre ihn: Dann ist die ganze Arbeit verloren.");
+            else if (helpPage == 5) Columns(
+                "#Hafen\nKommt ans Ufer eines größeren Gewässers und dreht sich von selbst zum Wasser. Er baut Schiffe, nimmt Fang und Rohstoffe an und bessert eigene Schiffe aus, die in der Nähe liegen; das kostet etwas Holz.\n\n#Fischerei\nFischerkähne holen Schwärme auf offener See ein. Fische am Ufer fangen auch Siedler. Sind die Gründe leer, setzt der Kahn Fischreusen: Jede ernährt einen Kahn, und sie versiegt nie.\n\n#Übersetzen\nEinheiten mit rechts auf den Lastkahn schicken: Er kommt ihnen ans Ufer entgegen und fasst zehn, auch Reiter und Belagerungsgerät. Dann mit dem Kahn rechts auf Land klicken: Er legt dort an, und alle ziehen zum Ziel weiter. Mit dem Angriffsmarsch greifen sie nach der Landung an.\n\nSinkt ein Kahn fern vom Ufer, ertrinken alle an Bord.",
+                "#Kriegsschiffe\nAb der Epoche Mark. Die Kriegskogge schießt aus den Kastellen und hält Abstand. Der Brander legt sich längsseits und geht in Flammen auf: verheerend, wenn er durchkommt, also am besten vorher beschießen. Die Donnerkogge zerschlägt ab der Epoche Reich mit Schießpulver Häfen, Türme und Mauern von See aus.\n\nNormannen fahren Langschiffe, die auch Krieger tragen, Byzantiner Dromonen mit Griechischem Feuer.\n\n#Schiffe und Land\nVom Ufer aus treffen nur Schützen, Türme und Geschütze ein Schiff, Nahkämpfer nicht.\n\n#Forschung im Hafen\nSchleppnetze, Geteerter Rumpf und Neue Takelage.\n\n#Karten\nBinnenmeer: ein Meer in der Mitte. Küste: ein Festland, ringsum die See. Inseln: Jeder hat seine eigene, ohne Schiffe erreicht man niemanden.");
             else
                 for (int i = 0; i < folk.Length; i++)
                 {
