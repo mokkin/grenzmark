@@ -22,7 +22,7 @@ namespace Grenzmark.Game
         async Task<bool> Until(Func<bool> f, float sec) { float t = App.Now; while (!f()) { if (App.Now - t > sec) return false; await Frames(1); } return true; }
         /// <summary>Zeichnet nur für die Bilder; ohne Grafikkarte dauert jedes Bild sonst zu lange.</summary>
         bool lazy;
-        async Task Shot(string name) { RenderingServer.RenderLoopEnabled = true; await Frames(3); await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); GetViewport().GetTexture().GetImage().SavePng(Folder + "/" + name + ".png"); RenderingServer.RenderLoopEnabled = !lazy; }
+        async Task Shot(string name) { RenderingServer.RenderLoopEnabled = true; await Frames(3); await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); GetViewport().GetTexture().GetImage().SavePng(Folder + "/" + name + ".png"); GD.Print($"  Info: {name}: {Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame) / 1000:0} Tsd. Dreiecke"); RenderingServer.RenderLoopEnabled = !lazy; }
         async Task Click(Vector2 p, MouseButton b = MouseButton.Left)
         {
             Input.ParseInputEvent(new InputEventMouseMotion { Position = p, GlobalPosition = p }); await Frames(1);

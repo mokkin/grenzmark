@@ -128,7 +128,7 @@ namespace Grenzmark.Game
                 for (; chatSeen < Client.Chat.Count; chatSeen++)
                 { var (s, t) = Client.Chat[chatSeen]; if (s < 8) { Note(W.Players[s].Name + ": " + t, Util.Team(s)); Sound.I.Play(Sfx.Chat); } }
             if (Client.Desync && !desyncTold) { desyncTold = true; Note("Die Spielstände weichen voneinander ab. Diese Partie ist nicht mehr zuverlässig.", new Color(1, .35f, .3f)); }
-            if (W.Over && !wasOver) { wasOver = true; View.Vision.RevealAll = true; Hud.ShowEnd = true; bool won = W.WinnerTeam == P.Team; if (!Music.I.Finale(won)) Sound.I.Play(won ? Sfx.Win : Sfx.Lose); }
+            if (W.Over && !wasOver) { wasOver = true; View.Vision.RevealAll = true; Hud.ShowEnd = true; bool won = W.WinnerTeam == P.Team; if ((won || !wasDefeated) && !Music.I.Finale(won)) Sound.I.Play(won ? Sfx.Win : Sfx.Lose); }
             if (P.Defeated && !wasDefeated && !W.Over) { wasDefeated = true; View.Vision.RevealAll = true; Hud.ShowEnd = true; if (!Music.I.Finale(false)) Sound.I.Play(Sfx.Lose); }
 
             if (Client.CatchingUp) { View.Vision.Update(); return; }
