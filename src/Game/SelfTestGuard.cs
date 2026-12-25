@@ -43,8 +43,10 @@ namespace Grenzmark.Game
             await Run(() => { top &= bows.TrueForAll(b => b.Up); return false; }, 500); Check(top, "auch wenn das Ziel davonreitet"); Check(bows.TrueForAll(b => b.Up && !b.Dead), "und keiner ist hinuntergestiegen: " + string.Join(" ", bows.ConvertAll(b => $"{b.X / F - ox:0.0}|{b.Y / F - oy:0.0}"))); await Look("166-wachen-bleiben", 12, 15, 17);
 
             // Ausfall eines Schwertkämpfers von der Mauer und Rückkehr auf den Posten; das Ziel steht außerhalb der Reichweite der Schützen
+            // Es hält still, sonst schickt der Computergegner es quer über die Karte; sonst ist kein Feind mehr da, der ihn draußen aufhält
+            foreach (var e in new[] { late, prey }) w.Execute(new Command { Type = Cmd.Delete, Player = (byte)foe, Ids = new[] { e.Id } });
             bows.ForEach(b => { b.Hp = 0; }); w.Execute(new Command { Type = Cmd.Delete, Player = (byte)m.Me, Ids = bows.ConvertAll(b => b.Id).ToArray() }); var sword = U(Kind.Swordsman, 18.5f, 14.5f, m.Me); sword.Up = true; var sly = U(Kind.Healer, 16.5f, 20.5f, foe, 40); await Run(() => false, 3); w.Execute(new Command { Type = Cmd.Attack, Player = (byte)m.Me, Ids = new[] { sword.Id }, Target = sly.Id });
-            Check(await Run(() => sly.Dead, 1500), "der Ausfall durch das Tor gelingt"); Check(await Run(() => sword.Up && sword.X >> 10 == ox + 18, 1500), "danach steht er wieder auf seinem Posten");
+            Check(await Run(() => { if (sly.Order != Order.Idle) { sly.Order = Order.Idle; sly.Path = null; } return sly.Dead; }, 1500), "der Ausfall durch das Tor gelingt"); Check(await Run(() => sword.Up && sword.X >> 10 == ox + 18, 1500), "danach steht er wieder auf seinem Posten");
         }
     }
 }
