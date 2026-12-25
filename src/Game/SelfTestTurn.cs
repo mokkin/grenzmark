@@ -20,7 +20,7 @@ namespace Grenzmark.Game
             for (int at = 0; at < kinds.Count; at += 4)
             {
                 foreach (var b in w.Buildings.FindAll(b => b.Owner == m.Me && b.TX >= ox && b.TY >= oy && b.TX < ox + 30 && b.TY < oy + 30)) w.Execute(new Command { Type = Cmd.Delete, Player = (byte)m.Me, Ids = new[] { b.Id } }); await Let(50); int y = 8; float widest = 0;
-                for (int i = at; i < Math.Min(at + 4, kinds.Count); i++) { int s = Defs.Get(kinds[i]).Size; for (int d = 0; d < 4; d++) { int x = 8 + d * 4; if (w.CanPlace(m.Me, kinds[i], ox + x, oy + y)) { var b = w.AddBuilding(kinds[i], m.Me, ox + x, oy + y, true, d); if (b.Facing != d) bad++; } else bad++; } y += s + 1; widest = Math.Max(widest, s); }
+                for (int i = at; i < Math.Min(at + 4, kinds.Count); i++) { int s = Defs.Get(kinds[i]).Size; for (int d = 0; d < 4; d++) { int x = s > 4 ? 1 + d * (s + 1) : 8 + d * 4; if (w.CanPlace(m.Me, kinds[i], ox + x, oy + y)) { var b = w.AddBuilding(kinds[i], m.Me, ox + x, oy + y, true, d); if (b.Facing != d) bad++; } else bad++; } y += s + 1; widest = Math.Max(widest, s); }
                 await Let(2); await Look($"130-seiten-{page}", 15, (8 + y) * .5f, 19); await Look($"131-seiten-{page}", 15, (8 + y) * .5f, 19, 225); page++;
             }
             Check(bad == 0, $"alle Gebäude stehen in allen vier Richtungen ({kinds.Count} Arten, {bad} Fehler)");
