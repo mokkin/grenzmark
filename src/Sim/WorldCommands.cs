@@ -32,6 +32,8 @@ namespace Grenzmark.Sim
             var group = new List<Entity>();
             foreach (int id in c.Ids) { var e = Get(id); if (e != null && !e.Dead && e.Inside == 0 && e.Order != Order.Leave && e.Owner == p.Id && !group.Contains(e)) group.Add(e); }
             if (group.Count == 0) return;
+            // Dauerbefehle: Marsch und Halt nimmt „Stellung halten“ mit, ein Angriffsbefehl ruht nur; alles andere hebt sie auf
+            if (c.Type != Cmd.Attack && c.Type != Cmd.Hold && c.Type != Cmd.Guard) foreach (var e in group) if (e.Watch == Watch.Guard || c.Type != Cmd.Move && c.Type != Cmd.Stop) e.Watch = Watch.None;
 
             switch (c.Type)
             {
@@ -55,6 +57,13 @@ namespace Grenzmark.Sim
                         SetOrder(units[i], c.Type == Cmd.Move || !units[i].IsMilitary ? Order.Move : Order.AttackMove, 0, x, y);
                     }
                     break;
+                case Cmd.Hold:
+                    if (Setup.Rules < 3) return;
+                    foreach (var e in group) if (e.IsUnit) { if (c.Arg == 0) e.Watch = Watch.None; else Hold(e); }
+                    break;
+                case Cmd.Guard:
+                    if (Setup.Rules < 3) return; Patrol(group.FindAll(e => e.IsUnit), c.X, c.Y, c.Arg, p.Team);
+                    break;
                 case Cmd.Attack:
                     // Pech in Brand schießen: eigenes wie fremdes, nur mit Brandpfeilen
                     if (target != null && target.Kind == Kind.Pitch) { foreach (var e in group) if (e.IsUnit && Lit(e)) SetOrder(e, Order.Attack, target.Id, target.X, target.Y); return; }
@@ -71,6 +80,7 @@ namespace Grenzmark.Sim
                     Board(group, target);
                     break;
                 case Cmd.Unload:
+                    foreach (var e in group) if (Manned(e.Kind) && e.Crew != null) { if (target != null && target.Inside == e.Id) StepOut(e, target); else e.Empty = e.Crew.Count > 0; }
                     // Schiffe: Arg 1 = an dieser Küste an Land gehen, 2 = dort im Angriff weiter, 0 = gleich hier
                     var used = new List<(int, int)>(); foreach (var e in group) if (e.IsShip && e.Crew != null && e.Crew.Count > 0) Land(e, c.Arg == 0 ? -1 : c.X, c.Y, c.Arg == 2, used);
                     foreach (var e in group)
@@ -199,6 +209,7 @@ namespace Grenzmark.Sim
         void SetOrder(Entity e, Order o, int target, int x, int y, bool auto = false)
         {
             if (!auto) { e.ResumeAttackMove = false; e.HomeX = o == Order.Attack ? e.X : x; e.HomeY = o == Order.Attack ? e.Y : y; }
+            if (!auto) { e.Duty = Order.Idle; if (e.Watch == Watch.Hold && (o == Order.Move || o == Order.Idle)) { e.PostX = x; e.PostY = y; } }
             e.Order = o; e.Target = target; e.DestX = x; e.DestY = y; e.Auto = auto; if (o != Order.Move) e.Fresh = false;
             e.Path = null; e.PathGoal = -1; e.RepathAt = 0; e.Fails = 0; e.Empty = false; e.Stand = 0; e.Aim = 0;
         }

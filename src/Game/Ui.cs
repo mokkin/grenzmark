@@ -237,6 +237,25 @@ namespace Grenzmark.Game
                 var q = o + new Vector2(.72f, -.72f) * r; float s = r * .5f; k.DrawCircle(q, s * 1.2f, new Color(.13f, .07f, .03f), true, -1, true); k.DrawCircle(q, s, new Color(.86f, .16f, .1f), true, -1, true); k.DrawRect(new Rect2(q + new Vector2(-s * .17f, -s * .66f), new Vector2(s * .34f, s * .8f)), Colors.White); k.DrawRect(new Rect2(q + new Vector2(-s * .17f, s * .32f), new Vector2(s * .34f, s * .32f)), Colors.White);
             });
         }
+        /// <summary>Kleiner Schild: Diese Einheit hält ihre Stellung.</summary>
+        public static void Shield(Vector2 center, float radius, Color c)
+        {
+            var o = center * Scale; float r = radius * Scale; if (r < 1) return; cmds.Add(k =>
+            {
+                Vector2[] Form(float q) { var p = new List<Vector2> { o + new Vector2(-.82f, -.86f) * r * q, o + new Vector2(0, -1.02f) * r * q, o + new Vector2(.82f, -.86f) * r * q }; for (int i = 0; i <= 8; i++) { float t = i / 8f; p.Add(o + new Vector2(.82f * Mathf.Cos(t * Mathf.Pi * .5f), .02f + 1.02f * Mathf.Sin(t * Mathf.Pi * .5f)) * r * q); } for (int i = 7; i >= 0; i--) { float t = i / 8f; p.Add(o + new Vector2(-.82f * Mathf.Cos(t * Mathf.Pi * .5f), .02f + 1.02f * Mathf.Sin(t * Mathf.Pi * .5f)) * r * q); } return p.ToArray(); }
+                k.DrawColoredPolygon(Form(1.24f), new Color(.08f, .06f, .04f)); k.DrawColoredPolygon(Form(1), c); var line = c.Lerp(new Color(.1f, .06f, .03f), .55f); float w = Mathf.Max(1, r * .2f); k.DrawLine(o + new Vector2(0, -.92f) * r, o + new Vector2(0, .92f) * r, line, w); k.DrawLine(o + new Vector2(-.8f, -.22f) * r, o + new Vector2(.8f, -.22f) * r, line, w);
+            });
+        }
+        /// <summary>Kleines Auge: Diese Einheit bewacht ein Gebiet.</summary>
+        public static void Eye(Vector2 center, float radius, Color c)
+        {
+            var o = center * Scale; float r = radius * Scale; if (r < 1) return; cmds.Add(k =>
+            {
+                Vector2[] Form(float w, float h) { var p = new Vector2[20]; for (int i = 0; i < 20; i++) { float a = Mathf.Tau * i / 20, x = Mathf.Cos(a); p[i] = o + new Vector2(x * w, Mathf.Sin(a) * h * (.55f + .45f * (1 - x * x))) * r; } return p; }
+                var ink = new Color(.08f, .06f, .04f); k.DrawColoredPolygon(Form(1.34f, 1), ink); k.DrawColoredPolygon(Form(1.1f, .74f), c); k.DrawCircle(o, r * .46f, ink, true, -1, true); k.DrawCircle(o + new Vector2(-.14f, -.16f) * r, r * .14f, Colors.White, true, -1, true);
+            });
+        }
+        public static void Circle(Vector2 center, float radius, float width, Color c) { var o = center * Scale; float r = radius * Scale, w = Mathf.Max(1, width * Scale); if (r > 1) cmds.Add(k => k.DrawArc(o, r, 0, Mathf.Tau, 40, c, w, true)); }
         public static void Arrow(Vector2 center, float size, bool up, Color c) { var o = center * Scale; float s = size * Scale * (up ? 1 : -1); cmds.Add(k => k.DrawColoredPolygon(new[] { o + new Vector2(-s, s * .6f), o + new Vector2(0, -s * .8f), o + new Vector2(s, s * .6f) }, c)); }
         public static float Slider(Rect r, string label, float v, float min, float max)
         {

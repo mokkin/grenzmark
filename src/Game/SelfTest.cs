@@ -41,8 +41,8 @@ namespace Grenzmark.Game
 
         async Task Run()
         {
-            if (Part != "spaet" && Part != "seefahrt" && Part != "schau" && Part != "nacht" && Part != "burg" && Part != "kiburg" && Part != "menue" && Part != "ufer" && Part != "turm" && Part != "mineure" && Part != "siedlung" && Part != "see" && Part != "wache") Options.Detail = 0; if (Part == "partie") Options.Shadows = false;     // Rechner ohne Grafikkarte zeichnen das Gras sehr langsam
-            App.Bare = Part == "bewegung" || Part == "seefahrt" || Part == "werft" || Part == "see" || Part == "seeschlacht" || Part == "ende" || Part == "gastgeber" || Part == "gast" || Part == "nachzuegler" || Part == "galerie" || Part == "symbole" || Part == "partie" || Part == "klang" || Part == "musik" || Part == "kampfklang" || Part == "burg" || Part == "kiburg" || Part == "sturm" || Part == "leitern" || Part == "ufer" || Part == "turm" || Part == "mineure" || Part == "siedlung" || Part == "bau" || Part == "drehen" || Part == "wache" || Part == "seiten"; lazy = Part == "menue" || Part == "partie" || App.Bare && Part != "galerie" && Part != "symbole" && Part != "bewegung" && Part != "werft"; if (lazy) RenderingServer.RenderLoopEnabled = false;
+            if (Part != "spaet" && Part != "seefahrt" && Part != "schau" && Part != "nacht" && Part != "burg" && Part != "kiburg" && Part != "menue" && Part != "ufer" && Part != "turm" && Part != "mineure" && Part != "siedlung" && Part != "see" && Part != "wache" && Part != "posten" && Part != "gebiet") Options.Detail = 0; if (Part == "partie") Options.Shadows = false;     // Rechner ohne Grafikkarte zeichnen das Gras sehr langsam
+            App.Bare = Part == "bewegung" || Part == "seefahrt" || Part == "werft" || Part == "see" || Part == "seeschlacht" || Part == "ende" || Part == "gastgeber" || Part == "gast" || Part == "nachzuegler" || Part == "galerie" || Part == "symbole" || Part == "partie" || Part == "klang" || Part == "musik" || Part == "kampfklang" || Part == "burg" || Part == "kiburg" || Part == "sturm" || Part == "leitern" || Part == "ufer" || Part == "turm" || Part == "mineure" || Part == "siedlung" || Part == "bau" || Part == "drehen" || Part == "wache" || Part == "posten" || Part == "gebiet" || Part == "seiten"; lazy = Part == "menue" || Part == "partie" || App.Bare && Part != "galerie" && Part != "symbole" && Part != "bewegung" && Part != "werft"; if (lazy) RenderingServer.RenderLoopEnabled = false;
             await Frames(10); float cx = Ui.W / 2;
             switch (Part)
             {
@@ -70,6 +70,7 @@ namespace Grenzmark.Game
                 case "bau": await Start(cx); await Sites(); break;
                 case "drehen": await Start(cx); await Turning(); break;
                 case "wache": await Start(cx); await Watchmen(); break;
+                case "posten": case "gebiet": await Start(cx); await Posts(Part == "gebiet"); break;
                 case "seiten": await Start(cx); await Sides(); break;
                 case "kiburg": await AiCastle(); break;
                 case "gastgeber": case "gast": case "nachzuegler": await Online(cx); break;

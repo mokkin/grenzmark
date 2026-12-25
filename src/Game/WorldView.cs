@@ -370,7 +370,7 @@ namespace Grenzmark.Game
             Seep(); Ruins(); critters.Tick(dt, Focus, Distance); AtSea();
             foreach (var b in batches.Values) b.Flush(); crowd.Flush();
             if (planted != Options.Detail) { planted = Options.Detail; scape.Plant(lit, leaf, planted == 0 ? 0 : planted == 1 ? 5 : 12); }
-            Shots(alpha); Rings(alpha, selection); Rallies(dt, selection);
+            Shots(alpha); Rings(alpha, selection); Rallies(dt, selection); Zones(selection);
         }
 
         /// <summary>Wachen auf dem Wehrgang blicken ins Vorfeld: zu den Seiten ohne Anschluss, die von den eigenen Häusern wegführen.</summary>
@@ -421,7 +421,7 @@ namespace Grenzmark.Game
                 if (W.Tick < p.Born) continue; alive.Add(p.Id); bool big = p.Source == Kind.Catapult, shell = p.Source == Kind.Cannon || p.Source == Kind.ThunderCog; var mesh = big ? stone : shell ? ball : p.Source == Kind.BoltThrower ? bolt : p.Source == Kind.Settler || p.Source == Kind.Longship ? javelin : p.Fire ? fireArrow : arrow; if (p.Fire && mesh == bolt) mesh = fireBolt;
                 if (!shots.TryGetValue(p.Id, out var t)) { shots[p.Id] = t = new MeshInstance3D { Mesh = mesh, MaterialOverride = lit }; AddChild(t); if (Aloft(p, out var deckAt)) decks[p.Id] = deckAt; }
                 float k = Util.Clamp01((W.Tick + alpha - p.Born) / Mathf.Max(1, p.Lands - p.Born));
-                float d = new Vector2(p.X1 - p.X0, p.Y1 - p.Y0).Length() * Util.F, h0 = p.Source == Kind.Tower ? 2.1f : p.Source == Kind.Hall ? 2.4f : p.Source == Kind.Fortress ? 2.7f : .6f, h1 = .4f; if (p.High) h0 = Models.PlatformAt + .55f; else if (p.Source == Kind.Bastion) h0 = Models.BastionTop + .5f; else if (p.Source.Mobile() && W.Paths.Deck(p.X0 >> 10, p.Y0 >> 10) == 1) h0 += Models.Standing(W, p.X0 * Util.F, p.Y0 * Util.F); var aim = W.Get(p.Target); if (aim != null && aim.Up) h1 += Models.Standing(W, p.X1 * Util.F, p.Y1 * Util.F);
+                float d = new Vector2(p.X1 - p.X0, p.Y1 - p.Y0).Length() * Util.F, h0 = p.Source == Kind.Tower ? 2.3f : p.Source == Kind.Hall ? 2.4f : p.Source == Kind.Fortress ? 2.7f : .6f, h1 = .4f; if (p.High) h0 = Models.PlatformAt + .55f; else if (p.Source == Kind.Bastion) h0 = Models.BastionTop + .5f; else if (p.Source.Mobile() && W.Paths.Deck(p.X0 >> 10, p.Y0 >> 10) == 1) h0 += Models.Standing(W, p.X0 * Util.F, p.Y0 * Util.F); var aim = W.Get(p.Target); if (aim != null && aim.Up) h1 += Models.Standing(W, p.X1 * Util.F, p.Y1 * Util.F);
                 bool deck = decks.TryGetValue(p.Id, out var from); if (aim != null && aim.IsShip) h1 = Terrain.WaterLevel + .3f; else if (Wet(p.X1 * Util.F, p.Y1 * Util.F)) h1 = Terrain.WaterLevel;
                 Vector3 At(float q) => (deck ? from.Lerp(Util.At(p.X1 * Util.F, h1, p.Y1 * Util.F), q) : Util.At(Mathf.Lerp((float)p.X0, p.X1, q) * Util.F, Mathf.Lerp(h0, h1, q), Mathf.Lerp((float)p.Y0, p.Y1, q) * Util.F)) + Vector3.Up * (d * (big ? .9f : shell ? .12f : p.Source == Kind.BoltThrower ? .16f : .35f) * q * (1 - q));
                 var pos = At(k); var dir = At(k + .03f) - pos; t.Position = pos;

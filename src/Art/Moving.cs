@@ -82,7 +82,7 @@ namespace Grenzmark.Art
                         var bag = Mover(m, .78f, .2f, -.12f, Motion.Pump); bag.Beam(P(0, .01f, 0), P(0, .13f, .34f), .22f, .028f, Wood); for (int i = 0; i < 4; i++) bag.Beam(P(0, -.004f, .03f + i * .02f), P(0, .02f + .022f * i, .31f), .19f - .012f * i, .018f, Leather * (.8f + .08f * i)); bag.Limb(P(0, .13f, .33f), P(0, .16f, .5f), .014f, .014f, Wood, 6);
                         Sign(m, b, -.79f, .82f, .5f, -90, team, 1); break;
                     }
-                case Kind.Tower: Lantern(m, 0, 1.76f, .57f); break;
+                case Kind.Tower: Lantern(m, 0, 1.72f, .68f); break;
                 case Kind.Fortress: Vane(m, 1.42f, 4.0f, -1.42f, 3); Lantern(m, .3f, 1.02f, 1.98f); Lantern(m, -.3f, 1.02f, 1.98f); break;
             }
             b.Group(); b.At(0, 0, 0);

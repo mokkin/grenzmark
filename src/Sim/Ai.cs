@@ -47,7 +47,8 @@ namespace Grenzmark.Sim
             foreach (var u in w.Units)
             {
                 if (u.Dead || !u.IsMilitary || u.IsShip || u.Kind == Kind.Scout || !w.Hostile(P.Id, u.Owner)) continue; tally[u.Owner] += u.Def.Pop + (u.Crew == null ? 0 : u.Crew.Count); foes = Math.Max(foes, tally[u.Owner]);
-                if (hall != null && FMath.Dist(u.X, u.Y, hall.X, hall.Y) < 26 * One) raiders.Add(u);
+                // Vor Geschützen ohne Geleit läuft niemand davon, die nehmen sich die Siedler vor
+                if (hall != null && FMath.Dist(u.X, u.Y, hall.X, hall.Y) < 26 * One && (w.Setup.Rules < 3 || (u.Def.Tags & Tag.Siege) == 0)) raiders.Add(u);
             }
             if (raiders.Count == 0 || hall == null) return;
             foreach (var u in workers)
@@ -344,14 +345,16 @@ namespace Grenzmark.Sim
                 if (!w.Hostile(P.Id, u.Owner) || u.Kind == Kind.Scout || u.IsShip) continue;
                 foreach (var b in mine) { int d = w.DistTo(u.X, u.Y, b); if (d < (Ringwork(b.Kind) ? 3 : 7) * One && d < td) { td = d; threat = u; } }
             }
-            danger = threat != null; if (S.Peaceful && threat == null) { attacking = false; Gather(); return; }
+            danger = threat != null; if (danger) alarm = w.Tick; else if (w.Tick - alarm > 400) foreach (var b in mine) if (World.Manned(b.Kind) && b.Crew != null && b.Crew.Count > 0 && !b.Empty) Do(Cmd.Unload, b);
+            if (S.Peaceful && threat == null) { attacking = false; Gather(); return; }
             // Mineure vor der eigenen Mauer: Der Eingang muss weg, bevor sie einstürzt
             var burrow = threat == null || td > 5 * One ? Burrow() : null;
             if (burrow != null) { danger = true; foreach (var u in army) if (!Train(u) && u.Order != Order.Attack && FMath.Dist(u.X, u.Y, burrow.X, burrow.Y) < 40 * One) Do(Cmd.Attack, u, burrow.Id); attacking = false; return; }
             if (threat != null)
             {
                 foreach (var u in army) if (u.Kind == Kind.SiegeTower && u.Crew.Count > 0 && u.Order == Order.Idle) Do(Cmd.Unload, u);
-                foreach (var u in army) if (u.Kind != Kind.SiegeTower && u.Inside == 0 && (u.Order == Order.Idle || u.Order == Order.Move || u.Order == Order.Board || u.Order == Order.AttackMove && FMath.Dist(u.X, u.Y, threat.X, threat.Y) > 12 * One)) Do(Cmd.AttackMove, u, 0, threat.X, threat.Y);
+                ManTowers(threat);
+                foreach (var u in army) if (u.Kind != Kind.SiegeTower && u.Inside == 0 && !(u.Order == Order.Board && w.Get(u.Target) is Entity post && World.Manned(post.Kind)) && (u.Order == Order.Idle || u.Order == Order.Move || u.Order == Order.Board || u.Order == Order.AttackMove && FMath.Dist(u.X, u.Y, threat.X, threat.Y) > 12 * One)) Do(Cmd.AttackMove, u, 0, threat.X, threat.Y);
                 attacking = false;
                 return;
             }
@@ -380,6 +383,19 @@ namespace Grenzmark.Sim
             {
                 if (u.Inside != 0 || u.Order == Order.Dock || u.Order == Order.Unload || u.Order == Order.Mine || u.Order == Order.Board || Train(u) && goal.Kind == Kind.Marker || Recruiting(u)) continue; bool wait = hold && u.Kind != Kind.SiegeTower; int gx = wait ? stageX : goal.X, gy = wait ? stageY : goal.Y;
                 if (u.Order == Order.Idle && FMath.Dist(u.X, u.Y, gx, gy) > (wait ? 7 : 3) * One || again && u.Order != Order.Attack) Do(Cmd.AttackMove, u, 0, gx, gy);
+            }
+        }
+        /// <summary>Zuletzt stand ein Feind vor der Siedlung. Solange das so ist und noch etwas länger, bleiben die Türme besetzt.</summary>
+        int alarm;
+        /// <summary>Schützen in der Nähe beziehen die Wachtürme und die Feste, wenn der Feind darauf zukommt.</summary>
+        void ManTowers(Entity threat)
+        {
+            if (!S.Learns || w.Setup.Rules < 3) return;
+            foreach (var b in mine)
+            {
+                if (!World.Manned(b.Kind) || !b.Built || b.Crew == null || FMath.Dist(b.X, b.Y, threat.X, threat.Y) > 16 * One) continue;
+                int room = World.Room(b); foreach (var u in army) if (u.Order == Order.Board && u.Target == b.Id) room--;
+                foreach (var u in army) { if (room <= 0) break; if (!u.Def.Pierce || u.Up || u.Order == Order.Board || !w.Boards(u, b) || w.DistTo(u.X, u.Y, b) > 9 * One) continue; Do(Cmd.Board, u, b.Id); room--; }
             }
         }
         /// <summary>Truppe mit den besten Aussichten gegen das, was die Feinde im Feld haben.</summary>

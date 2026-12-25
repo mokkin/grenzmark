@@ -29,8 +29,8 @@ namespace Grenzmark.Sim
 
         // ------------------------------------------------------------ Ein- und Aussteigen
         /// <summary>Darf diese Einheit in den Turm oder Stollen? Ob noch Platz ist, prüft <see cref="Room"/>.</summary>
-        public bool Boards(Entity e, Entity into) => into != null && !into.Dead && into.Owner == e.Owner && e.Inside == 0 && into.Def.Crew > 0 && (into.IsShip ? !e.IsShip && e.IsUnit && (e.Crew == null || e.Crew.Count == 0) : e.IsMilitary)
-            && (into.IsShip || into.Kind == Kind.Tunnel ? into.IsShip || e.Kind == Kind.Sapper : ClimbOf(e) != Climb.None);
+        public bool Boards(Entity e, Entity into) => into != null && !into.Dead && into.Owner == e.Owner && e.Inside == 0 && into.Crew != null && (Manned(into.Kind) ? Garrisons(e, into) : (into.IsShip ? !e.IsShip && e.IsUnit && (e.Crew == null || e.Crew.Count == 0) : e.IsMilitary)
+            && (into.IsShip || into.Kind == Kind.Tunnel ? into.IsShip || e.Kind == Kind.Sapper : ClimbOf(e) != Climb.None));
         public static int Room(Entity b) => b.Def.Crew - b.Crew.Count;
 
         void Enter(Entity e, Entity b)
@@ -56,12 +56,14 @@ namespace Grenzmark.Sim
         Entity Vacant(Entity e, int range)
         {
             Entity best = null; int bd = range; bool ship = Get(e.Target) is Entity old && old.IsShip;
+            if (Get(e.Target) is Entity full && Manned(full.Kind)) { foreach (var b in Buildings) if (Boards(e, b) && b.Kind != Kind.Tunnel && Room(b) > 0) { int d = DistTo(e.X, e.Y, b); if (d < bd) { bd = d; best = b; } } return best; }
             foreach (var b in Units) if (b.Def.Crew > 0 && b.IsShip == ship && Boards(e, b) && Room(b) > 0) { int d = DistTo(e.X, e.Y, b); if (d < bd) { bd = d; best = b; } }
             return best;
         }
         /// <summary>Verteilt eine Gruppe: zuerst in das gewünschte Ziel, wer nicht mehr hineinpasst, in weitere eigene Türme in der Nähe.</summary>
         void Board(List<Entity> group, Entity into)
         {
+            if (Manned(into.Kind)) { Garrison(group, into); return; }
             var men = group.FindAll(e => Boards(e, into)); if (men.Count == 0) return;
             men.Sort((a, b) => { int d = DistTo(a.X, a.Y, into).CompareTo(DistTo(b.X, b.Y, into)); return d != 0 ? d : a.Id.CompareTo(b.Id); });
             var vessels = new List<Entity> { into };
@@ -84,7 +86,7 @@ namespace Grenzmark.Sim
                 for (int i = 0; i < b.Crew.Count; i++)
                 {
                     var u = b.Crew[i]; if (u.Dead || Players[u.Owner].Defeated) { u.Dead = true; byId.Remove(u.Id); continue; }
-                    int x = b.X + SX[i % 4] * 180, y = b.Y + SY[i % 4] * 180;
+                    int wide = Manned(b.Kind) ? 180 * b.Size : 180, x = b.X + SX[i % 4] * wide, y = b.Y + SY[i % 4] * wide;
                     if (!Paths.Passable(x >> 10, y >> 10, TeamOf(u.Owner)) && FindFree(b.X >> 10, b.Y >> 10, 1, b.X, b.Y, TeamOf(u.Owner), out int fx, out int fy)) { x = fx * One + 512; y = fy * One + 512; }
                     Leave(u, x, y, false); if (by >= 0) Wound(u, 20, by);
                 }

@@ -33,10 +33,10 @@ namespace Grenzmark.Sim
         public MapType Map;
         public int PointLimit = 1000;      // 0 = nur Eroberung
         /// <summary>
-        /// Stand der Spielregeln: 1 = Fassung 0.9, 2 = Gebäude lassen sich drehen. Geht nicht übers Netz, dort spielen alle nach dem neuesten;
+        /// Stand der Spielregeln: 1 = Fassung 0.9, 2 = 0.9.1 (Gebäude lassen sich drehen, Wachen bleiben oben), 3 = Besatzung in Türmen und Festen, wehrhafte Siedler, Stellung halten, Gebiet bewachen. Geht nicht übers Netz, dort spielen alle nach dem neuesten;
         /// nur ein älterer Spielstand setzt ihn herab, damit er sich beim Laden genauso wiederholt, wie er gespielt wurde.
         /// </summary>
-        public const int Latest = 2; public int Rules = Latest;
+        public const int Latest = 3; public int Rules = Latest;
         /// <summary>Karte mit offenem Meer.</summary>
         public bool Maritime => Map >= MapType.Binnenmeer;
         public Slot[] Slots = { new Slot(), new Slot(), new Slot(), new Slot(), new Slot(), new Slot(), new Slot(), new Slot() };
@@ -62,7 +62,9 @@ namespace Grenzmark.Sim
         /// <summary>In einen Belagerungsturm oder Stollen steigen; alle Insassen aussteigen lassen.</summary>
         Board, Unload,
         /// <summary>Steuern und Rationen: Arg = Stufe 0 bis 3, ohne Ids.</summary>
-        Tax, Ration
+        Tax, Ration,
+        /// <summary>Stellung halten: Arg 1 = ein, 0 = aus. Gebiet bewachen: X, Y = Mitte, Arg = Umkreis in Feldern.</summary>
+        Hold, Guard
     }
 
     public sealed class Command
@@ -85,7 +87,7 @@ namespace Grenzmark.Sim
         {
             var c = new Command { Type = (Cmd)r.ReadByte(), Player = r.ReadByte() };
             int n = r.ReadUInt16();
-            if (c.Type > Cmd.Ration || n > 400) throw new InvalidDataException("Ungültiger Befehl");
+            if (c.Type > Cmd.Guard || n > 400) throw new InvalidDataException("Ungültiger Befehl");
             c.Ids = new int[n];
             for (int i = 0; i < n; i++) c.Ids[i] = r.ReadInt32();
             c.X = r.ReadInt32(); c.Y = r.ReadInt32(); c.Target = r.ReadInt32(); c.Arg = r.ReadByte(); c.Append = r.ReadBoolean();

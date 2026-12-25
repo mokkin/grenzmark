@@ -86,7 +86,7 @@ namespace Grenzmark.Sim
         public bool Skewer;        // Bolzen trifft alle Feinde auf seiner Bahn
         public int Penetrate = 1;  // Teiler für die Rüstung des Ziels
         public int Volley = 1;     // Pfeile je Salve
-        public int Crew;           // so viele Leute passen hinein (Belagerungsturm, Stollen)
+        public int Crew;           // so viele Leute passen hinein (Belagerungsturm, Stollen, Schiff, Wachturm, Feste)
         public Tech Needs;         // zusätzlich nötige Forschung
         public int Food;           // Nahrung, die ein erlegtes Tier liefert
         public int Pop;            // Bevölkerungsverbrauch
@@ -181,7 +181,7 @@ namespace Grenzmark.Sim
         static Defs()
         {
             // ---- Einheiten ----
-            Add(new Def { Kind = Kind.Settler, Name = "Siedler", Info = "Sammelt Rohstoffe und errichtet Gebäude.", Tags = Tag.Worker, Cost = new Cost(50, 0), BuildTicks = Sec(16), Hp = 40, Attack = 3, Range = Tiles(6), Cooldown = 30, Speed = 56, Pop = 1, Sight = 6 });
+            Add(new Def { Kind = Kind.Settler, Name = "Siedler", Info = "Sammelt Rohstoffe und errichtet Gebäude. Gegen Truppen kaum eine Hilfe, aber mit Axt und Hacke zerlegen mehrere zusammen ein unbewachtes Geschütz.", Tags = Tag.Worker, Cost = new Cost(50, 0), BuildTicks = Sec(16), Hp = 40, Attack = 3, Range = Tiles(6), Cooldown = 30, Speed = 56, Pop = 1, Sight = 6 });
             Add(new Def { Kind = Kind.Scout, Name = "Späher", Info = "Schnell, große Sichtweite, kaum Kampfkraft.", Tags = Tag.Mounted, Cost = new Cost(70, 0), BuildTicks = Sec(18), Hp = 55, Attack = 3, PierceArmor = 2, Range = Tiles(7), Cooldown = 36, Speed = 112, Pop = 1, Sight = 10 });
             Add(new Def { Kind = Kind.Spearman, Name = "Speerträger", Info = "Günstig, stark gegen Berittene.", Tags = Tag.Infantry, Cost = new Cost(40, 25), BuildTicks = Sec(15), Hp = 55, Attack = 5, Range = Tiles(9), Cooldown = 36, Speed = 62, Pop = 1, BonusVs = Tag.Mounted, Bonus = 12 });
             Add(new Def { Kind = Kind.Swordsman, Name = "Schildkämpfer", Info = "Robuste Fußtruppe, gut gegen Speerträger und Gebäude.", Tags = Tag.Infantry, Cost = new Cost(55, 0, 0, 25), BuildTicks = Sec(18), Hp = 80, Era = 2, Attack = 9, Armor = 2, PierceArmor = 1, Range = Tiles(6), Cooldown = 36, Speed = 58, Pop = 1, BonusVs = Tag.Building, Bonus = 4 });
@@ -225,11 +225,11 @@ namespace Grenzmark.Sim
             Add(new Def { Kind = Kind.Workshop, Name = "Werkhof", Info = "Baut Belagerungsgerät und Geschütze, bildet Mineure aus.", Tags = Tag.Building, Cost = new Cost(0, 200, 0, 80), BuildTicks = Sec(45), Hp = 1000, Era = 2, PierceArmor = 7, Size = 3, Trains = new[] { Kind.Ram, Kind.SiegeTower, Kind.Sapper, Kind.BoltThrower, Kind.Catapult, Kind.Cannon }, Techs = new[] { Tech.Ladders, Tech.Frames, Tech.Powder } });
             Add(new Def { Kind = Kind.Market, Name = "Handelsplatz", Info = "Tauscht Rohstoffe gegen Silber und umgekehrt.", Tags = Tag.Building, Cost = new Cost(0, 150), BuildTicks = Sec(32), Hp = 700, Era = 2, PierceArmor = 6, Size = 3 });
             Add(new Def { Kind = Kind.Smithy, Name = "Schmiede", Info = "Verbessert Waffen und Rüstungen.", Tags = Tag.Building, Cost = new Cost(0, 140), BuildTicks = Sec(32), Hp = 900, PierceArmor = 7, Size = 2, Techs = new[] { Tech.Blades1, Tech.Blades2, Tech.Armor1, Tech.Armor2, Tech.Arrows1, Tech.Arrows2, Tech.Masonry } });
-            Add(new Def { Kind = Kind.Tower, Name = "Wachturm", Info = "Beschießt Feinde in Reichweite.", Tags = Tag.Building, Cost = new Cost(0, 40, 110), BuildTicks = Sec(38), Hp = 800, Era = 2, Attack = 8, Pierce = true, Range = Tiles(75), Cooldown = 36, Armor = 2, PierceArmor = 9, Size = 1, Sight = 10 });
+            Add(new Def { Kind = Kind.Tower, Name = "Wachturm", Crew = 5, Info = "Beschießt Feinde in Reichweite. Bis zu 5 Leute zu Fuß passen hinein: Schützen schießen von oben mit, alle anderen reichen Pfeile zu.", Tags = Tag.Building, Cost = new Cost(0, 40, 110), BuildTicks = Sec(38), Hp = 800, Era = 2, Attack = 8, Pierce = true, Range = Tiles(75), Cooldown = 36, Armor = 2, PierceArmor = 9, Size = 1, Sight = 10 });
             Add(new Def { Kind = Kind.Wall, Name = "Mauer", Info = "Versperrt den Weg. Fußtruppen steigen über eine Mauertreppe hinauf: Schützen auf der Mauer schießen weiter und sind besser gedeckt.", Deck = true, Line = true, Tags = Tag.Building, Cost = new Cost(0, 0, 6), BuildTicks = Sec(7), Hp = 900, Armor = 6, PierceArmor = 12, Size = 1, Sight = 2 });
             Add(new Def { Kind = Kind.Gate, Name = "Tor", Info = "Durchgang nur für dich und Verbündete. Oben begehbar wie die Mauer.", Deck = true, Tags = Tag.Building, Cost = new Cost(0, 10, 25), BuildTicks = Sec(16), Hp = 1000, Armor = 5, PierceArmor = 12, Size = 1, Sight = 3 });
 
-            Add(new Def { Kind = Kind.Fortress, Name = "Feste", Info = "Mächtigstes Bollwerk: verschießt Salven, bietet Wohnraum und bildet die Spezialtruppe deines Volkes aus.", Tags = Tag.Building, Cost = new Cost(0, 250, 450), BuildTicks = Sec(110), Hp = 3400, Era = 3, Attack = 9, Pierce = true, Volley = 3, Range = Tiles(85), Cooldown = 44, Armor = 5, PierceArmor = 11, Housing = 15, Size = 4, Sight = 12, Trains = new[] { Kind.Thresher, Kind.Hammerer, Kind.HorseArcher, Kind.Harpooner, Kind.Cataphract, Kind.Stalker } });
+            Add(new Def { Kind = Kind.Fortress, Name = "Feste", Crew = 12, Info = "Mächtigstes Bollwerk: verschießt Salven, bietet Wohnraum und bildet die Spezialtruppe deines Volkes aus. Fasst bis zu 12 Leute, auch Berittene; Schützen schießen von oben mit.", Tags = Tag.Building, Cost = new Cost(0, 250, 450), BuildTicks = Sec(110), Hp = 3400, Era = 3, Attack = 9, Pierce = true, Volley = 3, Range = Tiles(85), Cooldown = 44, Armor = 5, PierceArmor = 11, Housing = 15, Size = 4, Sight = 12, Trains = new[] { Kind.Thresher, Kind.Hammerer, Kind.HorseArcher, Kind.Harpooner, Kind.Cataphract, Kind.Stalker } });
 
             // ---- Versorgung ----
             Add(new Def { Kind = Kind.Wheat, Name = "Weizenfeld", Info = "Ein Siedler erntet hier Weizen für die Mühle. Zwei Felder lasten eine Mühle aus.", Tags = Tag.Building, Cost = new Cost(0, 50), BuildTicks = Sec(12), Hp = 150, Size = 2, Sight = 2, Grows = Res.Grain });

@@ -47,20 +47,25 @@ namespace Grenzmark.Sim
         public bool Fresh, Left;
         /// <summary>Nummer des Turms oder Stollens, in dem jemand steckt; solange steht er nicht in World.Units.</summary>
         public int Inside;
-        /// <summary>Insassen eines Turms oder Stollens.</summary>
+        /// <summary>Insassen eines Turms, einer Feste, eines Schiffs oder Stollens.</summary>
         public List<Entity> Crew;
         /// <summary>Feld, an dem ein Turm anlegt oder ein Stollen beginnen soll oder ein Schütze auf der Mauer Platz sucht. Beim Rammbock genaue Stelle vor dem Bauwerk Stand.</summary>
         public int SpotX, SpotY, Stand;
         /// <summary>Befohlenes Ziel, das nach der Bresche wieder an der Reihe ist.</summary>
         public int Aim;
-        /// <summary>Turm: Stand der Fallbrücke (0 oben, World.BridgeTicks liegt auf), Feld, von dem aus er gerade Aufgang ist, und ob auch die Schützen hinaus sollen.</summary>
+        /// <summary>Turm: Stand der Fallbrücke (0 oben, World.BridgeTicks liegt auf), Feld, von dem aus er gerade Aufgang ist, und ob auch die Schützen hinaus sollen. Wachturm und Feste: Die Besatzung zieht aus.</summary>
         public int Bridge, RampAt = -1; public bool Empty;
         /// <summary>Stand der Durchlässe beim letzten Anlauf, siehe World.gaps.</summary>
         public int Seen;
         /// <summary>Schiff: wohin der Bug zeigt (0 = +x, 256 = +y, 1024 = rundum) und wie viel Fahrt es gerade macht, in Festkomma je Tick.</summary>
         public int Course, Pace;
-        /// <summary>Schiff: ab diesem Tick kann der Nächste an Bord oder an Land gehen.</summary>
+        /// <summary>Schiff, Wachturm, Feste: ab diesem Tick kann der Nächste hinein oder hinaus.</summary>
         public int Gang;
+
+        /// <summary>Dauerbefehl, siehe Watch: Platz, auf den er zurückkehrt, dazu Mitte und Umkreis des bewachten Gebiets.</summary>
+        public Watch Watch; public int PostX, PostY, WardX, WardY, WardR;
+        /// <summary>Siedler, der sich gerade wehrt: die Arbeit, zu der er danach zurückkehrt.</summary>
+        public Order Duty; public int DutyAt;
 
         // Gebäude
         public bool Built = true;

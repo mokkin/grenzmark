@@ -13,7 +13,7 @@ namespace Grenzmark.Game
         public GameClient Client; public World W; public WorldView View; public CameraRig Rig; public Hud Hud;
         public int Me; public bool Solo;
         public readonly List<Entity> Selection = new List<Entity>();
-        public Kind Placing = Kind.None; public bool AttackMode;
+        public Kind Placing = Kind.None; public bool AttackMode, GuardMode;
         public Vector2 DragStart; public bool Dragging;
         public readonly List<(string text, float at, Color color)> Log = new List<(string, float, Color)>();
         public Player P => W.Players[Me];
@@ -135,7 +135,7 @@ namespace Grenzmark.Game
             Rig.Tick(dt, !typing && !modal, !over && !modal);
             if (!typing) Keys(modal);
             if (!modal) Mouse(over);
-            Ghost(over || modal);
+            Ghost(over || modal); View.Planned = GuardMode && !modal && (Warding || !over) ? new Vector3(wardAt.X, wardAt.Y, Warding ? WardSize : World.GuardUsual) : null;
             ulong began = Time.GetTicksUsec(); View.Focus = Rig.Focus; View.Distance = Rig.Distance; View.Tick(dt, Client.Alpha, Selection); Coast(dt); Sound.I.Nature(dt, Rig.Distance, shore, shoreSide); App.ViewMs += (Time.GetTicksUsec() - began) / 1000.0;
         }
 
@@ -173,12 +173,13 @@ namespace Grenzmark.Game
         public void BeginPlace(Kind k)
         {
             if (!W.CanPay(Me, W.CostOf(Me, k))) { Denied("Nicht genug Rohstoffe."); return; }
-            Placing = k; AttackMode = wallDrag = holding = false; bend = k == Kind.Weir ? Mathf.PosMod(W.Tick * 7 + idleIndex, 4) : -1; Sound.I.Play(Sfx.Click);
+            Placing = k; AttackMode = GuardMode = Warding = wallDrag = holding = false; bend = k == Kind.Weir ? Mathf.PosMod(W.Tick * 7 + idleIndex, 4) : -1; Sound.I.Play(Sfx.Click);
         }
         public void Denied(string why) { Note(why, new Color(1, .6f, .5f)); Sound.I.Play(Sfx.Denied); }
 
         void Keys(bool modal)
         {
+            if (In.Pressed(Key.Escape) && GuardMode) { GuardMode = Warding = false; return; }
             if (In.Pressed(Key.Escape)) { if (Placing != Kind.None || AttackMode) { Placing = Kind.None; AttackMode = wallDrag = holding = false; } else if (Hud.ShowMood && !modal) Hud.ShowMood = false; else Hud.ToggleMenu(); return; }
             if (In.Pressed(Key.F1)) Hud.ShowHelp = !Hud.ShowHelp;
             if (modal) return;
@@ -270,6 +271,7 @@ namespace Grenzmark.Game
         void Mouse(bool over)
         {
             if (Rig.Spinning) return; var m = In.Mouse; bool left = In.Down(MouseButton.Left), up = In.Up(MouseButton.Left);
+            if (GuardMode) { Survey(m, left && !over, up, over); return; }
             if (left && !over)
             {
                 if (Placing != Kind.None) StartPlace(m);
@@ -302,7 +304,9 @@ namespace Grenzmark.Game
             // In den eigenen Turm oder Stollen, an Bord des eigenen Schiffs
             if (t != null && t.Owner == Me && t.Def.Crew > 0 && Selection.Exists(e => W.Boards(e, t)))
             {
-                if (World.Room(t) <= 0) Note(t.Kind == Kind.Tunnel ? "Im Stollen ist kein Platz mehr." : t.IsShip ? "An Bord ist kein Platz mehr." : "Der Turm ist voll besetzt.", Hint); Issue(Cmd.Board, t.Id, who: e => W.Boards(e, t)); Issue(Cmd.Move, 0, Fix(g.X), Fix(g.Y), who: e => e.IsUnit && e != t && !W.Boards(e, t));
+                // An einem beschädigten Turm bessern Siedler erst aus
+                bool posts = World.Manned(t.Kind); bool Mends(Entity e) => posts && t.Hp < t.MaxHp && e.Kind == Kind.Settler; if (posts) Crowded(t, Selection.FindAll(e => W.Boards(e, t) && !Mends(e)).Count);
+                else if (World.Room(t) <= 0) Note(t.Kind == Kind.Tunnel ? "Im Stollen ist kein Platz mehr." : t.IsShip ? "An Bord ist kein Platz mehr." : "Der Turm ist voll besetzt.", Hint); Issue(Cmd.Board, t.Id, who: e => W.Boards(e, t) && !Mends(e)); Issue(Cmd.Assist, t.Id, who: Mends); Issue(Cmd.Move, 0, Fix(g.X), Fix(g.Y), who: e => e.IsUnit && e != t && !W.Boards(e, t));
                 View.Ping(g, false); Sound.I.Play(Sfx.Order, .45f); return;
             }
             bool hostile = t != null && W.Hostile(Me, t.Owner) && t.Kind != Kind.Marker && t.Kind != Kind.Trap && t.Kind != Kind.Pitch;
@@ -355,6 +359,38 @@ namespace Grenzmark.Game
             if (!t.IsShip && !Selection.Exists(e => e.IsUnit && !e.IsShip && (e.Def.Pierce || e.Def.Lob)) && Stranded(W.IsleOf(t)) || !t.Built) return; var tower = Selection.Find(e => e.Kind == Kind.SiegeTower); var miner = Selection.Find(e => e.Kind == Kind.Sapper);
             if (tower != null && t.Def.Deck && !W.DockSpot(tower, t, out _, out _, out _)) Note("Hier kommt der Turm nicht an die Mauer. Gräben davor müssen erst zugeschüttet werden.", Hint);
             if (miner != null && World.Undermines(t.Kind) && !W.MineSpot(miner, t, out _, out _)) Note("Hier lässt sich kein Stollen graben: Wasser davor oder kein freier Platz. Die Mineure greifen zur Hacke.", Hint);
+        }
+        /// <summary>Sagt, wenn nicht alle hineinpassen. Wer übrig bleibt, geht in weitere eigene Türme daneben.</summary>
+        void Crowded(Entity t, int men)
+        {
+            int room = 0; foreach (var b in W.Buildings) if (World.Manned(b.Kind) && b.Owner == Me && b.Built && b.Crew != null && (b == t || FMath.Dist(b.X, b.Y, t.X, t.Y) < 14 * Defs.One)) room += World.Room(b);
+            if (men > room) Note(room <= 0 ? t.Kind == Kind.Tower ? "Der Wachturm ist voll besetzt." : "Die Feste ist voll besetzt." : $"Platz ist nur für {room}, die Übrigen bleiben draußen.", Hint);
+        }
+        /// <summary>Ruft Schützen ohne Auftrag aus der Nähe in die ausgewählten Wachtürme und Festen. Wer auf der Mauer oder in einem Gebiet Wache steht, bleibt dort.</summary>
+        public void ManPosts()
+        {
+            var called = new HashSet<int>(); foreach (var t in Selection.FindAll(e => e.Owner == Me && World.Manned(e.Kind) && e.Crew != null))
+            {
+                int room = World.Room(t); foreach (var u in W.Units) if (u.Order == Order.Board && u.Target == t.Id) room--;
+                var men = W.Units.FindAll(u => u.Def.Pierce && W.Boards(u, t) && !u.Up && u.Watch == Watch.None && u.Order != Order.Board && u.Order != Order.Attack && !called.Contains(u.Id) && FMath.Dist(u.X, u.Y, t.X, t.Y) < 16 * Defs.One); men.Sort((a, b) => FMath.Dist(a.X, a.Y, t.X, t.Y).CompareTo(FMath.Dist(b.X, b.Y, t.X, t.Y)));
+                if (men.Count > room) men.RemoveRange(Mathf.Max(0, room), men.Count - Mathf.Max(0, room)); if (men.Count == 0) continue; foreach (var u in men) called.Add(u.Id); Client.Issue(new Command { Type = Cmd.Board, Ids = men.ConvertAll(u => u.Id).ToArray(), Target = t.Id });
+            }
+            if (called.Count == 0) Denied("Keine freien Schützen in der Nähe oder kein Platz mehr."); else Sound.I.Play(Sfx.Order, .5f);
+        }
+
+        // ------------------------------------------------------------ Gebiet bewachen
+        public bool Warding; public int WardSize = World.GuardUsual; Vector2 wardAt, wardFrom;
+        public void BeginGuard() { Placing = Kind.None; AttackMode = wallDrag = holding = Warding = false; GuardMode = true; WardSize = World.GuardUsual; Sound.I.Play(Sfx.Click); }
+        /// <summary>Gebiet aussuchen: Ein Klick setzt die Mitte, mit gedrückter Taste folgt der Umkreis dem Zeiger.</summary>
+        void Survey(Vector2 m, bool left, bool up, bool over)
+        {
+            if (In.Down(MouseButton.Right) || !Selection.Exists(e => e.Owner == Me && World.Watches(e))) { GuardMode = Warding = false; return; }
+            if (!Warding) { if (over || !Aim(m, Pick(m), out var g)) return; wardAt = g; if (!left) return; Warding = true; wardFrom = m; }
+            WardSize = (m - wardFrom).Length() > 10 && Rig.Ground(m, out var q) ? Mathf.Clamp(Mathf.RoundToInt((q - wardAt).Length()), World.GuardMin, World.GuardMax) : World.GuardUsual; if (up) Assign(wardAt, WardSize);
+        }
+        public void Assign(Vector2 at, int size)
+        {
+            GuardMode = Warding = false; Issue(Cmd.Guard, 0, Fix(at.X), Fix(at.Y), (byte)size, who: World.Watches); View.Ping(at, false); Sound.I.Play(Sfx.Order, .5f);
         }
         /// <summary>Ruft Fußvolk aus der Nähe in die ausgewählten Türme: drei Schützen für die Plattform, sonst Nahkämpfer.</summary>
         public void ManTowers()

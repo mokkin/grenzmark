@@ -180,7 +180,7 @@ namespace Grenzmark.Sim
         {
             var d = Defs.Get(k);
             var e = new Entity { Id = id != 0 ? id : nextId++, Kind = k, Def = d, Owner = owner, X = x, Y = y, PX = x, PY = y, DestX = x, DestY = y, HomeX = x, HomeY = y };
-            e.Hp = e.MaxHp = MaxHpOf(owner, d); if (d.Crew > 0) e.Crew = new List<Entity>();
+            e.Hp = e.MaxHp = MaxHpOf(owner, d); if (d.Crew > 0 && (Setup.Rules > 2 || !Manned(k))) e.Crew = new List<Entity>();
             byId[e.Id] = e;
             return e;
         }
@@ -401,7 +401,7 @@ namespace Grenzmark.Sim
             M(Tick); M((int)rng.State); M(nextId);
             foreach (var p in Players) { foreach (int s in p.Stock) M(s); M(p.Era); M(p.Pop); M(p.Defeated ? 1 : 0); M(p.IsAi ? 1 : 0); M(p.Mood); M(p.Tax * 4 + p.Ration); M(p.Fed); M(p.Loaf); M(p.Merry); M(p.Grief); M(p.Drift); M(p.Appetite); M(p.Thirst); M(p.Purse); M(p.Crumbs); }
             void Crew(Entity e) { if (e.Crew != null) foreach (var c in e.Crew) { M(c.Id); M(c.Hp); M(c.NextAttack); } }
-            foreach (var e in Units) { M(e.Id); M(e.X); M(e.Y); M(e.Hp); M((int)e.Order); M(e.Target); M(e.CarryAmount); M((int)e.Carry); M(e.WorkAcc); M(e.Up ? 1000 : e.Climb); M(e.Bridge); if (e.IsShip) { M(e.Course); M(e.Pace); } Crew(e); }
+            foreach (var e in Units) { M(e.Id); M(e.X); M(e.Y); M(e.Hp); M((int)e.Order); M(e.Target); M(e.CarryAmount); M((int)e.Carry); M(e.WorkAcc); M(e.Up ? 1000 : e.Climb); M(e.Bridge); if (e.IsShip) { M(e.Course); M(e.Pace); } Crew(e); if (e.Watch != Watch.None) { M((int)e.Watch); M(e.PostX); M(e.PostY); M(e.WardX); M(e.WardY); M(e.WardR); } if (e.Duty != Order.Idle) M((int)e.Duty * 100000 + e.DutyAt % 100000); }
             foreach (var e in Buildings) { M(e.Id); M(e.Hp); M(e.Progress); M(e.Burn); M(e.WorkAcc); M(e.Amount); M(e.FieldWorker); M(e.Queue == null ? 0 : e.Queue.Count); Crew(e); if (Setup.Rules > 1) { M(e.Facing); if (e.HasRally) { M(e.RallyX); M(e.RallyY); M(e.RallyTarget); } } }
             foreach (var e in Nodes) M(e.Id * 1000 + e.Amount);
             foreach (var e in Animals) { M(e.Id); M(e.X); M(e.Y); M(e.Hp); M(e.Amount); M(e.Target); }

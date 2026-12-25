@@ -235,7 +235,7 @@ namespace Grenzmark.Game
         /// <summary>Von wo an Bord ein Geschoss abgeht: Kastelle der Kogge, Rohr der Donnerkogge, Hand der Ruderer, Platz der Fahrgäste.</summary>
         bool Aloft(Projectile p, out Vector3 at)
         {
-            at = default; Visual best = null; float bd = .9f; foreach (var v in visuals.Values) if (v.E.Owner == p.Owner && v.Shown && (v.E.IsShip ? v.E.Kind == p.Source || v.E.Crew != null : false)) { float d = new Vector2(v.E.X - p.X0, v.E.Y - p.Y0).Length() * Util.F; if (d < bd) { bd = d; best = v; } } if (best == null) return false;
+            if (FromKeep(p, out at)) return true; at = default; Visual best = null; float bd = .9f; foreach (var v in visuals.Values) if (v.E.Owner == p.Owner && v.Shown && (v.E.IsShip ? v.E.Kind == p.Source || v.E.Crew != null : false)) { float d = new Vector2(v.E.X - p.X0, v.E.Y - p.Y0).Length() * Util.F; if (d < bd) { bd = d; best = v; } } if (best == null) return false;
             if (best.E.Kind == p.Source) { int n = p.Id % 4; var o = p.Source == Kind.Cog ? new V3(.16f - .1f * n, 1.12f, n % 2 == 0 ? .92f : -.86f) : p.Source == Kind.ThunderCog ? new V3(0, 1.1f, 1.7f) : new V3(.16f - .11f * n, .62f, .55f - .3f * n); at = best.Pose * (p.Source == Kind.ThunderCog ? Util.V(best.Act.Skin[Spars.Gun].At(o)) : Util.V(o)); return true; }
             foreach (var u in best.E.Crew) if (u.Kind == p.Source && visuals.TryGetValue(u.Id, out var g) && g.Berth != Vector3.Zero) { at = best.Pose * (g.Berth + Vector3.Up * .34f); if (W.Tick - u.LastAttackTick < 3) return true; } return at != Vector3.Zero;
         }

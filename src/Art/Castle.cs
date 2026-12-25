@@ -14,6 +14,16 @@ namespace Grenzmark.Art
         // Himmelsrichtungen wie in der Simulation: +x, -x, +y, -y (im Modell +z, -z)
         static readonly int[] DX = { 1, -1, 0, 0 }, DY = { 0, 0, 1, -1 };
         public const float WallTop = 1.22f, GateTop = 1.62f, BastionTop = 1.78f, PitDepth = .62f;
+        /// <summary>Boden der Plattform auf dem Wachturm.</summary>
+        public const float TowerTop = 1.84f;
+        static readonly (float X, float Y, float Z, float W)[] onTower = Round(5, .43f), onFortress =
+        {
+            (0, 1.84f, 1.49f, 0), (-.47f, 1.84f, 1.47f, -14), (.47f, 1.84f, 1.47f, 14), (1.38f, 1.37f, .05f, 90), (-1.38f, 1.37f, .05f, -90), (0, 1.37f, -1.38f, 180),
+            (1.38f, 1.37f, .62f, 80), (-1.38f, 1.37f, .62f, -80), (1.38f, 1.37f, -.55f, 100), (-1.38f, 1.37f, -.55f, -100), (.56f, 1.37f, -1.38f, 170), (-.56f, 1.37f, -1.38f, -170)
+        };
+        static (float, float, float, float)[] Round(int n, float r) { var l = new (float, float, float, float)[n]; for (int i = 0; i < n; i++) { float a = (i % 2 == 0 ? i / 2 : -(i + 1) / 2) * MathF.PI * 2 / n; l[i] = (MathF.Sin(a) * r, TowerTop, MathF.Cos(a) * r, a * 57.296f); } return l; }
+        /// <summary>Plätze der Besatzung auf Wachturm und Feste in der Reihenfolge, in der sie besetzt werden: rechts, Höhe, vorn, Blickrichtung zur Vorderseite.</summary>
+        public static (float X, float Y, float Z, float W)[] Lookouts(Kind k) => k == Kind.Tower ? onTower : onFortress;
 
         public static bool Fits(Kind k) => k == Kind.Wall || k == Kind.Gate || k >= Kind.Palisade && k <= Kind.Tunnel;
         /// <summary>Höhe des Wehrgangs.</summary>

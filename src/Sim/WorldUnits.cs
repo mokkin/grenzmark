@@ -181,13 +181,15 @@ namespace Grenzmark.Sim
         void StepOrder(Entity e)
         {
             if (Aside(e)) return;
+            if (e.Kind == Kind.Settler && Setup.Rules > 2 && (Tick + e.Id) % 16 == 0) Rouse(e);
             switch (e.Order)
             {
                 case Order.Idle:
-                    if (e.IsMilitary && e.Kind != Kind.Scout && (Tick + e.Id) % 8 == 0) Engage(e, false);
+                    if (e.IsMilitary && e.Kind != Kind.Scout && (Tick + e.Id) % 8 == 0 && !Engage(e, false) && e.Watch != Watch.None && FMath.Dist(e.X, e.Y, e.PostX, e.PostY) > One) ToPost(e);
                     break;
                 case Order.Move:
-                    if (Walk(e, e.DestX >> 10, e.DestY >> 10, e.DestX >> 10, e.DestY >> 10, 0, e.DestX, e.DestY, WantUp(e, e.DestX, e.DestY))) { e.Order = Order.Idle; e.HomeX = e.X; e.HomeY = e.Y; }
+                    if (e.Watch != Watch.None && (e.Auto || e.Watch == Watch.Guard && InWard(e)) && (Tick + e.Id) % 8 == 0) { bool auto = e.Auto; e.Auto = true; if (Engage(e, false)) break; e.Auto = auto; }
+                    if (Walk(e, e.DestX >> 10, e.DestY >> 10, e.DestX >> 10, e.DestY >> 10, 0, e.DestX, e.DestY, WantUp(e, e.DestX, e.DestY))) { e.Order = Order.Idle; e.HomeX = e.X; e.HomeY = e.Y; if (e.Watch != Watch.None && !e.PathComplete) { e.PostX = e.X; e.PostY = e.Y; } }
                     break;
                 case Order.AttackMove:
                     if ((Tick + e.Id) % 8 == 0 && Engage(e, true)) break;
@@ -222,7 +224,7 @@ namespace Grenzmark.Sim
                     {
                         if (o.Dead || o.Inside != 0 || !Hostile(player, o.Owner) || level >= 0 && o.Up != (level == 1)) continue;
                         int d = DistTo(x, y, o);
-                        if (d > range || d < minRange || self != null && !InReach(self, o, d)) continue;
+                        if (d > range || d < minRange || self != null && !(InReach(self, o, d) && Allowed(self, o, d))) continue;
                         if (!o.IsMilitary) d += 2 * One;      // Krieger zuerst
                         if (d < bd || d == bd && o.Id < best.Id) { bd = d; best = o; }
                     }
@@ -235,7 +237,7 @@ namespace Grenzmark.Sim
             {
                 if (b.Dead || !Hostile(player, b.Owner) || !walls && Rampart(b.Kind) || b.Def.Work && !(fill && b.Kind == Kind.Moat && b.Built)) continue;
                 int d = DistTo(x, y, b);
-                if (d <= range && d < bd && (self == null || InReach(self, b, d))) { bd = d; best = b; }
+                if (d <= range && d < bd && (self == null || InReach(self, b, d) && Allowed(self, b, d))) { bd = d; best = b; }
             }
             return best;
         }
@@ -244,7 +246,7 @@ namespace Grenzmark.Sim
         bool Engage(Entity e, bool buildings)
         {
             if (e.Climb > 0 || e.IsShip && e.Def.Attack == 0) return false;
-            int sight = Math.Max(e.Def.Sight * One, RangeOf(e)), level = -1; bool melee = !e.Def.Pierce && !e.Def.Lob;
+            int sight = e.Watch == Watch.Hold ? Grip(e) : Math.Max(Math.Max(e.Def.Sight * One, RangeOf(e)), e.Watch == Watch.Guard ? 2 * e.WardR : 0), level = -1; if (e.Watch == Watch.Guard) buildings = true; bool melee = !e.Def.Pierce && !e.Def.Lob;
             // Von der Mauer herab nur schießen, nicht hinunterlaufen; von unten nur hinauf, wenn es Leitern gibt
             if (e.Up) { buildings = false; if (melee) level = 1; else sight = RangeOf(e); }
             else if (melee && (ClimbOf(e) & Climb.Ladders) == 0 && !RampNear(e)) level = 0;
@@ -264,7 +266,7 @@ namespace Grenzmark.Sim
             if (e.Kind == Kind.Sapper)
             {
                 // Kämpft nur in Notwehr; versperrt eine Mauer den Weg, gräbt er
-                sight = 3 * One; if (buildings && Blocked(e) && (Tick + e.Id) % 40 == 0 && NearestEnemyUnit(e.X, e.Y, e.Owner, sight, 0, level, e) == null && MineNearby(e)) return true;
+                sight = 3 * One; if (e.Watch != Watch.None) buildings = false; if (buildings && Blocked(e) && (Tick + e.Id) % 40 == 0 && NearestEnemyUnit(e.X, e.Y, e.Owner, sight, 0, level, e) == null && MineNearby(e)) return true;
             }
             if (e.Kind == Kind.Ram)
             {
@@ -287,7 +289,7 @@ namespace Grenzmark.Sim
             foreach (var u in Units)
             {
                 if (u == e || u.Dead || u.Hp >= u.MaxHp || TeamOf(u.Owner) != TeamOf(e.Owner) || (u.Def.Tags & (Tag.Siege | Tag.Ship)) != 0) continue;
-                int d = FMath.Dist(e.X, e.Y, u.X, u.Y); if (watch && !u.Up && d > e.Def.Range) continue;      // von der Mauer nicht hinunter
+                int d = FMath.Dist(e.X, e.Y, u.X, u.Y); if (!Allowed(e, u, d)) continue; if (watch && !u.Up && d > e.Def.Range) continue;      // von der Mauer nicht hinunter
                 if (d < bd) { bd = d; best = u; }
             }
             return best;
@@ -296,7 +298,7 @@ namespace Grenzmark.Sim
         {
             var t = Get(e.Target);
             if (t == null || t.Dead || t.Inside != 0 || t.Hp >= t.MaxHp || (t.Def.Tags & (Tag.Siege | Tag.Ship)) != 0) { EndAttack(e); return; }
-            if (DistTo(e.X, e.Y, t) > e.Def.Range) { if (e.Auto && !t.Up && OnWatch(e)) { EndAttack(e); return; } if (Approach(e, t) && !e.PathComplete && ++e.Fails > 40) EndAttack(e); return; }
+            if (DistTo(e.X, e.Y, t) > e.Def.Range) { if (e.Auto && !Allowed(e, t, DistTo(e.X, e.Y, t))) { EndAttack(e); return; } if (e.Auto && !t.Up && OnWatch(e)) { EndAttack(e); return; } if (Approach(e, t) && !e.PathComplete && ++e.Fails > 40) EndAttack(e); return; }
             e.Path = null; e.Working = true;
             if (Tick < e.NextAttack) return;
             e.NextAttack = Tick + e.Def.Cooldown;
@@ -323,10 +325,12 @@ namespace Grenzmark.Sim
         /// <param name="onward">Der Weg ist frei: weiter zum befohlenen Ziel, das hinter der Mauer lag.</param>
         void EndAttack(Entity e, bool onward = false)
         {
+            if (e.Duty != Order.Idle) { BackToWork(e); return; }
             var aim = e.Aim != 0 ? Get(e.Aim) : null; e.Aim = 0;
             if (onward && aim != null && !aim.Dead && aim.Inside == 0) { int hx = e.HomeX, hy = e.HomeY; SetOrder(e, Order.Attack, aim.Id, aim.X, aim.Y); e.HomeX = hx; e.HomeY = hy; return; }
             e.Target = 0; e.Path = null; e.PathGoal = -1;
             if (e.ResumeAttackMove) { e.Order = Order.AttackMove; e.ResumeAttackMove = false; }
+            else if (e.Watch != Watch.None) { ToPost(e); return; }
             else if (Relieve(e)) return;
             else if (e.Auto && FMath.Dist(e.X, e.Y, e.HomeX, e.HomeY) > 2 * One) { e.Order = Order.Move; e.DestX = e.HomeX; e.DestY = e.HomeY; }
             else { e.Order = Order.Idle; e.HomeX = e.X; e.HomeY = e.Y; }
@@ -339,8 +343,8 @@ namespace Grenzmark.Sim
             if (t == null || t.Dead) { EndAttack(e, true); return; }
             // Anderswo ist ein Durchlass entstanden: nicht länger auf die Mauer einschlagen, sondern den Weg neu suchen
             if (e.Auto && e.ResumeAttackMove && e.Seen != gaps && t.IsBuilding && (t.Def.Deck || Rampart(t.Kind)) && (e.Def.Tags & Tag.Siege) == 0) { EndAttack(e, true); return; }
-            if (e.Auto && !e.ResumeAttackMove && FMath.Dist(e.X, e.Y, e.HomeX, e.HomeY) > 11 * One) { EndAttack(e); return; }
-            int d = DistTo(e.X, e.Y, t), range = RangeOf(e); bool across = Across(e, t); if (across && !Hits(e, t)) { EndAttack(e); return; }
+            if (e.Auto && !e.ResumeAttackMove && e.Watch != Watch.Guard && FMath.Dist(e.X, e.Y, e.HomeX, e.HomeY) > (e.Duty != Order.Idle ? 6 : 11) * One) { EndAttack(e); return; }
+            int d = DistTo(e.X, e.Y, t), range = RangeOf(e); if (e.Auto && !e.ResumeAttackMove && !Allowed(e, t, d)) { EndAttack(e); return; } bool across = Across(e, t); if (across && !Hits(e, t)) { EndAttack(e); return; }
             if (t.IsBuilding && (range < TouchRange || t.Kind == Kind.Moat)) range = TouchRange;
             if (t.Def.Work && !(t.Kind == Kind.Moat && CanFill(e)) && !(t.Kind == Kind.Pitch && t.Built && t.Burn == 0 && Lit(e))) { EndAttack(e); return; }
             if (e.Climb > 0) { Approach(e, t); return; }
@@ -402,10 +406,13 @@ namespace Grenzmark.Sim
                 dmg += source.Bonus;
                 if (source.Kind == Kind.Spearman && by >= 0 && Players[by].Has(Tech.Pikes)) dmg += 8;
             }
+            if (Setup.Rules > 2 && source.Kind == Kind.Settler && (t.Def.Tags & Tag.Siege) != 0) dmg += Wrecking;
             t.Hp -= Math.Max(1, dmg);
             if (t.Owner >= 0) Raise(Ev.Attacked, t.X, t.Y, t.Owner, t.Kind);
             if (t.Hp <= 0) { Kill(t, by); return; }
-            if (attacker != null && t.IsMilitary && t.Order == Order.Idle && t.Kind != Kind.Scout && t.Def.Attack > 0 && !(Across(t, attacker) && !Hits(t, attacker))) AutoAttack(t, attacker);
+            if (attacker != null && t.IsMilitary && t.Order == Order.Idle && t.Kind != Kind.Scout && t.Def.Attack > 0 && !(Across(t, attacker) && !Hits(t, attacker)) && Allowed(t, attacker, DistTo(t.X, t.Y, attacker))) AutoAttack(t, attacker);
+            // Siedler schlagen zurück, wenn der Angreifer vor ihnen steht, außer sie laufen gerade auf Befehl davon
+            if (Setup.Rules > 2 && attacker != null && t.Kind == Kind.Settler && attacker.IsUnit && !attacker.IsShip && t.Order != Order.Move && t.Order != Order.Leave && t.Order != Order.Board && t.Order != Order.Attack && t.Up == attacker.Up && t.Climb == 0 && DistTo(t.X, t.Y, attacker) < 2 * One) Defend(t, attacker);
         }
         void StepProjectiles()
         {
@@ -608,6 +615,7 @@ namespace Grenzmark.Sim
             if (b.Kind == Kind.Pitch) { StepPitch(b); return; }
             if (b.Kind == Kind.Tunnel) { StepTunnel(b); return; }
             if (b.Kind == Kind.Harbor && (Tick + b.Id) % 10 == 0) Mend(b);
+            if (b.Crew != null && b.Crew.Count > 0) StepGarrison(b);
             if (b.Def.Attack > 0 && Tick >= b.NextAttack && (Tick + b.Id) % 4 == 0)
             {
                 var t = NearestEnemyUnit(b.X, b.Y, b.Owner, RangeOf(b), 0, b.Kind == Kind.Cauldron ? 0 : -1);
@@ -639,7 +647,7 @@ namespace Grenzmark.Sim
             var u = AddUnit(q.Kind, p.Id, fx * One + 512, fy * One + 512); if (u.IsShip) u.Course = b.Facing == 0 ? 0 : b.Facing == 1 ? 512 : b.Facing == 2 ? 256 : 768;
             Raise(Ev.Trained, u.X, u.Y, p.Id, u.Kind);
             if (!b.HasRally) return;
-            var rt = Get(b.RallyTarget);
+            var rt = Get(b.RallyTarget); if (rt != null && Manned(rt.Kind) && Boards(u, rt)) { Garrison(new List<Entity> { u }, rt); if (u.Order == Order.Board) return; }
             if (u.IsShip) { if (u.Kind == Kind.FishingBoat && rt != null && (rt.Kind.Fishy() || Employ(u, rt))) { if (rt.Kind.Fishy()) StartGather(u, rt); } else Voyage(new List<Entity> { u }, b.RallyX, b.RallyY, true); return; }
             if (u.Kind == Kind.Settler && rt != null && (rt.Owner < 0 && rt.Yields != Res.None || Employ(u, rt))) { if (rt.Owner < 0) StartGather(u, rt); }
             else SetOrder(u, u.IsMilitary ? Order.AttackMove : Order.Move, 0, b.RallyX, b.RallyY);

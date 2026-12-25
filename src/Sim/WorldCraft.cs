@@ -18,7 +18,7 @@ namespace Grenzmark.Sim
         public Entity WorkerOf(Entity b)
         {
             var w = Get(b.FieldWorker);
-            return w != null && !w.Dead && w.LastNode == b.Id && (w.Order == Order.Gather || w.Order == Order.Return || w.Order == Order.Work) ? w : null;
+            return w != null && !w.Dead && w.LastNode == b.Id && (w.Order == Order.Gather || w.Order == Order.Return || w.Order == Order.Work || w.Order == Order.Attack && w.Duty != Order.Idle) ? w : null;
         }
         /// <summary>Stellt einen Siedler an einem fertigen Feld oder in einer Werkstatt an. false: kein Arbeitsplatz oder schon besetzt.</summary>
         bool Employ(Entity e, Entity b)

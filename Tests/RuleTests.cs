@@ -45,7 +45,7 @@ static partial class Program
             w.Execute(new Command { Type = Cmd.Assist, Player = 0, Ids = new[] { h.Id }, Target = s.Id }); Run(w, 900);
             Check(s.Hp == s.MaxHp, "Heilkundige heilt auf Befehl");
             var ws = Building(w, Kind.Workshop); var ram = Train(w, ws, Kind.Ram); var foe = w.Buildings.Find(b => b.Owner == 1 && b.Kind == Kind.Hall); int before = foe.Hp;
-            ram.X = ram.PX = foe.X; ram.Y = ram.PY = (foe.TY + foe.Size) * 1024 + 512; w.Execute(new Command { Type = Cmd.Attack, Player = 0, Ids = new[] { ram.Id }, Target = foe.Id }); Run(w, 600);
+            ram.X = ram.PX = foe.X; ram.Y = ram.PY = (foe.TY + foe.Size) * 1024 + 512; w.Execute(new Command { Type = Cmd.Attack, Player = 0, Ids = new[] { ram.Id }, Target = foe.Id }); foreach (var u in w.Units) if (u.Owner == 1 && u.Kind == Kind.Settler) u.Dead = true; Run(w, 600);     // Siedler würden ihn zerlegen
             Check(foe.Hp < before - 400 && !ram.Dead, $"Rammbock beschädigt Gebäude ({before} → {foe.Hp}) und übersteht Pfeile");
         }
         {
