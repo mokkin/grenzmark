@@ -65,9 +65,12 @@ namespace Grenzmark.Net
                 {
                     while (listener.Pending())
                     {
-                        var c = listener.AcceptTcpClient();
-                        if (peers.Count >= 16) { using (var l = new Link(c)) l.Send(Msg.Reject, w => w.Write("Der Server ist voll.")); continue; }
-                        peers.Add(new Peer { Link = new Link(c) });
+                        // Wer beim Anklopfen gleich wieder auflegt, darf die laufende Partie nicht stören
+                        TcpClient c = null; Link l;
+                        try { c = listener.AcceptTcpClient(); l = new Link(c); }
+                        catch (Exception e) when (e is SocketException || e is InvalidOperationException || e is IOException) { c?.Close(); break; }
+                        if (peers.Count >= 16) { l.Send(Msg.Reject, w => w.Write("Der Server ist voll.")); l.Dispose(); continue; }
+                        peers.Add(new Peer { Link = l });
                     }
                     for (int i = 0; i < peers.Count; i++) { var p = peers[i]; p.Link.Poll((m, r) => Handle(p, m, r)); if (lan && p.Link.TimedOut) p.Link.Dispose(); }
                     for (int i = peers.Count - 1; i >= 0; i--) if (peers[i].Link.Closed) { var p = peers[i]; peers.RemoveAt(i); Left(p); }

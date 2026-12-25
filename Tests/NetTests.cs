@@ -39,6 +39,9 @@ static partial class Program
         Until(() => cs[0].Ready[1] && cs[0].Ready[2], cs);
         // Unsinn eines fremden Programms darf nichts stören
         using (var junk = new TcpClient("127.0.0.1", server.Port)) { var b = new byte[500]; new Random(1).NextBytes(b); junk.GetStream().Write(b, 0, b.Length); Until(() => false, cs, 100); }
+        // Auch wer sofort wieder auflegt, mal ordentlich, mal mitten im Verbindungsaufbau
+        for (int i = 0; i < 40; i++) using (var brief = new TcpClient("127.0.0.1", server.Port)) if (i % 2 == 0) brief.LingerState = new LingerOption(true, 0);
+        Until(() => false, cs, 150); Check(cs.TrueForAll(c => c.State == ClientState.Lobby), "Abgebrochene Verbindungen stören niemanden");
         cs[0].StartGame();
         Check(Until(() => cs.TrueForAll(c => c.State == ClientState.Running), cs), "Partie gestartet");
 

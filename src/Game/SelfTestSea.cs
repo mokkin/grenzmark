@@ -62,9 +62,10 @@ namespace Grenzmark.Game
         /// <summary>Inselkarte mit vier Spielern, alles aufgedeckt, und ein eigener Hafen.</summary>
         async Task<bool> Isles()
         {
+            var mid = GetViewport().GetVisibleRect().Size / 2; Input.ParseInputEvent(new InputEventMouseMotion { Position = mid, GlobalPosition = mid }); // Sonst schiebt der Zeiger in der Ecke die Karte weg
             var s = new GameSetup { Seed = OS.GetEnvironment("SAAT") is { Length: > 0 } seed ? uint.Parse(seed) : 11, Map = MapType.Inseln, PointLimit = 0 }; for (int i = 0; i < GameSetup.MaxPlayers; i++) s.Slots[i] = new Slot { Type = SlotType.Closed, Team = (byte)i };
             s.Slots[0] = new Slot { Type = SlotType.Human, Faction = Faction.Normannen }; for (int i = 1; i < 4; i++) s.Slots[i] = new Slot { Type = SlotType.Ai, Name = "Computer " + (i + 1), Team = (byte)i, Faction = (Faction)(i + 1), AiLevel = 0 }; App.I.StartSolo(s); Check(await Until(() => App.I.Match != null, 20), "Partie auf einer Inselkarte gestartet");
-            sea = App.I.Match; var w = sea.W; int n = w.Size, me = sea.Me; sea.View.Vision.RevealAll = true; sea.Client.Paused = true; Sky.Fixed = Sky.Noon; App.Clean = true; sea.Log.Clear(); foreach (var p in w.Players) p.Era = 3; await Frames(4); var mid = GetViewport().GetVisibleRect().Size / 2; Input.ParseInputEvent(new InputEventMouseMotion { Position = mid, GlobalPosition = mid });
+            sea = App.I.Match; var w = sea.W; int n = w.Size, me = sea.Me; Check(sea.Log.Exists(l => l.text.Contains("Ein Hafen am Ufer")), "Hinweis auf den Hafen zum Spielbeginn"); if (Part == "seefahrt") { await Frames(6); await Shot("h0-beginn"); } sea.View.Vision.RevealAll = true; sea.Client.Paused = true; Sky.Fixed = Sky.Noon; App.Clean = true; sea.Log.Clear(); foreach (var p in w.Players) p.Era = 3; await Frames(4);
             var home = w.Players[me]; int hx = -1, hy = -1; float hd = 1e9f; for (int y = 2; y < n - 5; y++) for (int x = 2; x < n - 5; x++) if (w.CanPlace(me, Kind.Harbor, x, y)) { float d = new Vector2(x + 1.5f - home.StartX, y + 1.5f - home.StartY).Length(); if (d < hd) { hd = d; hx = x; hy = y; } }
             Check(hx >= 0, "Platz für einen Hafen gefunden"); if (hx < 0) return false; port = w.AddBuilding(Kind.Harbor, me, hx, hy, true); for (int i = 0; i < 4; i++) home.Stock[i] += 5000; return true;
         }

@@ -35,6 +35,7 @@ namespace Grenzmark.Game
             // Spielstand einer schon entschiedenen Partie: gleich weiterspielen oder zusehen
             if (W.Over || P.Defeated) { wasOver = W.Over; wasDefeated = P.Defeated; View.Vision.RevealAll = true; }
             Note("Willkommen in der Grenzmark! F1 zeigt die Steuerung.", Colors.White);
+            if (W.Setup.Maritime && !W.Over && !P.Defeated && !W.Buildings.Exists(b => b.Owner == Me && b.Kind == Kind.Harbor)) Note(W.Setup.Map == MapType.Inseln ? "Jeder lebt auf seiner eigenen Insel. Ein Hafen am Ufer baut Kähne und Schiffe." : "Im Meer gibt es reiche Fischgründe. Ein Hafen am Ufer baut die Kähne dazu.", new Color(.75f, .9f, 1));
         }
         public override void _ExitTree() { if (Client != null) Client.Ticked -= OnTick; }
         public void Note(string s, Color c) { if (c.Luminance < .45f) c = c.Lerp(Colors.White, .45f); Log.Add((s, App.Now, c)); if (Log.Count > 5) Log.RemoveAt(0); }
