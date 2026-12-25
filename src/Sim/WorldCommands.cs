@@ -45,10 +45,13 @@ namespace Grenzmark.Sim
                         var climbers = units.FindAll(e => ClimbOf(e) != Climb.None); units.RemoveAll(e => ClimbOf(e) != Climb.None); var deck = DeckSpots(c.X >> 10, c.Y >> 10, climbers.Count);
                         for (int i = 0; i < climbers.Count; i++) { var (x, y) = deck[i % deck.Count]; SetOrder(climbers[i], c.Type == Cmd.Move || !climbers[i].IsMilitary ? Order.Move : Order.AttackMove, 0, x * One + 512, y * One + 512); }
                     }
-                    var spots = Formation(c.X >> 10, c.Y >> 10, units.Count, p.Team);
+                    int mx = 0, my = 0; foreach (var e in units) { mx += e.X >> 10; my += e.Y >> 10; }
+                    var spots = Formation(c.X >> 10, c.Y >> 10, units.Count, p.Team, units.Count == 0 ? -1 : mx / units.Count, units.Count == 0 ? -1 : my / units.Count); var yard = new List<(int, int)>();
                     for (int i = 0; i < units.Count; i++)
                     {
                         int x = units.Count == 1 ? c.X : spots[i].Item1 * One + 512, y = units.Count == 1 ? c.Y : spots[i].Item2 * One + 512;
+                        // Ein Marsch auf ein Gebäude behält sein Ziel, sonst zieht das Gerät um die halbe Burg herum
+                        if (Setup.Rules > 1 && Engine(units[i]) && (c.Type == Cmd.Move || Paths.Passable(x >> 10, y >> 10, p.Team))) { var (a, b) = Park(x >> 10, y >> 10, p.Team, yard, units[i].X >> 10, units[i].Y >> 10); if (a != x >> 10 || b != y >> 10) { x = a * One + 512; y = b * One + 512; } }
                         SetOrder(units[i], c.Type == Cmd.Move || !units[i].IsMilitary ? Order.Move : Order.AttackMove, 0, x, y);
                     }
                     break;
@@ -182,9 +185,10 @@ namespace Grenzmark.Sim
             }
         }
 
-        List<(int, int)> Formation(int tx, int ty, int count, int team)
+        /// <summary>So viele Plätze rund um ein Feld; nx, ny: wo die Gruppe gerade steht, wenn das für die Seite von Belang ist.</summary>
+        List<(int, int)> Formation(int tx, int ty, int count, int team, int nx = -1, int ny = -1)
         {
-            var l = new List<(int, int)>();
+            var l = new List<(int, int)>(); if (Setup.Rules > 1 && Muster(tx, ty, count, team, l, nx, ny)) return l;
             for (int r = 0; r < 14 && l.Count < count; r++)
                 for (int y = ty - r; y <= ty + r; y++) for (int x = tx - r; x <= tx + r; x++)
                         if ((Math.Abs(x - tx) == r || Math.Abs(y - ty) == r) && l.Count < count && Paths.Passable(x, y, team)) l.Add((x, y));
@@ -196,7 +200,7 @@ namespace Grenzmark.Sim
         {
             if (!auto) { e.ResumeAttackMove = false; e.HomeX = o == Order.Attack ? e.X : x; e.HomeY = o == Order.Attack ? e.Y : y; }
             e.Order = o; e.Target = target; e.DestX = x; e.DestY = y; e.Auto = auto; if (o != Order.Move) e.Fresh = false;
-            e.Path = null; e.PathGoal = -1; e.RepathAt = 0; e.Fails = 0; e.Empty = false;
+            e.Path = null; e.PathGoal = -1; e.RepathAt = 0; e.Fails = 0; e.Empty = false; e.Stand = 0; e.Aim = 0;
         }
         void StartGather(Entity e, Entity node)
         {

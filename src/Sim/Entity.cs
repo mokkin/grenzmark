@@ -49,8 +49,10 @@ namespace Grenzmark.Sim
         public int Inside;
         /// <summary>Insassen eines Turms oder Stollens.</summary>
         public List<Entity> Crew;
-        /// <summary>Feld, an dem ein Turm anlegt oder ein Stollen beginnen soll.</summary>
-        public int SpotX, SpotY;
+        /// <summary>Feld, an dem ein Turm anlegt oder ein Stollen beginnen soll oder ein Schütze auf der Mauer Platz sucht. Beim Rammbock genaue Stelle vor dem Bauwerk Stand.</summary>
+        public int SpotX, SpotY, Stand;
+        /// <summary>Befohlenes Ziel, das nach der Bresche wieder an der Reihe ist.</summary>
+        public int Aim;
         /// <summary>Turm: Stand der Fallbrücke (0 oben, World.BridgeTicks liegt auf), Feld, von dem aus er gerade Aufgang ist, und ob auch die Schützen hinaus sollen.</summary>
         public int Bridge, RampAt = -1; public bool Empty;
         /// <summary>Stand der Durchlässe beim letzten Anlauf, siehe World.gaps.</summary>

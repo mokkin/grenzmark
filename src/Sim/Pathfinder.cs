@@ -59,7 +59,8 @@ namespace Grenzmark.Sim
         /// Weg zum Rechteck (reach = erlaubter Feldabstand). Unerreichbar: Weg zum nächstgelegenen Feld, complete=false.
         /// up: beginnt auf dem Wehrgang; goalUp: 1 Ziel liegt oben, 0 unten, -1 gleichgültig.
         /// </summary>
-        public List<int> Find(int sx, int sy, int x0, int y0, int x1, int y1, int reach, int team, out bool complete, Climb climb = Climb.None, bool up = false, int goalUp = -1)
+        /// <param name="shy">Sperriges Gerät: hält ein Feld Abstand zu Mauern, Häusern und Bäumen, wo das ohne großen Umweg geht.</param>
+        public List<int> Find(int sx, int sy, int x0, int y0, int x1, int y1, int reach, int team, out bool complete, Climb climb = Climb.None, bool up = false, int goalUp = -1, bool shy = false)
         {
             run++; count = 0; int area = n * n;
             int Rest(int x, int y, int level) => H(x, y, x0, y0, x1, y1, reach) + (goalUp >= 0 && level != goalUp ? 12 : 0);
@@ -95,7 +96,7 @@ namespace Grenzmark.Sim
                         }
                         if (!Passable(x, y, team)) continue;
                         if (d > 3 && (!Passable(cx, y, team) || !Passable(x, cy, team))) continue;
-                        Go(x, y, 0, d > 3 ? 14 : 10);
+                        Go(x, y, 0, (d > 3 ? 14 : 10) + (shy && Tight(x, y, team) ? 8 : 0));
                     }
                     continue;
                 }
@@ -126,15 +127,16 @@ namespace Grenzmark.Sim
             return path;
         }
 
-        /// <summary>Freie Sichtlinie für eine Einheit mit etwas Körperbreite.</summary>
-        public bool Line(int ax, int ay, int bx, int by, int team)
+        bool Tight(int x, int y, int team) => !Passable(x + 1, y, team) || !Passable(x - 1, y, team) || !Passable(x, y + 1, team) || !Passable(x, y - 1, team);
+        /// <summary>Freie Sichtlinie für eine Einheit mit etwas Körperbreite (half: halbe Breite).</summary>
+        public bool Line(int ax, int ay, int bx, int by, int team, int half = 320)
         {
             int dist = FMath.Dist(ax, ay, bx, by), steps = dist / 256 + 1;
             for (int i = 0; i <= steps; i++)
             {
                 int x = ax + (int)((long)(bx - ax) * i / steps), y = ay + (int)((long)(by - ay) * i / steps);
-                if (!Passable((x - 320) >> 10, (y - 320) >> 10, team) || !Passable((x + 320) >> 10, (y - 320) >> 10, team) ||
-                    !Passable((x - 320) >> 10, (y + 320) >> 10, team) || !Passable((x + 320) >> 10, (y + 320) >> 10, team)) return false;
+                if (!Passable((x - half) >> 10, (y - half) >> 10, team) || !Passable((x + half) >> 10, (y - half) >> 10, team) ||
+                    !Passable((x - half) >> 10, (y + half) >> 10, team) || !Passable((x + half) >> 10, (y + half) >> 10, team)) return false;
             }
             return true;
         }

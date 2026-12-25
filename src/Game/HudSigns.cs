@@ -1,0 +1,65 @@
+using System;
+using System.Collections.Generic;
+using Grenzmark.Sim;
+using Godot;
+
+namespace Grenzmark.Game
+{
+    /// <summary>Schilder über Feldern und Werkstätten, in denen niemand arbeitet, und die Rückfrage vor dem Verlassen einer Partie.</summary>
+    sealed partial class Hud
+    {
+        // ------------------------------------------------------------ Unbesetzte Arbeitsplätze
+        readonly Dictionary<int, float> since = new Dictionary<int, float>(); readonly List<Entity> vacant = new List<Entity>(); readonly List<(Entity b, Vector2 at, float r)> signs = new List<(Entity, Vector2, float)>(); int nextVacant; float wide;
+        /// <summary>So lange muss ein Arbeitsplatz leer stehen, bis das Schild erscheint: Beim Wechsel des Arbeiters flackert nichts.</summary>
+        const float Patience = 1.2f;
+        public int VacantCount => vacant.Count;
+        static bool Workplace(Entity b) => b.Built && !b.Dead && (b.Def.Tilled || b.Def.Crafts);
+        void Vacancies()
+        {
+            vacant.Clear(); signs.Clear(); if (m.P.Defeated) return;
+            foreach (var b in W.Buildings) if (b.Owner == m.Me && Workplace(b)) { if (W.WorkerOf(b) != null) since.Remove(b.Id); else { since.TryAdd(b.Id, App.Now); if (App.Now - since[b.Id] > Patience) vacant.Add(b); } }
+            // Aus der Nähe größer, von weit oben noch gut zu sehen
+            float r = 15 * Mathf.Clamp(26 / m.Rig.Distance, .78f, 1.3f); var folk = m.P.Faction;
+            foreach (var b in vacant)
+            {
+                bool front = m.Rig.Project(m.View.PosOf(b, 1) + Vector3.Up * (b.Def.Tilled ? .35f : ModelCache.Height(b) + .1f), out var s); s /= Ui.Scale; if (!front || s.X < -40 || s.Y < 0 || s.X > Ui.W + 40 || s.Y > Ui.H) continue;
+                float age = App.Now - since[b.Id] - Patience, pop = Util.Clamp01(age * 4); pop = 1 + .35f * Mathf.Sin(pop * Mathf.Pi) - (1 - pop); var at = s - new Vector2(0, r * 1.95f + 2.2f * Mathf.Sin(App.Now * 2.6f + b.Id) + (m.Selection.Contains(b) ? 9 : 0)); signs.Add((b, at, r * pop));
+            }
+            // Weiter hinten zuerst, damit sich Schilder richtig überdecken
+            signs.Sort((a, b) => a.at.Y.CompareTo(b.at.Y)); foreach (var (b, at, q) in signs) Ui.Vacancy(at, q, b.Kind == Kind.Weir ? Icons.Get(Kind.FishingBoat, m.Me, folk) : null, m.Selection.Contains(b) || (Ui.Mouse - at).Length() < q);
+        }
+        /// <summary>Arbeitsplatz, dessen Schild unter dem Zeiger liegt.</summary>
+        public Entity SignAt(Vector2 screen) { var p = screen / Ui.Scale; if (!App.Clean) for (int i = signs.Count - 1; i >= 0; i--) if (!signs[i].b.Dead && (signs[i].at - p).Length() < signs[i].r * 1.1f) return signs[i].b; return null; }
+        /// <summary>Springt der Reihe nach zu den unbesetzten Arbeitsplätzen.</summary>
+        public void ShowVacant()
+        {
+            if (vacant.Count == 0) return; var b = vacant[nextVacant++ % vacant.Count]; m.Selection.Clear(); m.Selection.Add(b); m.Rig.JumpTo(b.X * Util.F, b.Y * Util.F);
+        }
+        Rect VacantBox => new Rect(Ui.W - 152 - wide, 42, wide, 28);
+        void VacantButton()
+        {
+            if (vacant.Count == 0) { wide = 0; return; }
+            string s = $"Unbesetzt: {vacant.Count}"; wide = Ui.Width(s, Ui.Text) + 48; var r = VacantBox; if (Ui.Btn(r, "")) ShowVacant(); Ui.Vacancy(new Vector2(r.x + 17, r.y + 13), 9, null, false); Ui.Label(new Rect(r.x + 32, r.y + 4, wide - 34, 22), s, Ui.Text);
+            Explain(r, "Felder und Werkstätten, in denen niemand arbeitet\nEin Klick springt zum nächsten. Dann einen Siedler auswählen und mit rechts darauf klicken.");
+        }
+
+        // ------------------------------------------------------------ Rückfrage
+        enum Question { None, Quit, Resign }
+        Question ask;
+        /// <summary>Fragt nach, bevor es zurück ins Hauptmenü geht.</summary>
+        void AskToQuit() { ask = Question.Quit; if (m.Solo) m.Client.Paused = true; }
+        /// <summary>Zurück ins Spiel: Rückfrage und Menü schließen, die Partie läuft weiter.</summary>
+        void Resume() { ask = Question.None; menu = false; if (m.Solo) m.Client.Paused = false; }
+        void Ask()
+        {
+            bool quit = ask == Question.Quit, save = quit && m.Solo && !m.P.Defeated && !W.Over; var r = Window(save ? 640 : 500, 214);
+            Ui.Label(new Rect(r.x, r.y + 18, r.width, 34), quit ? "Spiel wirklich beenden?" : "Wirklich aufgeben?", Ui.CenterHead);
+            string why = !quit ? "Deine Siedlung ist dann verloren." : m.Solo ? save ? "Ohne zu speichern geht der Fortschritt verloren." : "Diese Partie ist dann vorbei." : App.I.Hosting ? "Du bist der Gastgeber: Ohne dich endet die Partie für alle." : "Deine Siedlung führt dann der Computer weiter.";
+            Ui.Label(new Rect(r.x + 24, r.y + 66, r.width - 48, 60), why, Ui.Center); float w = save ? 190 : 210, gap = (r.width - (save ? 3 : 2) * w) / (save ? 4 : 3), x = r.x + gap;
+            bool B(string s) { bool hit = Ui.Btn(new Rect(x, r.yMax - 64, w, 42), s); x += w + gap; return hit; }
+            if (B(quit ? "Nein, weiterspielen" : "Nein")) { Resume(); return; }
+            if (save && B("Speichern, beenden")) { if (App.I.SaveGame()) App.I.Leave(); else Resume(); return; }
+            if (B(quit ? "Ja, beenden" : "Ja, aufgeben")) { if (quit) { App.I.Leave(); return; } m.Client.Issue(new Command { Type = Cmd.Resign }); Resume(); }
+        }
+    }
+}

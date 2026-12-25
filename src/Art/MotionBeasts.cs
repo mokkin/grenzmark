@@ -97,7 +97,7 @@ namespace Grenzmark.Art
         void Machine(Rig r)
         {
             var J = r.Joint; if (Dead >= 0) { Wreck(r); return; }
-            wheel += Moved / r.WheelRadius * 57.3f; float t = Since / Cool, roll = go * .5f; var frame = Xf.Move(P(0, .005f * go * Sin(Time * 2.1f), 0)) * Xf.Rot(roll * Sin(Time * 1.3f + Rnd(70)), 0, roll * 1.4f * Sin(Time * 1.7f + Rnd(71))); float turnBack = 0;
+            wheel += (Back ? -Moved : Moved) / r.WheelRadius * 57.3f; float t = Since / Cool, roll = go * .5f; var frame = Xf.Move(P(0, .005f * go * Sin(Time * 2.1f), 0)) * Xf.Rot(roll * Sin(Time * 1.3f + Rnd(70)), 0, roll * 1.4f * Sin(Time * 1.7f + Rnd(71))); float turnBack = 0;
             if (Kind == Kind.Cannon) { float rec = Since < .07f ? Since / .07f : 1 - S01(.9f, 2.4f, Since); frame = Xf.Move(P(0, Since < .4f ? .025f * MathF.Sin(MathF.PI * Ramp(0, .4f, Since)) : 0, -.17f * rec)) * frame * Xf.Rot(Since < .5f ? -4 * MathF.Sin(MathF.PI * Ramp(0, .5f, Since)) : 0); turnBack = -.17f * rec / r.WheelRadius * 57.3f; }
             for (int i = 0; i < Gears.Count; i++) Skin[i] = frame; foreach (int a in new[] { Gears.AxleA, Gears.AxleB }) Skin[a] = frame * Xf.Rot(wheel + turnBack).Around(J[a]);
             switch (Kind) { case Kind.Catapult: Throw(r, frame, t); break; case Kind.BoltThrower: Loose(r, frame, t); break; case Kind.Cannon: Fire(r, frame, t); break; case Kind.SiegeTower: Roll(r, frame); break; default: Batter(r, frame); break; }

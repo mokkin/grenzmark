@@ -9,7 +9,7 @@ namespace Grenzmark.Game
     {
         readonly Match m; World W => m.W;
         public bool ShowHelp, ShowEnd; bool menu, options, chat, focusChat; string chatText = "";
-        public bool Typing => chat; public bool Modal => menu || ShowHelp || ShowEnd;
+        public bool Typing => chat; public bool Modal => menu || ShowHelp || ShowEnd || ask != Question.None;
         ImageTexture map; Image mapImg; byte[] px; float mapAt = -9;
         const float BottomH = 178, MapR = 118;
         static readonly Key[] Slots = { Key.Q, Key.W, Key.E, Key.R, Key.T, Key.A, Key.S, Key.D, Key.F, Key.G, Key.Y, Key.X, Key.C, Key.V, Key.B };
@@ -26,11 +26,12 @@ namespace Grenzmark.Game
             get
             {
                 var p = Ui.Mouse;
-                return p.Y < 36 || Bottom.Contains(p) || ShowMood && MoodBox.Contains(p) || (p - MapCenter).Length() < MapR + 6 || new Rect(Ui.W - 150, 40, 150, 34).Contains(p);
+                return p.Y < 36 || Bottom.Contains(p) || ShowMood && MoodBox.Contains(p) || (p - MapCenter).Length() < MapR + 6 || new Rect(Ui.W - 150, 40, 150, 34).Contains(p) || wide > 0 && VacantBox.Contains(p);
             }
         }
         public void ToggleMenu()
         {
+            if (ask != Question.None) { if (menu) Resume(); else ask = Question.None; return; }
             if (options) { options = false; return; }
             if (ShowHelp) { ShowHelp = false; return; }
             menu = !menu; if (m.Solo) m.Client.Paused = menu;
@@ -129,7 +130,7 @@ namespace Grenzmark.Game
             }
             if (App.Clean) return;
             Ui.Live = !Modal;
-            HealthBars(); DragBox(); TopBar(); LogLines(); MoodPanel();
+            Vacancies(); HealthBars(); DragBox(); TopBar(); LogLines(); MoodPanel();
             Ui.Panel(Bottom);
             BuildCards(); string tip = CardGrid(); Info(); Minimap(); Points();
             if (tip != null) { float h = Ui.Height(tip, Ui.Text, 340) + 18; var r = new Rect(8, Bottom.y - h - 6, 360, h); Ui.Panel(r); Ui.Label(new Rect(r.x + 10, r.y + 8, 340, h), tip, Ui.Text); }
@@ -141,7 +142,7 @@ namespace Grenzmark.Game
             else if (m.Lining && m.Planning > 0) { var c = W.CostOf(m.Me, m.Placing); string k = ""; for (int j = 0; j < 4; j++) if (c[j] > 0) k += (k == "" ? ": " : ", ") + c[j] * m.Planning + " " + Defs.ResNames[j]; Banner(m.Planning + " × " + Defs.Get(m.Placing).Name + k); }
             else if (m.Placing != Kind.None && Defs.Get(m.Placing).Line) Banner(Defs.Get(m.Placing).Name + ": mit gedrückter Maustaste eine Linie ziehen"); else if (m.TurnHint is string turn) Banner(turn);
             Ui.Live = true;
-            if (ShowHelp) Help(() => ShowHelp = false); else if (menu) Menu(); else if (ShowEnd) End();
+            if (ask != Question.None) Ask(); else if (ShowHelp) Help(() => ShowHelp = false); else if (menu) Menu(); else if (ShowEnd) End();
         }
         void Banner(string s) => Ui.Shadow(new Rect(Ui.W / 2 - 300, 120, 600, 40), s, Ui.Center, Ui.Gold);
 
@@ -164,7 +165,7 @@ namespace Grenzmark.Game
             Ui.Label(new Rect(Ui.W - 240, 5, 130, 24), $"{s / 60:00}:{s % 60:00}{sp}", Ui.Right);
             if (Ui.Btn(new Rect(Ui.W - 98, 4, 92, 26), "Menü")) ToggleMenu();
             int idle = m.IdleCount;
-            if (idle > 0 && Ui.Btn(new Rect(Ui.W - 146, 42, 140, 28), $"Untätig: {idle} (Tab)")) m.SelectIdle();
+            if (idle > 0 && Ui.Btn(new Rect(Ui.W - 146, 42, 140, 28), $"Untätig: {idle} (Tab)")) m.SelectIdle(); VacantButton();
         }
         /// <summary>Merkt sich die Erklärung zu dem Eintrag der Kopfleiste, auf dem die Maus steht; gezeichnet wird sie zuletzt.</summary>
         void Explain(Rect r, string s) { if (Ui.Hover(r)) { note = s; noteX = r.x; } }
@@ -386,8 +387,8 @@ namespace Grenzmark.Game
             if (B("Spiel speichern", m.Solo)) App.I.SaveGame();
             if (B("Optionen")) options = true;
             if (B("Steuerung")) { ToggleMenu(); ShowHelp = true; }
-            if (B("Aufgeben", !m.P.Defeated && !W.Over)) { m.Client.Issue(new Command { Type = Cmd.Resign }); ToggleMenu(); }
-            if (B("Zum Hauptmenü")) App.I.Leave();
+            if (B("Aufgeben", !m.P.Defeated && !W.Over)) ask = Question.Resign;
+            if (B("Zum Hauptmenü")) AskToQuit();
         }
         void End()
         {
@@ -396,7 +397,7 @@ namespace Grenzmark.Game
             void Row(string a, string b, string c, string d, string e, Color col) { Ui.Shadow(new Rect(r.x + 30, y, 230, 24), a, Ui.Text, col); Ui.Label(new Rect(r.x + 270, y, 130, 24), b, Ui.Text); Ui.Label(new Rect(r.x + 400, y, 100, 24), c, Ui.Text); Ui.Label(new Rect(r.x + 500, y, 100, 24), d, Ui.Text); Ui.Label(new Rect(r.x + 600, y, 130, 24), e, Ui.Text); y += 32; }
             Row("Spieler", "Epoche", "Besiegt", "Verluste", "Siegpunkte", Ui.Gold);
             foreach (var p in W.Players) if (p.Active) Row(p.Name + (p.Defeated ? " (besiegt)" : ""), Defs.EraNames[p.Era], p.Kills.ToString(), p.Losses.ToString(), W.TeamPoints[p.Team].ToString(), Util.Team(p.Id));
-            if (Ui.Btn(new Rect(r.x + 130, r.yMax - 60, 230, 40), m.P.Defeated ? "Weiter zusehen" : "Weiterspielen")) ShowEnd = false; if (Ui.Btn(new Rect(r.x + 400, r.yMax - 60, 230, 40), "Zum Hauptmenü")) App.I.Leave();
+            if (Ui.Btn(new Rect(r.x + 130, r.yMax - 60, 230, 40), m.P.Defeated ? "Weiter zusehen" : "Weiterspielen")) ShowEnd = false; if (Ui.Btn(new Rect(r.x + 400, r.yMax - 60, 230, 40), "Zum Hauptmenü")) { if (W.Over || m.Solo) App.I.Leave(); else AskToQuit(); }
         }
         static readonly string[] helpTabs = { "Steuerung", "Regeln", "Versorgung", "Burgbau", "Belagerung", "Seefahrt", "Völker" }; static int helpPage;
         static readonly Kind[] folk = { Kind.Thresher, Kind.Hammerer, Kind.HorseArcher, Kind.Harpooner, Kind.Cataphract, Kind.Stalker };
@@ -415,14 +416,14 @@ namespace Grenzmark.Game
             }
             void Columns(string a, string b) { Column(r.x + 30, a); Column(r.x + 440, b); }
             if (helpPage == 0) Columns(
-                "#Maus und Befehle\nLinksklick / Rahmen – auswählen\nDoppelklick – alle dieser Art im Bild\nUmschalt – Auswahl erweitern\nRechtsklick – gehen, sammeln, bauen, angreifen\nQ W E R T / A S D F G / Y X C V B – Befehlsfelder\nEntf – ausgewähltes abreißen / entlassen\nStrg+Zahl, Zahl – Gruppe setzen, wählen\n\n#Kamera und Tasten\nPfeiltasten, Bildrand, mittlere Maustaste – Kamera\nMausrad – Abstand\nTab – untätige Siedler und Kähne,  H – Markthalle\nL – Stimmung, Steuern und Rationen\nLeertaste – letzter Angriff\nEnter – Nachricht,  F1 – diese Hilfe\nEsc – abbrechen / Menü\n\n#Karte drehen\nKomma und Punkt, Strg + Mausrad oder die runden Pfeile an der Übersichtskarte. Das N dort zeigt nach Norden; ein Klick darauf oder Pos1 rückt die Ansicht wieder gerade.",
+                "#Maus und Befehle\nLinksklick / Rahmen – auswählen\nDoppelklick – alle dieser Art im Bild\nUmschalt – Auswahl erweitern\nRechtsklick – gehen, sammeln, bauen, angreifen\nQ W E R T / A S D F G / Y X C V B – Befehlsfelder\nEntf – ausgewähltes abreißen / entlassen\nStrg+Zahl, Zahl – Gruppe setzen, wählen\n\n#Kamera und Tasten\nPfeiltasten, Bildrand, mittlere Maustaste – Kamera\nMausrad – Abstand\nTab – untätige Siedler und Kähne,  H – Markthalle\nUmschalt+Tab – Felder und Werkstätten ohne Arbeiter\nL – Stimmung, Steuern und Rationen\nLeertaste – letzter Angriff\nEnter – Nachricht,  F1 – diese Hilfe\nEsc – abbrechen / Menü\n\n#Karte drehen\nStrg halten und mit gedrückter linker Maustaste ziehen. Oder Komma und Punkt, Strg + Mausrad, die runden Pfeile an der Übersichtskarte. Das N dort zeigt nach Norden; ein Klick darauf oder Pos1 rückt die Ansicht wieder gerade.",
                 "#Bauen\nSiedler auswählen, Gebäude anklicken, Platz wählen. Das letzte Feld (B) schaltet weiter: Siedlung, Versorgung, Burg. Der Hafen rastet am Ufer ein.\n\n#Drehen\nR dreht das Gebäude am Zeiger, Umschalt+R zurück. Oder du hältst die linke Maustaste und ziehst: Die Vorderseite folgt dem Zeiger, Loslassen baut. Mauern, Tore und Treppen passen sich an.\n\n#Mehrere auf einmal\nMauer, Palisade, Graben und Pechfeld ziehst du mit gedrückter linker Maustaste als Linie. Mit gehaltener Umschalttaste baust du mehrere Gebäude nacheinander.\n\n#Auf die Mauer\nSchützen auswählen und mit rechts auf ein Mauerstück klicken: Sie nehmen die nächste Treppe.\n\n#Kopfleiste\nDer kleine Siedler hinter jedem Vorrat zeigt, wie viele Leute ihn gerade sammeln. Fährst du mit der Maus darüber, erscheint eine Erklärung.\n\n#Nur im Einzelspiel\nP – Pause\n+ / − – Tempo\nF5 – speichern");
             else if (helpPage == 1) Columns(
                 "#Ziel\nJeder gegen jeden oder in Teams: Besiege alle Gegner oder erreiche mit Marksteinen die nötigen Siegpunkte. Einen Markstein nimmst du ein, indem nur deine Krieger in seiner Nähe stehen.\n\n#Wirtschaft\nSiedler sammeln Nahrung, Holz, Stein und Silber und bringen alles zur Markthalle oder zum Lagerhaus. Kurze Wege lohnen sich. Schafe, Rotwild und Wildschweine liefern viel Nahrung – Schweine wehren sich. Beeren sind schnell, aber endlich; Äcker bleiben. Hütten schaffen Wohnraum.\n\n#Handel\nDer Handelsplatz tauscht Rohstoffe gegen Silber und zurück und kauft Brot und Bier.\n\n#Epochen\nIn der Markthalle steigst du von der Siedlung zur Mark und zum Reich auf.",
                 "#Kampf\nSpeerträger schlagen Berittene, Berittene schlagen Schützen, Schützen und Schildkämpfer schlagen Speerträger.\n\nArmbrüste durchschlagen Rüstung, Panzerreiter überrennen Fußvolk. Bolzenwerfer lichten Reihen.\n\nRammbock, Steinwerfer und Donnerrohr brechen Mauern, Belagerungsturm und Mineure gehen darüber und darunter hinweg: siehe „Belagerung“. Das Donnerrohr braucht die Forschung Schießpulver im Werkhof.\n\nHeilkundige aus der Markthalle versorgen Verletzte.\n\n#Forschung\nDie Schmiede verbessert Waffen und Rüstungen, das Lagerhaus die Werkzeuge der Siedler. Kaserne, Schießstand, Reiterhof und Werkhof stärken ihre eigenen Truppen.");
             else if (helpPage == 2) Columns(
                 "#Stimmung\nZufriedene Leute arbeiten schneller: bei 100 um ein Fünftel, bei 0 um ein Fünftel langsamer. Das gilt fürs Sammeln, in den Werkstätten und bei der Ausbildung.\n\nAb 80 ziehen von selbst Siedler zu, solange Wohnraum frei ist. Unter 25 packen Leute ihr Bündel und gehen. Der Knopf oben oder die Taste L zeigt, was sie bewegt.\n\n#Steuern\nBringen Silber für jeden Siedler, drücken aber auf die Stimmung.\n\n#Rationen\nJeder Kopf isst mit, auch das Heer. Halbe Rationen sparen Vorräte, doppelte heben die Stimmung. Ist das Lager leer, wird gehungert.\n\n#Was sonst noch zählt\nMarksteine heben die Stimmung. Erschlagene Siedler und fehlender Wohnraum drücken sie.",
-                "#Brot\nWeizenfeld, Mühle, Bäckerei: Aus Weizen wird Mehl, aus Mehl wird Brot. Ein Brot sättigt so viele wie drei Nahrung und macht zufriedener.\n\n#Bier\nHopfengarten, Brauhaus und Schenke, ab der Epoche Mark. Jede Schenke hat Platz für 40 Gäste.\n\n#Wer arbeitet wo?\nWer ein Feld oder eine Werkstatt baut, fängt dort gleich an; andere schickst du mit Rechtsklick hin. Jeder Arbeitsplatz beschäftigt einen Siedler. Er holt die Zutaten selbst aus dem nächsten Lager und bringt die Ware zurück; ein Lagerhaus daneben spart Wege.\n\n#Verkaufen\nDer Handelsplatz nimmt Brot und Bier gegen Silber.");
+                "#Brot\nWeizenfeld, Mühle, Bäckerei: Aus Weizen wird Mehl, aus Mehl wird Brot. Ein Brot sättigt so viele wie drei Nahrung und macht zufriedener.\n\n#Bier\nHopfengarten, Brauhaus und Schenke, ab der Epoche Mark. Jede Schenke hat Platz für 40 Gäste.\n\n#Wer arbeitet wo?\nWer ein Feld oder eine Werkstatt baut, fängt dort gleich an; andere schickst du mit Rechtsklick hin. Jeder Arbeitsplatz beschäftigt einen Siedler; fehlt er, schwebt ein Schild darüber. Er holt die Zutaten selbst aus dem nächsten Lager und bringt die Ware zurück; ein Lagerhaus daneben spart Wege.\n\n#Verkaufen\nDer Handelsplatz nimmt Brot und Bier gegen Silber.");
             else if (helpPage == 3) Columns(
                 "#Mauer\nFußtruppen steigen über eine Mauertreppe hinauf. Oben schießen Schützen weiter und sind besser gedeckt. Bricht die Mauer, stürzen sie ab.\n\n#Palisade\nSchnell und billig, aber nicht begehbar.\n\n#Tor und Zugbrücke\nLassen nur dich und Verbündete durch. Die Zugbrücke kommt auf ein fertiges Grabenstück.\n\n#Wassergraben\nHält alle auf, auch Reiter und Rammböcke. Kostet nur Arbeit. Fußtruppen können ihn zuschütten.\n\n#Bastion\nBreiter Turm für die Mauerlinie, oben begehbar.",
                 "#Feuerkorb\nSchützen, Türme und Bastionen im Umkreis von vier Feldern verschießen Brandpfeile: stark gegen Belagerungsgerät und Holzbauten.\n\n#Pech\nEin Pechfeld brennt auf Befehl, durch Brandpfeile oder von selbst, wenn genug Feinde darauf vorrücken. Vorsicht: Feuer trifft auch eigene Leute. Der Pechkessel in der Mauer gießt siedendes Pech auf alle, die davorstehen.\n\n#Fallgrube\nFür Gegner unsichtbar, nur Späher erkennen sie.");

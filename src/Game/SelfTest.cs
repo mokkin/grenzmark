@@ -41,8 +41,8 @@ namespace Grenzmark.Game
 
         async Task Run()
         {
-            if (Part != "spaet" && Part != "seefahrt" && Part != "schau" && Part != "nacht" && Part != "burg" && Part != "kiburg" && Part != "menue" && Part != "ufer" && Part != "turm" && Part != "mineure" && Part != "siedlung" && Part != "see") Options.Detail = 0; if (Part == "partie") Options.Shadows = false;     // Rechner ohne Grafikkarte zeichnen das Gras sehr langsam
-            App.Bare = Part == "bewegung" || Part == "seefahrt" || Part == "werft" || Part == "see" || Part == "seeschlacht" || Part == "ende" || Part == "gastgeber" || Part == "gast" || Part == "nachzuegler" || Part == "galerie" || Part == "symbole" || Part == "partie" || Part == "klang" || Part == "musik" || Part == "kampfklang" || Part == "burg" || Part == "kiburg" || Part == "sturm" || Part == "leitern" || Part == "ufer" || Part == "turm" || Part == "mineure" || Part == "siedlung" || Part == "bau" || Part == "drehen" || Part == "seiten"; lazy = Part == "menue" || Part == "partie" || App.Bare && Part != "galerie" && Part != "symbole" && Part != "bewegung" && Part != "werft"; if (lazy) RenderingServer.RenderLoopEnabled = false;
+            if (Part != "spaet" && Part != "seefahrt" && Part != "schau" && Part != "nacht" && Part != "burg" && Part != "kiburg" && Part != "menue" && Part != "ufer" && Part != "turm" && Part != "mineure" && Part != "siedlung" && Part != "see" && Part != "wache") Options.Detail = 0; if (Part == "partie") Options.Shadows = false;     // Rechner ohne Grafikkarte zeichnen das Gras sehr langsam
+            App.Bare = Part == "bewegung" || Part == "seefahrt" || Part == "werft" || Part == "see" || Part == "seeschlacht" || Part == "ende" || Part == "gastgeber" || Part == "gast" || Part == "nachzuegler" || Part == "galerie" || Part == "symbole" || Part == "partie" || Part == "klang" || Part == "musik" || Part == "kampfklang" || Part == "burg" || Part == "kiburg" || Part == "sturm" || Part == "leitern" || Part == "ufer" || Part == "turm" || Part == "mineure" || Part == "siedlung" || Part == "bau" || Part == "drehen" || Part == "wache" || Part == "seiten"; lazy = Part == "menue" || Part == "partie" || App.Bare && Part != "galerie" && Part != "symbole" && Part != "bewegung" && Part != "werft"; if (lazy) RenderingServer.RenderLoopEnabled = false;
             await Frames(10); float cx = Ui.W / 2;
             switch (Part)
             {
@@ -69,6 +69,7 @@ namespace Grenzmark.Game
                 case "siedlung": await Start(cx); await Town(); break;
                 case "bau": await Start(cx); await Sites(); break;
                 case "drehen": await Start(cx); await Turning(); break;
+                case "wache": await Start(cx); await Watchmen(); break;
                 case "seiten": await Start(cx); await Sides(); break;
                 case "kiburg": await AiCastle(); break;
                 case "gastgeber": case "gast": case "nachzuegler": await Online(cx); break;
@@ -80,11 +81,15 @@ namespace Grenzmark.Game
         {
             var s = new GameSetup { Seed = 5, Map = MapType.Heide, PointLimit = 0 }; for (int i = 0; i < GameSetup.MaxPlayers; i++) s.Slots[i] = new Slot { Type = SlotType.Closed, Team = (byte)i }; s.Slots[0] = new Slot { Type = SlotType.Human }; s.Slots[1] = new Slot { Type = SlotType.Ai, Name = "Computer 2", Team = 1 };
             App.I.StartSolo(s); Check(await Until(() => App.I.Match != null, 20), "Partie gegen einen Computergegner gestartet"); var m = App.I.Match; var w = m.W; await Frames(10); await Until(() => w.Tick > 100, 20);
+            // Rückfrage: aus dem Menü, mit Nein, mit Esc, beim Aufgeben
+            float mx = Ui.W / 2, my = Ui.H / 2; Vector2 Row(int i) => new Vector2(mx, my - 190 + 62 + 20 + 50 * i); async Task Hit(Vector2 p) { await Gui(p.X, p.Y); await Frames(3); }
+            await Tap(Key.Escape); await Hit(Row(5)); Check(App.I.Match == m && m.Hud.Modal && m.Client.Paused, "„Zum Hauptmenü“ fragt erst nach"); await Shot("e0-rueckfrage"); await Hit(new Vector2(mx - 205, my + 64)); Check(App.I.Match == m && !m.Hud.Modal && !m.Client.Paused, "„Nein“: Die Partie läuft weiter");
+            await Tap(Key.Escape); await Hit(Row(5)); await Tap(Key.Escape); await Frames(3); Check(App.I.Match == m && !m.Hud.Modal && !m.Client.Paused, "Esc in der Rückfrage: ebenso"); await Tap(Key.Escape); await Hit(Row(4)); await Shot("e0-aufgeben"); await Hit(new Vector2(mx - 112, my + 64)); await Frames(10); Check(!m.Hud.Modal && !m.P.Defeated, "auch „Aufgeben“ fragt nach");
             await Tap(Key.Escape); Check(m.Hud.Modal && m.Client.Paused, "Esc öffnet das Menü und hält die Partie an"); m.Client.Issue(new Command { Type = Cmd.Resign }); await Tap(Key.Escape); Check(await Until(() => m.Hud.ShowEnd && w.Over, 10), "Aufgeben führt zur Niederlage"); await Frames(5); await Shot("e1-niederlage");
             float cx = Ui.W / 2, cy = Ui.H / 2; await Gui(cx - 380 + 130 + 115, cy + 270 - 40); Check(await Until(() => !m.Hud.ShowEnd && !m.Hud.Modal, 3), "„Weiter zusehen“ schließt das Fenster");
             int t0 = w.Tick, walked = 0; void Count() { foreach (var u in w.Units) if (u.Moving) walked++; } m.Client.Ticked += Count; m.Client.Speed = 3; await Until(() => w.Tick > t0 + 200, 20); m.Client.Ticked -= Count; m.Client.Speed = 1; var hall = w.Buildings.Find(b => b.Owner == 1 && b.Kind == Kind.Hall);
             Check(w.Tick > t0 + 200 && walked > 200 && m.View.Shown(hall), $"die Partie läuft weiter: {w.Tick - t0} Takte, {walked} Schritte des Gegners, seine Siedlung ist zu sehen"); m.Rig.JumpTo(hall.X * Util.F, hall.Y * Util.F); await Frames(6); await Shot("e2-zusehen");
-            await Tap(Key.F5); await Frames(5); Check(m.Log.Exists(l => l.Item1.Contains("gespeichert")), "auch danach lässt sich speichern");
+            await Tap(Key.F5); await Frames(5); Check(m.Log.Exists(l => l.Item1.Contains("gespeichert")), "auch danach lässt sich speichern"); await Tap(Key.Escape); await Hit(Row(5)); await Shot("e3-nach-der-niederlage"); await Hit(new Vector2(mx + 112, my + 64)); await Frames(5); Check(App.I.Match == null, "„Ja, beenden“ führt ins Hauptmenü");
         }
         /// <summary>Misst die Zeit je Bild mit verschiedenen Einstellungen.</summary>
         async Task Speed()

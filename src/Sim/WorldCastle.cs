@@ -190,13 +190,15 @@ namespace Grenzmark.Sim
             Raise(Ev.Pour, t.X, t.Y, b.Owner, b.Kind);
         }
 
+        bool Portal(int x, int y) { var b = Get(Occ[y * Size + x]); return b != null && b.Kind == Kind.Gate; }
         /// <summary>Freie Plätze auf dem Wehrgang rund um ein Mauerstück, der Mauer folgend.</summary>
         List<(int, int)> DeckSpots(int tx, int ty, int count)
         {
-            var l = new List<(int, int)> { (tx, ty) }; var seen = new HashSet<int> { ty * Size + tx };
-            for (int i = 0; i < l.Count && l.Count < count; i++)
-                for (int d = 0; d < 4; d++) { int x = l[i].Item1 + SX[d], y = l[i].Item2 + SY[d]; if (Paths.Deck(x, y) == 1 && seen.Add(y * Size + x)) l.Add((x, y)); }
-            return l;
+            var l = new List<(int, int)> { (tx, ty) }; var seen = new HashSet<int> { ty * Size + tx }; int gates = 0;
+            for (int i = 0; i < l.Count && l.Count - gates < count; i++)
+                for (int d = 0; d < 4; d++) { int x = l[i].Item1 + SX[d], y = l[i].Item2 + SY[d]; if (Paths.Deck(x, y) == 1 && seen.Add(y * Size + x)) { l.Add((x, y)); if (Setup.Rules > 1 && Portal(x, y)) gates++; } }
+            // Auf Toren wartet niemand: Wer dorthin soll, bliebe unten in der Durchfahrt stehen
+            if (gates > 0 && gates < l.Count) l.RemoveAll(s => Portal(s.Item1, s.Item2)); return l;
         }
     }
 }

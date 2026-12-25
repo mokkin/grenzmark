@@ -47,6 +47,8 @@ namespace Grenzmark.Art
         /// <summary>In diesem Bild zurückgelegter Weg und Geschwindigkeit in Feldern je Sekunde.</summary>
         public float Moved, Speed;
         public bool Moving, Combat, Working, Fleeing, Loaded, Grazing;
+        /// <summary>Gerät rollt rückwärts.</summary>
+        public bool Back;
         /// <summary>Steigt an Leiter oder Seil; Moved ist dann der Weg nach oben oder unten.</summary>
         public bool Climbing;
         /// <summary>Bare: Werkzeug bleibt weg, die Hände sind frei. Sit: 0 steht, 1 sitzt als Gast auf der Wirtshausbank. Mood: Laune -1, 0 oder 1, zeigt sich in den Gesten.</summary>

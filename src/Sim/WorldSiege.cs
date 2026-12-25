@@ -137,7 +137,7 @@ namespace Grenzmark.Sim
             }
             return false;
         }
-        bool Taken(int x, int y, Entity self) { foreach (var u in Units) if (u != self && !u.Dead && u.Kind == Kind.SiegeTower && (u.Order == Order.Dock && u.SpotX == x && u.SpotY == y || u.RampAt == y * Size + x)) return true; return false; }
+        bool Taken(int x, int y, Entity self) { foreach (var u in Units) if (u != self && !u.Dead && u.Kind == Kind.SiegeTower && (u.Order == Order.Dock && u.SpotX == x && u.SpotY == y || u.RampAt == y * Size + x)) return true; return Setup.Rules > 1 && Rammed(x, y); }
 
         /// <summary>Schickt den Turm an diese Mauer. auto: im Angriffsmarsch, die Insassen ziehen danach zum Ziel des Marsches weiter.</summary>
         bool Dock(Entity e, Entity target, bool auto)

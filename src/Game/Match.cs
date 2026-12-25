@@ -191,7 +191,7 @@ namespace Grenzmark.Game
                 if (In.Pressed(Key.F5)) App.I.SaveGame();
             }
             if (In.Pressed(Key.Space) && hasAlarm) Rig.JumpTo(alarmAt.X, alarmAt.Y);
-            if (In.Pressed(Key.Tab)) SelectIdle(); if (In.Pressed(Key.L)) { Hud.ShowMood = !Hud.ShowMood; Sound.I.Play(Sfx.Click); }
+            if (In.Pressed(Key.Backtab) || In.Pressed(Key.Tab) && Shift) Hud.ShowVacant(); else if (In.Pressed(Key.Tab)) SelectIdle(); if (In.Pressed(Key.L)) { Hud.ShowMood = !Hud.ShowMood; Sound.I.Play(Sfx.Click); }
             if (In.Pressed(Key.H)) Cycle(W.Buildings.FindAll(b => b.Owner == Me && b.Kind == Kind.Hall), ref hallIndex);
             if (In.Pressed(Key.Delete)) DeleteSelected();
             for (int i = 0; i < 10; i++)
@@ -230,6 +230,7 @@ namespace Grenzmark.Game
         /// <summary>Was liegt unter dem Zeiger? Einheiten nach Bildschirmabstand, Gebäude über die Sichtlinie.</summary>
         Entity Pick(Vector2 m)
         {
+            if (Hud.SignAt(m) is Entity place) return place;
             Entity best = null; float bd = 1e9f, reach = Mathf.Max(18, App.Size.Y * .9f / Rig.Distance);
             foreach (var u in W.Units)
             {
@@ -268,7 +269,7 @@ namespace Grenzmark.Game
         }
         void Mouse(bool over)
         {
-            var m = In.Mouse; bool left = In.Down(MouseButton.Left), up = In.Up(MouseButton.Left);
+            if (Rig.Spinning) return; var m = In.Mouse; bool left = In.Down(MouseButton.Left), up = In.Up(MouseButton.Left);
             if (left && !over)
             {
                 if (Placing != Kind.None) StartPlace(m);

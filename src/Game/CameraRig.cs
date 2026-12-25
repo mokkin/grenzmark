@@ -8,7 +8,9 @@ namespace Grenzmark.Game
         public Camera3D Cam; public Vector2 Focus; public float Distance = 24, Limit = 72;
         /// <summary>Übliche Blickrichtung: Die Karte steht auf der Spitze, Norden liegt links oben.</summary>
         public const float Upright = 45;
-        float want = 24, shake, time, yaw = Upright, aim = Upright; Vector2 anchor; bool dragging;
+        float want = 24, shake, time, yaw = Upright, aim = Upright; Vector2 anchor; bool dragging; float grip;
+        /// <summary>Die Karte wird gerade mit Strg und gedrückter linker Maustaste gedreht; bis zum Loslassen wählt und baut die Maus nichts.</summary>
+        public bool Spinning { get; private set; }
         /// <summary>Blickrichtung in Kompassgrad. Setzen springt sofort dorthin, <see cref="Turn"/> schwenkt weich.</summary>
         public float Yaw { get => yaw; set => yaw = aim = value; }
         /// <summary>Schwenkt den Blick um so viele Grad; positiv: Die Karte dreht sich gegen den Uhrzeigersinn.</summary>
@@ -40,7 +42,10 @@ namespace Grenzmark.Game
                 if (In.Held(Key.Comma)) Turn(95 * dt); if (In.Held(Key.Period)) Turn(-95 * dt);
                 if (In.Pressed(Key.Home)) Straighten();
             }
-            if (Options.Edge && keys && App.MouseInside)
+            // Eine halbe Bildbreite ist eine halbe Drehung; die Karte folgt der Hand ohne Nachlauf
+            bool grab = mouseFree && In.Ctrl && In.Down(MouseButton.Left); if (grab) { Spinning = true; grip = m.X; } else if (!In.Hold(MouseButton.Left) && !In.Up(MouseButton.Left)) Spinning = false;
+            if (Spinning && m.X != grip) { Yaw = yaw + (m.X - grip) * 360 / size.X; grip = m.X; }
+            if (Options.Edge && keys && App.MouseInside && !Spinning)
             { if (m.X < 4) move.X--; if (m.X > size.X - 5) move.X++; if (m.Y < 4) move.Y++; if (m.Y > size.Y - 5) move.Y--; }
             if (mouseFree && In.Ctrl) Turn(In.Wheel * 15); else if (mouseFree) want = Mathf.Clamp(want * (1 - In.Wheel * .1f), 9, 60);
             yaw = Mathf.Abs(aim - yaw) < .02f ? aim : Mathf.Lerp(yaw, aim, 1 - Mathf.Exp(-11 * dt));

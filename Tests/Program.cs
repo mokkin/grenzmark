@@ -31,6 +31,7 @@ static partial class Program
         if (only == "" || only == "musik") SongTests();
         if (only == "" || only == "burg") CastleTests();
         if (only == "" || only == "belagerung") SiegeTests();
+        if (only == "" || only == "wache") GuardTests();
         if (only == "" || only == "kisturm") AiSiegeTests();
         if (only == "" || only.StartsWith("kiburg")) AiCastleTests(only.Length > 6 ? only[6] - '1' : -1);
         if (only == "" || only.StartsWith("kisee")) AiSeaTests(only.Length > 5 ? only[5] - '1' : -1);

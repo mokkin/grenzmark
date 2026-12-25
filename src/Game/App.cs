@@ -116,16 +116,19 @@ namespace Grenzmark.Game
         }
 
         static string SaveDir => ProjectSettings.GlobalizePath("user://saves");
-        public void SaveGame()
+        /// <summary>Läuft die Partie auf diesem Rechner, und spielen andere mit?</summary>
+        public bool Hosting => server != null && !solo;
+        /// <summary>Sichert die laufende Partie. false, wenn das nicht geklappt hat.</summary>
+        public bool SaveGame()
         {
-            if (match == null || !solo) return;
+            if (match == null || !solo) return false;
             try
             {
                 Directory.CreateDirectory(SaveDir);
                 using (var f = File.Create(Path.Combine(SaveDir, DateTime.Now.ToString("yyyy-MM-dd HH-mm-ss") + ".gmsave"))) client.Save().Write(f);
-                match.Note("Spiel gespeichert.", Colors.White);
+                match.Note("Spiel gespeichert.", Colors.White); return true;
             }
-            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { match.Denied("Speichern fehlgeschlagen: " + e.Message); }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { match.Denied("Speichern fehlgeschlagen: " + e.Message); return false; }
         }
         void LoadGame(string file)
         {

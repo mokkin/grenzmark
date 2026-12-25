@@ -222,6 +222,21 @@ namespace Grenzmark.Game
             });
             Label(new Rect(center.X - radius * 2, center.Y - radius * 1.5f, radius * 4, radius * 3), letter, Badge_, ink);
         }
+        /// <summary>Schild „Hier fehlt jemand“: helle Scheibe mit Spitze nach unten, darin ein Mensch oder ein Bild, dazu ein rotes Ausrufezeichen.</summary>
+        public static void Vacancy(Vector2 center, float radius, Texture2D what, bool lit)
+        {
+            var o = center * Scale; float r = radius * Scale; if (r < 1) return; cmds.Add(k =>
+            {
+                Vector2 P(float x, float y) => o + new Vector2(x, y) * r; var ink = new Color(.13f, .07f, .03f); var ring = lit ? new Color(1, .86f, .3f) : new Color(.96f, .47f, .1f);
+                k.DrawCircle(P(.06f, .16f), r * 1.2f, new Color(0, 0, 0, .3f), true, -1, true); k.DrawColoredPolygon(new[] { P(-.62f, .98f), P(.62f, .98f), P(0, 1.95f) }, ink); k.DrawCircle(o, r * 1.17f, ink, true, -1, true); k.DrawColoredPolygon(new[] { P(-.44f, .9f), P(.44f, .9f), P(0, 1.66f) }, ring); k.DrawCircle(o, r * 1.05f, ring, true, -1, true); k.DrawCircle(o, r * .84f, new Color(1, .95f, .82f), true, -1, true);
+                if (what != null) { k.DrawTextureRect(what, new Rect2(P(-.72f, -.72f), Vector2.One * r * 1.44f), false); return; }
+                var c = new Color(.36f, .24f, .14f); k.DrawCircle(P(-.1f, -.26f), r * .27f, c, true, -1, true); var p = new Vector2[13]; for (int i = 0; i < 13; i++) { float a = Mathf.Pi * i / 12; p[i] = P(-.1f - Mathf.Cos(a) * .48f, .52f - Mathf.Sin(a) * .48f); } k.DrawColoredPolygon(p, c);
+            });
+            cmds.Add(k =>
+            {
+                var q = o + new Vector2(.72f, -.72f) * r; float s = r * .5f; k.DrawCircle(q, s * 1.2f, new Color(.13f, .07f, .03f), true, -1, true); k.DrawCircle(q, s, new Color(.86f, .16f, .1f), true, -1, true); k.DrawRect(new Rect2(q + new Vector2(-s * .17f, -s * .66f), new Vector2(s * .34f, s * .8f)), Colors.White); k.DrawRect(new Rect2(q + new Vector2(-s * .17f, s * .32f), new Vector2(s * .34f, s * .32f)), Colors.White);
+            });
+        }
         public static void Arrow(Vector2 center, float size, bool up, Color c) { var o = center * Scale; float s = size * Scale * (up ? 1 : -1); cmds.Add(k => k.DrawColoredPolygon(new[] { o + new Vector2(-s, s * .6f), o + new Vector2(0, -s * .8f), o + new Vector2(s, s * .6f) }, c)); }
         public static float Slider(Rect r, string label, float v, float min, float max)
         {
