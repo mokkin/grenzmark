@@ -52,7 +52,8 @@ namespace Grenzmark.Game
     
                 // ---------------------------------------------------------------- Siedler gegen ein Geschütz
                 m.Selection.Clear(); B(Kind.Field, 24, 22, m.Me); var folk = Row(Kind.Settler, 4, 23, 24.5f, m.Me); var gun = U(Kind.Catapult, 26, 25.5f, foe, 700); gun.NextAttack = 1 << 30; m.Client.Paused = false; Check(await Until(() => folk.Count(f => f.LastAttackTick > w.Tick - 30 && f.LastAttackTick > 0) >= 3, 12), "Siedler gehen von selbst auf ein unbewachtes Geschütz los"); m.Client.Paused = true; await Look("186-siedler", 25.5f, 25, 6.5f, 20);
-                Check(await Run(() => gun.Dead, 900), "und zerlegen es");
+                // Für das Bild hielt es künstlich lange durch; mit so viel Leben fährt der Computergegner es sonst manchmal weg
+                gun.Hp = Math.Min(gun.Hp, 90); Check(await Run(() => gun.Dead, 400), "und zerlegen es");
             }
         }
         static float BottomOf() => 178;
