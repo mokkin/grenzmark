@@ -39,7 +39,8 @@ aus_repo VCSL \
     "/Aerophones/Edge-blown Aerophones/Baroque * Recorder/" "/Aerophones/Edge-blown Aerophones/Renaissance Organ/8'/" \
     "/Chordophones/Composite Chordophones/Folk Harp/" "/Chordophones/Composite Chordophones/Strumstick/" "/Chordophones/Zithers/Psaltery, Bowed and Plucked/" \
     "/Membranophones/Struck Membranophones/Frame Drum/" "/Membranophones/Struck Membranophones/Snare Drum, Rope Tension/" \
-    "/Idiophones/Struck Idiophones/Tambourine 1/" "/Idiophones/Struck Idiophones/Sleigh Bells/" "/Idiophones/Struck Idiophones/Tubular Bells 1/"
+    "/Idiophones/Struck Idiophones/Tambourine 1/" "/Idiophones/Struck Idiophones/Sleigh Bells/" "/Idiophones/Struck Idiophones/Tubular Bells 1/" \
+    "/Idiophones/Struck Idiophones/Hand Bells, Nepalese/" "/Idiophones/Struck Idiophones/Woodblock/" "/Idiophones/Struck Idiophones/Cajon/"
 archiv Gitarre "https://freepats.zenvoid.org/Guitar/SpanishClassicalGuitar/SpanishClassicalGuitar-SFZ+FLAC-20190618.7z"
 archiv Dudelsack "https://github.com/freepats/bagpipe/releases/download/2026-08-06/Bagpipe-SFZ+FLAC-20260806.7z"
 echo "Fertig: $ziel"

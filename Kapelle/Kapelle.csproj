@@ -12,6 +12,6 @@
     <ServerGarbageCollector>false</ServerGarbageCollector>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../src/Art/Songs.cs" />
+    <Compile Include="../src/Art/Songs.cs" /><Compile Include="../src/Art/Tones.cs" />
   </ItemGroup>
 </Project>

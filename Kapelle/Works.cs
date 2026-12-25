@@ -34,6 +34,10 @@ namespace Grenzmark.Kapelle
         public Drummer Jingles(float gain, float angle = 42) => E.Add(new Drummer("Schellen", angle, 3.8f, gain, 10, ('x', new(Bank.Tambourine.Where(t => t.Name.Contains("Hit")).ToList(), 0)), ('o', new(Bank.Tambourine.Where(t => t.Name.Contains("Shake")).ToList(), -5)), ('b', new(Bank.Bells, -4))));
         /// <summary>Heerpauken und Landsknechtstrommeln: O große Trommel, D und d tiefe, t hohe Trommel, r Wirbel.</summary>
         public Drummer War(float gain, float angle = 0) => E.Add(new Drummer("Kriegstrommeln", angle, 6, gain, 34, ('O', new(Bank.Great, 3)), ('D', new(Bank.Field, 0)), ('d', new(Bank.Field, -6)), ('t', new(Bank.FieldHigh, -5)), ('S', new(Bank.Snare, -3)), ('r', new(Bank.Snare, -6, 0, false))));
+        /// <summary>Zimmerleute: k Klöpfel auf dem Balken, c Schlag auf die Bretter.</summary>
+        public Drummer Timber(float gain, float angle = 8) => E.Add(new Drummer("Zimmerleute", angle, 3.2f, gain, 12, ('k', new(Bank.Block, -5, -10)), ('c', new(Bank.Box, 0, 3))));
+        /// <summary>Handglocke am Tor.</summary>
+        public Drummer Hand(float gain, float angle = -8) => E.Add(new Drummer("Handglocke", angle, 4, gain, 8, ('b', new(Bank.Hand, 0, -3)), ('B', new(Bank.Hand, 0, -5))));
         /// <summary>Ferne Glocke.</summary>
         public Picker Bell(float gain, float angle = -36) => E.Add(new Picker("Glocke", Bank.Chimes, angle, 11, gain, false, 0, 2.5f, 48, 76, 6, -5));
     }

@@ -23,6 +23,7 @@ static partial class Program
             if (folder != null) Wav(Path.Combine(folder, name + ".wav"), m);
         }
         Check(bad == "", "keine Übersteuerung, keine ungültigen Werte" + bad); Check(still == "", "alle hörbar" + still); Check(offset == "", "kein Gleichanteil" + offset); Check(edge == "", "kein Knacken an Anfang und Ende" + edge);
+        var played = Songs.Calls.Select(c => c.tone).Concat(new[] { Sfx.Win, Sfx.Lose }).ToHashSet(); Check(Enum.GetValues(typeof(Sfx)).Cast<Sfx>().All(x => Tones.Variants(x) == 0 == played.Contains(x)), "jeder Ton wird errechnet oder ist eingespielt, keiner beides");
         Check(Tones.Render(Sfx.Chop, 1).SequenceEqual(Tones.Render(Sfx.Chop, 1)) && !Tones.Render(Sfx.Chop, 1).SequenceEqual(Tones.Render(Sfx.Chop, 2)), "Fassungen wiederholbar und verschieden");
     }
     static void Wav(string path, float[] d)

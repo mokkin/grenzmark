@@ -1,7 +1,7 @@
 # Grenzmark
 
 Eigenständiges Echtzeit-Strategiespiel für Linux und Windows, gebaut mit Godot 4.6 (.NET). Freie Partien ohne Kampagne für bis zu acht Spieler, jeder gegen jeden oder in Teams.
-Name, Völker, Einheiten, Karten, Modelle, Regeln, Geräusche und Musik sind eigens für dieses Projekt entstanden. Modelle, Texturen und Geräusche entstehen beim Start im Code. Die Musik liegt als Ogg-Dateien in `musik`: eigene Sätze, eingespielt aus gemeinfreien Aufnahmen echter Instrumente (CC0, Quellen in [`Kapelle/README.md`](Kapelle/README.md)).
+Name, Völker, Einheiten, Karten, Modelle, Regeln, Geräusche und Musik sind eigens für dieses Projekt entstanden. Modelle, Texturen und Geräusche entstehen beim Start im Code. Die Musik und die kurzen Signale liegen als Ogg-Dateien in `musik`: eigene Sätze, eingespielt aus gemeinfreien Aufnahmen echter Instrumente (CC0, Quellen in [`Kapelle/README.md`](Kapelle/README.md)).
 
 ## Spielen
 
@@ -67,7 +67,7 @@ Spielstände und Einstellungen: Linux `~/.local/share/godot/app_userdata/Grenzma
 | `src/Net` | TCP-Lockstep, Warteraum, LAN-Suche, Spielstände (ohne Engine) |
 | `src/Art` | Modelle (`Models.cs`, `Figures.cs`, `Machines.cs`, `Siege.cs`, `Ruins.cs`, `Animals.cs`), Felder und Werkstätten (`Supply.cs`), Schiffe und Häfen (`Ships.cs`, `Warships.cs`, `Harbor.cs`), Skelett und Bewegungen (`Rig.cs`, `Motion*.cs`), Geräusche (`Tones.cs`), Verzeichnis der Musik (`Songs.cs`), bewegte Gebäudeteile (`Moving.cs`), Bauteile und Bauweise der Völker (`Kit.cs`), Oberflächentexturen (`Textures.cs`), Gelände (ohne Engine) |
 | `src/Game` | Godot: Darstellung, Landschaft, Tageslauf, Kleingetier, Eingabe, Oberfläche, Ton |
-| `musik` | Die fertig eingespielten Stücke |
+| `musik` | Die fertig eingespielten Stücke, in `signale` die kurzen Signale für Meldungen |
 | `Kapelle` | Werkzeug, das die Musik einspielt: Noten, Musiker, Raumklang. Das Spiel braucht es nicht. |
 | `shaders` | Oberflächen, Laub, Boden, Gras, Wasser |
 | `Starter` | Symbol und Einrichtungsskript für Linux |

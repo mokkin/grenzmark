@@ -65,6 +65,9 @@ namespace Grenzmark.Kapelle
         public static List<Tone> Snare => Get(Skins + "Snare Drum, Rope Tension/Low", Kind.Struck, 0, "_tsn_|_sn_");
         public static List<Tone> Tambourine => Get(Metal + "Tambourine 1", Kind.Struck, 0, "Hit|Shake");
         public static List<Tone> Bells => Get(Metal + "Sleigh Bells", Kind.Struck, 0, "Hit|hit");
+        public static List<Tone> Block => Get(Metal + "Woodblock", Kind.Struck, 0, "^wood_click_(f|ff|mp)");
+        public static List<Tone> Box => Get(Metal + "Cajon", Kind.Struck, 0, "_hit1_(f|mp)");
+        public static List<Tone> Hand => Get(Metal + "Hand Bells, Nepalese", Kind.Struck, 0, "^HB_1");
         public static List<Tone> Chimes => Get(Metal + "Tubular Bells 1", Kind.Plucked, 12);
 
         static List<Tone> Get(string folder, Kind kind, int octave, string only = null) => shelf.GetOrAdd(folder + "|" + only, _ => new Lazy<List<Tone>>(() => Load(folder, kind, octave, only))).Value;

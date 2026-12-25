@@ -73,12 +73,28 @@ namespace Grenzmark.Kapelle
         }
         public static void Finish(float[] l, float[] r, float lufs, float top, float tail)
         {
-            Ride(l, r, .38f, tail);
-            foreach (var x in new[] { l, r }) { var y = Dsp.Filter(x, Dsp.Biquad.High(34, .6)); Array.Copy(y, x, x.Length); }
-            float g = Dsp.Db(lufs - Loudness(l, r)); int n = l.Length, look = 220; float lim = Dsp.Db(top), cur = 1; var need = new float[n]; for (int i = 0; i < n; i++) { l[i] *= g; r[i] *= g; float p = MathF.Max(MathF.Abs(l[i]), MathF.Abs(r[i])); need[i] = p > lim ? lim / p : 1; }
-            // Vorausschauende Begrenzung: Die Verstärkung sinkt schon kurz vor der Spitze und erholt sich langsam
+            Ride(l, r, .38f, tail); Rumble(l, r); Limit(l, r, lufs - Loudness(l, r), top); int n = l.Length, end = (int)(.6f * Dsp.Rate);
+            for (int i = 0; i < n; i++) { float f = i > n - end ? (n - 1 - i) / (float)end : 1; f *= MathF.Min(1, i / 400f); l[i] *= f; r[i] *= f; }
+        }
+        /// <summary>Lautheit der lautesten 0,4 Sekunden in LUFS.</summary>
+        public static float Loudest(float[] l, float[] r)
+        {
+            var a = Dsp.Weigh(l); var b = Dsp.Weigh(r); int win = (int)(.4f * Dsp.Rate); double s = 0, most = 1e-12; for (int i = 0; i < a.Length; i++) { s += a[i] * (double)a[i] + b[i] * (double)b[i]; if (i >= win) s -= a[i - win] * (double)a[i - win] + b[i - win] * (double)b[i - win]; most = Math.Max(most, s); } return (float)(-.691 + 10 * Math.Log10(most / win));
+        }
+        /// <summary>Endfassung eines kurzen Signals: Pegel nach der lautesten Stelle, sofortiger Beginn, kein stummes Ende.</summary>
+        public static (float[] l, float[] r) Brief(float[] l, float[] r, float loud, float top)
+        {
+            Rumble(l, r); Limit(l, r, loud - Loudest(l, r), top); float peak = 0; for (int i = 0; i < l.Length; i++) peak = MathF.Max(peak, MathF.Max(MathF.Abs(l[i]), MathF.Abs(r[i]))); int from = 0, to = l.Length - 1;
+            while (from < to && MathF.Max(MathF.Abs(l[from]), MathF.Abs(r[from])) < peak * .012f) from++; from = Math.Max(0, from - 130); while (to > from && MathF.Max(MathF.Abs(l[to]), MathF.Abs(r[to])) < peak * .002f) to--;
+            int n = to - from + 1, end = Math.Min(n / 3, (int)(.12f * Dsp.Rate)); var a = new float[n]; var b = new float[n]; for (int i = 0; i < n; i++) { float f = MathF.Min(1, i / 90f) * (i > n - end ? .5f + .5f * MathF.Cos(MathF.PI * (i - n + end) / end) : 1); a[i] = l[from + i] * f; b[i] = r[from + i] * f; } return (a, b);
+        }
+        static void Rumble(float[] l, float[] r) { foreach (var x in new[] { l, r }) { var y = Dsp.Filter(x, Dsp.Biquad.High(34, .6)); Array.Copy(y, x, x.Length); } }
+        /// <summary>Verstärkt um db und begrenzt vorausschauend auf top dB: Die Verstärkung sinkt schon kurz vor der Spitze und erholt sich langsam.</summary>
+        static void Limit(float[] l, float[] r, float db, float top)
+        {
+            float g = Dsp.Db(db); int n = l.Length, look = 220; float lim = Dsp.Db(top), cur = 1; var need = new float[n]; for (int i = 0; i < n; i++) { l[i] *= g; r[i] *= g; float p = MathF.Max(MathF.Abs(l[i]), MathF.Abs(r[i])); need[i] = p > lim ? lim / p : 1; }
             var gain = new float[n]; float hold = 1; var q = new LinkedList<int>(); for (int i = 0; i < n; i++) { int j = i + look; if (j < n) { while (q.Count > 0 && need[q.Last.Value] >= need[j]) q.RemoveLast(); q.AddLast(j); } while (q.Count > 0 && q.First.Value < i) q.RemoveFirst(); hold = q.Count > 0 ? need[q.First.Value] : 1; cur = hold < cur ? cur + (hold - cur) * .03f : cur + (hold - cur) * .00012f; gain[i] = cur; }
-            int end = (int)(.6f * Dsp.Rate); for (int i = 0; i < n; i++) { float f = i > n - end ? (n - 1 - i) / (float)end : 1; f *= MathF.Min(1, i / 400f); l[i] = Math.Clamp(l[i] * gain[i], -lim, lim) * f; r[i] = Math.Clamp(r[i] * gain[i], -lim, lim) * f; }
+            for (int i = 0; i < n; i++) { l[i] = Math.Clamp(l[i] * gain[i], -lim, lim); r[i] = Math.Clamp(r[i] * gain[i], -lim, lim); }
         }
     }
 }

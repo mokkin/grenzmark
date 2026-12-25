@@ -41,6 +41,9 @@ static partial class Program
             var b = File.ReadAllBytes(path); var (rate, channels, length, title) = Ogg(b); bool brief = mood == Songs.Mood.Win || mood == Songs.Mood.Lose; all += length; size += b.Length; if (rate != 44100 || channels != 2 || title != name) bad += $" {name} ({rate} Hz, {channels} Kanäle, Titel „{title}“)"; if (brief ? length < 6 || length > 30 : length < 75 || length > 150) odd += $" {name} {length:0} s";
         }
         foreach (var f in Directory.Exists(root) ? Directory.GetFiles(root, "*.ogg") : Array.Empty<string>()) if (!known.Contains(Path.GetFileName(f))) bad += $" {Path.GetFileName(f)} gehört zu keinem Stück";
+        string calls = Path.Combine(root, "signale"); int total = Songs.Calls.Sum(c => c.takes); float spoken = 0; if (Directory.Exists(calls) && Directory.GetFiles(calls, "*.ogg").Length != total) bad += " falsche Zahl von Signalen";
+        foreach (var (tone, file, takes) in Songs.Calls) for (int v = 1; v <= takes; v++) { string path = Path.Combine(calls, $"{file}-{v}.ogg"); if (!File.Exists(path)) { bad += $" {file}-{v} fehlt"; continue; } var (rate, channels, length, _) = Ogg(File.ReadAllBytes(path)); spoken += length; if (rate != 44100 || channels != 2 || length < .4f || length > 6) bad += $" {file}-{v} ({rate} Hz, {channels} Kanäle, {length:0.0} s)"; }
+        Console.WriteLine($"   {total} Signale, zusammen {spoken:0} s");
         Check(bad == "", $"zu jedem der {n} Stücke eine heile Datei ({all / 60:0.0} min, {size / 1e6:0.0} MB)" + bad); Check(odd == "", "Längen passen" + odd); foreach (Songs.Mood m in Enum.GetValues(typeof(Songs.Mood))) if (!Songs.List.Any(s => s.mood == m)) bad += " " + m; Check(bad == "", "für jede Stimmung ein Stück" + bad);
     }
     /// <summary>Liest Abtastrate, Kanäle, Länge und Titel aus einer Ogg-Vorbis-Datei und prüft, dass die Seiten lückenlos aufeinander folgen.</summary>

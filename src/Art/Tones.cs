@@ -63,13 +63,6 @@ namespace Grenzmark.Art
             }
             return m;
         }
-        public Mode[] Skin(float f0, float t60)
-        {
-            float[] q = { 1, 1.59f, 2.14f, 2.3f, 2.65f, 2.92f, 3.5f, 4.2f }; var m = new Mode[q.Length];
-            for (int i = 0; i < q.Length; i++) m[i] = new Mode(f0 * q[i] * Between(.98f, 1.02f), t60 / (1 + i * .55f), 1f / (1 + i * .8f));
-            return m;
-        }
-
         /// <summary>
         /// Ein Schlag. Die Berührung dauert contact Millisekunden: weich (lang) regt nur tiefe Schwingungen an, hart (kurz) auch hohe.
         /// rough rauht den Stoß auf, so wie Holzfasern oder Schmutz es tun.
@@ -161,28 +154,6 @@ namespace Grenzmark.Art
             }
         }
 
-        // ---------------------------------------------------------------- Horn
-        /// <summary>Drei Bläser, leicht verstimmt. Lauter heißt heller, der Ansatz rutscht von unten hinein, dazu Atem.</summary>
-        public void Horn(float at, float len, float f, float gain, float force = 1, float fall = 0)
-        {
-            float keep = Pan; int n = (int)((len + .12f) * Rate), start = (int)(at * Rate);
-            for (int v = 0; v < 3; v++)
-            {
-                Pan = Math.Clamp(keep + (v - 1) * .45f, -1, 1); Aim(); float cents = Between(-7, 7) + (v - 1) * 4, late = v * .017f + U() * .012f, rate = Between(4.3f, 5.2f), ph = U() * 6, drift = 0, aim = 0, noise = 0; var breath = new Svf(f * 3.2f, .8f);
-                for (int i = 0; i < n; i++)
-                {
-                    float t = i / (float)Rate - late; if (t < 0) continue; if ((i & 1023) == 0) aim = N(); drift += (aim - drift) * .0004f;
-                    float env = Smooth(t / .085f) * Smooth((len + .06f - t) / .16f) * (1 - .18f * Smooth((t - .1f) / .5f) + .1f * Smooth((t - len * .5f) / len)); if (env <= 0) continue;
-                    float tune = cents + drift * 9 - 75 * MathF.Exp(-t / .028f) + 11 * Smooth((t - .3f) / .5f) * MathF.Sin(6.2832f * rate * t) - fall * Smooth((t - len * .55f) / (len * .5f));
-                    float g = f * MathF.Pow(2, tune / 1200); ph += 6.2832f * g / Rate; if (ph > 6.2832f) ph -= 6.2832f;
-                    float y = 0, loud = env * force, step = .30f + .42f * loud, a = 1;
-                    for (int k = 1; k <= 14; k++) { float h = k * g; if (h > 5200) break; y += a * (.55f + 1.1f * Bell(h, 430, 300) + .35f * Bell(h, 1250, 500)) * MathF.Sin(k * ph + k * k * .35f); a *= step + .16f / k; }
-                    noise = breath.Band(N()); Add(start + i, gain * env * (.33f * y + noise * (.05f + .35f * MathF.Exp(-t / .03f))));
-                }
-            }
-            Pan = keep;
-        }
-        static float Bell(float x, float at, float width) { x = (x - at) / width; return MathF.Exp(-x * x); }
         public static float Smooth(float x) { x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (3 - 2 * x); }
 
         // ---------------------------------------------------------------- Stimme
@@ -302,7 +273,7 @@ namespace Grenzmark.Art
         public float Band(float x) { Step(x, out float b, out _); return b * k; }
     }
 
-    /// <summary>Alle Geräusche des Spiels, jedes in mehreren Fassungen. Es gibt keine Audiodateien.</summary>
+    /// <summary>Alle errechneten Geräusche des Spiels, jedes in mehreren Fassungen. Kurze Signale mit Instrumenten sind eingespielt, siehe <see cref="Songs.Calls"/>.</summary>
     public static class Tones
     {
         public const int Rate = 44100;
@@ -310,12 +281,13 @@ namespace Grenzmark.Art
         {
             switch (s)
             {
-                case Sfx.Clash: return 9; case Sfx.Chop: case Sfx.Dig: case Sfx.Bow: case Sfx.Death: case Sfx.Chirp: return 7; case Sfx.Click: case Sfx.Order: return 5;
-                case Sfx.Creak: return 5; case Sfx.Boulder: case Sfx.Bleat: case Sfx.Grunt: case Sfx.Cricket: case Sfx.Rumble: return 4; case Sfx.Cannon: case Sfx.Collapse: case Sfx.Ready: case Sfx.Trap: case Sfx.Pour: case Sfx.Slam: return 3; case Sfx.Mill: case Sfx.Oven: case Sfx.Brew: return 4;
-                case Sfx.Waves: case Sfx.Gull: case Sfx.Timber: case Sfx.Oars: case Sfx.Mallet: return 6; case Sfx.Net: case Sfx.Splash: case Sfx.Embark: return 4; case Sfx.Siphon: return 3; case Sfx.Blast: case Sfx.Sink: return 2; case Sfx.Tavern: return 5; case Sfx.Ignite: case Sfx.Built: case Sfx.CaveIn: case Sfx.Flood: return 2; default: return 1;
+                case Sfx.Order: case Sfx.Chat: case Sfx.Built: case Sfx.Ready: case Sfx.Research: case Sfx.Alarm: case Sfx.Capture: case Sfx.Gloom: case Sfx.Bell: case Sfx.Win: case Sfx.Lose: return 0;     // spielt die Kapelle, siehe Songs.Calls
+                case Sfx.Clash: return 9; case Sfx.Chop: case Sfx.Dig: case Sfx.Bow: case Sfx.Death: case Sfx.Chirp: return 7; case Sfx.Click: return 5;
+                case Sfx.Creak: return 5; case Sfx.Boulder: case Sfx.Bleat: case Sfx.Grunt: case Sfx.Cricket: case Sfx.Rumble: return 4; case Sfx.Cannon: case Sfx.Collapse: case Sfx.Trap: case Sfx.Pour: case Sfx.Slam: return 3; case Sfx.Mill: case Sfx.Oven: case Sfx.Brew: return 4;
+                case Sfx.Waves: case Sfx.Gull: case Sfx.Timber: case Sfx.Oars: case Sfx.Mallet: return 6; case Sfx.Net: case Sfx.Splash: case Sfx.Embark: return 4; case Sfx.Siphon: return 3; case Sfx.Blast: case Sfx.Sink: return 2; case Sfx.Tavern: return 5; case Sfx.Ignite: case Sfx.CaveIn: case Sfx.Flood: return 2; default: return 1;
             }
         }
-        const float D3 = 146.83f, E3 = 164.81f, Fis3 = 185, F3 = 174.61f, G3 = 196, A3 = 220, H3 = 246.94f, Cis4 = 277.18f, D4 = 293.66f, Fis4 = 369.99f, A4 = 440, A2 = 110, C3 = 130.81f, B2 = 116.54f, G2 = 98, D2 = 73.42f;
+        const float A2 = 110, D3 = 146.83f, E3 = 164.81f, G3 = 196, A3 = 220, H3 = 246.94f, Cis4 = 277.18f, D4 = 293.66f, Fis4 = 369.99f, A4 = 440;
         static Func<float, float> Fall(float tau, float rise = .001f) => t => (1 - MathF.Exp(-t / rise)) * MathF.Exp(-t / tau);
         static Func<float, float> At(float hz) => _ => hz;
 
@@ -327,9 +299,7 @@ namespace Grenzmark.Art
             {
                 // ------------------------------------------------ Bedienung: Holz und Laute, leise und kurz
                 case Sfx.Click: t = new Track(.35f, seed); t.Strike(0, 1, 1.1f, .2f, t.Wood(t.Between(420, 540), 6, .045f)); t.Boom(0, 190, 150, .012f, .35f); t.Space(.25f, .25f, 2600); return t.Finish(-30);
-                case Sfx.Order: t = new Track(.8f, seed); t.Pluck(.012f, new[] { D3, E3, Fis3, G3, A3 }[v], .8f, .5f, .35f); t.Strike(0, .3f, 1.6f, .4f, t.Wood(t.Between(280, 340), 5, .04f)); t.Space(.4f, .3f, 2600); return t.Finish(-27);
                 case Sfx.Denied: t = new Track(.6f, seed); t.Strike(0, 1, 3, .3f, t.Wood(135, 6, .09f)); t.Strike(.115f, .8f, 3, .3f, t.Wood(118, 6, .1f)); t.Space(.3f, .25f, 2000); return t.Finish(-23);
-                case Sfx.Chat: t = new Track(1, seed); t.Pluck(0, D4, .7f, .7f, .4f); t.Pluck(.09f, A4, .55f, .7f, .4f); t.Space(.5f, .3f, 3000); return t.Finish(-26);
 
                 // ------------------------------------------------ Arbeit
                 case Sfx.Chop:
@@ -456,31 +426,6 @@ namespace Grenzmark.Art
                         float[][] tune = { new[] { D4, E3 * 2, Fis4, A4, Fis4, D4 }, new[] { A3, D4, E3 * 2, D4, H3, A3 }, new[] { Fis4, E3 * 2, D4, A3, D4 }, new[] { D4, Fis4, G3 * 2, Fis4, E3 * 2, D4 }, new[] { A3, H3, Cis4, D4, A3, D4 } }; t.Pan = .25f; float s2 = .27f, start = t.Between(.5f, .9f); for (int i = 0; i < tune[v].Length; i++) t.Pluck(start + s2 * (i + (i > 2 ? .5f : 0)), tune[v][i], i % 3 == 0 ? .34f : .26f, 1.3f, .42f); t.Pluck(start, D3, .3f, 1.8f, .35f); t.Pluck(start + s2 * 3.5f, A2, .26f, 1.8f, .35f);
                         t.Dull(5200); t.Space(.7f, .36f, 2400); return t.Finish(-26);
                     }
-                case Sfx.Bell:
-                    // Glöckchen am Tor: zwei Anschläge mit den Teiltönen einer gegossenen Glocke, weich und nicht zu lang
-                    {
-                        t = new Track(3.6f, seed); foreach (var (at, g) in new[] { (0f, .8f), (.36f, 1f) })
-                        {
-                            float f = 523.25f; var bell = new[] { new Mode(f * .5f, 2.6f, .5f), new Mode(f, 2, .7f), new Mode(f * 1.004f, 1.9f, .35f), new Mode(f * 1.19f, 1.5f, .45f), new Mode(f * 1.5f, 1.1f, .22f), new Mode(f * 2, 1.2f, .4f), new Mode(f * 2.006f, 1.1f, .2f), new Mode(f * 2.67f, .6f, .14f), new Mode(f * 3.02f, .45f, .1f), new Mode(f * 4.1f, .3f, .05f) }; t.Strike(at, g, 1.8f, .2f, bell); t.Strike(at, g * .1f, .8f, .4f, t.Iron(1500, 5, .03f));
-                        }
-                        t.Dull(4200); t.Space(1.3f, .42f, 2600); return t.Finish(-24);
-                    }
-                case Sfx.Gloom: t = new Track(3.6f, seed); t.Strike(0, .8f, 4.5f, .3f, t.Skin(70, .6f)); t.Pluck(.05f, A3, .5f, 1.8f, .35f); t.Pluck(.42f, F3, .5f, 1.9f, .32f); t.Pluck(.84f, D3, .55f, 2.6f, .3f); t.Pluck(.86f, A2, .4f, 2.6f, .3f); t.Strike(.84f, .6f, 5, .3f, t.Skin(62, .7f)); t.Dull(3200); t.Space(1.4f, .42f, 2100); return t.Finish(-21);
-                case Sfx.Built:
-                    t = new Track(3, seed); foreach (var (a, g) in new[] { (0f, .8f), (.2f, 1f) }) { t.Strike(a, g, 1.3f, .4f, t.Wood(t.Between(235, 275), 9, .1f)); t.Strike(a, g * .12f, .5f, .2f, t.Iron(880, 6, .06f)); }
-                    { float[] c = v == 0 ? new[] { D3, A3, D4, Fis4 } : new[] { G3, D4, H3 * 2, D4 * 2 }; for (int i = 0; i < c.Length; i++) { t.Pan = -.3f + i * .2f; t.Pluck(.44f + i * .042f, c[i], .6f, 2.1f, .5f); } } t.Space(.9f, .34f, 3000); return t.Finish(-20);
-                case Sfx.Ready:
-                    t = new Track(2, seed); t.Strike(0, .9f, 3, .3f, t.Skin(98, .32f)); t.Strike(.15f, .6f, 2.6f, .3f, t.Skin(98, .3f)); { float[] c = v == 0 ? new[] { A3, D4 } : v == 1 ? new[] { D3, A3 } : new[] { G3, D4 }; t.Pluck(.03f, c[0], .5f, 1.1f, .45f); t.Pluck(.18f, c[1], .5f, 1.3f, .45f); } t.Space(.8f, .32f, 2800); return t.Finish(-21.5f);
-                case Sfx.Research:
-                    t = new Track(4, seed); { float[] c = { D3, A3, D4, Fis4, A4 }; for (int i = 0; i < c.Length; i++) { t.Pan = -.4f + i * .2f; t.Pluck(i * .15f, c[i], .6f, 2.6f, .5f); } t.Pan = 0; t.Pluck(.76f, D3, .5f, 3, .45f); t.Pluck(.79f, D4 * 2, .3f, 2.2f, .5f); } t.Space(1.4f, .42f, 3000); return t.Finish(-19.5f);
-                case Sfx.Alarm: t = new Track(3.6f, seed); t.Horn(0, .5f, 155.6f, 1, 1.1f); t.Horn(.68f, 1.15f, 155.6f, 1.1f, 1.2f, 130); t.Echo((.31f, .12f, 900), (.55f, .07f, 700)); t.Space(1.9f, .5f, 2200); return t.Finish(-16.5f);
-                case Sfx.Capture: t = new Track(3.8f, seed); t.Strike(0, .9f, 4, .3f, t.Skin(74, .6f)); t.Horn(0, .34f, D3, .9f, .9f); t.Strike(.42f, 1, 4, .3f, t.Skin(74, .7f)); t.Horn(.42f, 1.25f, A3, 1); t.Horn(.44f, 1.2f, D3, .6f, .8f); t.Space(1.7f, .46f, 2400); return t.Finish(-16.5f);
-                case Sfx.Win:
-                    t = new Track(7, seed); void Chord(float at, float len, float force, params float[] f) { for (int i = 0; i < f.Length; i++) { t.Pan = f.Length == 1 ? 0 : -.5f + i / (f.Length - 1f); t.Horn(at + i * .008f, len, f[i], .62f, force); } t.Pan = 0; t.Strike(at, 1, 4, .3f, t.Skin(D2, .8f)); }
-                    Chord(0, .42f, .9f, D3, A3, D4); Chord(.5f, .2f, .9f, D3, A3, D4); Chord(.74f, .42f, .95f, G2, G3, D4); Chord(1.24f, .5f, 1, A2, E3, Cis4); Chord(1.86f, 2.3f, 1.1f, D3, A3, D4, Fis4); for (int i = 0; i < 9; i++) t.Strike(1.86f + i * .085f, .25f + i * .05f, 3.5f, .3f, t.Skin(D2 * 1.5f, .4f)); t.Strike(2.66f, 1.1f, 4.5f, .3f, t.Skin(D2, 1.1f)); t.Space(2.1f, .48f, 2600); return t.Finish(-15);
-                case Sfx.Lose:
-                    t = new Track(7.5f, seed); void Low(float at, float len, float force, params float[] f) { for (int i = 0; i < f.Length; i++) { t.Pan = -.5f + i / (f.Length - 1f); t.Horn(at + i * .012f, len, f[i], .62f, force, 12); } t.Pan = 0; t.Strike(at, 1, 5, .3f, t.Skin(62, 1)); }
-                    Low(0, .85f, .7f, D3, F3, A3); Low(1, .85f, .65f, C3, E3, G3); Low(2, .85f, .6f, B2, D3, F3); Low(3, 2.2f, .5f, A2, D3, F3); t.Dull(2600); t.Space(2.4f, .52f, 1700); return t.Finish(-16);
 
                 // ------------------------------------------------ Seefahrt
                 case Sfx.Waves:

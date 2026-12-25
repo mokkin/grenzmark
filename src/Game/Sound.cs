@@ -9,7 +9,7 @@ using Grenzmark.Art;
 namespace Grenzmark.Game
 {
     /// <summary>
-    /// Spielt die in <see cref="Tones"/> errechneten Geräusche ab. Geschehen auf der Karte klingt aus der Richtung, in der es zu sehen ist,
+    /// Spielt die in <see cref="Tones"/> errechneten Geräusche und die eingespielten Signale ab. Geschehen auf der Karte klingt aus der Richtung, in der es zu sehen ist,
     /// und wird mit dem Abstand der Kamera dumpfer; ein Begrenzer am Ausgang verhindert, dass große Schlachten übersteuern.
     /// </summary>
     sealed partial class Sound : Node
@@ -17,7 +17,7 @@ namespace Grenzmark.Game
         public static Sound I;
         const int Sides = 7;        // Richtungen von ganz links bis ganz rechts
         sealed class Voice { public AudioStreamPlayer Player; public Sfx Kind; public ulong Began; public float Loud; }
-        readonly Dictionary<Sfx, AudioStreamWav[]> clips = new Dictionary<Sfx, AudioStreamWav[]>();
+        readonly Dictionary<Sfx, AudioStream[]> clips = new Dictionary<Sfx, AudioStream[]>();
         readonly ConcurrentQueue<(Sfx s, int v, byte[] d)> made = new ConcurrentQueue<(Sfx, int, byte[])>();
         readonly Dictionary<Sfx, ulong> last = new Dictionary<Sfx, ulong>();
         readonly Dictionary<Sfx, int> previous = new Dictionary<Sfx, int>();
@@ -33,8 +33,11 @@ namespace Grenzmark.Game
             I = this; Buses();
             for (int i = 0; i < 28; i++) { var p = new AudioStreamPlayer(); AddChild(p); pool.Add(new Voice { Player = p }); }
             // Bedienung und Häufiges zuerst: Fassung 0 von allem, dann der Rest. Rechnet im Hintergrund, das Menü wartet nicht darauf.
-            var jobs = new ConcurrentQueue<(Sfx, int)>(); foreach (Sfx s in Enum.GetValues(typeof(Sfx))) clips[s] = new AudioStreamWav[Tones.Variants(s)];
+            var jobs = new ConcurrentQueue<(Sfx, int)>(); foreach (Sfx s in Enum.GetValues(typeof(Sfx))) clips[s] = new AudioStream[Tones.Variants(s)];
             for (int v = 0; v < 16; v++) foreach (var c in clips) if (v < c.Value.Length) { jobs.Enqueue((c.Key, v)); left++; }
+            // Signale spielt die Kapelle; Sieg und Niederlage erklingen hier nur, wenn die Musik abgeschaltet ist
+            foreach (var (tone, file, takes) in Songs.Calls) { clips[tone] = new AudioStream[takes]; for (int v = 0; v < takes; v++) clips[tone][v] = GD.Load<AudioStream>(Songs.Path(file, v)); }
+            for (int i = 0; i < Songs.List.Length; i++) if (Songs.List[i].mood is Songs.Mood.Win or Songs.Mood.Lose) clips[Songs.List[i].mood == Songs.Mood.Win ? Sfx.Win : Sfx.Lose] = new[] { GD.Load<AudioStream>(Songs.Path(i)) };
             for (int i = 0; i < Math.Clamp(System.Environment.ProcessorCount - 1, 1, 4); i++)
                 new Thread(() =>
                 {
