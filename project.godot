@@ -3,7 +3,7 @@ config_version=5
 [application]
 
 config/name="Grenzmark"
-config/version="0.9.0"
+config/version="0.9.1"
 run/main_scene="res://Main.tscn"
 config/features=PackedStringArray("4.6", "C#", "GL Compatibility")
 config/icon="res://icon.svg"
@@ -27,6 +27,10 @@ project/assembly_name="Grenzmark"
 night={
 "type": "float",
 "value": 0.0
+}
+wind={
+"type": "vec3",
+"value": Vector3(0.717, 0.697, 0.5)
 }
 
 [rendering]

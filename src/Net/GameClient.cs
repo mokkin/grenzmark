@@ -94,7 +94,7 @@ namespace Grenzmark.Net
                 case Msg.Reject: Fail(r.ReadString()); break;
                 case Msg.Lobby: Setup = GameSetup.Read(r); for (int i = 0; i < Ready.Length; i++) Ready[i] = r.ReadBoolean(); break;
                 case Msg.Start:
-                    Setup = GameSetup.Read(r); int start = r.ReadInt32(); delay = r.ReadByte(); CatchingUp = r.ReadBoolean();
+                    Setup = GameSetup.Read(r); int start = r.ReadInt32(); delay = r.ReadByte(); CatchingUp = r.ReadBoolean(); if (resume != null) Setup.Rules = resume.Setup.Rules;
                     World = new World(Setup);
                     if (start > 0)
                     {
@@ -208,15 +208,16 @@ namespace Grenzmark.Net
         public void Write(Stream s)
         {
             var w = new BinaryWriter(s);
-            w.Write(Magic); w.Write(Protocol.Version); w.Write((byte)Slot); Setup.Write(w); w.Write(Turns.Count);
+            w.Write(Magic); w.Write(Setup.Rules < GameSetup.Latest ? Protocol.Oldest : Protocol.Version); w.Write((byte)Slot); Setup.Write(w); w.Write(Turns.Count);
             foreach (var t in Turns) Command.WriteList(w, t);
             w.Flush();
         }
         public static SaveGame Read(Stream s)
         {
             var r = new BinaryReader(s);
-            if (r.ReadInt32() != Magic || r.ReadInt32() != Protocol.Version) throw new InvalidDataException("Kein passender Spielstand.");
-            var g = new SaveGame { Slot = r.ReadByte(), Setup = GameSetup.Read(r) };
+            if (r.ReadInt32() != Magic) throw new InvalidDataException("Kein passender Spielstand."); int version = r.ReadInt32();
+            if (version != Protocol.Version && version != Protocol.Oldest) throw new InvalidDataException("Er stammt aus einer anderen Fassung des Spiels.");
+            var g = new SaveGame { Slot = r.ReadByte(), Setup = GameSetup.Read(r) }; if (version == Protocol.Oldest) g.Setup.Rules = 1;
             int n = r.ReadInt32();
             for (int i = 0; i < n; i++) g.Turns.Add(Command.ReadList(r));
             return g;

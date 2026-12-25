@@ -152,8 +152,25 @@ namespace Grenzmark.Sim
         {
             int tx = e.X >> 10, ty = e.Y >> 10, team = TeamOf(e.Owner);
             if (e.IsShip) { if (Seaways.Passable(tx, ty, team) || !Mooring(tx, ty, 1, e.X, e.Y, 0, out int sx, out int sy, e)) return false; e.Path = null; MoveTo(e, sx * One + One / 2, sy * One + One / 2); return true; }
-            if (e.Up || e.Climb > 0 || e.Bridge > 0 || Paths.Passable(tx, ty, team) || !FindFree(tx, ty, 1, e.X, e.Y, team, out int x, out int y)) return false;
+            if (e.Up || e.Climb > 0 || e.Bridge > 0 || Paths.Passable(tx, ty, team) || !(Setup.Rules > 1 && WayOff(e, team, out int x, out int y)) && !FindFree(tx, ty, 1, e.X, e.Y, team, out x, out y)) return false;
             e.Path = null; MoveTo(e, x * One + One / 2, y * One + One / 2); return true;
+        }
+        /// <summary>Nächstes freies Feld, das vom Bauplatz aus geradewegs zu erreichen ist, ohne eine Ecke Wasser, einen Graben oder eine Mauer zu streifen.</summary>
+        bool WayOff(Entity e, int team, out int fx, out int fy)
+        {
+            int tx = e.X >> 10, ty = e.Y >> 10, site = Occ[ty * Size + tx]; fx = tx; fy = ty; if (site == 0) return false;
+            for (int r = 1; r < 7; r++)
+            {
+                long best = long.MaxValue;
+                for (int y = ty - r; y <= ty + r; y++) for (int x = tx - r; x <= tx + r; x++)
+                    {
+                        if (Math.Max(Math.Abs(x - tx), Math.Abs(y - ty)) != r || !Paths.Passable(x, y, team)) continue; long dx = x * One + 512 - e.X, dy = y * One + 512 - e.Y, d = dx * dx + dy * dy; if (d >= best) continue;
+                        int n = 16 * r; bool clear = true; for (int i = 1; clear && i < n; i++) { int a = (int)(e.X + dx * i / n) >> 10, b = (int)(e.Y + dy * i / n) >> 10; clear = Occ[b * Size + a] == site || Paths.Passable(a, b, team); }
+                        if (clear) { best = d; fx = x; fy = y; }
+                    }
+                if (best != long.MaxValue) return true;
+            }
+            return false;
         }
         void StepOrder(Entity e)
         {
@@ -600,8 +617,8 @@ namespace Grenzmark.Sim
             if (q.Left > 1) { b.WorkAcc += Vigor(p.Id) * (p.Has(Tech.Drill) && b.Kind != Kind.Hall && b.Kind != Kind.Harbor ? 125 : 100) / 100; while (b.WorkAcc >= 100) { b.WorkAcc -= 100; if (q.Left > 1) q.Left--; } return; }
             var d = Defs.Get(q.Kind);
             if (p.Pop + d.Pop > p.PopCap) return;     // wartet auf Wohnraum
-            int rx = b.HasRally ? b.RallyX : b.X, ry = b.HasRally ? b.RallyY : b.Y - 4 * One; int fx, fy;
-            if (d.IsShip) { if (!b.HasRally) { rx = b.X + SX[b.Facing] * 4 * One; ry = b.Y + SY[b.Facing] * 4 * One; } if (!Mooring(b.TX, b.TY, b.Size, rx, ry, BasinOf(b), out fx, out fy)) return; }
+            Doorstep(b, out int rx, out int ry); if (b.HasRally) { rx = b.RallyX; ry = b.RallyY; } int fx, fy;
+            if (d.IsShip) { if (!Mooring(b.TX, b.TY, b.Size, rx, ry, BasinOf(b), out fx, out fy)) return; }
             else if (!FindFree(b.TX, b.TY, b.Size, rx, ry, p.Team, out fx, out fy, WayOut(b)) && !FindFree(b.TX, b.TY, b.Size, rx, ry, p.Team, out fx, out fy)) return;
             b.Queue.RemoveAt(0);
             p.Pop += d.Pop;

@@ -41,13 +41,15 @@ namespace Grenzmark.Sim
         }
         static Entity Closest(List<Entity> l, Entity b) { Entity best = null; int bd = int.MaxValue; foreach (var e in l) { int d = FMath.Dist(e.X, e.Y, b.X, b.Y); if (d < bd) { bd = d; best = e; } } return best; }
 
-        /// <summary>Arbeitsplatz vor der Werkstatt: an der Schauseite im Süden, sonst das erste freie Feld ringsum.</summary>
+        /// <summary>Arbeitsplatz vor der Werkstatt: an der Schauseite, sonst das erste freie Feld ringsum.</summary>
         bool Bench(Entity e, Entity b, out int x, out int y)
         {
             int s = b.Size, team = TeamOf(b.Owner), home = RegionAt(e.X >> 10, e.Y >> 10); x = y = 0;
             for (int i = 0; i < 4 * s; i++)
             {
-                if (i < s) { x = b.TX + i; y = b.TY - 1; } else if (i < 2 * s) { x = b.TX + s; y = b.TY + i - s; } else if (i < 3 * s) { x = b.TX - 1; y = b.TY + i - 2 * s; } else { x = b.TX + i - 3 * s; y = b.TY + s; }
+                // Erst wie bei einem Haus, das nach Süden schaut, dann mit ihm gedreht
+                if (i < s) { x = i; y = -1; } else if (i < 2 * s) { x = s; y = i - s; } else if (i < 3 * s) { x = -1; y = i - 2 * s; } else { x = i - 3 * s; y = s; }
+                for (int q = Quarters[b.Facing]; q > 0; q--) (x, y) = (s - 1 - y, x); x += b.TX; y += b.TY;
                 if (Paths.Passable(x, y, team) && region[y * Size + x] == home) return true;
             }
             return false;

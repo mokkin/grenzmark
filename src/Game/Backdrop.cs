@@ -48,7 +48,7 @@ namespace Grenzmark.Game
         }
         public void Turn(float dt)
         {
-            now += dt; foreach (var s in sails) s.Rotation = new Vector3(0, 0, now * .7f); foreach (var a in cast) { Play(a, dt); crowd.Draw(a.Model, new Transform3D(Basis.FromEuler(Util.Yaw(a.Yaw)), Util.At(a.Pos.X, 0, a.Pos.Y)), a.Act, false, a.Load); } crowd.Flush();
+            now += dt; Sky.Blow(now); foreach (var s in sails) s.Rotation = new Vector3(0, 0, now * .7f); foreach (var a in cast) { Play(a, dt); crowd.Draw(a.Model, new Transform3D(Basis.FromEuler(Util.Yaw(a.Yaw)), Util.At(a.Pos.X, 0, a.Pos.Y)), a.Act, false, a.Load); } crowd.Flush();
             t += dt * .035f; var at = new Vector3(0, .4f, 0); Cam.Position = at + new Vector3(Mathf.Sin(t) * 13f, 7.4f, Mathf.Cos(t) * 13f); Cam.LookAt(at);
         }
     }

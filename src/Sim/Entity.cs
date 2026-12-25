@@ -67,8 +67,13 @@ namespace Grenzmark.Sim
         public int RallyX, RallyY, RallyTarget; public bool HasRally;
         /// <summary>Feld und Werkstatt: wer hier arbeitet, siehe World.WorkerOf. In der Werkstatt zählt Amount die Zutaten, die schon drinnen liegen.</summary>
         public int FieldWorker;
-        /// <summary>Treppe: Richtung des Anstiegs (0 +x, 1 −x, 2 +y, 3 −y), ebenso Fahrtrichtung des Belagerungsturms und Grabrichtung des Stollens. Pech: verbleibende Brenndauer.</summary>
+        /// <summary>
+        /// Schauseite eines Gebäudes (0 +x, 1 −x, 2 +y, 3 −y): Dort liegen Tür und Arbeitsplatz, dort treten Neue heraus. Beim Hafen die Seite zum Wasser, bei der Treppe die Richtung
+        /// des Anstiegs, ebenso Fahrtrichtung des Belagerungsturms und Grabrichtung des Stollens. Pech: verbleibende Brenndauer.
+        /// </summary>
         public int Facing, Burn;
+        /// <summary>Vom Spieler gewünschte Seite, -1 = keine. Tor, Zugbrücke und Pechkessel richten sich danach, soweit die Nachbarn es zulassen (Models.Shape).</summary>
+        public int Wish = -1;
         /// <summary>Gebäude: Landmasse, von der aus es zu Fuß zu erreichen ist, 0 mitten im Wasser. Siehe World.IsleAt.</summary>
         public int Isle;
 

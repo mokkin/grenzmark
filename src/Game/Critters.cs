@@ -43,11 +43,11 @@ namespace Grenzmark.Game
             if (distance < 34)
                 foreach (var b in w.Buildings)
                 {
-                    if (b.Kind != Kind.Hut && b.Kind != Kind.Hall || !b.Built || Sky.Night > .6f) continue; float cx = b.X * Util.F, cy = b.TY - .42f; if (!Near(cx, cy) || !w.InMap(b.TX, b.TY - 1)) continue;
+                    if (b.Kind != Kind.Hut && b.Kind != Kind.Hall || !b.Built || Sky.Night > .6f) continue; float fx = World.SX[b.Facing], fy = World.SY[b.Facing], door = b.Size * .5f + .42f, cx = b.X * Util.F + fx * door, cy = b.Y * Util.F + fy * door; if (!Near(cx, cy)) continue;
                     for (int i = 0; i < (b.Kind == Kind.Hall ? 4 : 2 + b.Id % 2); i++)
                     {
-                        float p = now * .13f + b.Id * 1.7f + i * 2.3f, step = Mathf.Floor(p), k = Mathf.SmoothStep(0, 1, Mathf.Min(1, (p - step) * 3.4f)); Vector2 At(float q) => new Vector2(cx + (MeshData.Hash(b.Id * 7 + i, (int)q) - .5f) * (b.Size + .4f), cy - .55f * MeshData.Hash(b.Id * 7 + i + 3, (int)q));
-                        var from = At(step); var to = At(step + 1); var at = from.Lerp(to, k); int t = (int)at.Y * n + (int)at.X; if (at.Y < 0 || w.Occ[t] != 0) continue; bool walk = k < 1; float peck = walk ? 0 : Mathf.Max(0, Mathf.Sin(now * 7 + i * 2)) * Mathf.Max(0, Mathf.Sin(now * 1.1f + i)) * .75f; var d = to - from;
+                        float p = now * .13f + b.Id * 1.7f + i * 2.3f, step = Mathf.Floor(p), k = Mathf.SmoothStep(0, 1, Mathf.Min(1, (p - step) * 3.4f)); Vector2 At(float q) { float along = (MeshData.Hash(b.Id * 7 + i, (int)q) - .5f) * (b.Size + .4f), off = .55f * MeshData.Hash(b.Id * 7 + i + 3, (int)q); return new Vector2(cx - fy * along + fx * off, cy + fx * along + fy * off); }
+                        var from = At(step); var to = At(step + 1); var at = from.Lerp(to, k); int t = (int)at.Y * n + (int)at.X; if (!w.InMap(Mathf.FloorToInt(at.X), Mathf.FloorToInt(at.Y)) || w.Occ[t] != 0 || w.Ground[t] == Ground.Water) continue; bool walk = k < 1; float peck = walk ? 0 : Mathf.Max(0, Mathf.Sin(now * 7 + i * 2)) * Mathf.Max(0, Mathf.Sin(now * 1.1f + i)) * .75f; var d = to - from;
                         hens[(b.Id + i) % 3].Add(Pose(at.X, land.Height(at.X, at.Y) + (walk ? .008f * Mathf.Abs(Mathf.Sin(now * 16 + i)) : 0), at.Y, Mathf.Atan2(d.X, d.Y), -peck));
                     }
                 }

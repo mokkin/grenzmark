@@ -71,8 +71,8 @@ namespace Grenzmark.Sim
         }
 
         // ------------------------------------------------------------ Häfen und Reusen
-        /// <summary>Kann hier ein Hafen stehen? Vorn braucht er offenes Wasser, hinten Land, über das man ihn zu Fuß erreicht. facing: die Seite zum Wasser.</summary>
-        public bool Quay(int tx, int ty, out int facing)
+        /// <summary>Kann hier ein Hafen stehen? Vorn braucht er offenes Wasser, hinten Land, über das man ihn zu Fuß erreicht. facing: die Seite zum Wasser, auf Wunsch eine bestimmte, wenn sie taugt.</summary>
+        public bool Quay(int tx, int ty, out int facing, int wish = -1)
         {
             const int s = 3; facing = 0; int best = 0;
             for (int d = 0; d < 4; d++)
@@ -88,7 +88,7 @@ namespace Grenzmark.Sim
                     for (int k = 3; k < 7; k++) { int a = x + k * SX[d], b = y + k * SY[d]; if (!Watery(a, b)) break; wide++; if (k < 6 && basinSize[basin[b * Size + a]] >= OpenWater) open = true; }
                 }
                 if (front < s || dry == 0 || land + dry < s || !open) continue;
-                int score = wide * 2 + land + dry; if (score > best) { best = score; facing = d; }
+                int score = d == wish ? 999 : wide * 2 + land + dry; if (score > best) { best = score; facing = d; }
             }
             return best > 0 && Vacant(tx, ty, s);
         }

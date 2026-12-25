@@ -32,6 +32,11 @@ namespace Grenzmark.Sim
         public uint Seed = 1;
         public MapType Map;
         public int PointLimit = 1000;      // 0 = nur Eroberung
+        /// <summary>
+        /// Stand der Spielregeln: 1 = Fassung 0.9, 2 = Gebäude lassen sich drehen. Geht nicht übers Netz, dort spielen alle nach dem neuesten;
+        /// nur ein älterer Spielstand setzt ihn herab, damit er sich beim Laden genauso wiederholt, wie er gespielt wurde.
+        /// </summary>
+        public const int Latest = 2; public int Rules = Latest;
         /// <summary>Karte mit offenem Meer.</summary>
         public bool Maritime => Map >= MapType.Binnenmeer;
         public Slot[] Slots = { new Slot(), new Slot(), new Slot(), new Slot(), new Slot(), new Slot(), new Slot(), new Slot() };
@@ -66,7 +71,7 @@ namespace Grenzmark.Sim
         public byte Player;
         public int[] Ids = System.Array.Empty<int>();
         public int X, Y;           // Festkomma; bei Build: Felder
-        public int Target;
+        public int Target;         // Nummer des Ziels; bei Build: gewünschte Schauseite + 1, 0 = wie es sich ergibt
         public byte Arg;           // Kind, Tech oder Index
         public bool Append;        // Bauauftrag hinten anstellen
 

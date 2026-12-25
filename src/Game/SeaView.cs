@@ -20,7 +20,7 @@ namespace Grenzmark.Game
         readonly List<Entity> shoals = new List<Entity>(); readonly List<Ripple> ripples = new List<Ripple>(); readonly List<Adrift> adrift = new List<Adrift>(); readonly List<(Node3D go, float x, float y, float born, float life)> flares = new List<(Node3D, float, float, float, float)>();
         readonly List<Vector3> foamAt = new List<Vector3>(); readonly List<Vector2> foamUv = new List<Vector2>(), foamAge = new List<Vector2>(); readonly List<Color> foamTone = new List<Color>(); readonly List<int> foamIdx = new List<int>();
         /// <summary>Wohin der Wind weht, in Grad der Karte, dieselbe Richtung wie bei den Fahnen der Häuser; Stärke der Böe 0 bis 1.</summary>
-        float windTo, breeze;
+        float windTo => Sky.WindTo; float breeze => Sky.Breeze;
 
         void Launch()
         {
@@ -274,7 +274,7 @@ namespace Grenzmark.Game
         /// <summary>Alles, was je Bild auf dem Wasser zu tun ist.</summary>
         void AtSea()
         {
-            scape.Water.SetShaderParameter("clock", now); float gust = Mathf.Sin(now * .23f) + .5f * Mathf.Sin(now * .71f + 1); windTo = 44.2f - 25.8f * gust; breeze = Util.Clamp01(.5f + .33f * gust); if (foam == null) return;
+            scape.Water.SetShaderParameter("clock", now); if (foam == null) return;
             wakeMat.SetShaderParameter("clock", now); fishMat.SetShaderParameter("clock", now); Wildlife(); Flotsam(); Foam(); school.Flush(); gull.Flush(); foreach (var b in wings) b.Flush();
         }
     }

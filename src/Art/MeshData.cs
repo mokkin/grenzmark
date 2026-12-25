@@ -292,7 +292,7 @@ namespace Grenzmark.Art
             foreach (int s in new[] { 1, -1 }) { var ins = center + f * s; Tri(a, b, d, ins, c, (0, 1), (0, 0), (1, 0), n, n, n); Tri(a, d, e, ins, c, (0, 1), (1, 0), (1, 1), n, n, n); }
             return this;
         }
-        /// <summary>Tuch, das im Wind weht: Aufhängung bei u = 0, Länge entlang +X (oder abwärts, wenn hängend).</summary>
+        /// <summary>Tuch, das im Wind weht: Aufhängung bei u = 0, Länge entlang +X (oder abwärts, wenn hängend). Freie Tücher drehen sich um ihren Mast in den Wind (common.gdshaderinc).</summary>
         public MeshData FlagCloth(V3 at, float len, float h, Rgb c, Rgb stripe, bool hanging = false)
         {
             const int n = 7; c = c.As(Mat.Flag); stripe = stripe.As(Mat.Flag);
@@ -307,10 +307,17 @@ namespace Grenzmark.Art
                     foreach (int s in new[] { 1, -1 })
                     {
                         V3 p = P(a, lo), q = P(a, hi), r = P(b, hi), t = P(b, lo), ins = (p + r) * .5f + new V3(0, 0, -.01f * s);
-                        Tri(p, q, r, ins, col, (a, lo), (a, hi), (b, hi)); Tri(p, r, t, ins, col, (a, lo), (b, hi), (b, lo));
+                        float free = hanging ? 0 : Free(len); Tri(p, q, r, ins, col, (a, lo + free), (a, hi + free), (b, hi + free)); Tri(p, r, t, ins, col, (a, lo + free), (b, hi + free), (b, lo + free));
                     }
                 }
             return this;
+        }
+        /// <summary>Damit sich ein Tuch um den Mast drehen kann, steckt seine Länge in ganzen geraden Zahlen der zweiten Texturlage; auf dem gekachelten Stoffbild fällt das nicht auf.</summary>
+        static float Free(float len) => 2 * MathF.Round(len * 100);
+        /// <summary>Beidseitiges Stück eines freien Fahnentuchs, das sich in den Wind dreht: u = Abstand vom Mast (0 bis 1), len = Länge des ganzen Tuchs.</summary>
+        public void Cloth(V3 p, V3 q, V3 r, V3 t, (float u, float v) a, (float u, float v) b, (float u, float v) c, (float u, float v) d, float len, Rgb col)
+        {
+            float free = Free(len); a.v += free; b.v += free; c.v += free; d.v += free; var n = V3.Cross(r - p, t - q).Normalized() * .01f; foreach (int s in new[] { 1, -1 }) { var ins = (p + r) * .5f - n * s; Tri(p, q, r, ins, col, a, b, c); Tri(p, r, t, ins, col, a, c, d); }
         }
         /// <summary>Beidseitiges Stück Fahnentuch; u0/u1 sind der Abstand zur Stange und steuern das Wehen.</summary>
         public void Ribbon(V3 p, V3 q, V3 r, V3 t, float u0, float u1, Rgb c)

@@ -20,6 +20,7 @@ static partial class Program
         if (only == "" || only == "net") NetTests();
         if (only == "" || only == "netzsee") SeaNetTests();
         if (only == "" || only == "regeln") RuleTests();
+        if (only == "" || only == "richtung") FacingTests();
         if (only == "" || only == "versorgung") SupplyTests();
         if (only == "" || only == "karten") SeaMapTests();
         if (only == "" || only == "schiffe") ShipTests();

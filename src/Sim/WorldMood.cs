@@ -101,7 +101,7 @@ namespace Grenzmark.Sim
         void Welcome(Player p)
         {
             Entity hall = null; foreach (var b in Buildings) if (b.Owner == p.Id && b.Kind == Kind.Hall && b.Built && !b.Dead) { hall = b; break; }
-            if (hall == null) return; int home = WayOut(hall); if (!FindFree(hall.TX, hall.TY, hall.Size, hall.X, hall.Y - 4 * One, p.Team, out int fx, out int fy, home) && !FindFree(hall.TX, hall.TY, hall.Size, hall.X, hall.Y - 4 * One, p.Team, out fx, out fy)) return;
+            if (hall == null) return; int home = WayOut(hall); Doorstep(hall, out int dx, out int dy); if (!FindFree(hall.TX, hall.TY, hall.Size, dx, dy, p.Team, out int fx, out int fy, home) && !FindFree(hall.TX, hall.TY, hall.Size, dx, dy, p.Team, out fx, out fy)) return;
             if (!Verge(hall.X, hall.Y, home, out int x, out int y) || FMath.Dist(x, y, hall.TX, hall.TY) > 40) { x = fx; y = fy; }
             var u = AddUnit(Kind.Settler, p.Id, x * One + 512, y * One + 512); p.Pop++; Raise(Ev.Arrive, u.X, u.Y, p.Id, Kind.Settler);
             if (hall.HasRally) { var t = Get(hall.RallyTarget); if (t != null && t.Owner < 0 && t.Yields != Res.None) { StartGather(u, t); return; } if (t != null && Employ(u, t)) return; fx = hall.RallyX >> 10; fy = hall.RallyY >> 10; }

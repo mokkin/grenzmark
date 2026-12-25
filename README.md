@@ -44,6 +44,9 @@ Spielstände und Einstellungen: Linux `~/.local/share/godot/app_userdata/Grenzma
   | Byzantiner | Heilung doppelt so schnell, besserer Tauschkurs | Kataphrakt, Dromone |
   | Schotten | Gebäude kosten 15 % weniger Holz | Dickichtjäger |
 
+- **Ausrichten:** Beim Platzieren dreht *R* das Gebäude (Umschalt+R zurück), oder man hält die Maustaste und zieht: Die Vorderseite folgt dem Zeiger, Loslassen baut. Aus der Vorderseite treten die Neuen heraus. Mauern, Tore, Treppen und Häfen richten sich nach ihrer Umgebung.
+- **Sammelpunkt:** Rechtsklick mit einem ausgewählten Gebäude setzt eine Fahne, zu der alle neu Ausgebildeten gehen; solange es ausgewählt ist, führt ein Weg dorthin. Ein Rechtsklick auf das Gebäude selbst hebt den Sammelpunkt auf.
+- **Karte drehen:** Komma und Punkt, Strg + Mausrad oder die Pfeile an der Übersichtskarte; das N dort oder *Pos1* rückt die Ansicht wieder gerade.
 - **Stimmung:** Steuern bringen Silber, drücken aber auf die Laune; Rationen, frisches Brot, Bier und Marksteine heben sie. Zufriedene Leute arbeiten bis zu 20 % schneller, und ab Stimmung 80 ziehen neue Siedler zu. Unter 25 packen welche ihr Bündel und gehen. Eingestellt wird alles im Stimmungsfeld (Knopf in der Kopfleiste oder Taste L).
 - **Versorgung:** Weizenfeld, Mühle und Bäckerei liefern Brot, das dreimal so viele Leute sättigt wie dieselbe Menge Nahrung. Hopfengarten, Brauhaus und Schenke sorgen für Bier. Jeder Arbeitsplatz beschäftigt einen Siedler: Wer ihn baut, fängt dort gleich an, andere schickt ein Rechtsklick hin. Überschuss kauft der Handelsplatz.
 - **Burgbau:** begehbare Mauern mit Treppen, Toren und Bastionen, Palisaden, Wassergräben mit Zugbrücke, Fallgruben, Pechfelder und Pechkessel. Feuerkörbe geben Schützen, Türmen und Bastionen Brandpfeile. Angreifer brechen Mauern, schütten Gräben zu oder steigen mit Sturmleitern hinauf.
@@ -66,7 +69,7 @@ Spielstände und Einstellungen: Linux `~/.local/share/godot/app_userdata/Grenzma
 | `src/Sim` | Deterministische Simulation (nur Ganzzahlen, ohne Engine): Regeln, Wegsuche, Karten, KI. Werte in `Defs.cs`, Stimmung in `WorldMood.cs`, Werkstätten in `WorldCraft.cs`, Seefahrt in `WorldSea.cs`. |
 | `src/Net` | TCP-Lockstep, Warteraum, LAN-Suche, Spielstände (ohne Engine) |
 | `src/Art` | Modelle (`Models.cs`, `Figures.cs`, `Machines.cs`, `Siege.cs`, `Ruins.cs`, `Animals.cs`), Felder und Werkstätten (`Supply.cs`), Schiffe und Häfen (`Ships.cs`, `Warships.cs`, `Harbor.cs`), Skelett und Bewegungen (`Rig.cs`, `Motion*.cs`), Geräusche (`Tones.cs`), Verzeichnis der Musik (`Songs.cs`), bewegte Gebäudeteile (`Moving.cs`), Bauteile und Bauweise der Völker (`Kit.cs`), Oberflächentexturen (`Textures.cs`), Gelände (ohne Engine) |
-| `src/Game` | Godot: Darstellung, Landschaft, Tageslauf, Kleingetier, Eingabe, Oberfläche, Ton |
+| `src/Game` | Godot: Darstellung, Landschaft, Tageslauf, Kleingetier, Eingabe (`Match.cs`, Bauplatz in `MatchBuild.cs`), Oberfläche, Ton |
 | `musik` | Die fertig eingespielten Stücke, in `signale` die kurzen Signale für Meldungen |
 | `Kapelle` | Werkzeug, das die Musik einspielt: Noten, Musiker, Raumklang. Das Spiel braucht es nicht. |
 | `shaders` | Oberflächen, Laub, Boden, Gras, Wasser |
@@ -82,13 +85,13 @@ In `Sim` niemals Gleitkommazahlen, Uhrzeit, Zufall der Engine oder die Reihenfol
     dotnet run -c Release -- net     # nur Netzwerk und Spielstände
     dotnet run -c Release -- toene ORDNER   # alle Geräusche als WAV ablegen
 
-Einzelne Gruppen: `net`, `netzsee` (Netzpartie auf einer Seekarte), `regeln`, `versorgung`, `karten` (Seekarten), `schiffe`, `burg`, `belagerung`, `kisturm` (Computergegner erobern eine Burg), `tiere`, `figuren`, `bauten`, `toene`, `musik`, `kiburg1` bis `kiburg8` (Computergegner baut eine Burg), `kisee1` bis `kisee8` (Computergegner auf See), `stufen1` bis `stufen4` (Zweikämpfe der Schwierigkeitsgrade), `sim1` bis `sim11`. `duell 2 3 5` zeigt einen Zweikampf Minute für Minute (niedrigere Stufe, höhere Stufe, Partie).
+Einzelne Gruppen: `net`, `netzsee` (Netzpartie auf einer Seekarte), `regeln`, `richtung` (Ausrichtung der Gebäude, Sammelpunkte), `versorgung`, `karten` (Seekarten), `schiffe`, `burg`, `belagerung`, `kisturm` (Computergegner erobern eine Burg), `tiere`, `figuren`, `bauten`, `toene`, `musik`, `kiburg1` bis `kiburg8` (Computergegner baut eine Burg), `kisee1` bis `kisee8` (Computergegner auf See), `stufen1` bis `stufen4` (Zweikämpfe der Schwierigkeitsgrade), `sim1` bis `sim11`. `duell 2 3 5` zeigt einen Zweikampf Minute für Minute (niedrigere Stufe, höhere Stufe, Partie).
 
 Probelauf des echten Programms mit Maus- und Tastatureingaben, legt Bildschirmfotos ab:
 
     Grenzmark.x86_64 -- --probelauf=ORDNER --abschnitt=partie
 
-Abschnitte: `menue`, `symbole`, `partie`, `spaet`, `schau`, `nacht`, `burg`, `kiburg`, `sturm`, `leitern`, `turm`, `mineure`, `ufer`, `siedlung`, `bau`, `seefahrt`, `see`, `seeschlacht`, `werft`, `ende`, `galerie`, `bewegung`, `klang`, `kampfklang`, `musik`, `tempo`; zusammen gestartet: `gastgeber`, `gast`, `nachzuegler`. In `galerie`, `bewegung`, `werft`, `see` und `seeschlacht` beschränkt die Umgebungsvariable `NUR=g18` den Lauf auf Blätter, deren Name das enthält; `NAH=x,y,z,Abstand` rückt in der Galerie näher heran.
+Abschnitte: `menue`, `symbole`, `partie`, `spaet`, `schau`, `nacht`, `burg`, `kiburg`, `sturm`, `leitern`, `turm`, `mineure`, `ufer`, `siedlung`, `bau`, `drehen`, `seiten`, `seefahrt`, `see`, `seeschlacht`, `werft`, `ende`, `galerie`, `bewegung`, `klang`, `kampfklang`, `musik`, `tempo`; zusammen gestartet: `gastgeber`, `gast`, `nachzuegler`. In `galerie`, `bewegung`, `werft`, `see` und `seeschlacht` beschränkt die Umgebungsvariable `NUR=g18` den Lauf auf Blätter, deren Name das enthält; `NAH=x,y,z,Abstand` rückt in der Galerie näher heran.
 
 ## Geplant
 

@@ -265,11 +265,13 @@ namespace Grenzmark.Sim
                         if (!w.CanPlace(P.Id, k, x, y) || !w.Borders(x, y, s, home) || !Clearance(x, y, s) || !Defs.Get(k).Tilled && Severs(x, y, s)) continue;
                         var u = Builder(x * One, y * One);
                         if (u == null) return false;
-                        Do(Cmd.Build, u, 0, x, y, (byte)k);
+                        Do(Cmd.Build, u, Front(x, y, s), x, y, (byte)k);
                         return true;
                     }
             return false;
         }
+        /// <summary>Gewünschte Schauseite für den Baubefehl: Häuser wenden sich der Markthalle zu.</summary>
+        int Front(int x, int y, int s) => w.Setup.Rules < 2 ? 0 : 1 + World.Toward(2 * x + s, 2 * y + s, 2 * P.StartX + 1, 2 * P.StartY + 1);
         /// <summary>Rundherum ein freies Feld lassen, damit die Siedlung begehbar bleibt.</summary>
         bool Clearance(int tx, int ty, int s)
         {

@@ -63,7 +63,7 @@ namespace Grenzmark.Game
             Center = new Style { Align = HorizontalAlignment.Center, Middle = true }, Right = new Style { Align = HorizontalAlignment.Right, Middle = true },
             Title = new Style { Size = 64, Align = HorizontalAlignment.Center, Middle = true, Color = Gold, Bold = true }, Big = new Style { Size = 44, Align = HorizontalAlignment.Center, Middle = true, Color = Gold, Bold = true },
             Head = new Style { Size = 22, Middle = true, Color = Gold, Bold = true }, CenterHead = new Style { Size = 22, Align = HorizontalAlignment.Center, Middle = true, Color = Gold, Bold = true },
-            Tiny = new Style { Size = 11, Align = HorizontalAlignment.Center, Middle = true }, Label16 = new Style { Size = 16, Align = HorizontalAlignment.Center, Middle = true }, Middle = new Style { Size = 14, Align = HorizontalAlignment.Center, Middle = true }, Entry = new Style { Size = 16, Middle = true };
+            Tiny = new Style { Size = 11, Align = HorizontalAlignment.Center, Middle = true }, Badge_ = new Style { Size = 13, Align = HorizontalAlignment.Center, Middle = true, Bold = true }, Label16 = new Style { Size = 16, Align = HorizontalAlignment.Center, Middle = true }, Middle = new Style { Size = 14, Align = HorizontalAlignment.Center, Middle = true }, Entry = new Style { Size = 16, Middle = true };
 
         public sealed partial class Canvas : Control
         {
@@ -193,6 +193,34 @@ namespace Grenzmark.Game
                 k.DrawCircle(o + new Vector2(0, -s * .25f), s * .235f, c, true, -1, true); var p = new Vector2[15]; for (int i = 0; i < 13; i++) { float a = Mathf.Pi * i / 12; p[i] = o + new Vector2(-Mathf.Cos(a) * s * .42f, s * .5f - Mathf.Sin(a) * s * .44f); }
                 p[13] = o + new Vector2(s * .42f, s * .52f); p[14] = o + new Vector2(-s * .42f, s * .52f); k.DrawColoredPolygon(p, c);
             });
+        }
+        /// <summary>Kleine Fahne, deren Mast auf diesem Punkt steht.</summary>
+        public static void Pennon(Vector2 foot, float size, Color c)
+        {
+            var o = foot * Scale; float s = size * Scale; cmds.Add(k =>
+            {
+                var ink = new Color(.08f, .07f, .06f); Vector2 P(float x, float y) => o + new Vector2(x, -y) * s; k.DrawColoredPolygon(new[] { P(-.12f, -.06f), P(.12f, -.06f), P(.12f, .4f), P(.92f, .62f), P(.12f, 1.12f), P(-.12f, 1.12f) }, ink);
+                k.DrawLine(P(0, 0), P(0, 1.04f), new Color(.95f, .92f, .84f), Mathf.Max(1, s * .1f)); k.DrawColoredPolygon(new[] { P(.09f, .5f), P(.74f, .67f), P(.09f, 1.02f) }, c);
+            });
+        }
+        /// <summary>Runder Pfeil: im Uhrzeigersinn oder dagegen.</summary>
+        public static void Swirl(Vector2 center, float size, bool clockwise, Color c)
+        {
+            var o = center * Scale; float s = size * Scale; int q = clockwise ? 1 : -1; cmds.Add(k =>
+            {
+                // Bogen von unten über oben; an seinem Ende die Spitze
+                Vector2 P(float deg, float r) { float a = Mathf.DegToRad(deg); return o + new Vector2(q * Mathf.Sin(a), -Mathf.Cos(a)) * r * s; } var arc = new Vector2[19]; for (int i = 0; i < arc.Length; i++) arc[i] = P(-150 + 240f * i / (arc.Length - 1), .78f);
+                k.DrawPolyline(arc, c, Mathf.Max(1.5f, s * .24f), true); k.DrawColoredPolygon(new[] { P(86, .32f), P(86, 1.24f), P(136, .84f) }, c);
+            });
+        }
+        /// <summary>Scheibe mit Buchstaben und kleiner Spitze in diese Richtung (Bildschirmgrad, 0 = oben).</summary>
+        public static void Badge(Vector2 center, float radius, string letter, float deg, Color face, Color ink)
+        {
+            var o = center * Scale; float r = radius * Scale, a = Mathf.DegToRad(deg); cmds.Add(k =>
+            {
+                Vector2 P(float t, float l) => o + new Vector2(Mathf.Sin(a + t), -Mathf.Cos(a + t)) * r * l; var rim = new Color(.05f, .035f, .025f); k.DrawColoredPolygon(new[] { P(-.62f, 1.12f), P(0, 1.95f), P(.62f, 1.12f) }, rim); k.DrawCircle(o, r * 1.16f, rim, true, -1, true); k.DrawColoredPolygon(new[] { P(-.5f, .96f), P(0, 1.68f), P(.5f, .96f) }, face); k.DrawCircle(o, r, face, true, -1, true);
+            });
+            Label(new Rect(center.X - radius * 2, center.Y - radius * 1.5f, radius * 4, radius * 3), letter, Badge_, ink);
         }
         public static void Arrow(Vector2 center, float size, bool up, Color c) { var o = center * Scale; float s = size * Scale * (up ? 1 : -1); cmds.Add(k => k.DrawColoredPolygon(new[] { o + new Vector2(-s, s * .6f), o + new Vector2(0, -s * .8f), o + new Vector2(s, s * .6f) }, c)); }
         public static float Slider(Rect r, string label, float v, float min, float max)

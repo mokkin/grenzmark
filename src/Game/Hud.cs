@@ -139,7 +139,7 @@ namespace Grenzmark.Game
             else if (m.Client.Paused && !menu) Banner("Pause (P)");
             else if (m.AttackMode) Banner("Ziel für den Angriffsmarsch wählen");
             else if (m.Lining && m.Planning > 0) { var c = W.CostOf(m.Me, m.Placing); string k = ""; for (int j = 0; j < 4; j++) if (c[j] > 0) k += (k == "" ? ": " : ", ") + c[j] * m.Planning + " " + Defs.ResNames[j]; Banner(m.Planning + " × " + Defs.Get(m.Placing).Name + k); }
-            else if (m.Placing != Kind.None && Defs.Get(m.Placing).Line) Banner(Defs.Get(m.Placing).Name + ": mit gedrückter Maustaste eine Linie ziehen");
+            else if (m.Placing != Kind.None && Defs.Get(m.Placing).Line) Banner(Defs.Get(m.Placing).Name + ": mit gedrückter Maustaste eine Linie ziehen"); else if (m.TurnHint is string turn) Banner(turn);
             Ui.Live = true;
             if (ShowHelp) Help(() => ShowHelp = false); else if (menu) Menu(); else if (ShowEnd) End();
         }
@@ -277,6 +277,7 @@ namespace Grenzmark.Game
                 if (W.Lit(s)) t += "\nVerschießt Brandpfeile (Feuerkorb in der Nähe).";
                 if (s.Kind == Kind.Pitch && s.Burn > 0) t += "\nBrennt!";
                 if (!s.Built) t += $"\nIm Bau: {100 * s.Progress / s.Def.BuildTicks} %"; else if (s.IsBuilding && s.Owner == m.Me) t += Trade(s);
+                if (s.IsBuilding && s.Owner == m.Me && s.Def.Trains.Length > 0) t += "\n" + Rally(s);
                 if (s.Order == Order.Leave) t += "\nVerlässt die Siedlung."; else if (s.Order == Order.Work && s.Owner == m.Me) t += "\nArbeitet: " + W.Get(s.Target)?.Def.Name;
             }
             Ui.Label(new Rect(x + 102, y + 30, 640, 80), t, Ui.Text);
@@ -294,7 +295,26 @@ namespace Grenzmark.Game
             }
         }
 
+        /// <summary>Wohin gehen die Neuen dieses Gebäudes?</summary>
+        string Rally(Entity b)
+        {
+            if (!b.HasRally) return "Rechtsklick auf die Karte setzt den Sammelpunkt für Neue."; var t = W.Get(b.RallyTarget); string at = t == null || t.IsUnit && !t.IsShip ? "" : t.Kind == Kind.Tree ? " am Wald" : ": " + t.Def.Name;
+            return "Sammelpunkt" + (at == "" ? " gesetzt" : at) + ". Rechtsklick auf das Gebäude selbst hebt ihn auf.";
+        }
+
         // ------------------------------------------------------------ Übersichtskarte
+        /// <summary>Karte drehen: runde Pfeile in den unteren Ecken, das N an der Nordkante führt zurück zur üblichen Ansicht. true: Der Zeiger liegt auf einem davon.</summary>
+        bool Compass(Vector2 c, float side)
+        {
+            float y = Ui.H - 41; var left = new Rect(Ui.W - MapR * 2 - 18, y, 34, 34); var right = new Rect(Ui.W - 40, y, 34, 34); Turner(left, false, 45, "Karte nach links drehen\nTaste Komma oder Strg + Mausrad"); Turner(right, true, -45, "Karte nach rechts drehen\nTaste Punkt oder Strg + Mausrad");
+            void Turner(Rect r, bool clockwise, float by, string tip) { if (Ui.SlotBtn(r)) { m.Rig.Turn(by); Sound.I.Play(Sfx.Click); } Ui.Swirl(new Vector2(r.x + 17, r.y + 17), 9.5f, clockwise, Ui.Text.Color); if (Ui.Hover(r)) mapNote = tip; }
+            // Norden: immer an der oberen Kante der Karte, wohin auch immer sie gerade zeigt
+            var n = c + Spin(new Vector2(0, -side * .5f - 9), -m.Rig.Yaw); var hit = new Rect(n.X - 12, n.Y - 12, 24, 24); bool over = Ui.Hover(hit), askew = m.Rig.Askew;
+            Ui.Badge(n, 8.5f, "N", -m.Rig.Yaw, over ? Ui.Gold : askew ? new Color(.86f, .66f, .3f) : new Color(.5f, .4f, .26f), new Color(.1f, .07f, .05f));
+            if (over) { mapNote = "Hier ist Norden\n" + (askew ? "Klick rückt die Ansicht wieder gerade (Pos1)" : "Die Pfeile unten drehen die Karte"); if (In.Up(MouseButton.Left) && askew) { m.Rig.Straighten(); Sound.I.Play(Sfx.Click); } }
+            return over || Ui.Hover(left) || Ui.Hover(right);
+        }
+        string mapNote;
         void Minimap()
         {
             if (App.Now - mapAt > .3f) { mapAt = App.Now; PaintMap(); }
@@ -306,7 +326,11 @@ namespace Grenzmark.Game
             var fc = Spin(new Vector2(f.X, -f.Y) * side, -m.Rig.Yaw) + c; var v = new Rect(fc.X - w / 2, fc.Y - h / 2, w, h); var col = new Color(1, 1, 1, .8f);
             Ui.Fill_(new Rect(v.x, v.y, w, 1), col); Ui.Fill_(new Rect(v.x, v.yMax, w, 1), col); Ui.Fill_(new Rect(v.x, v.y, 1, h), col); Ui.Fill_(new Rect(v.xMax, v.y, 1, h), col);
 
-            if (In.Down(MouseButton.Left)) mapDrag = false;
+            // Sammelpunkte der ausgewählten Gebäude
+            foreach (var b in m.Selection) if (b.IsBuilding && b.Owner == m.Me && b.HasRally && b.Def.Trains.Length > 0) Ui.Pennon(Spin(new Vector2(b.RallyX * Util.F / W.Size - .5f, .5f - b.RallyY * Util.F / W.Size) * side, -m.Rig.Yaw) + c, 13, Util.Team(m.Me).Lerp(Colors.White, .15f));
+
+            bool compass = Compass(c, side); if (mapNote != null) { float tw = 0; foreach (var line in mapNote.Split('\n')) tw = Mathf.Max(tw, Ui.Width(line, Ui.Text)); tw += 4; float high = Ui.Height(mapNote, Ui.Text, tw) + 16; var box = new Rect(Ui.W - tw - 30, Ui.H - MapR * 2 - 24 - high, tw + 22, high); Ui.Panel(box); Ui.Label(new Rect(box.x + 11, box.y + 8, tw, high), mapNote, Ui.Text); mapNote = null; }
+            if (In.Down(MouseButton.Left)) mapDrag = false; if (compass) return;
             bool left = In.Down(MouseButton.Left), right = In.Down(MouseButton.Right);
             if (Modal || !(left || right || mapDrag && In.Hold(MouseButton.Left))) return;
             var q = Spin(Ui.Mouse - c, m.Rig.Yaw) / side; if (Mathf.Abs(q.X) > .5f || Mathf.Abs(q.Y) > .5f) return;
@@ -391,8 +415,8 @@ namespace Grenzmark.Game
             }
             void Columns(string a, string b) { Column(r.x + 30, a); Column(r.x + 440, b); }
             if (helpPage == 0) Columns(
-                "#Maus und Befehle\nLinksklick / Rahmen – auswählen\nDoppelklick – alle dieser Art im Bild\nUmschalt – Auswahl erweitern\nRechtsklick – gehen, sammeln, bauen, angreifen;\n    bei Gebäuden: Sammelpunkt setzen\nQ W E R T / A S D F G / Y X C V B – Befehlsfelder\nEntf – ausgewähltes abreißen / entlassen\nStrg+Zahl, Zahl – Gruppe setzen, wählen\n\n#Kamera und Tasten\nPfeiltasten, Bildrand, mittlere Maustaste – Kamera\nMausrad – Abstand,  Komma/Punkt – drehen\nPos1 – Blick nach Norden\nTab – untätige Siedler und Kähne,  H – Markthalle\nL – Stimmung, Steuern und Rationen\nLeertaste – letzter Angriff\nEnter – Nachricht,  F1 – diese Hilfe\nEsc – abbrechen / Menü",
-                "#Bauen\nSiedler auswählen, Gebäude anklicken, Platz wählen. Das letzte Feld (B) schaltet weiter: Siedlung, Versorgung, Burg. Der Hafen rastet am Ufer ein.\n\nMauer, Palisade, Graben und Pechfeld ziehst du mit gedrückter linker Maustaste als Linie. Mit gehaltener Umschalttaste baust du mehrere Gebäude nacheinander.\n\n#Auf die Mauer\nSchützen auswählen und mit rechts auf ein Mauerstück klicken: Sie nehmen die nächste Treppe.\n\n#Kopfleiste\nDer kleine Siedler hinter jedem Vorrat zeigt, wie viele Leute ihn gerade sammeln. Fährst du mit der Maus darüber, erscheint eine Erklärung.\n\n#Nur im Einzelspiel\nP – Pause\n+ / − – Tempo\nF5 – speichern");
+                "#Maus und Befehle\nLinksklick / Rahmen – auswählen\nDoppelklick – alle dieser Art im Bild\nUmschalt – Auswahl erweitern\nRechtsklick – gehen, sammeln, bauen, angreifen\nQ W E R T / A S D F G / Y X C V B – Befehlsfelder\nEntf – ausgewähltes abreißen / entlassen\nStrg+Zahl, Zahl – Gruppe setzen, wählen\n\n#Kamera und Tasten\nPfeiltasten, Bildrand, mittlere Maustaste – Kamera\nMausrad – Abstand\nTab – untätige Siedler und Kähne,  H – Markthalle\nL – Stimmung, Steuern und Rationen\nLeertaste – letzter Angriff\nEnter – Nachricht,  F1 – diese Hilfe\nEsc – abbrechen / Menü\n\n#Karte drehen\nKomma und Punkt, Strg + Mausrad oder die runden Pfeile an der Übersichtskarte. Das N dort zeigt nach Norden; ein Klick darauf oder Pos1 rückt die Ansicht wieder gerade.",
+                "#Bauen\nSiedler auswählen, Gebäude anklicken, Platz wählen. Das letzte Feld (B) schaltet weiter: Siedlung, Versorgung, Burg. Der Hafen rastet am Ufer ein.\n\n#Drehen\nR dreht das Gebäude am Zeiger, Umschalt+R zurück. Oder du hältst die linke Maustaste und ziehst: Die Vorderseite folgt dem Zeiger, Loslassen baut. Mauern, Tore und Treppen passen sich an.\n\n#Mehrere auf einmal\nMauer, Palisade, Graben und Pechfeld ziehst du mit gedrückter linker Maustaste als Linie. Mit gehaltener Umschalttaste baust du mehrere Gebäude nacheinander.\n\n#Auf die Mauer\nSchützen auswählen und mit rechts auf ein Mauerstück klicken: Sie nehmen die nächste Treppe.\n\n#Kopfleiste\nDer kleine Siedler hinter jedem Vorrat zeigt, wie viele Leute ihn gerade sammeln. Fährst du mit der Maus darüber, erscheint eine Erklärung.\n\n#Nur im Einzelspiel\nP – Pause\n+ / − – Tempo\nF5 – speichern");
             else if (helpPage == 1) Columns(
                 "#Ziel\nJeder gegen jeden oder in Teams: Besiege alle Gegner oder erreiche mit Marksteinen die nötigen Siegpunkte. Einen Markstein nimmst du ein, indem nur deine Krieger in seiner Nähe stehen.\n\n#Wirtschaft\nSiedler sammeln Nahrung, Holz, Stein und Silber und bringen alles zur Markthalle oder zum Lagerhaus. Kurze Wege lohnen sich. Schafe, Rotwild und Wildschweine liefern viel Nahrung – Schweine wehren sich. Beeren sind schnell, aber endlich; Äcker bleiben. Hütten schaffen Wohnraum.\n\n#Handel\nDer Handelsplatz tauscht Rohstoffe gegen Silber und zurück und kauft Brot und Bier.\n\n#Epochen\nIn der Markthalle steigst du von der Siedlung zur Mark und zum Reich auf.",
                 "#Kampf\nSpeerträger schlagen Berittene, Berittene schlagen Schützen, Schützen und Schildkämpfer schlagen Speerträger.\n\nArmbrüste durchschlagen Rüstung, Panzerreiter überrennen Fußvolk. Bolzenwerfer lichten Reihen.\n\nRammbock, Steinwerfer und Donnerrohr brechen Mauern, Belagerungsturm und Mineure gehen darüber und darunter hinweg: siehe „Belagerung“. Das Donnerrohr braucht die Forschung Schießpulver im Werkhof.\n\nHeilkundige aus der Markthalle versorgen Verletzte.\n\n#Forschung\nDie Schmiede verbessert Waffen und Rüstungen, das Lagerhaus die Werkzeuge der Siedler. Kaserne, Schießstand, Reiterhof und Werkhof stärken ihre eigenen Truppen.");

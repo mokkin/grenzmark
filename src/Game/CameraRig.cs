@@ -5,8 +5,17 @@ namespace Grenzmark.Game
     /// <summary>Kamera über der Karte. Focus liegt in Kartenkoordinaten (x, y).</summary>
     sealed class CameraRig
     {
-        public Camera3D Cam; public Vector2 Focus; public float Yaw = 45, Distance = 24, Limit = 72;
-        float want = 24, shake, time; Vector2 anchor; bool dragging;
+        public Camera3D Cam; public Vector2 Focus; public float Distance = 24, Limit = 72;
+        /// <summary>Übliche Blickrichtung: Die Karte steht auf der Spitze, Norden liegt links oben.</summary>
+        public const float Upright = 45;
+        float want = 24, shake, time, yaw = Upright, aim = Upright; Vector2 anchor; bool dragging;
+        /// <summary>Blickrichtung in Kompassgrad. Setzen springt sofort dorthin, <see cref="Turn"/> schwenkt weich.</summary>
+        public float Yaw { get => yaw; set => yaw = aim = value; }
+        /// <summary>Schwenkt den Blick um so viele Grad; positiv: Die Karte dreht sich gegen den Uhrzeigersinn.</summary>
+        public void Turn(float by) => aim += by;
+        /// <summary>Auf kürzestem Weg zurück in die übliche Richtung.</summary>
+        public void Straighten() => aim = Upright + 360 * Mathf.Round((yaw - Upright) / 360);
+        public bool Askew => Mathf.Abs(yaw - Upright - 360 * Mathf.Round((yaw - Upright) / 360)) > .5f;
         /// <summary>Kurze Erschütterung, 0 bis 1.</summary>
         public void Shake(float force) => shake = Mathf.Max(shake, Util.Clamp01(force));
 
@@ -28,12 +37,13 @@ namespace Grenzmark.Game
             if (keys)
             {
                 if (In.Held(Key.Left)) move.X--; if (In.Held(Key.Right)) move.X++; if (In.Held(Key.Down)) move.Y--; if (In.Held(Key.Up)) move.Y++;
-                if (In.Held(Key.Comma)) Yaw += 80 * dt; if (In.Held(Key.Period)) Yaw -= 80 * dt;
-                if (In.Pressed(Key.Home)) Yaw = 45;
+                if (In.Held(Key.Comma)) Turn(95 * dt); if (In.Held(Key.Period)) Turn(-95 * dt);
+                if (In.Pressed(Key.Home)) Straighten();
             }
             if (Options.Edge && keys && App.MouseInside)
             { if (m.X < 4) move.X--; if (m.X > size.X - 5) move.X++; if (m.Y < 4) move.Y++; if (m.Y > size.Y - 5) move.Y--; }
-            if (mouseFree) want = Mathf.Clamp(want * (1 - In.Wheel * .1f), 9, 60);
+            if (mouseFree && In.Ctrl) Turn(In.Wheel * 15); else if (mouseFree) want = Mathf.Clamp(want * (1 - In.Wheel * .1f), 9, 60);
+            yaw = Mathf.Abs(aim - yaw) < .02f ? aim : Mathf.Lerp(yaw, aim, 1 - Mathf.Exp(-11 * dt));
             Distance = Mathf.Lerp(Distance, want, 1 - Mathf.Exp(-12 * dt));
             float a = Mathf.DegToRad(Yaw); move = move.LimitLength(1) * (Distance * 1.1f * Options.Scroll * dt);
             Focus += new Vector2(move.X * Mathf.Cos(a) + move.Y * Mathf.Sin(a), -move.X * Mathf.Sin(a) + move.Y * Mathf.Cos(a));

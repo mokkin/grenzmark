@@ -28,15 +28,15 @@ namespace Grenzmark.Sim
         }
         bool Free(Entity e, int tx, int ty) => e.Up ? Paths.Deck(tx, ty) != 0 : Ways(e).Passable(tx, ty, TeamOf(e.Owner));
 
-        /// <summary>Anstieg der Treppe: zur Mauer hin, vom freien Feld weg. -1, wenn keine Mauer anliegt.</summary>
-        public int StairFacing(int player, int tx, int ty)
+        /// <summary>Anstieg der Treppe: zur Mauer hin, vom freien Feld weg; bei mehreren Mauern auf Wunsch zu einer bestimmten. -1, wenn keine Mauer anliegt.</summary>
+        public int StairFacing(int player, int tx, int ty, int wish = -1)
         {
             int best = -1, bs = -1;
             for (int d = 0; d < 4; d++)
             {
                 int x = tx + SX[d], y = ty + SY[d], bx = tx - SX[d], by = ty - SY[d]; if (!InMap(x, y) || !InMap(bx, by)) continue;
                 var b = Get(Occ[y * Size + x]); if (b == null || !b.Def.Deck || TeamOf(b.Owner) != TeamOf(player)) continue;
-                int s = (Block[by * Size + bx] == 0 && Ground[by * Size + bx] != Sim.Ground.Water ? 4 : 0) + (b.Kind == Kind.Gate ? 0 : 1); if (s > bs) { bs = s; best = d; }
+                int s = (Block[by * Size + bx] == 0 && Ground[by * Size + bx] != Sim.Ground.Water ? d == wish ? 8 : 4 : 0) + (b.Kind == Kind.Gate ? 0 : 1); if (s > bs) { bs = s; best = d; }
             }
             return best;
         }

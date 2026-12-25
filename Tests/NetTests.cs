@@ -61,11 +61,11 @@ static partial class Program
                 case 0: c.Issue(new Command { Type = Cmd.Move, Ids = new[] { mine[rnd.Next(mine.Count)].Id }, X = rnd.Next(w.Size) * 1024, Y = rnd.Next(w.Size) * 1024 }); break;
                 case 1: if (hall != null) c.Issue(new Command { Type = Cmd.Train, Ids = new[] { hall.Id }, Arg = (byte)Kind.Settler }); break;
                 case 2: c.Issue(new Command { Type = Cmd.Gather, Ids = mine.ConvertAll(u => u.Id).ToArray(), Target = w.Nodes[rnd.Next(w.Nodes.Count)].Id }); break;
-                case 3: c.Issue(new Command { Type = Cmd.Build, Ids = new[] { mine[0].Id }, Arg = (byte)Kind.Hut, X = mine[0].X / 1024 + 2, Y = mine[0].Y / 1024 + 2 }); break;
+                case 3: c.Issue(new Command { Type = Cmd.Build, Ids = new[] { mine[0].Id }, Arg = (byte)Kind.Hut, X = mine[0].X / 1024 + 2, Y = mine[0].Y / 1024 + 2, Target = rnd.Next(-2, 8) }); break;
                 case 4: c.Issue(new Command { Type = Cmd.Delete, Ids = new[] { w.Buildings[rnd.Next(w.Buildings.Count)].Id }, Target = -5, X = int.MinValue, Y = int.MaxValue, Arg = 250 }); break;
                 // Steuern, Rationen, Versorgung; auch Stufen, die es nicht gibt
                 case 5: c.Issue(new Command { Type = rnd.Next(2) == 0 ? Cmd.Tax : Cmd.Ration, Arg = (byte)rnd.Next(6) }); break;
-                case 6: c.Issue(new Command { Type = Cmd.Build, Ids = new[] { mine[mine.Count - 1].Id }, Arg = (byte)Defs.Supply[rnd.Next(Defs.Supply.Length)], X = mine[0].X / 1024 + rnd.Next(-6, 7), Y = mine[0].Y / 1024 + rnd.Next(-6, 7) }); break;
+                case 6: c.Issue(new Command { Type = Cmd.Build, Ids = new[] { mine[mine.Count - 1].Id }, Arg = (byte)Defs.Supply[rnd.Next(Defs.Supply.Length)], X = mine[0].X / 1024 + rnd.Next(-6, 7), Y = mine[0].Y / 1024 + rnd.Next(-6, 7), Target = rnd.Next(-2, 8) }); break;
                 case 7: var shop = w.Buildings.Find(b => b.Owner == c.Slot && b.Built && (b.Def.Tilled || b.Def.Crafts)); if (shop != null) { c.Issue(new Command { Type = Cmd.Gather, Ids = mine.ConvertAll(u => u.Id).ToArray(), Target = shop.Id }); c.Issue(new Command { Type = Cmd.Trade, Ids = new[] { shop.Id }, Arg = (byte)rnd.Next(256) }); } break;
             }
         }

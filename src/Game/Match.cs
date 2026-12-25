@@ -18,10 +18,8 @@ namespace Grenzmark.Game
         public readonly List<(string text, float at, Color color)> Log = new List<(string, float, Color)>();
         public Player P => W.Players[Me];
         readonly List<int>[] groups = new List<int>[10];
-        readonly List<Node3D> ghosts = new List<Node3D>();
-        ShaderMaterial ghostOk, ghostBad; Kind ghostKind;
         Vector2 alarmAt; bool hasAlarm; float lastClick = -1; int lastClickId, lastGroup = -1; float lastGroupAt;
-        Vector2I wallFrom; bool wallDrag; int idleIndex, hallIndex, chatSeen; bool wasOver, wasDefeated, desyncTold;
+        int idleIndex, hallIndex, chatSeen; bool wasOver, wasDefeated, desyncTold;
 
         public void Init(GameClient c, bool solo, Camera3D cam)
         {
@@ -175,13 +173,13 @@ namespace Grenzmark.Game
         public void BeginPlace(Kind k)
         {
             if (!W.CanPay(Me, W.CostOf(Me, k))) { Denied("Nicht genug Rohstoffe."); return; }
-            Placing = k; AttackMode = false; Sound.I.Play(Sfx.Click);
+            Placing = k; AttackMode = wallDrag = holding = false; bend = k == Kind.Weir ? Mathf.PosMod(W.Tick * 7 + idleIndex, 4) : -1; Sound.I.Play(Sfx.Click);
         }
         public void Denied(string why) { Note(why, new Color(1, .6f, .5f)); Sound.I.Play(Sfx.Denied); }
 
         void Keys(bool modal)
         {
-            if (In.Pressed(Key.Escape)) { if (Placing != Kind.None || AttackMode) { Placing = Kind.None; AttackMode = false; wallDrag = false; } else if (Hud.ShowMood && !modal) Hud.ShowMood = false; else Hud.ToggleMenu(); return; }
+            if (In.Pressed(Key.Escape)) { if (Placing != Kind.None || AttackMode) { Placing = Kind.None; AttackMode = wallDrag = holding = false; } else if (Hud.ShowMood && !modal) Hud.ShowMood = false; else Hud.ToggleMenu(); return; }
             if (In.Pressed(Key.F1)) Hud.ShowHelp = !Hud.ShowHelp;
             if (modal) return;
             if (In.Pressed(Key.Enter) || In.Pressed(Key.KpEnter)) { Hud.OpenChat(); return; }
@@ -208,7 +206,8 @@ namespace Grenzmark.Game
                     lastGroup = i; lastGroupAt = App.Now;
                 }
             }
-            Hud.Hotkeys();
+            // Beim Platzieren gehört R dem Drehen, sonst ist es die Taste des vierten Befehlsfelds
+            if (Placing != Kind.None && World.Turns(Placing) && In.Pressed(Key.R) && !In.Ctrl) Rotate(Shift); else Hud.Hotkeys();
         }
         static bool Shift => In.Shift;
         bool Idle(Entity u) => u.Owner == Me && (u.Def.Tags & Tag.Worker) != 0 && u.Order == Order.Idle && u.Inside == 0;
@@ -282,10 +281,11 @@ namespace Grenzmark.Game
                 else { Dragging = true; DragStart = m; }
             }
             if (wallDrag && up) { FinishWall(m); return; }
+            if (holding) { if (up) { holding = false; Settle(held); return; } Pull(m); }
             if (Dragging && up) { Dragging = false; if ((m - DragStart).Length() > 8) BoxSelect(DragStart, m); else ClickSelect(m); }
             if (In.Down(MouseButton.Right) && !over)
             {
-                if (Placing != Kind.None || AttackMode) { Placing = Kind.None; AttackMode = false; wallDrag = false; return; }
+                if (Placing != Kind.None || AttackMode) { Placing = Kind.None; AttackMode = wallDrag = holding = false; return; }
                 var hit = Pick(m); if (Aim(m, hit, out var g)) Context(g, hit);
             }
         }
@@ -295,7 +295,7 @@ namespace Grenzmark.Game
         public void Context(Vector2 g, Entity t)
         {
             if (Selection.Count == 0 || Selection[0].Owner != Me) return;
-            if (Selection.TrueForAll(e => e.IsBuilding)) { Issue(Cmd.Rally, t != null ? t.Id : 0, Fix(g.X), Fix(g.Y)); View.Ping(g, false); return; }
+            if (Selection.TrueForAll(e => e.IsBuilding)) { Muster(g, t); return; }
             // Wer hier zupacken kann: Fische und Reusen sind Sache der Kähne, Uferfische holen auch Siedler, am Hafen haben alle zu tun
             Predicate<Entity> hand = e => t.Kind == Kind.Shoal || t.Kind == Kind.Weir ? e.Kind == Kind.FishingBoat : e.Kind == Kind.Settler || e.Kind == Kind.FishingBoat && t.Kind == Kind.ShoreFish || e.IsShip && t.Kind == Kind.Harbor, rest = e => e.IsUnit && !hand(e);
             // In den eigenen Turm oder Stollen, an Bord des eigenen Schiffs
@@ -323,6 +323,16 @@ namespace Grenzmark.Game
                 if (work) Issue(Cmd.Move, 0, Fix(g.X), Fix(g.Y), who: rest); else { Issue(Cmd.Move, 0, Fix(g.X), Fix(g.Y), who: e => e.IsUnit); Stranded(W.IsleAt(Mathf.FloorToInt(g.X), Mathf.FloorToInt(g.Y))); }
             }
             View.Ping(g, hostile); Sound.I.Play(Sfx.Order, .45f);
+        }
+
+        /// <summary>Setzt den Sammelpunkt aller ausgewählten Gebäude, die jemanden ausbilden. Auf eines davon selbst geklickt, wird er aufgehoben.</summary>
+        void Muster(Vector2 g, Entity t)
+        {
+            var from = Selection.FindAll(e => e.Owner == Me && e.Def.Trains.Length > 0); if (from.Count == 0) return; bool Makes(Entity e) => from.Contains(e);
+            if (from.Contains(t)) { if (from.Exists(e => e.HasRally)) Note(from.Count == 1 ? "Sammelpunkt aufgehoben: Neue warten vor der Tür." : "Sammelpunkte aufgehoben: Neue warten vor der Tür.", Hint); Issue(Cmd.Rally, t.Id, t.X, t.Y, who: Makes); Sound.I.Play(Sfx.Click); return; }
+            // Durch Wände geht niemand: Bei einem Haus trifft man sich vor dessen Tür
+            if (t != null && !W.Hostile(Me, t.Owner) && WorldView.Solid(t)) g = View.Threshold(t, from[0].Kind == Kind.Harbor);
+            Issue(Cmd.Rally, t != null ? t.Id : 0, Fix(g.X), Fix(g.Y), who: Makes); View.Ping(g, false); Sound.I.Play(Sfx.Order, .45f);
         }
 
         /// <summary>Ist die Werkstatt besetzt und auch keine zweite gleicher Art in der Nähe frei?</summary>
@@ -398,83 +408,5 @@ namespace Grenzmark.Game
                 if (Rig.Project(View.PosOf(u, Client.Alpha) + Vector3.Up * .4f, out var s) && r.Contains(s)) Selection.Add(u);
             }
         }
-
-        // ------------------------------------------------------------ Bauplatz
-        bool Tile(Vector2 m, Kind k, out Vector2I t)
-        {
-            t = default; if (!Rig.Ground(m, out var g)) return false;
-            float o = (Defs.Get(k).Size - 1) * .5f; t = new Vector2I(Mathf.FloorToInt(g.X - o), Mathf.FloorToInt(g.Y - o));
-            // Hafen und Reuse suchen sich den nächsten Platz, der passt: Die Uferlinie genau zu treffen wäre Glückssache
-            int far = k == Kind.Harbor ? 4 : k == Kind.Weir ? 2 : 0; if (far == 0 || Allowed(k, t)) return true;
-            var near = t; float best = 1e9f; for (int y = -far; y <= far; y++) for (int x = -far; x <= far; x++) { var c = new Vector2I(t.X + x, t.Y + y); float d = new Vector2(c.X + o - g.X, c.Y + o - g.Y).LengthSquared(); if (d < best && Allowed(k, c)) { best = d; near = c; } }
-            t = near; return true;
-        }
-        /// <summary>Wer dieses Gebäude errichtet: Reusen setzt der Fischerkahn, alles andere der Siedler.</summary>
-        static Kind Builder(Kind k) => Array.IndexOf(Defs.Afloat, k) >= 0 ? Kind.FishingBoat : Kind.Settler;
-        bool Allowed(Kind k, Vector2I t)
-        {
-            int s = Defs.Get(k).Size;
-            for (int y = 0; y < s; y++) for (int x = 0; x < s; x++) if (!View.Vision.Explored(t.X + x, t.Y + y)) return false;
-            return W.CanPlace(Me, k, t.X, t.Y);
-        }
-        void StartPlace(Vector2 m)
-        {
-            if (!Tile(m, Placing, out var t)) return;
-            if (Defs.Get(Placing).Line) { wallFrom = t; wallDrag = true; return; }
-            if (!Allowed(Placing, t)) { Denied(Placing == Kind.Stair ? "Die Treppe muss direkt an einer Mauer, einem Tor oder einer Bastion stehen." : Placing == Kind.Drawbridge ? "Die Zugbrücke braucht ein fertiges Stück deines Grabens." : Placing == Kind.Harbor ? "Der Hafen braucht ein freies Ufer mit offenem Wasser davor." : Placing == Kind.Weir ? "Die Reuse braucht offenes Wasser mit etwas Platz ringsum." : "Hier kann nicht gebaut werden."); return; }
-            if (!W.CanPay(Me, W.CostOf(Me, Placing))) { Denied("Nicht genug Rohstoffe."); Placing = Kind.None; return; }
-            var maker = Builder(Placing); Issue(Cmd.Build, 0, t.X, t.Y, (byte)Placing, Shift, e => e.Kind == maker);
-            Sound.I.Play(Sfx.Order, .5f);
-            if (!Shift) Placing = Kind.None;
-        }
-        List<Vector2I> Line(Vector2I a, Vector2I b)
-        {
-            var l = new List<Vector2I>(); int x = a.X, y = a.Y;
-            l.Add(a);
-            // Treppenförmig, damit diagonal keine Lücken bleiben
-            while ((x != b.X || y != b.Y) && l.Count < 60)
-            {
-                if (Mathf.Abs(b.X - x) >= Mathf.Abs(b.Y - y)) x += Math.Sign(b.X - x); else y += Math.Sign(b.Y - y);
-                l.Add(new Vector2I(x, y));
-            }
-            return l;
-        }
-        void FinishWall(Vector2 m)
-        {
-            wallDrag = false;
-            if (!Tile(m, Placing, out var t)) return;
-            foreach (var p in Line(wallFrom, t)) if (Allowed(Placing, p)) Issue(Cmd.Build, 0, p.X, p.Y, (byte)Placing, true, e => e.Kind == Kind.Settler);
-            Sound.I.Play(Sfx.Order, .5f);
-            if (!Shift) Placing = Kind.None;
-        }
-        void Ghost(bool hide)
-        {
-            if (Placing != Kind.None && !Selection.Exists(e => e.Kind == Builder(Placing) && e.Owner == Me)) { Placing = Kind.None; wallDrag = false; }
-            if (Placing != ghostKind) { foreach (var g in ghosts) g.QueueFree(); ghosts.Clear(); ghostForm.Clear(); ghostKind = Placing; }
-            var spots = new List<Vector2I>();
-            if (Placing != Kind.None && !hide && Tile(In.Mouse, Placing, out var t)) { if (wallDrag) spots = Line(wallFrom, t); else spots.Add(t); }
-            Planning = spots.Count; Models.Planned.Clear(); var def = Placing == Kind.None ? null : Defs.Get(Placing); if (def != null && def.Line) foreach (var p in spots) Models.Planned[(p.X, p.Y)] = new Entity { Kind = Placing, Def = def, Owner = Me, TX = p.X, TY = p.Y };
-            while (ghosts.Count < spots.Count) { var g = new Node3D(); AddChild(g); ghosts.Add(g); ghostForm.Add(-1); }
-            for (int i = 0; i < ghosts.Count; i++)
-            {
-                ghosts[i].Visible = i < spots.Count; if (i >= spots.Count) continue;
-                float h = def.Size * .5f; ghosts[i].Position = Util.At(spots[i].X + h, .06f, spots[i].Y + h); int form = 0; float yaw = 180;
-                if (Models.Fits(Placing)) (form, yaw) = Models.Shape(W, new Entity { Kind = Placing, Def = def, Owner = Me, TX = spots[i].X, TY = spots[i].Y, Facing = Placing == Kind.Stair ? Mathf.Max(0, W.StairFacing(Me, spots[i].X, spots[i].Y)) : 0 });
-                else if (Placing == Kind.Harbor) { if (W.Quay(spots[i].X, spots[i].Y, out int sea)) quay = sea; yaw = WorldView.Sides[quay]; }
-                ghosts[i].Rotation = Util.Yaw(yaw);
-                if (form != ghostForm[i])
-                {
-                    ghostForm[i] = form; foreach (var c in ghosts[i].GetChildren()) c.Free();
-                    // Ein Graben läge unter dem Boden: stattdessen das Feld markieren
-                    if (Placing == Kind.Moat) ghosts[i].AddChild(new MeshInstance3D { Mesh = tile ??= Util.ToMesh(new MeshData().Box(.94f, .05f, .94f, new Rgb(1, 1, 1))) }); else ModelCache.Spawn(ModelCache.Get(Placing, Me, P.Faction, form), ghosts[i], ghostOk);
-                }
-                var mat = Allowed(Placing, spots[i]) ? ghostOk : ghostBad;
-                foreach (var c in ghosts[i].GetChildren()) ((MeshInstance3D)c).MaterialOverride = mat;
-            }
-            Models.Planned.Clear();
-        }
-        readonly List<int> ghostForm = new List<int>(); static ArrayMesh tile; int quay;
-        /// <summary>Zahl der Felder, die gerade für eine Baulinie gezogen werden.</summary>
-        public int Planning; public bool Lining => wallDrag;
     }
 }

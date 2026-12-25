@@ -12,6 +12,7 @@ uniform float massive = 0.0;    // 1 = durch und durch gemauert, 0 = Haus mit In
 void vertex() {
 	id = int(COLOR.a * 255.0 / 8.0 + 0.5);
 	foot = VERTEX.y;
+	if (id == FLAG) flutter(VERTEX, NORMAL, TANGENT, BINORMAL, UV, MODEL_MATRIX, 0.0);
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 // Mauern wachsen Schicht um Schicht, Pfosten und Balken stehen voraus, Dächer werden von der Traufe her gedeckt

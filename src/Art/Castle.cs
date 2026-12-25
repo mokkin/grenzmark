@@ -58,14 +58,15 @@ namespace Grenzmark.Art
                 case Kind.Cauldron:
                     {
                         for (int d = 0; d < 4; d++) if (Deck(x + DX[d], y + DY[d]) || Stairs(d)) f |= 1 << d; f |= Corners(Deck);
-                        // Der Kessel hängt nach außen: weg von der Treppe und von der eigenen Siedlung
-                        int best = 0; float bs = -1e9f; var (hx, hy) = Inside(w, e.Owner, x, y); for (int d = 0; d < 4; d++) { float s = ((x + .5f - hx) * DX[d] + (y + .5f - hy) * DY[d]) * .1f - ((f >> d & 1) != 0 ? 1000 : 0) - (At(w, x + DX[d], y + DY[d]) != null ? 5 : 0); if (s > bs) { bs = s; best = d; } }
+                        // Der Kessel hängt nach außen: weg von der Treppe und von der eigenen Siedlung, oder dorthin, wohin ihn der Spieler dreht
+                        int best = 0; float bs = -1e9f; var (hx, hy) = Inside(w, e.Owner, x, y); for (int d = 0; d < 4; d++) { float s = ((x + .5f - hx) * DX[d] + (y + .5f - hy) * DY[d]) * .1f - ((f >> d & 1) != 0 ? 1000 : 0) - (At(w, x + DX[d], y + DY[d]) != null ? 5 : 0) + (d == e.Wish ? 500 : 0); if (s > bs) { bs = s; best = d; } }
                         return (f | best << 10, 0);
                     }
                 case Kind.Gate:
                     {
                         bool Side(int d) { var o = At(w, x + DX[d], y + DY[d]); return o != null && o.IsBuilding && (o.Def.Deck || o.Kind == Kind.Palisade || o.Kind == Kind.Tower); }
-                        bool turn = (Side(2) ? 1 : 0) + (Side(3) ? 1 : 0) > (Side(0) ? 1 : 0) + (Side(1) ? 1 : 0);
+                        // Die Mauer gibt die Richtung vor; steht das Tor frei oder an einer Ecke, entscheidet der Spieler
+                        int ns = (Side(2) ? 1 : 0) + (Side(3) ? 1 : 0), ew = (Side(0) ? 1 : 0) + (Side(1) ? 1 : 0); bool turn = ns != ew ? ns > ew : e.Wish == 0 || e.Wish == 1;
                         // Gedreht liegt die rechte Seite des Modells im Süden, die linke im Norden
                         int r = turn ? 3 : 0, l = turn ? 2 : 1, front = turn ? 0 : 2, back = turn ? 1 : 3; foreach (var (d, bit) in new[] { (r, 1), (l, 2), (front, 4), (back, 8) }) if (Deck(x + DX[d], y + DY[d]) || Stairs(d)) f |= bit; return (f, turn ? 90 : 0);
                     }
@@ -82,14 +83,14 @@ namespace Grenzmark.Art
                     for (int d = 0; d < 4; d++) if (Pit(x + DX[d], y + DY[d])) f |= 1 << d; return (f | Corners(Pit), 0);
                 case Kind.Drawbridge:
                     {
-                        // Quer zum Graben; das Gelenk liegt auf der Seite des nächsten eigenen Tors oder der Mauer, sonst auf der Seite der eigenen Häuser
+                        // Quer zum Graben; das Gelenk liegt auf der Seite des nächsten eigenen Tors oder der Mauer, sonst auf der Seite der eigenen Häuser, wenn der Spieler nichts anderes will
                         bool ns = Pit(x + 1, y) || Pit(x - 1, y) || !(Pit(x, y + 1) || Pit(x, y - 1)); int a = ns ? 2 : 0, b = a + 1; var (hx, hy) = Inside(w, e.Owner, x, y);
                         float Home(int d)
                         {
                             for (int i = 1; i < 8; i++) { var o = At(w, x + DX[d] * i, y + DY[d] * i); if (o != null && o.Owner == e.Owner && o.IsBuilding && (o.Def.Deck || o.Kind == Kind.Palisade)) return 1000 - i; }
                             return -MathF.Abs(x + .5f + DX[d] - hx) - MathF.Abs(y + .5f + DY[d] - hy);
                         }
-                        int outward = Home(a) > Home(b) ? b : a; return (0, new[] { 90f, 270, 0, 180 }[outward]);
+                        int outward = e.Wish == a || e.Wish == b ? e.Wish : Home(a) > Home(b) ? b : a; return (0, new[] { 90f, 270, 0, 180 }[outward]);
                     }
                 case Kind.Pitch:
                     for (int d = 0; d < 4; d++) { var o = At(w, x + DX[d], y + DY[d]); if (o != null && o.Kind == Kind.Pitch) f |= 1 << d; }

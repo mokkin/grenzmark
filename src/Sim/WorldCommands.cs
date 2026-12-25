@@ -112,8 +112,10 @@ namespace Grenzmark.Sim
                     foreach (var e in group) Light(e);
                     break;
                 case Cmd.Rally:
+                    // Auf eines der ausgewählten Gebäude selbst gezeigt: Sammelpunkt aufheben, Neue bleiben wieder vor der Tür stehen
+                    bool home = Setup.Rules > 1 && group.Contains(target);
                     foreach (var e in group)
-                        if (e.IsBuilding && e.Def.Trains.Length > 0) { e.HasRally = true; e.RallyX = c.X; e.RallyY = c.Y; e.RallyTarget = target != null ? target.Id : 0; }
+                        if (e.IsBuilding && e.Def.Trains.Length > 0) { e.HasRally = !home; e.RallyX = c.X; e.RallyY = c.Y; e.RallyTarget = target != null && !home ? target.Id : 0; }
                     break;
                 case Cmd.Train:
                     {
@@ -171,7 +173,7 @@ namespace Grenzmark.Sim
             if (builders.Count == 0) return;
             Pay(p.Id, cost);
             if (k == Kind.Drawbridge) { var moat = Get(Occ[c.Y * Size + c.X]); moat.Dead = true; Occ[c.Y * Size + c.X] = 0; }
-            var b = AddBuilding(k, p.Id, c.X, c.Y, false);
+            var b = AddBuilding(k, p.Id, c.X, c.Y, false, c.Target >= 1 && c.Target <= 4 ? c.Target - 1 : -1);
             foreach (var e in builders)
             {
                 var cur = Get(e.Target);

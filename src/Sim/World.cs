@@ -185,7 +185,7 @@ namespace Grenzmark.Sim
             return e;
         }
         internal Entity AddUnit(Kind k, int owner, int x, int y) { var e = NewEntity(k, owner, x, y); Units.Add(e); return e; }
-        internal Entity AddBuilding(Kind k, int owner, int tx, int ty, bool built)
+        internal Entity AddBuilding(Kind k, int owner, int tx, int ty, bool built, int wish = -1)
         {
             var d = Defs.Get(k);
             var e = NewEntity(k, owner, tx * One + d.Size * One / 2, ty * One + d.Size * One / 2);
@@ -193,8 +193,7 @@ namespace Grenzmark.Sim
             if (!built) e.Hp = Math.Max(1, e.MaxHp / 10);
             if (d.Trains.Length + d.Techs.Length > 0) e.Queue = new List<QueueItem>();
             Buildings.Add(e); e.Isle = Footing(tx, ty, d.Size);
-            if (k == Kind.Stair) e.Facing = Math.Max(0, StairFacing(owner, tx, ty));
-            if (k == Kind.Harbor && Quay(tx, ty, out int sea)) e.Facing = sea;
+            e.Wish = wish; e.Facing = Math.Max(0, FaceOf(owner, k, tx, ty, wish)); if (k == Kind.Weir && wish < 0) e.Facing = e.Id % 4;
             SetBlock(e);
             for (int y = ty; y < ty + d.Size; y++) for (int x = tx; x < tx + d.Size; x++) Occ[y * Size + x] = e.Id;
             if (Wharf(k)) MarkSea();
@@ -403,7 +402,7 @@ namespace Grenzmark.Sim
             foreach (var p in Players) { foreach (int s in p.Stock) M(s); M(p.Era); M(p.Pop); M(p.Defeated ? 1 : 0); M(p.IsAi ? 1 : 0); M(p.Mood); M(p.Tax * 4 + p.Ration); M(p.Fed); M(p.Loaf); M(p.Merry); M(p.Grief); M(p.Drift); M(p.Appetite); M(p.Thirst); M(p.Purse); M(p.Crumbs); }
             void Crew(Entity e) { if (e.Crew != null) foreach (var c in e.Crew) { M(c.Id); M(c.Hp); M(c.NextAttack); } }
             foreach (var e in Units) { M(e.Id); M(e.X); M(e.Y); M(e.Hp); M((int)e.Order); M(e.Target); M(e.CarryAmount); M((int)e.Carry); M(e.WorkAcc); M(e.Up ? 1000 : e.Climb); M(e.Bridge); if (e.IsShip) { M(e.Course); M(e.Pace); } Crew(e); }
-            foreach (var e in Buildings) { M(e.Id); M(e.Hp); M(e.Progress); M(e.Burn); M(e.WorkAcc); M(e.Amount); M(e.FieldWorker); M(e.Queue == null ? 0 : e.Queue.Count); Crew(e); }
+            foreach (var e in Buildings) { M(e.Id); M(e.Hp); M(e.Progress); M(e.Burn); M(e.WorkAcc); M(e.Amount); M(e.FieldWorker); M(e.Queue == null ? 0 : e.Queue.Count); Crew(e); if (Setup.Rules > 1) { M(e.Facing); if (e.HasRally) { M(e.RallyX); M(e.RallyY); M(e.RallyTarget); } } }
             foreach (var e in Nodes) M(e.Id * 1000 + e.Amount);
             foreach (var e in Animals) { M(e.Id); M(e.X); M(e.Y); M(e.Hp); M(e.Amount); M(e.Target); }
             foreach (var e in Markers) { M(e.Owner); M(e.Capture); }

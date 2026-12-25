@@ -43,7 +43,7 @@ namespace Grenzmark.Game
         readonly List<Visual> dying = new List<Visual>(); readonly List<int> gone = new List<int>(); readonly HashSet<int> alive = new HashSet<int>();
         readonly List<Herd> herds = new List<Herd>(); int nodeCount;
         readonly Dictionary<int, MeshInstance3D> shots = new Dictionary<int, MeshInstance3D>(); readonly List<MeshInstance3D> rings = new List<MeshInstance3D>();
-        readonly Dictionary<Mesh, Batch> batches = new Dictionary<Mesh, Batch>(); Landscape scape; int planted = -1, buildingCount = -1; byte[] worn; ShaderMaterial lit, leaf; StandardMaterial3D ringMat, pingMat; ArrayMesh ring, wide, arrow, stone; MeshInstance3D ping, rally;
+        readonly Dictionary<Mesh, Batch> batches = new Dictionary<Mesh, Batch>(); Landscape scape; int planted = -1, buildingCount = -1; byte[] worn; ShaderMaterial lit, leaf; StandardMaterial3D ringMat, pingMat; ArrayMesh ring, wide, arrow, stone; MeshInstance3D ping;
         Critters critters; public Vector2 Focus; public float Distance = 24; byte[] lamp; int lampAt = -999; Crowd crowd; ArrayMesh javelin, bolt, ball, fireArrow, fireBolt; Herd stumps; readonly List<(MeshInstance3D go, float at, float dir)> falling = new List<(MeshInstance3D, float, float)>(); int bursts;
         ImageTexture fog; Image fogImg; byte[] fogPx; float[] fogNow; float now, pingAt = -9; int lastVision = -99;
 
@@ -68,7 +68,7 @@ namespace Grenzmark.Game
             critters = new Critters(W, Land, Vision, lit); AddChild(critters);
             // Zeichenvorschrift für Baustellen schon beim Laden übersetzen, unter der Erde und nur kurz: Sonst stockt das Bild beim ersten Hausbau
             var home = W.Players[Me]; var early = new MeshInstance3D { Mesh = stone, MaterialOverride = Foggy(Util.Shaded("site")), Position = Util.At(home.StartX, -.5f, home.StartY) }; AddChild(early); GetTree().CreateTimer(3).Timeout += () => { if (IsInstanceValid(early)) early.QueueFree(); };
-            ping = Flat(pingMat); rally = Flat(Util.Overlay(new Color(.4f, 1, .9f, .8f)));
+            ping = Flat(pingMat); Muster();
 
             var groups = new Dictionary<int, Herd>();
             foreach (var e in W.Nodes)
@@ -145,7 +145,7 @@ namespace Grenzmark.Game
             {
                 alive.Add(e.Id);
                 if (visuals.TryGetValue(e.Id, out var v)) { if (v.Owner == e.Owner) continue; v.Go?.QueueFree(); }
-                v = new Visual { E = e, Owner = e.Owner, Yaw = e.IsUnit || e.IsAnimal ? e.Id * 77 % 360 : e.Kind == Kind.Harbor ? Sides[e.Facing] : e.Kind == Kind.Weir ? Sides[e.Id % 4] : e.IsBuilding ? 180 : 0, Hp = e.Hp };
+                v = new Visual { E = e, Owner = e.Owner, Yaw = e.IsUnit || e.IsAnimal ? e.Id * 77 % 360 : e.IsBuilding ? Sides[e.Facing] : 0, Hp = e.Hp };
                 v.Model = ModelCache.Get(e.Kind, e.Owner, e.Owner < 0 ? Faction.Boehmen : W.Players[e.Owner].Faction, e.Id);
                 visuals[e.Id] = v; if (e.IsUnit || e.IsAnimal) { v.Act = new Act { Kind = e.Kind, Seed = e.Id }; v.Last = PosOf(e, 1); if (e.Inside != 0) { v.Host = e.Inside; v.Open = 1; } continue; }
                 if (Models.Fits(e.Kind)) { (v.Form, v.Yaw) = Models.Shape(W, e); v.Model = ModelCache.Get(e.Kind, e.Owner, W.Players[e.Owner].Faction, v.Form); }
@@ -222,7 +222,7 @@ namespace Grenzmark.Game
         void Turn(Visual v, float dt)
         {
             var e = v.E; var parts = v.Model.Source.Parts; bool work = e.Queue != null && e.Queue.Count > 0 || e.Def.Crafts && W.WorkerOf(e) is { Working: true }; v.Busy = Mathf.MoveToward(v.Busy, work ? 1 : 0, dt * .6f); v.Beat += dt * (.22f + .78f * v.Busy);
-            float t = now + e.Id * 1.37f, beat = v.Beat + e.Id * 2.1f, gust = Mathf.Sin(now * .23f) + .5f * Mathf.Sin(now * .71f + 1), lift = .5f - .5f * Mathf.Cos(beat * .55f);
+            float t = now + e.Id * 1.37f, beat = v.Beat + e.Id * 2.1f, gust = Sky.Gust, lift = .5f - .5f * Mathf.Cos(beat * .55f);
             float ship = e.Kind == Kind.Harbor ? Yard(v, dt) : 0; for (int i = 1; i < parts.Count; i++)
             {
                 var p = parts[i]; var node = v.Parts[i];
@@ -340,7 +340,7 @@ namespace Grenzmark.Game
 
         public void Tick(float dt, float alpha, List<Entity> selection)
         {
-            if (Still) dt = 0; now += dt; frame++; if (puff != null) puff.AlbedoColor = Colors.White.Lerp(new Color(.34f, .37f, .48f), Sky.Night);      // Rauch leuchtet nachts nicht
+            if (Still) dt = 0; now += dt; frame++; Sky.Blow(now); if (puff != null) puff.AlbedoColor = Colors.White.Lerp(new Color(.34f, .37f, .48f), Sky.Night);      // Rauch leuchtet nachts nicht
             if (W.Tick - lastVision >= 4 || W.Tick < lastVision) { lastVision = W.Tick; Vision.Update(); }
             UpdateFog(dt); Refresh(); ramps.Clear(); foreach (var u in W.Units) if (u.RampAt >= 0 && visuals.TryGetValue(u.Id, out var t)) ramps[u.RampAt] = t;
             foreach (var v in visuals.Values)
@@ -370,7 +370,7 @@ namespace Grenzmark.Game
             Seep(); Ruins(); critters.Tick(dt, Focus, Distance); AtSea();
             foreach (var b in batches.Values) b.Flush(); crowd.Flush();
             if (planted != Options.Detail) { planted = Options.Detail; scape.Plant(lit, leaf, planted == 0 ? 0 : planted == 1 ? 5 : 12); }
-            Shots(alpha); Rings(alpha, selection);
+            Shots(alpha); Rings(alpha, selection); Rallies(dt, selection);
         }
 
         /// <summary>Wachen auf dem Wehrgang blicken ins Vorfeld: zu den Seiten ohne Anschluss, die von den eigenen Häusern wegführen.</summary>
@@ -439,8 +439,6 @@ namespace Grenzmark.Game
                 var e = sel[i]; rings[i].Position = PosOf(e, alpha) + Vector3.Up * .07f; rings[i].Rotation = Vector3.Zero; if (e.IsShip && visuals.TryGetValue(e.Id, out var hull)) { float l = e.Def.Length * Util.F; rings[i].Mesh = wide; rings[i].Position = hull.Pose.Origin with { Y = hull.Tilt.Z + .05f }; rings[i].Rotation = Util.Yaw(hull.Yaw); rings[i].Scale = new Vector3(l * .66f, 1, l * 1.22f); continue; }
                 bool small = e.IsUnit || e.IsAnimal; rings[i].Mesh = small ? ring : wide; float s = e.IsAnimal ? .95f : e.IsUnit ? e.Kind == Kind.SiegeTower ? 1.6f : (e.Def.Tags & (Tag.Mounted | Tag.Siege)) != 0 ? 1.25f : .8f : e.Size * 1.35f; rings[i].Scale = new Vector3(s, 1, s);
             }
-            rally.Visible = sel.Count == 1 && sel[0].HasRally && sel[0].Owner == Me;
-            if (rally.Visible) { float x = sel[0].RallyX * Util.F, y = sel[0].RallyY * Util.F; rally.Position = Util.At(x, Top(x, y) + .08f, y); rally.Scale = Vector3.One * (.7f + .1f * Mathf.Sin(now * 5)); }
             float t = now - pingAt; ping.Visible = t < .45f; if (ping.Visible) ping.Scale = Vector3.One * (1.3f - t * 2.4f);
         }
 

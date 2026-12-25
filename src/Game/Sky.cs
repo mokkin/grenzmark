@@ -29,5 +29,11 @@ namespace Grenzmark.Game
             env.AmbientLightColor = a.AmbC.Lerp(b.AmbC, k); env.AmbientLightEnergy = L(a.Amb, b.Amb); env.AdjustmentSaturation = L(a.Sat, b.Sat); Night = L(a.Night, b.Night);
             RenderingServer.GlobalShaderParameterSet("night", Night);
         }
+        /// <summary>Wind für alles, was weht: Böe (etwa -1,5 bis 1,5), Kompassrichtung, in die er bläst, und Stärke von 0 bis 1.</summary>
+        public static float Gust { get; private set; } public static float WindTo => 134.2f - 25.8f * Gust; public static float Breeze => Mathf.Clamp(.5f + .33f * Gust, 0, 1);
+        public static void Blow(float now)
+        {
+            Gust = Mathf.Sin(now * .23f) + .5f * Mathf.Sin(now * .71f + 1); float a = Mathf.DegToRad(WindTo); RenderingServer.GlobalShaderParameterSet("wind", new Vector3(Mathf.Sin(a), -Mathf.Cos(a), Breeze));
+        }
     }
 }

@@ -167,10 +167,12 @@ namespace Grenzmark.Game
             int key = (int)k | (owner + 1) << 8 | (int)f << 12; if (cache.TryGetValue(key, out var vp)) return vp.GetTexture();
             // Schiffe von der Seite, Leute und Tiere schräg von vorn, Gebäude mit der Vorderseite
             bool ship = k.Mobile() && Defs.Get(k).IsShip, unit = k.Mobile() || k.Beast(), wet = k == Kind.Harbor || k == Kind.Weir, long_ = k.Beast() || (Defs.Get(k).Tags & Tag.Mounted) != 0; var baked = ModelCache.Get(k, owner, f, 0); var root = new Node3D { Rotation = Util.Yaw(ship ? 262 : long_ ? 240 : unit ? 205 : 180) };
-            if (wet) { var m = Afloat(baked.Source, k); root.AddChild(new MeshInstance3D { Mesh = Util.ToMesh(m), MaterialOverride = Util.Lit() }); return Shoot(key, root, new List<Part> { new Part { Mesh = m } }, 28, 35, .5f); }
-            ModelCache.Spawn(baked, root, Util.Lit()); var parts = baked.Source.Rig != null ? new List<Part> { new Part { Mesh = baked.Posed } } : baked.Source.Parts;
+            if (wet) { var m = Afloat(baked.Source, k); root.AddChild(new MeshInstance3D { Mesh = Util.ToMesh(m), MaterialOverride = Calm() }); return Shoot(key, root, new List<Part> { new Part { Mesh = m } }, 28, 35, .5f); }
+            ModelCache.Spawn(baked, root, Calm()); var parts = baked.Source.Rig != null ? new List<Part> { new Part { Mesh = baked.Posed } } : baked.Source.Parts;
             return Shoot(key, root, parts, ship ? 16 : 28, unit ? 20 : 35, ship ? .62f : .45f);
         }
+        /// <summary>Im Symbol stehen Fahnen still und breit, sonst sähe jedes Bild je nach Wetter anders aus.</summary>
+        static ShaderMaterial Calm() { var m = Util.Lit(); m.SetShaderParameter("calm", 1f); return m; }
         /// <summary>Bauten im Wasser: Pfähle enden an der Oberfläche, darunter liegt ein Stück See.</summary>
         static MeshData Afloat(Model src, Kind k)
         {
@@ -181,7 +183,7 @@ namespace Grenzmark.Game
         public static Texture2D Of(Tech t, int owner)
         {
             int key = 1 << 24 | (int)t | (owner + 1) << 8; if (cache.TryGetValue(key, out var vp)) return vp.GetTexture();
-            var m = Models.Emblem(t, Models.TeamColor(owner)); var root = new Node3D(); root.AddChild(new MeshInstance3D { Mesh = Util.ToMesh(m), MaterialOverride = Util.Lit() });
+            var m = Models.Emblem(t, Models.TeamColor(owner)); var root = new Node3D(); root.AddChild(new MeshInstance3D { Mesh = Util.ToMesh(m), MaterialOverride = Calm() });
             return Shoot(key, root, new List<Part> { new Part { Mesh = m } }, 14, 16, .62f);
         }
         /// <summary>Zeichnet das Modell formatfüllend: Der Ausschnitt richtet sich nach dem, was die Kamera davon sieht.</summary>
