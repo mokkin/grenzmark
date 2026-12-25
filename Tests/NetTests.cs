@@ -34,6 +34,7 @@ static partial class Program
         browser.Dispose();
         cs[0].StartGame(); Until(() => cs[0].Chat.Count > 0, cs);
         Check(cs[0].State == ClientState.Lobby && cs[0].Chat.Count > 0, "Start erst, wenn alle bereit sind");
+        cs[1].SetSlot(Faction.Byzantiner, 6); Check(Until(() => cs.TrueForAll(c => c.Setup.Slots[cs[1].Slot].Faction == Faction.Byzantiner && c.Setup.Slots[cs[1].Slot].Team == 6), cs), "Gäste wählen jedes Volk und jede Seite");
         cs[1].SetReady(true); cs[2].SetReady(true);
         Until(() => cs[0].Ready[1] && cs[0].Ready[2], cs);
         // Unsinn eines fremden Programms darf nichts stören
@@ -115,5 +116,49 @@ static partial class Program
         Check(two[0].State == ClientState.Running && two[0].World.Tick == tick && two[0].World.Checksum() == want, "geladener Stand entspricht dem gespeicherten");
         Check(Until(() => two[0].World.Tick > tick + 100, two, 10000, 0.05), "geladene Partie läuft weiter");
         two[0].Dispose(); sv2.Dispose();
+    }
+
+    /// <summary>Zwei Menschen und zwei Computer auf Inseln: Zufällige, auch unsinnige Schiffsbefehle dürfen die Welten nicht auseinanderlaufen lassen.</summary>
+    static void SeaNetTests()
+    {
+        Console.WriteLine("Netzwerk auf See: 2 Menschen + 2 KI über TCP"); const int F = 1024; var setup = Setup(4, 21, MapType.Inseln); setup.PointLimit = 0; setup.Slots[0].Type = SlotType.Human; setup.Slots[1].Type = SlotType.Open; setup.Slots[0].Faction = Faction.Normannen; setup.Slots[1].Faction = Faction.Byzantiner;
+        var server = new GameServer(setup, "See", false, 0); var cs = new List<GameClient> { new GameClient("127.0.0.1", server.Port, "Gastgeber", server.HostToken) }; Until(() => cs[0].State == ClientState.Lobby, cs); cs.Add(new GameClient("127.0.0.1", server.Port, "Anna")); Until(() => cs[1].State == ClientState.Lobby, cs); cs[1].SetReady(true); Until(() => cs[0].Ready[cs[1].Slot], cs); cs[0].StartGame();
+        var sums = new[] { new Dictionary<int, uint>(), new Dictionary<int, uint>() }; int fleet = 0, aboard = 0, landed = 0; var seen = new SortedSet<Kind>();
+        for (int i = 0; i < 2; i++)
+        {
+            // Volle Lager und alle Epochen für jeden, auf allen Rechnern im selben Takt
+            int me = i; cs[i].Ticked += () =>
+            {
+                var w = cs[me].World; if (w.Tick == 10) foreach (var p in w.Players) if (p.Active) { p.Era = 3; for (int k = 0; k < 4; k++) p.Stock[k] += 6000; int huts = 0; for (int q = 0; q < 900 && huts < 5; q++) { int x = p.StartX - 15 + q % 30, y = p.StartY - 15 + q / 30; if (w.CanPlace(p.Id, Kind.Hut, x, y)) { w.AddBuilding(Kind.Hut, p.Id, x, y, true); huts++; } } }
+                if (w.Tick % 50 == 0) sums[me][w.Tick] = w.Checksum(); if (me > 0) return; int ships = 0; foreach (var u in w.Units) if (u.Owner == cs[0].Slot || u.Owner == cs[1].Slot) { if (u.IsShip) { ships++; seen.Add(u.Kind); aboard = Math.Max(aboard, u.Crew?.Count ?? 0); } else if (u.Inside == 0 && w.IsleOf(u) is int isle && isle != 0 && isle != w.IsleAt(w.Players[u.Owner].StartX, w.Players[u.Owner].StartY)) landed++; } fleet = Math.Max(fleet, ships);
+            };
+        }
+        var rnd = new Random(9); var hold = new int[2]; void Orders(GameClient c)
+        {
+            var w = c.World; if (w.Tick < 12) return; var mine = w.Units.FindAll(u => u.Owner == c.Slot && u.Inside == 0); var ships = mine.FindAll(u => u.IsShip); var men = mine.FindAll(u => !u.IsShip); var docks = w.Buildings.FindAll(b => b.Owner == c.Slot && b.Kind == Kind.Harbor); var hall = w.Buildings.Find(b => b.Owner == c.Slot && b.Kind == Kind.Hall); var me = w.Players[c.Slot]; int[] Ids(List<Entity> l) => l.ConvertAll(u => u.Id).ToArray();
+            Entity One(List<Entity> l) => l[rnd.Next(l.Count)]; void Send(Cmd t, int[] ids, int target = 0, int x = 0, int y = 0, int arg = 0) => c.Issue(new Command { Type = t, Ids = ids, Target = target, X = x, Y = y, Arg = (byte)arg }); int Any() => rnd.Next(w.Size) * F + 512;
+            if (docks.Count < 2 && men.Count > 0) for (int n = 0; n < 400; n++) { int x = me.StartX + rnd.Next(-30, 31), y = me.StartY + rnd.Next(-30, 31); if (w.CanPlace(c.Slot, Kind.Harbor, x, y)) { Send(Cmd.Build, Ids(men.FindAll(u => u.Kind == Kind.Settler)), 0, x, y, (int)Kind.Harbor); break; } }
+            // Wer einsteigt oder übersetzt, bekommt Zeit dafür; danach geht es an eine fremde Küste
+            int wait = hold[c.Slot]; if (wait > 0 && w.Tick >= wait) { hold[c.Slot] = -(w.Tick + 1200); var goal = w.Players[(c.Slot + rnd.Next(1, 4)) % 4]; bool mid = rnd.Next(2) == 0; Send(Cmd.Unload, Ids(ships), 0, (mid ? w.Size / 2 : goal.StartX) * F, (mid ? w.Size / 2 : goal.StartY) * F, rnd.Next(1, 3)); return; } if (wait < 0 && w.Tick >= -wait) hold[c.Slot] = wait = 0;
+            switch (rnd.Next(wait != 0 ? 3 : 13))
+            {
+                case 0: case 1: case 2: if (docks.Count > 0) { var d = One(docks); Send(Cmd.Train, new[] { d.Id }, arg: (int)d.Def.Trains[rnd.Next(d.Def.Trains.Length)]); } break;
+                case 3: if (hall != null) { Send(Cmd.Train, new[] { hall.Id }, arg: (int)Kind.Settler); if (men.Count > 0) Send(Cmd.Build, Ids(men), 0, me.StartX + rnd.Next(-9, 10), me.StartY + rnd.Next(-9, 10), (int)Kind.Hut); } break;
+                case 4: if (ships.Count > 0) { var fish = w.Nodes.FindAll(e => e.Kind.Fishy()); Send(Cmd.Gather, Ids(mine), One(rnd.Next(4) == 0 || fish.Count == 0 ? w.Nodes : fish).Id); } break;
+                case 5: if (ships.Count > 0) { var s = One(ships); Send(Cmd.Build, Ids(ships), 0, (s.X >> 10) + rnd.Next(-5, 6), (s.Y >> 10) + rnd.Next(-5, 6), (int)Kind.Weir); } break;
+                case 6: if (ships.Count > 0 && men.Count > 0) { var s = ships.FindAll(u => u.Crew != null); Send(Cmd.Board, Ids(men), One(s.Count > 0 && rnd.Next(4) > 0 ? s : w.Units).Id); hold[c.Slot] = w.Tick + 500; } break;
+                case 7: case 8: if (ships.Count > 0) Send(Cmd.Unload, Ids(ships), 0, Any(), Any(), rnd.Next(256)); break;
+                case 9: if (ships.Count > 0) Send(rnd.Next(2) == 0 ? Cmd.Move : Cmd.AttackMove, Ids(ships), 0, Any(), Any()); break;
+                case 10: if (ships.Count > 0) Send(Cmd.Attack, Ids(mine), One(rnd.Next(2) == 0 ? w.Buildings : w.Units).Id); break;
+                case 11: if (docks.Count > 0) { Send(Cmd.Rally, new[] { One(docks).Id }, rnd.Next(2) == 0 ? One(w.Nodes).Id : 0, Any(), Any()); Send(Cmd.Research, new[] { One(docks).Id }, arg: rnd.Next(30)); Send(Cmd.Assist, Ids(mine), One(docks).Id); } break;
+                // Unsinn: fremde Schiffe, unmögliche Orte und Werte
+                case 12: var odd = (Cmd)rnd.Next((int)Cmd.Ration + 1); if (odd != Cmd.Resign && odd != Cmd.Delete) Send(odd, Ids(rnd.Next(2) == 0 ? w.Units : w.Buildings), One(w.Units).Id, rnd.Next(3) == 0 ? int.MinValue : Any(), rnd.Next(3) == 0 ? int.MaxValue : -Any(), rnd.Next(256)); break;
+            }
+        }
+        int k = 0; bool ran = Until(() => { if (k++ % 12 == 0) foreach (var c in cs) if (c.State == ClientState.Running) Orders(c); return cs.TrueForAll(c => c.State == ClientState.Running && c.World.Tick >= 9000); }, cs, 100000, .05);
+        int compared = 0; bool equal = true; foreach (var kv in sums[0]) if (sums[1].TryGetValue(kv.Key, out uint o)) { compared++; equal &= o == kv.Value; } Console.WriteLine($"  Info: bis zu {fleet} Schiffe ({string.Join(", ", seen)}), {aboard} an Bord, {landed} Takte auf fremdem Land");
+        Check(ran, $"9000 Ticks gespielt (erreicht: {string.Join("/", cs.ConvertAll(c => c.World?.Tick ?? 0))})"); Check(equal && compared > 150 && cs.TrueForAll(c => !c.Desync), $"alle Welten identisch ({compared} Vergleiche)"); Check(fleet > 5 && seen.Count > 3 && aboard > 0 && landed > 0, "Schiffe laufen aus, Leute gehen an Bord und landen an fremder Küste"); 
+        // Ein Befehl, den es nicht gibt, kostet nur den Absender die Verbindung
+        cs[1].Issue(new Command { Type = (Cmd)77 }); int at = cs[0].World.Tick; Check(Until(() => cs[1].State == ClientState.Failed && cs[0].World.Tick > at + 300, cs, 15000, .05) && cs[0].World.Players[cs[1].Slot].IsAi, "ein ungültiger Befehl trennt nur den, der ihn schickt"); foreach (var c in cs) c.Dispose(); server.Dispose();
     }
 }

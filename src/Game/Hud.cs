@@ -13,7 +13,7 @@ namespace Grenzmark.Game
         ImageTexture map; Image mapImg; byte[] px; float mapAt = -9;
         const float BottomH = 178, MapR = 118;
         static readonly Key[] Slots = { Key.Q, Key.W, Key.E, Key.R, Key.T, Key.A, Key.S, Key.D, Key.F, Key.G, Key.Y, Key.X, Key.C, Key.V, Key.B };
-        sealed class Card { public string Label, Info; public Kind Icon; public Cost Cost; public bool HasCost, Enabled = true; public Action Do; }
+        sealed class Card { public string Label, Info; public Kind Icon; public Tech Tech; public Cost Cost; public bool HasCost, Enabled = true; public Action Do; }
         readonly List<Card> cards = new List<Card>();
 
         public Hud(Match match) { m = match; px = new byte[W.Size * W.Size * 3]; mapImg = Image.CreateFromData(W.Size, W.Size, false, Image.Format.Rgb8, px); map = ImageTexture.CreateFromImage(mapImg); }
@@ -98,7 +98,7 @@ namespace Grenzmark.Game
                 {
                     if (p.Has(t)) continue; var d = Defs.Get(t); var tt = t;
                     if (d.Requires != Tech.None && !p.Has(d.Requires)) continue;
-                    cards.Add(new Card { Label = d.Name, Cost = d.Cost, HasCost = true, Enabled = W.TechAvailable(m.Me, t), Info = d.Info + (p.Era < d.Era ? "\nBenötigt Epoche: " + Defs.EraNames[d.Era] : ""), Do = () => m.Research(tt) });
+                    cards.Add(new Card { Label = d.Name, Tech = t, Cost = d.Cost, HasCost = true, Enabled = W.TechAvailable(m.Me, t), Info = d.Info + (p.Era < d.Era ? "\nBenötigt Epoche: " + Defs.EraNames[d.Era] : ""), Do = () => m.Research(tt) });
                 }
             }
         }
@@ -133,6 +133,7 @@ namespace Grenzmark.Game
             Ui.Panel(Bottom);
             BuildCards(); string tip = CardGrid(); Info(); Minimap(); Points();
             if (tip != null) { float h = Ui.Height(tip, Ui.Text, 340) + 18; var r = new Rect(8, Bottom.y - h - 6, 360, h); Ui.Panel(r); Ui.Label(new Rect(r.x + 10, r.y + 8, 340, h), tip, Ui.Text); }
+            if (note != null) { float w = Mathf.Min(330, Ui.Width(note.Split('\n')[0].Length > note.Split('\n')[1].Length ? note.Split('\n')[0] : note.Split('\n')[1], Ui.Text) + 4), h = Ui.Height(note, Ui.Text, w) + 16; var r = new Rect(Mathf.Min(noteX, Ui.W - w - 30), 40, w + 22, h); Ui.Panel(r); Ui.Label(new Rect(r.x + 11, r.y + 8, w, h), note, Ui.Text); note = null; }
             Chat();
             if (!m.Solo && m.Client.WaitingFor != "") Banner("Warte auf " + m.Client.WaitingFor + " …");
             else if (m.Client.Paused && !menu) Banner("Pause (P)");
@@ -152,10 +153,12 @@ namespace Grenzmark.Game
             for (int i = 0; i < 4; i++)
             {
                 int on = 0; foreach (var u in W.Units) if (u.Owner == m.Me && (u.Def.Tags & Tag.Worker) != 0 && (u.Order == Order.Gather || u.Order == Order.Return) && (int)u.Carry == i) on++;
-                string has = $"{Defs.ResNames[i]} {p.Stock[i]}  <{on}>"; Ui.Fill_(new Rect(x, 11, 12, 12), dots[i]); Ui.Label(new Rect(x + 18, 8, 200, 24), has, Ui.Text); x += Mathf.Max(step, Ui.Width(has, Ui.Text) + 28);
+                string has = $"{Defs.ResNames[i]} {p.Stock[i]}"; float w = Ui.Width(has, Ui.Text); Ui.Fill_(new Rect(x, 11, 12, 12), dots[i]); Ui.Label(new Rect(x + 18, 8, 200, 24), has, Ui.Text);
+                var shade = on > 0 ? Ui.Text.Color : new Color(.6f, .57f, .52f); Ui.Folk(new Vector2(x + w + 34, 17), 13, shade); Ui.Label(new Rect(x + w + 43, 8, 40, 24), on.ToString(), Ui.Text, shade); float wide = w + 47 + Ui.Width(on.ToString(), Ui.Text);
+                Explain(new Rect(x, 4, wide, 28), $"{Defs.ResNames[i]}: {p.Stock[i]} auf Vorrat\n" + (on == 0 ? "Zurzeit sammelt das niemand." : i > 0 ? $"Siedler bei dieser Arbeit: {on}" : W.Nautical ? $"Siedler und Fischerkähne bei dieser Arbeit: {on}" : $"Siedler bei dieser Arbeit: {on}")); x += Mathf.Max(step, wide + 12);
             }
             var pop = p.Pop >= p.PopCap ? new Color(1, .5f, .4f) : Colors.White;
-            Ui.Shadow(new Rect(x, 8, 160, 24), $"Bevölkerung {p.Pop}/{p.PopCap}", Ui.Text, pop); x += step + 7; MoodButton(x); x += 166;
+            Ui.Shadow(new Rect(x, 8, 160, 24), $"Bevölkerung {p.Pop}/{p.PopCap}", Ui.Text, pop); Explain(new Rect(x, 4, step, 28), $"Bevölkerung: {p.Pop} von {p.PopCap} Plätzen belegt\nMehr Platz schaffen Hütten, Markthallen und die Feste, höchstens {Defs.MaxPop}."); x += step + 7; MoodButton(x); x += 166;
             string era = "Epoche: " + Defs.EraNames[p.Era]; if (x + Ui.Width(era, Ui.Text) > Ui.W - 200) era = Defs.EraNames[p.Era]; Ui.Label(new Rect(x, 8, 260, 24), era, Ui.Text);
             int s = W.Tick / 20; string sp = m.Client.Speed != 1 ? $"  x{m.Client.Speed:0.#}" : "";
             Ui.Label(new Rect(Ui.W - 240, 5, 130, 24), $"{s / 60:00}:{s % 60:00}{sp}", Ui.Right);
@@ -163,6 +166,9 @@ namespace Grenzmark.Game
             int idle = m.IdleCount;
             if (idle > 0 && Ui.Btn(new Rect(Ui.W - 146, 42, 140, 28), $"Untätig: {idle} (Tab)")) m.SelectIdle();
         }
+        /// <summary>Merkt sich die Erklärung zu dem Eintrag der Kopfleiste, auf dem die Maus steht; gezeichnet wird sie zuletzt.</summary>
+        void Explain(Rect r, string s) { if (Ui.Hover(r)) { note = s; noteX = r.x; } }
+        string note; float noteX;
         void Points()
         {
             if (W.Setup.PointLimit <= 0) return;
@@ -221,7 +227,7 @@ namespace Grenzmark.Game
                 bool pay = !c.HasCost || W.CanPay(m.Me, c.Cost);
                 if (Ui.SlotBtn(r, c.Enabled)) c.Do();
                 var tint = !c.Enabled ? new Color(1, 1, 1, .3f) : pay ? Colors.White : new Color(1, .55f, .5f);
-                if (c.Icon != Kind.None) Ui.Image(new Rect(r.x + 3, r.y + 3, S - 6, S - 6), Icons.Get(c.Icon, m.Me, m.P.Faction), tint); else Ui.Label(new Rect(r.x + 2, r.y + 8, S - 4, S - 10), c.Label, Ui.Tiny, tint);
+                if (c.Icon != Kind.None || c.Tech != Tech.None) Ui.Image(new Rect(r.x + 3, r.y + 3, S - 6, S - 6), c.Tech != Tech.None ? Icons.Of(c.Tech, m.Me) : Icons.Get(c.Icon, m.Me, m.P.Faction), tint); else Ui.Label(new Rect(r.x + 2, r.y + 8, S - 4, S - 10), c.Label, Ui.Tiny, tint);
                 Ui.Shadow(new Rect(r.x + 4, r.y + 2, 20, 14), Slots[i].ToString(), Ui.Small, Ui.Gold);
                 if (Ui.Hover(r))
                 {
@@ -281,7 +287,7 @@ namespace Grenzmark.Game
                 {
                     var q = s.Queue[i]; var r = new Rect(x + i * 46, y + 106, 44, 44);
                     if (Ui.SlotBtn(r)) m.Issue(Cmd.CancelQueue, arg: (byte)i);
-                    if (q.Kind == Kind.None) Ui.Label(r, "For-\nschung", Ui.Tiny); else Ui.Image(new Rect(r.x + 3, r.y + 3, 38, 38), Icons.Get(q.Kind, m.Me, f));
+                    Ui.Image(new Rect(r.x + 3, r.y + 3, 38, 38), q.Kind == Kind.None ? Icons.Of(q.Tech, m.Me) : Icons.Get(q.Kind, m.Me, f));
                 }
                 var h = s.Queue[0]; float d = 1 - h.Left / (float)h.Total; Ui.Fill_(new Rect(x, y + 153, 300, 7), Colors.Black); Ui.Fill_(new Rect(x, y + 153, 300 * d, 7), Ui.Gold);
                 Ui.Label(new Rect(x + 308, y + 148, 240, 20), (h.Kind != Kind.None ? Defs.Get(h.Kind).Name : Defs.Get(h.Tech).Name) + $" {d * 100:0} %", Ui.Small);

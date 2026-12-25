@@ -18,6 +18,7 @@ static partial class Program
     {
         string only = args.Length > 0 ? args[0] : "";
         if (only == "" || only == "net") NetTests();
+        if (only == "" || only == "netzsee") SeaNetTests();
         if (only == "" || only == "regeln") RuleTests();
         if (only == "" || only == "versorgung") SupplyTests();
         if (only == "" || only == "karten") SeaMapTests();

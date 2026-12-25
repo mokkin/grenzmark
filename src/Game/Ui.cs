@@ -185,6 +185,15 @@ namespace Grenzmark.Game
                 var mouth = new Vector2[9]; for (int i = 0; i < 9; i++) { float u = i / 4f - 1; mouth[i] = o + new Vector2(u * r * .5f, r * (.4f + .32f * smile * (1 - u * u) - .16f * smile)); } k.DrawPolyline(mouth, ink, Mathf.Max(1, r * .15f), true);
             });
         }
+        /// <summary>Kopf und Schultern als Zeichen für Leute.</summary>
+        public static void Folk(Vector2 center, float size, Color c)
+        {
+            var o = center * Scale; float s = size * Scale; cmds.Add(k =>
+            {
+                k.DrawCircle(o + new Vector2(0, -s * .25f), s * .235f, c, true, -1, true); var p = new Vector2[15]; for (int i = 0; i < 13; i++) { float a = Mathf.Pi * i / 12; p[i] = o + new Vector2(-Mathf.Cos(a) * s * .42f, s * .5f - Mathf.Sin(a) * s * .44f); }
+                p[13] = o + new Vector2(s * .42f, s * .52f); p[14] = o + new Vector2(-s * .42f, s * .52f); k.DrawColoredPolygon(p, c);
+            });
+        }
         public static void Arrow(Vector2 center, float size, bool up, Color c) { var o = center * Scale; float s = size * Scale * (up ? 1 : -1); cmds.Add(k => k.DrawColoredPolygon(new[] { o + new Vector2(-s, s * .6f), o + new Vector2(0, -s * .8f), o + new Vector2(s, s * .6f) }, c)); }
         public static float Slider(Rect r, string label, float v, float min, float max)
         {

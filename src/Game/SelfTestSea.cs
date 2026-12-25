@@ -112,7 +112,8 @@ namespace Grenzmark.Game
 
             // Wer nicht hinkommt, bekommt einen Hinweis; untätige Kähne zählen mit
             var knight = men[0]; var enemy = Launch(Kind.Cog, At(barge).X, At(barge).Y, 1); sea.Selection.Clear(); sea.Selection.Add(knight); sea.Log.Clear(); sea.Context(At(enemy), enemy); Check(Told("Schiffe treffen nur"), "Hinweis: Nahkämpfer erreichen kein Schiff"); sea.Selection.Clear(); sea.Selection.Add(barge); sea.Log.Clear(); sea.Context(At(enemy), enemy); Check(Told("keine Waffen"), "Hinweis: Der Lastkahn trägt keine Waffen");
-            Send(Cmd.Stop, new[] { boat }); await Sail(.2f); int idle = sea.IdleCount; sea.SelectIdle(); Check(idle > 0 && w.Units.Exists(u => u == boat && u.Order == Order.Idle), $"untätige Siedler und Kähne: {idle}"); await Look(new Vector2(n / 2f, n / 2f), 60); await Shot("h9-karte");
+            Send(Cmd.Stop, new[] { boat }); await Sail(.2f); int idle = sea.IdleCount; sea.SelectIdle(); Check(idle > 0 && w.Units.Exists(u => u == boat && u.Order == Order.Idle), $"untätige Siedler und Kähne: {idle}"); await Look(new Vector2(n / 2f, n / 2f), 60); await Shot("h9-karte"); // Erklärung in der Kopfleiste
+            Input.ParseInputEvent(new InputEventMouseMotion { Position = new Vector2(60, 17) * Ui.Scale, GlobalPosition = new Vector2(60, 17) * Ui.Scale }); await Shot("h10-kopfleiste");
         }
         /// <summary>Einschiffen, Überfahrt, Landung; danach ein Seegefecht mit Brander, Untergang und Treibgut, zuletzt Reuse, Nacht und Hafenruine.</summary>
         async Task Battle()

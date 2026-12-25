@@ -15,7 +15,7 @@ namespace Grenzmark.Net
 
     public static class Protocol
     {
-        public const int Version = 7;
+        public const int Version = 8;
         public const int Magic = 0x475A4D4B;
         public const int DefaultPort = 47811;
         public const int DiscoveryPort = 47810;
@@ -95,7 +95,7 @@ namespace Grenzmark.Net
                 if (ended) Dispose();
             }
             // Fehlerhafte Daten einer Gegenstelle beenden nur deren Verbindung
-            catch (Exception e) when (e is IOException || e is SocketException || e is ObjectDisposedException || e is ArgumentException || e is FormatException) { Dispose(); }
+            catch (Exception e) when (e is IOException || e is InvalidDataException || e is SocketException || e is ObjectDisposedException || e is ArgumentException || e is FormatException) { Dispose(); }
         }
         public bool TimedOut => unchecked((int)(Environment.TickCount - LastReceive)) > Protocol.TimeoutMs;
         public void Dispose() { Closed = true; try { tcp.Close(); } catch (SocketException) { } }

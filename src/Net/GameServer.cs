@@ -153,7 +153,7 @@ namespace Grenzmark.Net
                 case Msg.SetSlot:
                     if (running) return;
                     byte f = r.ReadByte(), t = r.ReadByte();
-                    if (f > 3 || t > 3) return;
+                    if (f >= Defs.FactionNames.Length || t >= GameSetup.MaxPlayers) return;
                     setup.Slots[p.Slot].Faction = (Faction)f; setup.Slots[p.Slot].Team = t;
                     SendLobby();
                     break;

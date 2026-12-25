@@ -42,11 +42,12 @@ namespace Grenzmark.Game
         async Task Run()
         {
             if (Part != "spaet" && Part != "seefahrt" && Part != "schau" && Part != "nacht" && Part != "burg" && Part != "kiburg" && Part != "menue" && Part != "ufer" && Part != "turm" && Part != "mineure" && Part != "siedlung" && Part != "see") Options.Detail = 0; if (Part == "partie") Options.Shadows = false;     // Rechner ohne Grafikkarte zeichnen das Gras sehr langsam
-            App.Bare = Part == "bewegung" || Part == "seefahrt" || Part == "werft" || Part == "see" || Part == "seeschlacht" || Part == "ende" || Part == "gastgeber" || Part == "gast" || Part == "nachzuegler" || Part == "galerie" || Part == "partie" || Part == "klang" || Part == "musik" || Part == "kampfklang" || Part == "burg" || Part == "kiburg" || Part == "sturm" || Part == "leitern" || Part == "ufer" || Part == "turm" || Part == "mineure" || Part == "siedlung"; lazy = Part == "menue" || Part == "partie" || App.Bare && Part != "galerie" && Part != "bewegung" && Part != "werft"; if (lazy) RenderingServer.RenderLoopEnabled = false;
+            App.Bare = Part == "bewegung" || Part == "seefahrt" || Part == "werft" || Part == "see" || Part == "seeschlacht" || Part == "ende" || Part == "gastgeber" || Part == "gast" || Part == "nachzuegler" || Part == "galerie" || Part == "symbole" || Part == "partie" || Part == "klang" || Part == "musik" || Part == "kampfklang" || Part == "burg" || Part == "kiburg" || Part == "sturm" || Part == "leitern" || Part == "ufer" || Part == "turm" || Part == "mineure" || Part == "siedlung"; lazy = Part == "menue" || Part == "partie" || App.Bare && Part != "galerie" && Part != "symbole" && Part != "bewegung" && Part != "werft"; if (lazy) RenderingServer.RenderLoopEnabled = false;
             await Frames(10); float cx = Ui.W / 2;
             switch (Part)
             {
                 case "galerie": await Gallery(); break;
+                case "symbole": await Symbols(); break;
                 case "bewegung": await Moves(); break;
                 case "werft": await Shipyard(); break;
                 case "see": await Sea(); break;
@@ -91,6 +92,24 @@ namespace Grenzmark.Game
             App.I.Match.View.Visible = false; await M("nur Oberfläche"); Check(true, "Messung beendet");
         }
         /// <summary>Alle Modelle aus der Nähe, unabhängig von einer Partie.</summary>
+        /// <summary>Alle Symbole der Befehlsleiste auf zwei Tafeln; jedes muss sein Feld ordentlich füllen.</summary>
+        async Task Symbols()
+        {
+            async Task Sheet(string name, int cols, System.Collections.Generic.List<(string name, Func<Texture2D> get)> set)
+            {
+                const int S = 160, G = 12; int rows = (set.Count + cols - 1) / cols, thin = 0; string bad = ""; var sheet = Image.CreateEmpty(G + cols * (S + G), G + rows * (S + G), false, Image.Format.Rgba8); sheet.Fill(new Color(.13f, .1f, .08f)); var all = new System.Collections.Generic.List<Texture2D>(); foreach (var e in set) all.Add(e.get());
+                await Frames(6); await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                for (int i = 0; i < set.Count; i++)
+                {
+                    var im = all[i].GetImage(); im.Convert(Image.Format.Rgba8); var px = im.GetData(); int on = 0, left = S, right = 0, top = S, low = 0; for (int y = 0; y < S; y++) for (int x = 0; x < S; x++) if (px[(y * S + x) * 4 + 3] > 40) { on++; left = Math.Min(left, x); right = Math.Max(right, x); top = Math.Min(top, y); low = Math.Max(low, y); }
+                    if (on < S * S * .07f || Math.Max(right - left, low - top) < S * .85f) { thin++; bad += " " + set[i].name; }
+                    var at = new Vector2I(G + i % cols * (S + G), G + i / cols * (S + G)); sheet.FillRect(new Rect2I(at, new Vector2I(S, S)), new Color(.33f, .25f, .18f)); sheet.BlendRect(im, new Rect2I(0, 0, S, S), at);
+                }
+                sheet.SavePng(Folder + "/" + name + ".png"); Check(thin == 0, $"{name}: {set.Count} Symbole füllen ihr Feld{bad}");
+            }
+            var l = new System.Collections.Generic.List<(string, Func<Texture2D>)>(); foreach (Tech t in Enum.GetValues(typeof(Tech))) if (t != Tech.None) l.Add((t.ToString(), () => Icons.Of(t, (int)t % 8))); await Sheet("y1-forschungen", 8, l);
+            l.Clear(); foreach (Kind k in Enum.GetValues(typeof(Kind))) if (k != Kind.None && k != Kind.Marker && !k.Scenery()) l.Add((k.ToString(), () => Icons.Get(k, k.Beast() ? -1 : (int)k % 8, Faction.Boehmen))); await Sheet("y2-arten", 12, l);
+        }
         async Task Gallery()
         {
             var vp = new SubViewport { Size = new Vector2I(1600, 900), OwnWorld3D = true, Msaa3D = Viewport.Msaa.Msaa4X, RenderTargetUpdateMode = SubViewport.UpdateMode.Always }; AddChild(vp);

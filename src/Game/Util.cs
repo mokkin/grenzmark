@@ -112,7 +112,8 @@ namespace Grenzmark.Game
             {
                 get
                 {
-                    if (posed != null) return posed; var a = new Act { Kind = Kind, Seed = 1, Time = 3.1f, Dt = .05f }; for (int i = 0; i < 40; i++) { a.Time += .05f; a.Step(Source.Rig); }
+                    // Schiffe unter vollen Segeln, alles andere in Ruhe
+                    if (posed != null) return posed; bool ship = Defs.Get(Kind).IsShip; var a = new Act { Kind = Kind, Seed = 1, Time = 3.1f, Dt = .05f, Moving = ship, Speed = ship ? 1 : 0, Moved = ship ? .05f : 0, Wind = ship ? -84 : 0 }; for (int i = 0; i < (ship ? 160 : 40); i++) { a.Time += .05f; a.Step(Source.Rig); }
                     posed = Rig.Pose(Models.Build(Kind, Models.Dyeable, Faction.Boehmen, Variant).Parts[0].Mesh, a.Skin); var by = Models.TeamColor(Owner); for (int i = 0; i < posed.Col.Count; i++) posed.Col[i] = posed.Col[i].Dyed(by); return posed;
                 }
             }
@@ -163,23 +164,38 @@ namespace Grenzmark.Game
         public static Node Host;
         public static Texture2D Get(Kind k, int owner, Faction f)
         {
-            int key = (int)k | (owner + 1) << 8 | (int)f << 12;
-            if (cache.TryGetValue(key, out var vp)) return vp.GetTexture();
-            vp = new SubViewport { Size = new Vector2I(160, 160), TransparentBg = true, OwnWorld3D = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Once, Msaa3D = Viewport.Msaa.Msaa4X };
-            bool unit = k.Mobile() || k.Beast();
-            var baked = ModelCache.Get(k, owner, f, 0);
-            var root = new Node3D { Rotation = Util.Yaw(unit ? 205 : 180) }; vp.AddChild(root);
-            ModelCache.Spawn(baked, root, Util.Lit());
-            Vector3 lo = Vector3.Inf, hi = -Vector3.Inf;
-            foreach (var p in baked.Source.Rig != null ? new System.Collections.Generic.List<Part> { new Part { Mesh = baked.Posed } } : baked.Source.Parts) foreach (var v in p.Mesh.Pos) { var q = root.Basis * Util.V(v + p.Pivot); lo = lo.Min(q); hi = hi.Max(q); }
-            float yaw = unit ? 20 : 35; var rot = Basis.FromEuler(new Vector3(-Mathf.DegToRad(28), -Mathf.DegToRad(yaw), 0));
-            var cam = new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal, Size = (hi - lo).Length() * .78f, Near = .1f, Far = 60 };
-            vp.AddChild(cam); cam.Transform = new Transform3D(rot, (lo + hi) / 2 + rot.Z * 20); cam.Current = true;
-            var env = new Godot.Environment { BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new Color(0, 0, 0, 0), AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new Color(.75f, .78f, .85f), AmbientLightEnergy = .4f };
+            int key = (int)k | (owner + 1) << 8 | (int)f << 12; if (cache.TryGetValue(key, out var vp)) return vp.GetTexture();
+            // Schiffe von der Seite, Leute und Tiere schräg von vorn, Gebäude mit der Vorderseite
+            bool ship = k.Mobile() && Defs.Get(k).IsShip, unit = k.Mobile() || k.Beast(), wet = k == Kind.Harbor || k == Kind.Weir, long_ = k.Beast() || (Defs.Get(k).Tags & Tag.Mounted) != 0; var baked = ModelCache.Get(k, owner, f, 0); var root = new Node3D { Rotation = Util.Yaw(ship ? 262 : long_ ? 240 : unit ? 205 : 180) };
+            if (wet) { var m = Afloat(baked.Source, k); root.AddChild(new MeshInstance3D { Mesh = Util.ToMesh(m), MaterialOverride = Util.Lit() }); return Shoot(key, root, new List<Part> { new Part { Mesh = m } }, 28, 35, .5f); }
+            ModelCache.Spawn(baked, root, Util.Lit()); var parts = baked.Source.Rig != null ? new List<Part> { new Part { Mesh = baked.Posed } } : baked.Source.Parts;
+            return Shoot(key, root, parts, ship ? 16 : 28, unit ? 20 : 35, ship ? .62f : .45f);
+        }
+        /// <summary>Bauten im Wasser: Pfähle enden an der Oberfläche, darunter liegt ein Stück See.</summary>
+        static MeshData Afloat(Model src, Kind k)
+        {
+            const float tide = Terrain.WaterLevel; var m = new MeshData(); foreach (var p in src.Parts) for (int i = 0; i < p.Mesh.Pos.Count; i++) { var v = p.Mesh.Pos[i] + p.Pivot; m.Set(new V3(v.X, Mathf.Max(v.Y, tide - .02f), v.Z), p.Mesh.Nor[i], p.Mesh.Col[i], p.Mesh.Uv[i], 0, 0, 0); }
+            var sea = new Rgb(0x3E7E96, Mat.Plain); if (k == Kind.Weir) m.At(0, tide - .03f, 0).Lathe(40, sea, 1, 1, (0, -.06f), (1.12f, -.06f), (1.16f, .0f), (0, .012f)); else m.At(0, tide - .06f, 1.0f).Box(3.4f, .07f, 1.7f, sea); return m;
+        }
+        /// <summary>Sinnbild einer Forschung in den Farben des Spielers.</summary>
+        public static Texture2D Of(Tech t, int owner)
+        {
+            int key = 1 << 24 | (int)t | (owner + 1) << 8; if (cache.TryGetValue(key, out var vp)) return vp.GetTexture();
+            var m = Models.Emblem(t, Models.TeamColor(owner)); var root = new Node3D(); root.AddChild(new MeshInstance3D { Mesh = Util.ToMesh(m), MaterialOverride = Util.Lit() });
+            return Shoot(key, root, new List<Part> { new Part { Mesh = m } }, 14, 16, .62f);
+        }
+        /// <summary>Zeichnet das Modell formatfüllend: Der Ausschnitt richtet sich nach dem, was die Kamera davon sieht.</summary>
+        static Texture2D Shoot(int key, Node3D root, List<Part> parts, float pitch, float yaw, float ambient)
+        {
+            var vp = new SubViewport { Size = new Vector2I(160, 160), TransparentBg = true, OwnWorld3D = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Once, Msaa3D = Viewport.Msaa.Msaa4X }; vp.AddChild(root);
+            var rot = Basis.FromEuler(new Vector3(-Mathf.DegToRad(pitch), -Mathf.DegToRad(yaw), 0)); var see = rot.Inverse() * root.Basis; Vector3 lo = Vector3.Inf, hi = -Vector3.Inf;
+            foreach (var p in parts) foreach (var v in p.Mesh.Pos) { var q = see * Util.V(v + p.Pivot); lo = lo.Min(q); hi = hi.Max(q); }
+            var cam = new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal, Size = Mathf.Max(hi.X - lo.X, hi.Y - lo.Y) * 1.04f, Near = .1f, Far = 60 };
+            vp.AddChild(cam); cam.Transform = new Transform3D(rot, rot * ((lo + hi) / 2) + rot.Z * 20); cam.Current = true;
+            var env = new Godot.Environment { BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new Color(0, 0, 0, 0), AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new Color(.75f, .78f, .85f), AmbientLightEnergy = ambient };
             vp.AddChild(new WorldEnvironment { Environment = env });
-            vp.AddChild(new DirectionalLight3D { Rotation = new Vector3(-.85f, -1.2f, 0), LightEnergy = .8f });
-            Host.AddChild(vp); cache[key] = vp;
-            return vp.GetTexture();
+            vp.AddChild(new DirectionalLight3D { Rotation = new Vector3(-.85f, -1.2f, 0), LightEnergy = 1.05f });
+            Host.AddChild(vp); cache[key] = vp; return vp.GetTexture();
         }
         public static void Clear() => cache.Clear();
     }

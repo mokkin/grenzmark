@@ -24,6 +24,8 @@ static partial class Program
                     string key = k.ToString(); if (!worst.TryGetValue(key, out var w) || over > w.over) worst[key] = (over, (Faction)f + " Form " + v);
                 }
         }
+        int empty = 0; foreach (Tech t in Enum.GetValues(typeof(Tech))) if (t != Tech.None) { var e = Models.Emblem(t, Models.TeamColor(1)); count++; if (e.Pos.Count < 900) { empty++; bad = t + " fast leer"; } foreach (var p in e.Pos) if (!(Math.Abs(p.X) < 1 && Math.Abs(p.Y) < 1 && Math.Abs(p.Z) < 1)) { broken++; bad = t + " ragt hinaus"; break; } }
+        Check(empty == 0, "jede Forschung hat ein Sinnbild " + bad);
         foreach (var kv in worst) Console.WriteLine($"  Info: {kv.Key,-12} ragt {kv.Value.over:0.00} Felder über den Bauplatz ({kv.Value.where})");
         for (int size = 1; size < 5; size++) for (int stuff = 0; stuff < 3; stuff++) for (int seed = 1; seed < 3; seed++)
                 {

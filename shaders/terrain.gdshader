@@ -39,7 +39,8 @@ void fragment() {
 	float s = smoothstep(-0.02, -0.12, world.y + (g1.r - 0.45) * 0.08);
 	vec3 sand = SAND_A * (0.42 + 1.1 * mix(d1.r, 0.30 + 0.45 * g1.r, step(0.02, w.z))) * mix(1.0, 0.62, smoothstep(-0.10, -0.19, world.y));
 	// Unter Wasser: heller Sand mit Lichtnetzen im Flachen, dunkel und algig in der Tiefe
-	if (w.z > 0.9 && world.y < -0.19) { float low = smoothstep(-0.34, -1.0, world.y); sand *= mix(1.45, 0.55, low); sand += vec3(0.16, 0.17, 0.12) * pow(texture(detail, vec3(p * 0.5 + vec2(TIME * 0.022, TIME * 0.014), float(WATER))).a * texture(detail, vec3(p.yx * 0.8 - vec2(TIME * 0.018, TIME * 0.02), float(WATER))).a, 7.0) * (1.0 - low); }
+	float under = smoothstep(0.74, 0.95, w.z) * smoothstep(-0.150, -0.235, world.y);
+	if (under > 0.0) { float low = smoothstep(-0.34, -1.0, world.y); sand *= mix(1.0, mix(1.45, 0.55, low), under); sand += under * vec3(0.16, 0.17, 0.12) * pow(texture(detail, vec3(p * 0.5 + vec2(TIME * 0.022, TIME * 0.014), float(WATER))).a * texture(detail, vec3(p.yx * 0.8 - vec2(TIME * 0.018, TIME * 0.02), float(WATER))).a, 7.0) * (1.0 - low); }
 	c = mix(c, sand, s);
 	// Spülsaum: Tang und Treibgut an der Hochwasserlinie
 	float wrack = smoothstep(0.022, 0.004, abs(world.y + 0.058 + (g2.r - 0.45) * 0.07)) * smoothstep(0.44, 0.58, d1.r + (g1.r - 0.4) * 0.5) * step(0.5, w.z);

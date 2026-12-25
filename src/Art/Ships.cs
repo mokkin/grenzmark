@@ -166,8 +166,6 @@ namespace Grenzmark.Art
                 var (x, y, w) = d.Skin[i]; var p = V3.Mix(skin[x].At(d.Pos[i]), skin[y].At(d.Pos[i]), w); var n = V3.Mix(skin[x].Dir(d.Nor[i]), skin[y].Dir(d.Nor[i]), w); var (a, c, q) = weigh == null ? (Spars.Hull, Spars.Hull, 0f) : weigh(w > .5f ? y : x); b.Set(root.At(p), root.Dir(n).Normalized(), d.Col[i], d.Uv[i], a, c, q);
             }
         }
-        /// <summary>Haltung eines Ruderers auf der Bank, die Hände am Riemen vor der Brust.</summary>
-        static Stance Rowing() => new Stance { Hip = P(0, -.19f, -.03f), HipP = -4, ChestP = 12, HeadP = -4, FootR = P(.08f, .04f, .2f), FootL = P(-.08f, .04f, .2f), TurnR = 8, TurnL = -8, R = P(.08f, .5f, .29f), L = P(-.09f, .5f, .29f), RD = P(-1, 0, 0), LD = P(1, 0, 0) };
         /// <summary>Riemen an beiden Seiten; die Dolle liegt bei (oar.X, oar.Y). In Ruhe schwebt das Blatt knapp über dem Wasser.</summary>
         static void Oars(MeshData b, V3 oar, float z0, float step, int n, float inner, float reach, float dip, Rgb wood, Rgb? tip = null)
         {
