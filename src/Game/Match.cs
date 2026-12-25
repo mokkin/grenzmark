@@ -386,7 +386,7 @@ namespace Grenzmark.Game
             var called = new HashSet<int>(); foreach (var t in Selection.FindAll(e => e.Owner == Me && World.Manned(e.Kind) && e.Crew != null))
             {
                 int room = World.Room(t); foreach (var u in W.Units) if (u.Order == Order.Board && u.Target == t.Id) room--;
-                var men = W.Units.FindAll(u => u.Def.Pierce && W.Boards(u, t) && !u.Up && u.Watch == Watch.None && u.Order != Order.Board && u.Order != Order.Attack && !called.Contains(u.Id) && FMath.Dist(u.X, u.Y, t.X, t.Y) < 16 * Defs.One); men.Sort((a, b) => FMath.Dist(a.X, a.Y, t.X, t.Y).CompareTo(FMath.Dist(b.X, b.Y, t.X, t.Y)));
+                var men = W.Units.FindAll(u => u.Def.Pierce && W.Boards(u, t) && !u.Up && u.Watch == Watch.None && u.Order != Order.Board && (u.Order != Order.Attack || u.Auto) && !called.Contains(u.Id) && FMath.Dist(u.X, u.Y, t.X, t.Y) < 16 * Defs.One); men.Sort((a, b) => FMath.Dist(a.X, a.Y, t.X, t.Y).CompareTo(FMath.Dist(b.X, b.Y, t.X, t.Y)));
                 if (men.Count > room) men.RemoveRange(Mathf.Max(0, room), men.Count - Mathf.Max(0, room)); if (men.Count == 0) continue; foreach (var u in men) called.Add(u.Id); Client.Issue(new Command { Type = Cmd.Board, Ids = men.ConvertAll(u => u.Id).ToArray(), Target = t.Id });
             }
             if (called.Count == 0) Denied("Keine freien Schützen in der Nähe oder kein Platz mehr."); else Sound.I.Play(Sfx.Order, .5f);
