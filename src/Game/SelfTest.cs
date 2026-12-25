@@ -42,7 +42,7 @@ namespace Grenzmark.Game
         async Task Run()
         {
             if (Part != "spaet" && Part != "schau" && Part != "nacht" && Part != "burg" && Part != "kiburg" && Part != "menue" && Part != "ufer" && Part != "turm" && Part != "mineure" && Part != "siedlung" && Part != "see") Options.Detail = 0; if (Part == "partie") Options.Shadows = false;     // Rechner ohne Grafikkarte zeichnen das Gras sehr langsam
-            App.Bare = Part == "bewegung" || Part == "werft" || Part == "see" || Part == "ende" || Part == "gastgeber" || Part == "gast" || Part == "nachzuegler" || Part == "galerie" || Part == "partie" || Part == "klang" || Part == "musik" || Part == "kampfklang" || Part == "burg" || Part == "kiburg" || Part == "sturm" || Part == "leitern" || Part == "ufer" || Part == "turm" || Part == "mineure" || Part == "siedlung"; lazy = Part == "menue" || Part == "partie" || App.Bare && Part != "galerie" && Part != "bewegung" && Part != "werft"; if (lazy) RenderingServer.RenderLoopEnabled = false;
+            App.Bare = Part == "bewegung" || Part == "werft" || Part == "see" || Part == "seeschlacht" || Part == "ende" || Part == "gastgeber" || Part == "gast" || Part == "nachzuegler" || Part == "galerie" || Part == "partie" || Part == "klang" || Part == "musik" || Part == "kampfklang" || Part == "burg" || Part == "kiburg" || Part == "sturm" || Part == "leitern" || Part == "ufer" || Part == "turm" || Part == "mineure" || Part == "siedlung"; lazy = Part == "menue" || Part == "partie" || App.Bare && Part != "galerie" && Part != "bewegung" && Part != "werft"; if (lazy) RenderingServer.RenderLoopEnabled = false;
             await Frames(10); float cx = Ui.W / 2;
             switch (Part)
             {
@@ -50,6 +50,7 @@ namespace Grenzmark.Game
                 case "bewegung": await Moves(); break;
                 case "werft": await Shipyard(); break;
                 case "see": await Sea(); break;
+                case "seeschlacht": await Battle(); break;
                 case "ende": await Aftermath(); break;
                 case "menue": await Menus(cx); break;
                 case "tempo": await Start(cx); await Speed(); break;

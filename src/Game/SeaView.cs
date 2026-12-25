@@ -31,6 +31,8 @@ namespace Grenzmark.Game
         }
         /// <summary>Höhe der Wasserfläche an einer Stelle, genau so gerechnet wie im Schatter.</summary>
         float Sea(float x, float y) => Terrain.WaterLevel + Swell.Force(Terrain.WaterLevel - Land.Height(x, y)) * Swell.Height(x, y, now);
+        /// <summary>Trifft hier etwas ins Wasser (statt auf ein Schiff oder Land)?</summary>
+        public bool Afloat(float x, float y) => foam != null && Wet(x, y);
         bool Wet(float x, float y) => Land.Height(x, y) < Terrain.WaterLevel - .04f;
         /// <summary>Boden oder Wasser, was höher liegt.</summary>
         float Top(float x, float y) { float h = Land.Height(x, y); return h < Terrain.WaterLevel ? Sea(x, y) : h; }
@@ -107,7 +109,7 @@ namespace Grenzmark.Game
             if (blown && t > .12f) { if (v.Deck != null) v.Deck.Visible = false; return; } if (!InView(v.Rest.Origin)) return;
             float side = e.Id % 2 == 0 ? 1 : -1, nose = MeshData.Hash(e.Id, 12) < .5f ? 1 : -1, roll = side * (.3f * Ease(t / 2.4f) + .42f * Ease((t - 1.8f) / 4)), pitch = nose * (.12f * Ease(t / 2.6f) + .55f * Ease((t - 2) / 4.4f)), k = Util.Clamp01((t - 1.4f) / 8), down = .1f * Ease(t / 2) + 3.3f * k * k * (.4f + .6f * k);
             v.Pose = new Transform3D(v.Rest.Basis * new Basis(Vector3.Right, pitch) * new Basis(Vector3.Back, roll), Util.At(x, v.Rest.Origin.Y - down + (Sea(x, y) - Terrain.WaterLevel) * .6f, y)); if (v.Deck != null) { v.Deck.Transform = v.Pose; if (t > 2.6f) foreach (var p in new[] { v.Smoke, v.Fire, v.Soot }) if (p != null) p.Emitting = false; }
-            if (t > .6f && t < 10) Ring(x, y, Mathf.Max(0, t - 5) / 5, len * (.45f + .3f * Ease(t / 5)), .85f * Ease((t - .6f) / 1.5f), true); v.Act.Dead = t; v.Act.Time = now; v.Act.Dt = dt; v.Act.Step(v.Model.Source.Rig); Draw(v);
+            if (t > .6f && t < 10) Ring(x, y, .2f + .8f * Mathf.Max(0, t - 5) / 5, len * (.5f + .3f * Ease(t / 5)), .95f * Ease((t - .6f) / 1.5f), true); v.Act.Dead = t; v.Act.Time = now; v.Act.Dt = dt; v.Act.Step(v.Model.Source.Rig); Draw(v);
         }
         /// <summary>Streut Trümmer aufs Wasser: um einen Ort herum, entlang einer Richtung.</summary>
         void Wreck(float x, float y, float wide, float yaw, int count, int seed, bool piles)
@@ -136,7 +138,7 @@ namespace Grenzmark.Game
             var l = v.Wake ??= new List<Track>(); while (l.Count > 0 && now - l[0].Born > WakeLife) l.RemoveAt(0); if (v.Churn < .25f) return;
             if (l.Count > 0) { float dx = x - l[^1].X, dy = y - l[^1].Y, d = dx * dx + dy * dy; if (d < .07f) return; if (d > 4) l.Clear(); } l.Add(new Track { X = x, Y = y, Fx = fx, Fy = fy, Born = now, Speed = v.Churn });
         }
-        void Speck(float x, float y, float u, float w, float age, float kind, float power) { foamAt.Add(Util.At(x, Terrain.WaterLevel + .016f, y)); foamUv.Add(new Vector2(u, w)); foamAge.Add(new Vector2(Swell.Force(Terrain.WaterLevel - Land.Height(x, y)), age)); foamTone.Add(new Color(kind, 0, 0, power)); }
+        void Speck(float x, float y, float u, float w, float age, float kind, float power, float size = 0) { foamAt.Add(Util.At(x, Terrain.WaterLevel + .016f, y)); foamUv.Add(new Vector2(u, w)); foamAge.Add(new Vector2(Swell.Force(Terrain.WaterLevel - Land.Height(x, y)), age)); foamTone.Add(new Color(kind, size / 8, 0, power)); }
         void Wake(Visual v)
         {
             var l = v.Wake; if (l == null || l.Count == 0 || !InView(v.Last)) return; float len = v.E.Def.Length * Util.F, beam = len * .4f; int rows = 0;
@@ -150,7 +152,7 @@ namespace Grenzmark.Game
         }
         void Ring(float x, float y, float age, float size, float power, bool rough = false)
         {
-            if (age >= 1 || power <= 0) return; int o = foamAt.Count; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) Speck(x + i * size, y + j * size, i, j, age, rough ? 1 : .5f, power); for (int j = 0; j < 2; j++) for (int i = 0; i < 2; i++) { int a = o + j * 3 + i, b = a + 1, c = a + 3, d = c + 1; foamIdx.Add(a); foamIdx.Add(c); foamIdx.Add(b); foamIdx.Add(b); foamIdx.Add(c); foamIdx.Add(d); }
+            if (age >= 1 || power <= 0) return; int o = foamAt.Count; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) Speck(x + i * size, y + j * size, i, j, age, rough ? 1 : .5f, power, size); for (int j = 0; j < 2; j++) for (int i = 0; i < 2; i++) { int a = o + j * 3 + i, b = a + 1, c = a + 3, d = c + 1; foamIdx.Add(a); foamIdx.Add(c); foamIdx.Add(b); foamIdx.Add(b); foamIdx.Add(c); foamIdx.Add(d); }
         }
         void Ripples(float x, float y, float size, float life, float power, bool rough = false, float later = 0) { if (ripples.Count > 80) ripples.RemoveAt(0); ripples.Add(new Ripple { X = x, Y = y, Born = now + later, Life = life, Size = size, Power = power, Rough = rough }); }
         void Foam()

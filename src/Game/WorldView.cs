@@ -154,7 +154,13 @@ namespace Grenzmark.Game
         static StandardMaterial3D puff, flame; static QuadMesh quad, quadFlame;
         static StandardMaterial3D Soft(bool add)
         {
-            const int n = 64; var px = new byte[n * n * 4]; for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) { float dx = (x + .5f) / n * 2 - 1, dy = (y + .5f) / n * 2 - 1, d = Mathf.Sqrt(dx * dx + dy * dy), q = Mathf.Clamp(1 - d - .3f * MeshData.Hash(x / 8, y / 8) * d, 0, 1); int i = (y * n + x) * 4; px[i] = px[i + 1] = px[i + 2] = 255; px[i + 3] = (byte)(255 * q * q * (3 - 2 * q)); }
+            // Rauch quillt in Ballen, Flammen sind zerrissen: Wolkenrauschen statt eines glatten Flecks
+            const int n = 128; float Cloud(float x, float y, int cells, int seed) { x *= cells; y *= cells; int a = (int)x, b = (int)y; float u = x - a, v = y - b; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); return Mathf.Lerp(Mathf.Lerp(MeshData.Hash(a + seed, b), MeshData.Hash(a + 1 + seed, b), u), Mathf.Lerp(MeshData.Hash(a + seed, b + 1), MeshData.Hash(a + 1 + seed, b + 1), u), v); }
+            var px = new byte[n * n * 4]; for (int y = 0; y < n; y++) for (int x = 0; x < n; x++)
+                {
+                    float u = (x + .5f) / n, v = (y + .5f) / n, dx = u * 2 - 1, dy = v * 2 - 1, d = Mathf.Sqrt(dx * dx + dy * dy), f = .52f * Cloud(u, v, 4, add ? 40 : 7) + .28f * Cloud(u, v, 9, 90) + .2f * Cloud(u, v, 19, 150), q = Mathf.Clamp(add ? (1 - d * 1.04f) * 1.5f + (f - .62f) * 2.1f : (1 - d * 1.02f) * 1.35f + (f - .55f) * 1.35f, 0, 1) * Mathf.Clamp((1 - d) * 5, 0, 1);
+                    int i = (y * n + x) * 4; byte tone = (byte)(add ? 255 : 255 * Mathf.Clamp(.74f + .5f * (f - .3f), 0, 1)); px[i] = px[i + 1] = px[i + 2] = tone; px[i + 3] = (byte)(255 * q * q * (3 - 2 * q));
+                }
             return new StandardMaterial3D { AlbedoTexture = ImageTexture.CreateFromImage(Image.CreateFromData(n, n, false, Image.Format.Rgba8, px)), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, BillboardMode = BaseMaterial3D.BillboardModeEnum.Particles, BillboardKeepScale = true, VertexColorUseAsAlbedo = true, BlendMode = add ? BaseMaterial3D.BlendModeEnum.Add : BaseMaterial3D.BlendModeEnum.Mix, DisableReceiveShadows = true };
         }
         CpuParticles3D Particles(Node3D parent, Vector3 at, Color a, Color b, int amount, float life, float speed, float size, bool add, bool once = false)
@@ -313,7 +319,7 @@ namespace Grenzmark.Game
 
         public void Tick(float dt, float alpha, List<Entity> selection)
         {
-            if (Still) dt = 0; now += dt; frame++;
+            if (Still) dt = 0; now += dt; frame++; if (puff != null) puff.AlbedoColor = Colors.White.Lerp(new Color(.34f, .37f, .48f), Sky.Night);      // Rauch leuchtet nachts nicht
             if (W.Tick - lastVision >= 4 || W.Tick < lastVision) { lastVision = W.Tick; Vision.Update(); }
             UpdateFog(dt); Refresh(); ramps.Clear(); foreach (var u in W.Units) if (u.RampAt >= 0 && visuals.TryGetValue(u.Id, out var t)) ramps[u.RampAt] = t;
             foreach (var v in visuals.Values)

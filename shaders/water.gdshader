@@ -37,6 +37,9 @@ void fragment() {
 	c += vec3(0.22, 0.26, 0.23) * pow(a.a * b.a, 6.0) * 0.7 * (1.0 - 0.96 * sea) * (1.0 - 0.55 * salt);
 	float wave = sin(depth * 95.0 - TIME * 1.5 + a.r * 5.0) * 0.5 + 0.5;
 	float foam = smoothstep(0.075, 0.0, depth) * smoothstep(0.35, 0.75, wave * 0.6 + b.r * 0.6) + smoothstep(0.022, 0.0, depth);
+	// Mondlicht auf dem Meer: nur feine Glitzerstreifen auf den Wellenkämmen
+	float g1 = texture(detail, vec3(vec2(p.x * 0.55 + p.y * 0.2, p.y * 1.5) + vec2(TIME * 0.03, -TIME * 0.02), float(WATER))).a, g2 = texture(detail, vec3(vec2(p.x * 0.9, p.y * 2.1 - p.x * 0.3) - vec2(TIME * 0.035, TIME * 0.02), float(WATER))).a;
+	float glint = pow(g1 * g2, 9.0) * (0.30 + 0.45 * clamp(high + 0.4, 0.0, 1.0)) * smoothstep(0.05, 0.6, depth);
 	if (salt > 0.5) {
 		// Zerrissenes Schaumnetz aus zwei Lagen
 		float n1 = texture(detail, vec3(p * 0.52 + vec2(TIME * 0.012, -TIME * 0.008), float(WATER))).a, n2 = texture(detail, vec3(p.yx * 0.83 + vec2(-TIME * 0.010, TIME * 0.014), float(WATER))).a;
@@ -49,6 +52,7 @@ void fragment() {
 		float crest = smoothstep(0.60, 0.98, high + (b.r - 0.5) * 0.7);
 		foam += crest * squall * lace * sea * 0.55;
 	}
+	else foam *= 0.45;                                // Teiche und Flüsse: nur ein schmaler heller Saum
 	foam *= 1.0 - mud * 0.93;
 	c = mix(c, vec3(0.66, 0.68, 0.63), clamp(foam, 0.0, 0.62));
 	// Flach gesehen spiegelt sich der Himmel
@@ -56,7 +60,7 @@ void fragment() {
 	c = mix(c, mix(vec3(0.42, 0.52, 0.60), vec3(0.05, 0.07, 0.13), night), sky * 0.55);
 	c *= clouds(world, TIME);
 	ALBEDO = c * seen;
-	EMISSION = (lamplight(c, fog_at(world).b, world, TIME) + vec3(0.55, 0.68, 1.0) * night * pow(a.a * b.a, 4.0) * 0.5) * seen;
+	EMISSION = (lamplight(c, fog_at(world).b, world, TIME) + vec3(0.55, 0.68, 1.0) * night * mix(pow(a.a * b.a, 4.0) * 0.5, glint, salt)) * seen;
 	float cover = mix(mix(0.45, 0.93, smoothstep(0.0, 0.7, d)), mix(0.30, 0.94, smoothstep(0.0, 0.95, wide)), salt);
 	ALPHA = clamp(cover + foam * 0.5 + mud * 0.22 + sea * 0.07, 0.0, 1.0) * smoothstep(-0.004, 0.012, depth);
 	NORMAL_MAP = vec3((a.gb + b.gb) * 0.5, 1.0);

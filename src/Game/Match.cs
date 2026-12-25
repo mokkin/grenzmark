@@ -47,6 +47,16 @@ namespace Grenzmark.Game
             // Vor der Schenke klappern Krüge, dazu leise eine Laute
             foreach (var b in W.Buildings) if (b.Def.Guests > 0 && b.Built && W.Players[b.Owner].Merry > 20 && (W.Tick + b.Id * 31) % 190 == 0 && View.Vision.Visible(b.X, b.Y)) From(b.X, b.Y, Sfx.Tavern, .5f);
             foreach (var b in W.Buildings) if (b.Kind == Kind.Tunnel && (W.Tick + b.Id * 7) % 27 == 0 && View.Vision.Visible(b.X, b.Y)) From(b.X, b.Y, Sfx.Dig, b.WorkAcc < 100 * World.MineStart ? .4f : .16f);
+            // Auf See: Der Rumpf ächzt, Riemen tauchen ein, in der Werft schlagen die Holzhämmer
+            if (W.Nautical)
+            {
+                foreach (var u in W.Units)
+                {
+                    if (!u.IsShip || u.Inside != 0) continue; bool rowed = u.Kind == Kind.Longship || u.Kind == Kind.Dromon; if ((W.Tick + u.Id * 37) % (u.Moving ? 130 : 260) != 0 && !(rowed && u.Moving && (W.Tick + u.Id * 5) % 32 == 0) || !View.Vision.Visible(u.X, u.Y)) continue;
+                    From(u.X, u.Y, rowed && (W.Tick + u.Id * 5) % 32 == 0 ? Sfx.Oars : Sfx.Timber, u.Kind == Kind.FishingBoat ? .25f : .5f);
+                }
+                foreach (var b in W.Buildings) if (b.Kind == Kind.Harbor && b.Built && b.Queue.Count > 0 && b.Queue[0].Kind != Kind.None && (W.Tick + b.Id * 11) % 36 == 0 && View.Vision.Visible(b.X, b.Y)) From(b.X, b.Y, Sfx.Mallet, .4f);
+            }
             foreach (var e in W.Events)
             {
                 float x = e.X * Util.F, z = e.Y * Util.F, vol = Loud(x, z, out float side); bool seen = View.Vision.Visible(e.X, e.Y), mine = e.Player == Me;
@@ -54,11 +64,11 @@ namespace Grenzmark.Game
                 if (seen && vol > .1f && e.Player >= 0 && e.Kind != Kind.Settler && (e.Type == Ev.Hit || e.Type == Ev.Shot)) Music.I.Fight(.03f);
                 switch (e.Type)
                 {
-                    case Ev.Hit: if (seen) { Hear(Defs.Get(e.Kind).Lob ? Sfx.Boulder : Sfx.Clash, vol * .7f); if (Defs.Get(e.Kind).Lob) View.Impact(x, z, e.Kind == Kind.Cannon || e.Kind == Kind.ThunderCog); else View.Sparks(x, z, e.Kind); } break;
+                    case Ev.Hit: if (seen) { Hear(!Defs.Get(e.Kind).Lob ? Sfx.Clash : View.Afloat(x, z) ? Sfx.Splash : Sfx.Boulder, vol * .7f); if (Defs.Get(e.Kind).Lob) View.Impact(x, z, e.Kind == Kind.Cannon || e.Kind == Kind.ThunderCog); else View.Sparks(x, z, e.Kind); } break;
                     case Ev.Shot: if (seen) { if (e.Kind == Kind.Cannon || e.Kind == Kind.ThunderCog) { Hear(Sfx.Cannon, vol); View.Muzzle(e.X, e.Y); } else Hear(Sfx.Bow, vol * .6f); } break;
                     case Ev.Death: if (seen) Hear(e.Kind == Kind.Sheep ? Sfx.Bleat : e.Kind == Kind.Boar ? Sfx.Grunt : Sfx.Death, vol * .7f); break;
                     case Ev.Collapse: if (seen) Hear(Sfx.Collapse, vol); break;
-                    case Ev.Chop: if (seen) Hear(e.Kind == Kind.StoneRock || e.Kind == Kind.SilverRock ? Sfx.Dig : Sfx.Chop, vol * .35f); if (seen && Rig.Distance < 30) View.Chips(x, z, e.Kind); break;
+                    case Ev.Chop: if (seen) Hear(e.Kind == Kind.StoneRock || e.Kind == Kind.SilverRock ? Sfx.Dig : e.Kind == Kind.Harbor ? Sfx.Mallet : Sfx.Chop, vol * .35f); if (seen && Rig.Distance < 30) View.Chips(x, z, e.Kind); break;
                     case Ev.Built: if (mine) { Sound.I.Play(Sfx.Built, .7f); if (!Defs.Get(e.Kind).Line) Note(Defs.Get(e.Kind).Name + " fertiggestellt.", Colors.White); } break;
                     case Ev.Trained: if (mine) Sound.I.Play(Sfx.Ready, .5f); break;
                     case Ev.Researched: if (mine) { Sound.I.Play(Sfx.Research, .9f); Note(e.Text, new Color(.7f, 1, .8f)); } break;
@@ -72,11 +82,11 @@ namespace Grenzmark.Game
                         if (seen) { Hear(Sfx.Rumble, vol * .7f); View.Tremor(x, z); } if (!mine || App.Now - tremorAt < 24) break; tremorAt = App.Now; Note("Der Boden unter deiner Mauer bebt: Feinde graben einen Stollen! (Leertaste)", new Color(1, .5f, .35f)); Sound.I.Play(Sfx.Alarm, .7f); alarmAt = new Vector2(x, z); hasAlarm = true; alarmTime = App.Now; break;
                     case Ev.CaveIn: if (seen) { Hear(Sfx.CaveIn, vol); View.CavedIn(x, z); Rig.Shake(vol); } if (mine) Note("Ein Stollen ist unter deiner Mauer eingestürzt!", new Color(1, .5f, .35f)); break;
                     case Ev.Flood: if (seen) { Hear(Sfx.Flood, vol); View.Flooded(x, z); } if (mine) Note("Wasser bricht in deinen Stollen! Die Mineure retten sich hinaus.", new Color(.6f, .85f, 1)); break;
-                    case Ev.Catch: if (seen) View.Caught(x, z, e.Kind == Kind.FishingBoat); break;
-                    case Ev.Embark: break;
-                    case Ev.Sink: if (seen) Hear(Sfx.Collapse, vol); if (mine) Note(Defs.Get(e.Kind).Name + " gesunken.", new Color(1, .6f, .45f)); break;
-                    case Ev.Flame: if (seen) { Hear(Sfx.Ignite, vol * .6f); View.Flame(e.X, e.Y, e.Player); Music.I.Fight(.03f); } break;
-                    case Ev.Blast: if (seen) { Hear(Sfx.Cannon, vol); View.Exploded(x, z); Rig.Shake(vol); } break;
+                    case Ev.Catch: if (seen) { Hear(Sfx.Net, vol * (e.Kind == Kind.FishingBoat ? .45f : .2f)); View.Caught(x, z, e.Kind == Kind.FishingBoat); } break;
+                    case Ev.Embark: if (seen) Hear(Sfx.Embark, vol * .6f); break;
+                    case Ev.Sink: if (seen && e.Kind != Kind.FireShip) Hear(Sfx.Sink, e.Kind == Kind.FishingBoat ? vol * .55f : vol); if (mine) Note(Defs.Get(e.Kind).Name + " gesunken.", new Color(1, .6f, .45f)); break;
+                    case Ev.Flame: if (seen) { Hear(Sfx.Siphon, vol * .7f); View.Flame(e.X, e.Y, e.Player); Music.I.Fight(.03f); } break;
+                    case Ev.Blast: if (seen) { Hear(Sfx.Blast, vol); View.Exploded(x, z); Rig.Shake(vol); } break;
                     case Ev.Craft: if (seen) Hear(e.Kind == Kind.Mill ? Sfx.Mill : e.Kind == Kind.Bakery ? Sfx.Oven : Sfx.Brew, vol * .4f); break;
                     case Ev.Hunger: if (mine && App.Now - hungerAt > 45) { hungerAt = App.Now; Note("Deine Leute hungern: Es fehlt Nahrung oder Brot. (L)", new Color(1, .6f, .45f)); Sound.I.Play(Sfx.Gloom, .7f); } break;
                     case Ev.Leave: if (mine) { if (App.Now - leaveAt > 20) { leaveAt = App.Now; Note("Unzufriedene Siedler verlassen dich. (L)", new Color(1, .6f, .45f)); Sound.I.Play(Sfx.Gloom, .7f); } } break;
@@ -100,6 +110,15 @@ namespace Grenzmark.Game
         }
         void From(int x, int y, Sfx s, float v) { float vol = Loud(x * Util.F, y * Util.F, out float side); if (vol > 0) Sound.I.Play(s, vol * v, side, true); }
 
+        float shore, shoreSide, shoreAt;
+        /// <summary>Wie viel Meer liegt im Bild und auf welcher Seite? Danach richten sich Brandung und Möwen.</summary>
+        void Coast(float dt)
+        {
+            if (!W.Setup.Maritime || (shoreAt -= dt) > 0) return; shoreAt = .4f; int wet = 0, all = 0; float sum = 0, r = Rig.Distance * .16f, yaw = Mathf.DegToRad(Rig.Yaw), s = Mathf.Sin(yaw), c = Mathf.Cos(yaw);
+            for (int j = -3; j <= 3; j++) for (int i = -3; i <= 3; i++) { int x = Mathf.FloorToInt(Rig.Focus.X + (i * c + j * s) * r), y = Mathf.FloorToInt(Rig.Focus.Y + (j * c - i * s) * r); all++; if (W.InMap(x, y) && !View.Land.Water(x, y)) continue; wet++; sum += i / 3f; }
+            shore = wet / (float)all; shoreSide = wet == 0 ? 0 : sum / wet;
+        }
+
         /// <summary>Ein Bild: Eingaben auswerten, Darstellung nachführen.</summary>
         public void Frame(float dt)
         {
@@ -118,7 +137,7 @@ namespace Grenzmark.Game
             if (!typing) Keys(modal);
             if (!modal) Mouse(over);
             Ghost(over || modal);
-            ulong began = Time.GetTicksUsec(); View.Focus = Rig.Focus; View.Distance = Rig.Distance; View.Tick(dt, Client.Alpha, Selection); Sound.I.Nature(dt, Rig.Distance); App.ViewMs += (Time.GetTicksUsec() - began) / 1000.0;
+            ulong began = Time.GetTicksUsec(); View.Focus = Rig.Focus; View.Distance = Rig.Distance; View.Tick(dt, Client.Alpha, Selection); Coast(dt); Sound.I.Nature(dt, Rig.Distance, shore, shoreSide); App.ViewMs += (Time.GetTicksUsec() - began) / 1000.0;
         }
 
         // ------------------------------------------------------------ Befehle

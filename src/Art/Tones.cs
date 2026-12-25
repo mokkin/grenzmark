@@ -3,7 +3,9 @@ using System.Collections.Generic;
 
 namespace Grenzmark.Art
 {
-    public enum Sfx { Click, Order, Chop, Dig, Clash, Bow, Boulder, Death, Collapse, Built, Ready, Research, Alarm, Capture, Win, Lose, Denied, Chat, Cannon, Bleat, Grunt, Chirp, Cricket, Trap, Ignite, Pour, Creak, Slam, Rumble, CaveIn, Flood, Mill, Oven, Brew, Tavern, Bell, Gloom }
+    public enum Sfx { Click, Order, Chop, Dig, Clash, Bow, Boulder, Death, Collapse, Built, Ready, Research, Alarm, Capture, Win, Lose, Denied, Chat, Cannon, Bleat, Grunt, Chirp, Cricket, Trap, Ignite, Pour, Creak, Slam, Rumble, CaveIn, Flood, Mill, Oven, Brew, Tavern, Bell, Gloom,
+        // Seefahrt
+        Waves, Gull, Timber, Oars, Net, Splash, Embark, Mallet, Siphon, Blast, Sink }
 
     /// <summary>Eine Eigenschwingung eines Körpers: Frequenz, Nachklingzeit bis -60 dB, Stärke.</summary>
     struct Mode { public float F, T60, A; public Mode(float f, float t60, float a) { F = f; T60 = t60; A = a; } }
@@ -204,6 +206,26 @@ namespace Grenzmark.Art
             for (int i = 0; i < n; i++) { float u = i / (float)n; ph += 6.2832f * pitch(u) / Rate; rough += (N() - rough) * .02f; float e = MathF.Sin(MathF.PI * MathF.Pow(u, .7f)); Add(start + i, gain * e * e * (1 + rough * 1.6f) * (MathF.Sin(ph) + second * MathF.Sin(2 * ph))); }
         }
 
+        /// <summary>Schrei eines Seevogels: viele Obertöne aus enger Kehle, rau durch schnelles Flattern der Stimmhäute.</summary>
+        public void Cry(float at, float len, float gain, Func<float, float> pitch, float harsh)
+        {
+            Aim(); int start = (int)(at * Rate), n = (int)(len * Rate); float ph = 0, jitter = 0, flutter = Between(52, 74), wob = U() * 6; var a = new Svf(1550, 2.2f); var b = new Svf(2850, 2.6f); var c = new Svf(4300, 2);
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)Rate, u = i / (float)n, f = pitch(u); jitter += (N() - jitter) * .05f; float rough = harsh * Smooth((u - .1f) / .3f), beat = MathF.Sin(6.2832f * flutter * t + wob); ph += f * (1 + rough * (.018f * beat + .05f * jitter)) / Rate; if (ph > 1) ph -= 1;
+                float x = 0; for (int k = 1; k <= 8 && k * f < 9500; k++) x += MathF.Sin(6.2832f * k * ph + k * .7f) / MathF.Pow(k, .7f); x = x * (1 + .45f * rough * beat) + rough * .55f * N(); float e = Smooth(u / .09f) * Smooth((1 - u) / .28f);
+                Add(start + i, gain * e * (.75f * a.Band(x) + .6f * b.Band(x) + .22f * c.Band(x)));
+            }
+        }
+        /// <summary>Trockenes Holz auf Holz: Es haftet, ruckt los und haftet wieder. from und to = Rucke je Sekunde am Anfang und am Ende.</summary>
+        public void Groan(float at, float len, float gain, float from, float to, Mode[] body, float contact = 1.1f)
+        {
+            for (float u = 0; u < len;) { float q = u / len, rate = from + (to - from) * q; Strike(at + u, gain * MathF.Sin(MathF.PI * MathF.Pow(q, .8f)) * Between(.55f, 1), contact, .5f, body); u += Between(.8f, 1.2f) / rate; }
+        }
+        /// <summary>Tropfen und Blasen: jede ist ein kurzer Pfiff, der beim Aufsteigen höher wird.</summary>
+        public void Bubbles(float at, float len, int count, float thin, float gain, float low, float high)
+        { Grains(at, len, count, thin, (a, g) => { float f = low * MathF.Pow(high / low, U()), up = Between(1.2f, 1.8f); Whistle(a, Between(.02f, .06f), g * gain, u => f * (1 + (up - 1) * u), .03f); }); }
+
         // ---------------------------------------------------------------- Raum und Abschluss
         /// <summary>
         /// Raumklang als Faltung mit einem diffusen, dunkler werdenden Nachhall. Feste Verzögerungen (der übliche Kunsthall) würden
@@ -289,7 +311,8 @@ namespace Grenzmark.Art
             switch (s)
             {
                 case Sfx.Clash: return 9; case Sfx.Chop: case Sfx.Dig: case Sfx.Bow: case Sfx.Death: case Sfx.Chirp: return 7; case Sfx.Click: case Sfx.Order: return 5;
-                case Sfx.Creak: return 5; case Sfx.Boulder: case Sfx.Bleat: case Sfx.Grunt: case Sfx.Cricket: case Sfx.Rumble: return 4; case Sfx.Cannon: case Sfx.Collapse: case Sfx.Ready: case Sfx.Trap: case Sfx.Pour: case Sfx.Slam: return 3; case Sfx.Mill: case Sfx.Oven: case Sfx.Brew: return 4; case Sfx.Tavern: return 5; case Sfx.Ignite: case Sfx.Built: case Sfx.CaveIn: case Sfx.Flood: return 2; default: return 1;
+                case Sfx.Creak: return 5; case Sfx.Boulder: case Sfx.Bleat: case Sfx.Grunt: case Sfx.Cricket: case Sfx.Rumble: return 4; case Sfx.Cannon: case Sfx.Collapse: case Sfx.Ready: case Sfx.Trap: case Sfx.Pour: case Sfx.Slam: return 3; case Sfx.Mill: case Sfx.Oven: case Sfx.Brew: return 4;
+                case Sfx.Waves: case Sfx.Gull: case Sfx.Timber: case Sfx.Oars: case Sfx.Mallet: return 6; case Sfx.Net: case Sfx.Splash: case Sfx.Embark: return 4; case Sfx.Siphon: return 3; case Sfx.Blast: case Sfx.Sink: return 2; case Sfx.Tavern: return 5; case Sfx.Ignite: case Sfx.Built: case Sfx.CaveIn: case Sfx.Flood: return 2; default: return 1;
             }
         }
         const float D3 = 146.83f, E3 = 164.81f, Fis3 = 185, F3 = 174.61f, G3 = 196, A3 = 220, H3 = 246.94f, Cis4 = 277.18f, D4 = 293.66f, Fis4 = 369.99f, A4 = 440, A2 = 110, C3 = 130.81f, B2 = 116.54f, G2 = 98, D2 = 73.42f;
@@ -458,6 +481,89 @@ namespace Grenzmark.Art
                 case Sfx.Lose:
                     t = new Track(7.5f, seed); void Low(float at, float len, float force, params float[] f) { for (int i = 0; i < f.Length; i++) { t.Pan = -.5f + i / (f.Length - 1f); t.Horn(at + i * .012f, len, f[i], .62f, force, 12); } t.Pan = 0; t.Strike(at, 1, 5, .3f, t.Skin(62, 1)); }
                     Low(0, .85f, .7f, D3, F3, A3); Low(1, .85f, .65f, C3, E3, G3); Low(2, .85f, .6f, B2, D3, F3); Low(3, 2.2f, .5f, A2, D3, F3); t.Dull(2600); t.Space(2.4f, .52f, 1700); return t.Finish(-16);
+
+                // ------------------------------------------------ Seefahrt
+                case Sfx.Waves:
+                    // Eine Welle läuft auf: erst das Rollen, dann bricht der Kamm von einer Seite zur anderen, zuletzt sickert das Wasser knisternd in den Sand
+                    {
+                        t = new Track(8, seed); float crest = t.Between(1.3f, 1.9f), hush = t.Between(1, 1.5f), dir = v % 2 == 0 ? 1 : -1;
+                        t.Hiss(0, crest + 4.6f, 1.7f, u => Track.Smooth(u / crest) * MathF.Exp(-MathF.Max(0, u - crest) / .55f), At(38), u => 130 + 210 * Track.Smooth(u / crest));
+                        for (int k = 0; k < 7; k++) { t.Pan = dir * (k / 3f - 1) * .85f; float a = crest - .28f + k * t.Between(.07f, .12f), top = t.Between(3000, 4600), g = t.Between(.5f, .9f); t.Hiss(a, 3, g, u => Track.Smooth(u / .16f) * (.72f * MathF.Exp(-u / .34f) + .28f * MathF.Exp(-u / hush)), u => 240 + 500 * u, u => 900 + top * MathF.Exp(-u / .7f)); }
+                        for (int k = 0; k < 3; k++) { t.Pan = k - 1; float ph = t.U() * 6; t.Hiss(crest + .5f, 4.2f, .17f, u => Track.Smooth(u / .7f) * MathF.Exp(-u / 1.15f) * (.8f + .2f * MathF.Sin(u * 5 + ph)), At(1500), At(6200)); }
+                        t.Pan = 0; t.Bubbles(crest + .7f, 3.6f, 60, 1.2f, .035f, 700, 2600); t.Dull(6000); t.Space(1.1f, .3f, 2600); return t.Finish(-27);
+                    }
+                case Sfx.Gull:
+                    // Möwen: einzelne Rufe, das lange Lachen, zwei Vögel durcheinander
+                    {
+                        t = new Track(4.2f, seed); float f = t.Between(980, 1180), at = 0; t.Pan = t.N() * .5f;
+                        void Call(float len, float g, float k) { float a = f * k; t.Cry(at, len, g, u => a * (.82f + .55f * Track.Smooth(u / .22f) - .62f * Track.Smooth((u - .3f) / .8f)), .8f); at += len; }
+                        if (v < 2) { Call(t.Between(.34f, .46f), 1, 1); at += t.Between(.12f, .3f); if (v == 1) Call(t.Between(.4f, .55f), .8f, .95f); }
+                        else if (v < 4) { Call(.42f, .8f, .94f); at += .1f; for (int i = 0; i < 6 + v; i++) { Call(.15f - .004f * i, 1 - .07f * i, 1.1f - .012f * i); at += .055f + .004f * i; } }
+                        else { Call(.3f, .8f, 1); at += .1f; t.Pan = -t.Pan; Call(.36f, .55f, 1.16f); at -= .1f; t.Pan = -t.Pan; Call(.44f, .7f, .92f); }
+                        t.Dull(5000); t.Space(1.4f, .8f, 2900); return t.Finish(-31);
+                    }
+                case Sfx.Timber:
+                    // Der Rumpf arbeitet in den Wellen: Planken ächzen, ein Tau spannt sich, Wasser gluckst an der Bordwand
+                    {
+                        t = new Track(4, seed); var hull = t.Wood(t.Between(105, 140), 16, .16f); var beam = t.Wood(t.Between(210, 300), 14, .09f); float a = t.Between(.1f, .3f), l = t.Between(.7f, 1.05f), low = t.Between(13, 19); t.Pan = -.25f; t.Groan(a, l, .22f, low, low * t.Between(1.5f, 2.1f), hull, 1.8f); t.Pan = .3f; t.Groan(a + l * .7f, l * .6f, .12f, low * 2.4f, low * 1.5f, beam);
+                        if (v % 2 == 1) t.Groan(a + l * 1.6f, .35f, .08f, 55, 88, t.Wood(520, 10, .05f), .7f);
+                        for (int k = 0; k < 3; k++) { t.Pan = t.Between(-.7f, .7f); float at = .2f + k * t.Between(.55f, .8f), len = t.Between(.35f, .6f); t.Hiss(at, len, .32f, u => MathF.Sin(MathF.PI * MathF.Min(1, u / len)), At(170), u => 520 + 700 * MathF.Sin(MathF.PI * u / len)); t.Bubbles(at + .1f, .5f, 7, 1, .09f, 230, 700); }
+                        t.Pan = 0; t.Dull(3600); t.Space(.5f, .28f, 2300); return t.Finish(-28);
+                    }
+                case Sfx.Oars:
+                    // Riemen tauchen ein, ziehen durch, Tropfen fallen zurück; dazu ruckt das Holz in den Dollen
+                    {
+                        t = new Track(2.4f, seed); for (int k = 0; k < 6; k++) { t.Pan = (k % 2 == 0 ? -1 : 1) * t.Between(.2f, .8f); float at = .06f + t.U() * .09f; t.Strike(at - .03f, .28f, 2.4f, .6f, t.Wood(t.Between(170, 260), 8, .06f)); t.Hiss(at, .5f, .5f, u => Track.Smooth(u / .05f) * MathF.Exp(-u / .13f), u => 260 + 300 * u, u => 1500 + 1400 * MathF.Exp(-u / .1f)); }
+                        t.Pan = 0; t.Hiss(.12f, .8f, .5f, u => MathF.Sin(MathF.PI * MathF.Min(1, u / .75f)), At(120), At(760)); t.Groan(.2f, .4f, .06f, 34, 52, t.Wood(t.Between(300, 380), 10, .05f)); t.Bubbles(.3f, 1.3f, 30, 1.3f, .07f, 700, 2400); t.Dull(5200); t.Space(.45f, .26f, 2600); return t.Finish(-28);
+                    }
+                case Sfx.Net:
+                    // Das volle Netz kommt über die Bordwand: Wasser strömt heraus, Fische zappeln auf den Planken
+                    {
+                        t = new Track(2.8f, seed); t.Hiss(0, 1.1f, .9f, u => Track.Smooth(u / .18f) * MathF.Exp(-u / .36f), At(300), u => 1500 + 1900 * MathF.Exp(-u / .3f)); t.Bubbles(.1f, 1.5f, 40, 1.3f, .1f, 500, 2300); t.Strike(.5f, .5f, 5, .6f, t.Wood(t.Between(130, 165), 9, .1f));
+                        for (float at = .62f; at < 1.7f; at += t.Between(.05f, .16f)) { t.Pan = t.Between(-.4f, .4f); t.Strike(at, .24f * (2 - at), 1.6f, .8f, t.Wood(t.Between(260, 420), 7, .03f)); t.Hiss(at, .04f, .2f * (2 - at), Fall(.009f), At(900), At(3600)); }
+                        t.Pan = 0; t.Dull(5000); t.Space(.45f, .28f, 2700); return t.Finish(-25);
+                    }
+                case Sfx.Splash:
+                    // Einschlag: dumpfer Schlag, die Wassersäule steigt und prasselt zurück
+                    {
+                        t = new Track(3.4f, seed); float big = t.Between(.85f, 1.15f); t.Boom(0, 150, 48, .11f * big, 1, .06f); t.Hiss(0, 1.5f, 1.5f, u => Track.Smooth(u / .012f) * (.6f * MathF.Exp(-u / .07f) + .4f * MathF.Exp(-u / .42f)), u => 90 + 260 * u, u => 900 + 3300 * MathF.Exp(-u / .22f)); t.Bubbles(.05f, .7f, 12, 1, .3f, 140, 460);
+                        for (int k = 0; k < 3; k++) { t.Pan = k - 1; float late = .42f + .1f * k; t.Hiss(late, 1.7f, .5f, u => Track.Smooth(u / .2f) * MathF.Exp(-u / .36f), At(700), At(4600)); } t.Pan = 0; t.Bubbles(.55f, 1.6f, 70, 1.4f, .07f, 700, 2800); t.Dull(6200); t.Space(1, .34f, 2700); return t.Finish(-18.5f);
+                    }
+                case Sfx.Embark:
+                    // Schritte auf hohlen Planken, etwas Eisen klirrt
+                    {
+                        t = new Track(2.4f, seed); int steps = 5 + v % 2; float at = 0, pace = t.Between(.2f, .26f); for (int i = 0; i < steps; i++) { t.Pan = -.4f + .8f * i / steps; float g = t.Between(.7f, 1); t.Strike(at, g, 2.6f, .7f, t.Wood(t.Between(120, 165), 11, .13f)); t.Boom(at, 118, 76, .03f, .12f * g); t.Hiss(at, .05f, .4f * g, Fall(.01f), At(500), At(3000)); t.Strike(at + .035f, .45f * g, 1.4f, .7f, t.Wood(t.Between(260, 380), 8, .05f)); if (i % 2 == v % 2) t.Grains(at, .1f, 4, 1.2f, (x, q) => t.Strike(x, q * .05f, .5f, .4f, t.Iron(t.Between(900, 1900), 5, .05f))); at += pace * t.Between(.88f, 1.12f); }
+                        t.Pan = 0; t.Groan(.2f, .5f, .05f, 24, 36, t.Wood(270, 10, .07f)); t.Dull(4400); t.Space(.4f, .28f, 2400); return t.Finish(-24);
+                    }
+                case Sfx.Mallet:
+                    // Der Kalfaterer treibt Werg in die Fuge: Holzhammer auf breitem Eisen, dahinter schwingt der hohle Rumpf
+                    {
+                        t = new Track(1.5f, seed); var chest = t.Wood(t.Between(125, 160), 12, .2f); int hits = 2 + v % 3; float at = 0; for (int i = 0; i < hits; i++) { float g = i == hits - 1 ? 1 : t.Between(.6f, .85f); t.Strike(at, 1 * g, .8f, .4f, t.Wood(t.Between(470, 560), 9, .07f)); t.Strike(at, .14f * g, 2.4f, .4f, chest); t.Strike(at + .0005f, .3f * g, .45f, .2f, t.Iron(t.Between(1050, 1300), 8, .1f)); t.Hiss(at, .04f, .5f * g, Fall(.006f), At(900), At(4600)); at += t.Between(.17f, .22f); }
+                        t.Dull(5200); t.Space(.6f, .34f, 2700); return t.Finish(-23);
+                    }
+                case Sfx.Siphon:
+                    // Griechisches Feuer: Luft wird durch das Bronzerohr gepresst, dann faucht und grollt der Strahl
+                    {
+                        t = new Track(3, seed); float puff = t.Between(11, 15); t.Hiss(0, .16f, .5f, u => Track.Smooth(u / .1f), At(700), At(3800)); t.Hiss(.08f, 1.5f, 2.1f, u => Track.Smooth(u / .05f) * Track.Smooth((1.25f - u) / .75f) * (.74f + .26f * MathF.Sin(u * puff * 6.2832f + 3 * MathF.Sin(u * 29))), At(52), u => 420 + 900 * MathF.Exp(-u / .5f));
+                        for (int k = 0; k < 2; k++) { t.Pan = k * 1.4f - .7f; float ph = t.U() * 6; t.Hiss(.1f, 1.4f, .5f, u => Track.Smooth(u / .06f) * MathF.Exp(-u / .42f) * (.8f + .2f * MathF.Sin(u * 47 + ph)), At(700), u => 2600 + 1400 * MathF.Exp(-u / .2f)); }
+                        t.Pan = 0; t.Boom(.08f, 104, 58, .16f, .7f, .1f); t.Grains(.4f, 2.1f, 42, 1.1f, (a, g) => { t.Pan = t.Between(-.7f, .7f); t.Strike(a, g * .16f, .5f, .5f, t.Wood(t.Between(800, 2400), 5, .012f)); }); t.Pan = 0; t.Dull(5600); t.Space(.9f, .32f, 2400); return t.Finish(-18);
+                    }
+                case Sfx.Blast:
+                    // Brander: Pulverfässer gehen kurz nacheinander hoch, das Feuer rollt darüber, dann regnet es Trümmer ins Wasser
+                    {
+                        t = new Track(6, seed); float second = t.Between(.09f, .15f); foreach (var (a, g) in new[] { (0f, 1f), (second, .8f) }) { t.Hiss(a, .008f, 1.2f * g, Fall(.002f, .0002f), At(180), At(6500)); t.Boom(a, 84, 28, .32f, 1.35f * g, .08f); t.Boom(a, 170, 66, .1f, .8f * g, .05f); t.Hiss(a, 2.4f, 5 * g, u => (1 - MathF.Exp(-u / .001f)) * (MathF.Exp(-u / .08f) + .3f * MathF.Exp(-u / .55f)), At(30), u => 170 + 2000 * MathF.Exp(-u / .06f)); }
+                        t.Hiss(.2f, 3.2f, 2.4f, u => Track.Smooth(u / .3f) * MathF.Exp(-u / .8f) * (.7f + .3f * MathF.Sin(u * 21 + 3 * MathF.Sin(u * 6))), At(46), u => 320 + 500 * MathF.Exp(-u / .6f)); t.Drive(1.6f);
+                        t.Grains(.12f, .7f, 12, 1, (a, g) => t.Strike(a, g * .3f, 1.2f, .8f, t.Wood(t.Between(120, 420), 9, .12f))); t.Grains(.9f, 2.6f, 22, 1.2f, (a, g) => { t.Pan = t.Between(-.8f, .8f); t.Boom(a, 170, 90, .025f, .16f * g); t.Hiss(a, .3f, .3f * g, Fall(.06f, .004f), At(420), At(3400)); }); t.Pan = 0; t.Bubbles(1.1f, 3, 60, 1.2f, .06f, 500, 2300);
+                        t.Echo((.27f, .22f, 800), (.52f, .15f, 600), (.94f, .1f, 420)); t.Space(2, .4f, 1500); return t.Finish(-13);
+                    }
+                case Sfx.Sink:
+                    // Der Kiel bricht, das Schiff ächzt und legt sich über, Wasser schießt hinein, zuletzt steigt die Luft auf
+                    {
+                        t = new Track(7.5f, seed); t.Grains(0, .7f, 9, 1.2f, (a, g) => { t.Strike(a, g, 1.2f, .9f, t.Wood(t.Between(95, 240), 12, .22f)); t.Hiss(a, .05f, g * .5f, Fall(.01f), At(800), At(4000)); }); t.Boom(0, 104, 46, .16f, .7f); var hull = t.Wood(t.Between(74, 92), 18, .3f); t.Pan = -.3f; t.Groan(.55f, 1.7f, .34f, 9, 24, hull, 2.4f); t.Pan = .3f; t.Groan(1.5f, 1.5f, .2f, 26, 13, t.Wood(150, 14, .2f), 1.8f);
+                        t.Pan = 0; t.Hiss(.4f, 5.4f, 1.6f, u => Track.Smooth(u / 1.2f) * Track.Smooth((5.4f - u) / 2.6f) * (.75f + .25f * MathF.Sin(u * 17 + 4 * MathF.Sin(u * 5.3f))), u => 80 + 50 * MathF.Sin(u * 7), u => 480 + 900 * Track.Smooth(u / 1.4f) * MathF.Exp(-MathF.Max(0, u - 1.6f) / 1.3f));
+                        for (int k = 0; k < 2; k++) { t.Pan = k * 1.4f - .7f; t.Hiss(.8f, 4.2f, .34f, u => Track.Smooth(u / .8f) * MathF.Exp(-u / 1.4f), At(900), At(4200)); } t.Pan = 0; t.Bubbles(.9f, 5, 110, .8f, .2f, 110, 520); t.Bubbles(2.4f, 3.6f, 60, .7f, .1f, 420, 1500); for (int i = 0; i < 4; i++) t.Boom(2.6f + i * t.Between(.5f, .7f), 92, 58, .09f, .3f);
+                        t.Dull(5600); t.Space(1.2f, .38f, 2200); return t.Finish(-17);
+                    }
 
                 // ------------------------------------------------ Tiere
                 case Sfx.Bleat:

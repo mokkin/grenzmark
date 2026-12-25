@@ -42,31 +42,63 @@ namespace Grenzmark.Game
             await Take("w7-heck", new Vector3(0, .8f, 0), 9.6f, .3f, (Kind.Cog, 1, -3.4f, 0, 320, 1, Sail(1.4f, 20)), (Kind.ThunderCog, 2, -.9f, 0, 320, 1, Sail(1.4f, -30)), (Kind.Longship, 0, 1.6f, 0, 320, 1, Sail(1.4f, 30)), (Kind.Dromon, 3, 4f, 0, 320, 1, Sail(1.4f, -50)));
             await Take("w8-untergang", new Vector3(0, .8f, 0), 9.6f, .3f, (Kind.Cog, 1, -3.4f, 0, 120, .8f, Fall()), (Kind.Longship, 2, -.9f, 0, 120, 1.4f, Fall()), (Kind.Dromon, 0, 1.6f, 0, 120, 1.9f, Fall()), (Kind.Ferry, 3, 4f, 0, 120, 1.2f, Fall()));
         }
-        /// <summary>Echte Partie auf einer Seekarte: Hafen, Fischerei, Fahrt, Landung und Gefecht.</summary>
-        async Task Sea()
+        // ------------------------------------------------------------ Echte Partien auf See
+        Match sea; Entity port;
+        async Task View(string name, float x, float y, float zoom, float yaw = 0) { if (OS.GetEnvironment("NUR") is { Length: > 0 } only && !name.Contains(only)) return; sea.Rig.JumpTo(x, y); sea.Rig.Zoom(zoom); sea.Rig.Yaw = yaw; Engine.TimeScale = .02; await Frames(6); await Shot(name); Engine.TimeScale = 1; }
+        /// <summary>Lässt die Partie eine Weile laufen, ohne zu zeichnen; dazwischen steht sie still.</summary>
+        async Task Sail(float sec, Func<bool> until = null, float speed = 1)
+        {
+            sea.View.Still = false; sea.Client.Paused = false; sea.Client.Speed = speed; RenderingServer.RenderLoopEnabled = false; int end = sea.W.Tick + (int)(sec * Defs.TicksPerSecond); await Until(() => until != null && until() || sea.W.Tick >= end, sec / speed * 3 + 5);
+            RenderingServer.RenderLoopEnabled = !lazy; sea.Client.Speed = 1; sea.Client.Paused = true; sea.View.Still = true; await Frames(1);
+        }
+        Entity Launch(Kind k, float x, float y, int owner, float course = 0) { var e = sea.W.AddUnit(k, owner, (int)(x * 1024), (int)(y * 1024)); e.Course = (int)(course * 1024 / 360) & 1023; return e; }
+        void Send(Cmd c, IEnumerable<Entity> who, Entity target = null, float x = 0, float y = 0, byte arg = 0) { foreach (var g in new List<Entity>(who)) sea.W.Execute(new Command { Type = c, Player = (byte)g.Owner, Ids = new[] { g.Id }, Target = target == null ? 0 : target.Id, X = (int)(x * 1024), Y = (int)(y * 1024), Arg = arg }); }
+        /// <summary>Nächstes offenes Wasser mit r Feldern Platz nach allen Seiten.</summary>
+        Vector2 Roads(float px, float py, int r)
+        {
+            var w = sea.W; int n = w.Size; var best = new Vector2(-1, -1); float bd = 1e9f; bool Open(int x, int y) { for (int b = -r; b <= r; b++) for (int a = -r; a <= r; a++) if (!w.InMap(x + a, y + b) || w.Ground[(y + b) * n + x + a] != Ground.Water) return false; return true; }
+            for (int y = r + 2; y < n - r - 2; y++) for (int x = r + 2; x < n - r - 2; x++) { float d = new Vector2(x - px, y - py).Length(); if (d < bd && Open(x, y)) { bd = d; best = new Vector2(x, y); } } return best;
+        }
+        /// <summary>Inselkarte mit vier Spielern, alles aufgedeckt, und ein eigener Hafen.</summary>
+        async Task<bool> Isles()
         {
             var s = new GameSetup { Seed = OS.GetEnvironment("SAAT") is { Length: > 0 } seed ? uint.Parse(seed) : 11, Map = MapType.Inseln, PointLimit = 0 }; for (int i = 0; i < GameSetup.MaxPlayers; i++) s.Slots[i] = new Slot { Type = SlotType.Closed, Team = (byte)i };
             s.Slots[0] = new Slot { Type = SlotType.Human, Faction = Faction.Normannen }; for (int i = 1; i < 4; i++) s.Slots[i] = new Slot { Type = SlotType.Ai, Name = "Computer " + (i + 1), Team = (byte)i, Faction = (Faction)(i + 1), AiLevel = 0 }; App.I.StartSolo(s); Check(await Until(() => App.I.Match != null, 20), "Partie auf einer Inselkarte gestartet");
-            var m = App.I.Match; var w = m.W; int n = w.Size, me = m.Me; m.View.Vision.RevealAll = true; m.Client.Paused = true; Sky.Fixed = Sky.Noon; App.Clean = true; m.Log.Clear(); foreach (var p in w.Players) p.Era = 3; await Frames(4); var mid = GetViewport().GetVisibleRect().Size / 2; Input.ParseInputEvent(new InputEventMouseMotion { Position = mid, GlobalPosition = mid });
-            async Task Look(string name, float x, float y, float zoom, float yaw = 0) { m.Rig.JumpTo(x, y); m.Rig.Zoom(zoom); m.Rig.Yaw = yaw; await Frames(8); await Shot(name); }
-            async Task Pass(float sec, Func<bool> until = null) { m.View.Still = false; m.Client.Paused = false; RenderingServer.RenderLoopEnabled = false; float t = App.Now; await Until(() => until != null && until() || App.Now - t > sec, sec + 1); RenderingServer.RenderLoopEnabled = !lazy; m.Client.Paused = true; m.View.Still = true; await Frames(1); }
-            Entity Ship(Kind k, float x, float y, int owner, float course = 0) { var e = w.AddUnit(k, owner, (int)(x * 1024), (int)(y * 1024)); e.Course = (int)(course * 1024 / 360) & 1023; return e; }
-            void Do(Cmd c, IEnumerable<Entity> who, Entity target = null, float x = 0, float y = 0, byte arg = 0) { foreach (var g in new List<Entity>(who)) w.Execute(new Command { Type = c, Player = (byte)g.Owner, Ids = new[] { g.Id }, Target = target == null ? 0 : target.Id, X = (int)(x * 1024), Y = (int)(y * 1024), Arg = arg }); }
-            bool Open(float x, float y, int r) { for (int b = -r; b <= r; b++) for (int a = -r; a <= r; a++) { int q = (int)x + a, z = (int)y + b; if (!w.InMap(q, z) || w.Ground[z * n + q] != Ground.Water) return false; } return true; }
-
-            // Hafen an der eigenen Küste, davor Kähne an den Schwärmen
+            sea = App.I.Match; var w = sea.W; int n = w.Size, me = sea.Me; sea.View.Vision.RevealAll = true; sea.Client.Paused = true; Sky.Fixed = Sky.Noon; App.Clean = true; sea.Log.Clear(); foreach (var p in w.Players) p.Era = 3; await Frames(4); var mid = GetViewport().GetVisibleRect().Size / 2; Input.ParseInputEvent(new InputEventMouseMotion { Position = mid, GlobalPosition = mid });
             var home = w.Players[me]; int hx = -1, hy = -1; float hd = 1e9f; for (int y = 2; y < n - 5; y++) for (int x = 2; x < n - 5; x++) if (w.CanPlace(me, Kind.Harbor, x, y)) { float d = new Vector2(x + 1.5f - home.StartX, y + 1.5f - home.StartY).Length(); if (d < hd) { hd = d; hx = x; hy = y; } }
-            Check(hx >= 0, "Platz für einen Hafen gefunden"); if (hx < 0) return; var port = w.AddBuilding(Kind.Harbor, me, hx, hy, true); int dx = World.SX[port.Facing], dy = World.SY[port.Facing]; float px = port.X * Util.F, py = port.Y * Util.F; home.Stock[1] += 5000; home.Stock[0] += 5000; home.Stock[2] += 5000; home.Stock[3] += 5000;
+            Check(hx >= 0, "Platz für einen Hafen gefunden"); if (hx < 0) return false; port = w.AddBuilding(Kind.Harbor, me, hx, hy, true); for (int i = 0; i < 4; i++) home.Stock[i] += 5000; return true;
+        }
+        /// <summary>Hafen, Fischerei und eine Flotte unter Segeln.</summary>
+        async Task Sea()
+        {
+            if (!await Isles()) return; var w = sea.W; int n = w.Size, me = sea.Me; var home = w.Players[me]; int dx = World.SX[port.Facing], dy = World.SY[port.Facing]; float px = port.X * Util.F, py = port.Y * Util.F;
             Entity shoal = null; float sd = 1e9f; foreach (var e in w.Nodes) if (e.Kind == Kind.Shoal) { float d = new Vector2(e.X * Util.F - px, e.Y * Util.F - py).Length(); if (d < sd) { sd = d; shoal = e; } } float fx = shoal.X * Util.F, fy = shoal.Y * Util.F;
-            var boats = new List<Entity>(); for (int i = 0; i < 3; i++) boats.Add(Ship(Kind.FishingBoat, fx + 1.3f * (i - 1), fy + (i == 1 ? 1.6f : -.6f), me, 90 * i)); Do(Cmd.Gather, boats, shoal); w.Execute(new Command { Type = Cmd.Train, Player = (byte)me, Ids = new[] { port.Id }, Arg = (byte)Kind.Cog });
-            var angler = new List<Entity>(); foreach (var e in w.Nodes) if (e.Kind == Kind.ShoreFish && angler.Count < 2 && new Vector2(e.X * Util.F - home.StartX, e.Y * Util.F - home.StartY).Length() < 30) { var u = w.Units.Find(q => q.Owner == me && q.Kind == Kind.Settler && !angler.Contains(q)); if (u != null) { angler.Add(u); Do(Cmd.Gather, new[] { u }, e); } }
-            await Pass(1.5f); await Look("s0-karte", n / 2f, n / 2f, 60); await Look("s1-hafen", px + dx * 1.5f, py + dy * 1.5f, 13, 30); await Look("s2-schwarm", fx, fy, 12, -20); await Pass(9); await Look("s3-fischer", fx, fy, 8, 20);
-            await Pass(22, () => angler.Count > 0 && angler.TrueForAll(u => u.Working)); if (angler.Count > 0 && angler[0].Working) { var a = angler[0]; await Look("s4-angler", a.X * Util.F, a.Y * Util.F, 6.5f, 40); } else GD.Print("  Info: kein Uferfisch in der Nähe");
-
-            // Offenes Wasser für Fahrt und Gefecht
-            int ox = -1, oy = -1; float od = 1e9f; for (int y = 8; y < n - 8; y++) for (int x = 8; x < n - 8; x++) if (Open(x, y, 6)) { float d = new Vector2(x - px, y - py).Length(); if (d < od) { od = d; ox = x; oy = y; } }
-            Check(ox >= 0, $"offenes Wasser bei {ox}|{oy}"); var fleet = new List<Entity>(); var kinds = new[] { Kind.Cog, Kind.Longship, Kind.ThunderCog, Kind.Dromon, Kind.Ferry }; for (int i = 0; i < kinds.Length; i++) fleet.Add(Ship(kinds[i], ox - 5.2f + i % 2 * 1.4f, oy - 4.6f + 2.3f * i, me, 0));
-            foreach (var e in fleet) Do(Cmd.Move, new[] { e }, null, ox + 5.5f, e.Y * Util.F); await Pass(4.2f); await Look("s5-flotte", ox, oy, 17, 25); await Pass(.8f); var lead = fleet[0]; await Look("s6-kogge", lead.X * Util.F, lead.Y * Util.F, 7.5f, 60); await Pass(12);
+            var boats = new List<Entity>(); for (int i = 0; i < 3; i++) boats.Add(Launch(Kind.FishingBoat, fx + 1.3f * (i - 1), fy + (i == 1 ? 1.6f : -.6f), me, 90 * i)); Send(Cmd.Gather, boats, shoal); w.Execute(new Command { Type = Cmd.Train, Player = (byte)me, Ids = new[] { port.Id }, Arg = (byte)Kind.Cog });
+            var angler = new List<Entity>(); foreach (var e in w.Nodes) if (e.Kind == Kind.ShoreFish && angler.Count < 2 && new Vector2(e.X * Util.F - home.StartX, e.Y * Util.F - home.StartY).Length() < 30) { var u = w.Units.Find(q => q.Owner == me && q.Kind == Kind.Settler && !angler.Contains(q)); if (u != null) { angler.Add(u); Send(Cmd.Gather, new[] { u }, e); } }
+            await Sail(1.5f); await View("s0-karte", n / 2f, n / 2f, 60); await View("s1-hafen", px + dx * 1.5f, py + dy * 1.5f, 13, 30); await View("s2-schwarm", fx, fy, 12, -20); await Sail(9); await View("s3-fischer", fx, fy, 8, 20); await View("s3-helling", px + dx * .5f, py + dy * .5f, 6.5f, 200);
+            await Sail(22, () => angler.Count > 0 && angler.TrueForAll(u => u.Working), 2); if (angler.Count > 0 && angler[0].Working) { var a = angler[0]; await Sail(2.6f); await View("s4-angler", a.X * Util.F, a.Y * Util.F, 6.5f, 40); } else GD.Print("  Info: kein Uferfisch in der Nähe");
+            var o = Roads(px, py, 6); Check(o.X >= 0, $"offenes Wasser bei {o.X}|{o.Y}"); var fleet = new List<Entity>(); var kinds = new[] { Kind.Cog, Kind.Longship, Kind.ThunderCog, Kind.Dromon, Kind.Ferry }; for (int i = 0; i < kinds.Length; i++) fleet.Add(Launch(kinds[i], o.X - 5.2f + i % 2 * 1.6f, o.Y - 5.6f + 2.8f * i, me, 0));
+            foreach (var e in fleet) Send(Cmd.Move, new[] { e }, null, o.X + 5.5f, e.Y * Util.F); await Sail(4.2f); await View("s5-flotte", o.X, o.Y, 17, 25); await Sail(.8f); var lead = fleet[0]; await View("s6-kogge", lead.X * Util.F, lead.Y * Util.F, 7.5f, 60);
+        }
+        /// <summary>Einschiffen, Überfahrt, Landung; danach ein Seegefecht mit Brander, Untergang und Treibgut, zuletzt Reuse, Nacht und Hafenruine.</summary>
+        async Task Battle()
+        {
+            if (!await Isles()) return; var w = sea.W; int n = w.Size, me = sea.Me; int dx = World.SX[port.Facing], dy = World.SY[port.Facing]; float px = port.X * Util.F, py = port.Y * Util.F; bool all = OS.GetEnvironment("NUR") is not { Length: > 0 } only || only.StartsWith("l");
+            if (all)
+            {
+                var barge = Launch(Kind.Ferry, px + dx * 3.4f, py + dy * 3.4f, me, 90 * port.Facing); var men = new List<Entity>(); var band = new[] { Kind.Swordsman, Kind.Swordsman, Kind.Archer, Kind.Archer, Kind.Spearman, Kind.Spearman, Kind.Rider, Kind.Settler }; for (int i = 0; i < band.Length; i++) men.Add(w.AddUnit(band[i], me, (int)((px - dx * 2.4f + dy * (i % 4 - 1.5f) - dx * (i / 4)) * 1024), (int)((py - dy * 2.4f + dx * (i % 4 - 1.5f) - dy * (i / 4)) * 1024)));
+                Send(Cmd.Board, men, barge); await Sail(40, () => men.FindAll(u => u.Inside != 0).Count >= 4, 2); await View("l1-einschiffen", barge.X * Util.F, barge.Y * Util.F, 8, 30); await Sail(40, () => men.TrueForAll(u => u.Inside != 0), 2); Check(men.TrueForAll(u => u.Inside != 0), $"alle {men.Count} an Bord");
+                var foe = w.Players[1]; var to = new Vector2(foe.StartX, foe.StartY); Send(Cmd.Move, new[] { barge }, null, to.X, to.Y); await Sail(5); await View("l2-ueberfahrt", barge.X * Util.F, barge.Y * Util.F, 6.5f, 50); await Sail(150, () => men.FindAll(u => u.Inside == 0).Count >= 3, 4); await View("l3-landung", barge.X * Util.F, barge.Y * Util.F, 7.5f, -40); await Sail(30, () => men.TrueForAll(u => u.Inside == 0), 2); Check(men.TrueForAll(u => u.Inside == 0), "alle wieder an Land");
+            }
+            var o = Roads(px, py, 8); if (o.X < 0) o = Roads(px, py, 6); Check(o.X >= 0, $"offenes Wasser bei {o.X}|{o.Y}"); foreach (var p in w.Players) p.Techs[(int)Tech.Powder] = true;
+            var ours = new List<Entity>(); var theirs = new List<Entity>(); (Kind, float, float)[] a = { (Kind.Cog, -5.5f, 3.6f), (Kind.Cog, -7f, .4f), (Kind.Longship, -4.5f, -2.4f), (Kind.ThunderCog, -7.6f, -5.2f), (Kind.Dromon, -4.4f, 6.4f) }, b = { (Kind.Cog, 5.2f, 4.4f), (Kind.Cog, 5.6f, 1.2f), (Kind.Cog, 4.8f, -2f), (Kind.Dromon, 4.2f, 7f), (Kind.ThunderCog, 7.2f, -5f), (Kind.FishingBoat, 7.4f, 2.8f) };
+            foreach (var (k, x, y) in a) ours.Add(Launch(k, o.X + x, o.Y + y, me, 0)); foreach (var (k, x, y) in b) theirs.Add(Launch(k, o.X + x, o.Y + y, 1, 180)); Send(Cmd.AttackMove, ours, null, o.X + 3, o.Y); Send(Cmd.AttackMove, theirs, null, o.X - 3, o.Y);
+            await Sail(4.5f); await View("g1-gefecht", o.X, o.Y, 15, 20); await Sail(20, () => ours.Exists(e => e.Kind == Kind.Dromon && w.Tick - e.LastAttackTick < 4)); var dr = ours[4]; await Sail(.35f); await View("g2-feuer", dr.X * Util.F, dr.Y * Util.F, 7, 40);
+            var gun = ours[3]; await Sail(12, () => w.Tick - gun.LastAttackTick is >= 1 and < 4); await View("g3-breitseite", gun.X * Util.F, gun.Y * Util.F, 7.5f, 60); Entity lost = null; await Sail(70, () => (lost = ours.Concat(theirs).FirstOrDefault(e => e.Dead)) != null); if (lost != null) { await Sail(1.1f); await View("g4-untergang", lost.X * Util.F, lost.Y * Util.F, 7.5f, 30); await Sail(2.2f); await View("g5-treibgut", lost.X * Util.F, lost.Y * Util.F, 7.5f, 30); }
+            var burner = Launch(Kind.FireShip, o.X - 1, o.Y + 2, me, 0); var mark = theirs.Find(e => !e.Dead) ?? Launch(Kind.Cog, o.X + 3, o.Y + 2, 1, 180); float bx = 0, by = 0; Send(Cmd.Attack, new[] { burner }, mark); await Sail(20, () => { if (burner.Dead) return true; bx = burner.X * Util.F; by = burner.Y * Util.F; return false; }); await Sail(.2f); await View("g6-brander", bx, by, 9, 30); await Sail(1.4f); await View("g7-brand", bx, by, 9, 30);
+            foreach (var e in theirs) if (!e.Dead) Send(Cmd.Delete, new[] { e }); int wx = -1, wy = -1; float wd = 1e9f; for (int y = 2; y < n - 4; y++) for (int x = 2; x < n - 4; x++) if (w.CanPlace(me, Kind.Weir, x, y)) { float d = new Vector2(x - px, y - py).Length(); if (d > 3 && d < wd) { wd = d; wx = x; wy = y; } }
+            if (wx >= 0) { var weir = w.AddBuilding(Kind.Weir, me, wx, wy, true); var kahn = Launch(Kind.FishingBoat, wx + 1 + dx * 2, wy + 1 + dy * 2, me, 0); Send(Cmd.Gather, new[] { kahn }, weir); await Sail(12, () => kahn.Working); await Sail(2); await View("r1-reuse", wx + 1, wy + 1, 6.5f, 30); }
+            Sky.Fixed = .8f; await Sail(1); await View("n1-nacht", px + dx * 2, py + dy * 2, 11, 30); Sky.Fixed = Sky.Noon; Send(Cmd.Delete, new[] { port }); await Sail(3.5f); await View("z1-ruine", px + dx, py + dy, 9, 30);
         }
     }
 }

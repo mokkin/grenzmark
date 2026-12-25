@@ -64,16 +64,25 @@ namespace Grenzmark.Game
             for (int i = 0; i < Sides; i++) { int b = Bus("Karte" + i, "Karte"); AudioServer.AddBusEffect(b, new AudioEffectPanner { Pan = (i / (Sides - 1f) * 2 - 1) * .75f }); }
         }
 
-        float until = 3;
-        /// <summary>Vereinzelte Tierstimmen, dazu die Luft zwischen Kamera und Boden: von weit oben klingt alles dumpfer.</summary>
-        public void Nature(float dt, float distance)
+        float until = 3, swell = 1, cry = 4;
+        /// <summary>
+        /// Vereinzelte Tierstimmen, dazu die Luft zwischen Kamera und Boden: von weit oben klingt alles dumpfer.
+        /// Am Meer (shore = Anteil Wasser im Bild, side = wo es liegt) laufen Wellen auf und Möwen rufen.
+        /// </summary>
+        public void Nature(float dt, float distance, float shore = 0, float side = 0)
         {
+            if (shore > .04f)
+            {
+                float near = Util.Clamp01(24 / distance), surf = Mathf.Min(1, shore * 5) * (1 - .55f * Util.Clamp01((shore - .55f) / .45f));       // draußen auf See ruhiger als am Strand
+                if ((swell -= dt) <= 0) { swell = (float)GD.RandRange(2.6, 5.2); Play(Sfx.Waves, near * surf * (float)GD.RandRange(.5, .85), side * .7f + (float)GD.RandRange(-.25, .25), true); }
+                if ((cry -= dt) <= 0) { cry = (float)GD.RandRange(6.0, 17.0); if (Sky.Night < .5f) Play(Sfx.Gull, near * (float)GD.RandRange(.35, .8), (float)GD.RandRange(-.9, .9), true); }
+            }
             air.CutoffHz = Mathf.Lerp(17000, 3800, Util.Clamp01((distance - 10) / 42));
             if ((until -= dt) > 0) return; bool dark = Sky.Night > .55f;
             until = (float)GD.RandRange(dark ? 2.2 : 4, dark ? 4.5 : 12); Play(dark ? Sfx.Cricket : Sfx.Chirp, Util.Clamp01(18 / distance), (float)GD.RandRange(-.9, .9), true);
         }
 
-        static int Most(Sfx s) => s switch { Sfx.Clash => 6, Sfx.Bow => 5, Sfx.Chop or Sfx.Dig => 4, Sfx.Boulder or Sfx.Cannon or Sfx.Death => 4, Sfx.Creak => 3, _ => 2 };
+        static int Most(Sfx s) => s switch { Sfx.Clash => 6, Sfx.Bow => 5, Sfx.Chop or Sfx.Dig => 4, Sfx.Boulder or Sfx.Cannon or Sfx.Death => 4, Sfx.Creak or Sfx.Waves or Sfx.Timber or Sfx.Oars or Sfx.Splash or Sfx.Mallet => 3, _ => 2 };
         /// <summary>side: -1 links bis 1 rechts; world: Geschehen auf der Karte statt Meldung.</summary>
         public void Play(Sfx s, float volume = 1, float side = 0, bool world = false)
         {
@@ -87,7 +96,7 @@ namespace Grenzmark.Game
             if (same >= Most(s)) { if (now - oldest.Began < 140) return; free = oldest; }
             free ??= weak; last[s] = now; previous[s] = v + 1; free.Kind = s; free.Began = now; free.Loud = volume; var a = free.Player;
             a.Stream = set[v]; a.Bus = world ? "Karte" + (int)Mathf.Round((Mathf.Clamp(side, -1, 1) + 1) * .5f * (Sides - 1)) : "Master"; a.VolumeDb = Mathf.LinearToDb(volume) - (world && same > 1 ? same * .5f : 0);
-            a.PitchScale = s >= Sfx.Built && s <= Sfx.Lose || s == Sfx.Order || s == Sfx.Chat || s >= Sfx.Tavern ? 1 : (float)GD.RandRange(.95, 1.05); a.Play();
+            a.PitchScale = s >= Sfx.Built && s <= Sfx.Lose || s == Sfx.Order || s == Sfx.Chat || s >= Sfx.Tavern && s <= Sfx.Gloom ? 1 : (float)GD.RandRange(.95, 1.05); a.Play();
         }
     }
 }
