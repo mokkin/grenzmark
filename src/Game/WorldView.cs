@@ -25,10 +25,17 @@ namespace Grenzmark.Game
             public int Host; public float Wait; public Vector3 At; public Vector2 Shift; public bool Rung, Clung;
             /// <summary>Werkstatt: Versatz vom Feld davor an den Arbeitsplatz, dessen Bodenhöhe und wie weit sie schon gilt; Shuffle = geht gerade hin oder zurück, Within = ist im Haus.</summary>
             public Vector2 Nook; public float Floor, Step; public bool Shuffle, Within; public Guest[] Party;
+            /// <summary>
+            /// Schiff: schwimmt schon; Calls = Leute steigen ein oder aus, dann Richtung zum Ufer und Abstand dorthin; Swing = Drehung in Grad je Sekunde, Churn = Fahrt, Tilt = Stampfen, Rollen und Höhe,
+            /// Deck trägt Rauch und Feuer, Rest = Lage beim Sinken. Fahrgast: Platz an Deck und Größe dort; Adrift = ist zuletzt mitgefahren. Angler tragen Fisch heim.
+            /// </summary>
+            public bool Afloat, Calls, Adrift, Angler; public float Bearing, Gap, Swing, Churn, Size = 1; public Vector3 Tilt, Berth; public List<Track> Wake; public Node3D Deck; public Transform3D Rest;
         }
         /// <summary>Alle gleichen Bäume/Felsen in einem Zeichenaufruf.</summary>
         sealed class Herd { public MultiMesh Mesh; public readonly List<Entity> Items = new List<Entity>(); }
 
+        /// <summary>Hält alle Bewegung an (Probeläufe: Bilder im Augenblick).</summary>
+        public bool Still;
         public World W; public Vision Vision; public Terrain Land; public int Me;
         readonly Dictionary<int, Visual> visuals = new Dictionary<int, Visual>();
         readonly List<Visual> dying = new List<Visual>(); readonly List<int> gone = new List<int>(); readonly HashSet<int> alive = new HashSet<int>();
@@ -62,7 +69,7 @@ namespace Grenzmark.Game
             var groups = new Dictionary<int, Herd>();
             foreach (var e in W.Nodes)
             {
-                int key = (int)e.Kind << 8 | e.Id % 9 | (e.TX / 24 + e.TY / 24 * 16) << 16;
+                if (e.Kind.Fishy()) continue; int key = (int)e.Kind << 8 | e.Id % 9 | (e.TX / 24 + e.TY / 24 * 16) << 16;
                 if (!groups.TryGetValue(key, out var h)) { groups[key] = h = new Herd(); herds.Add(h); }
                 h.Items.Add(e);
             }
@@ -73,7 +80,7 @@ namespace Grenzmark.Game
                 for (int i = 0; i < h.Items.Count; i++) h.Mesh.SetInstanceTransform(i, NodePose(h.Items[i]));
                 AddChild(new MultiMeshInstance3D { Multimesh = h.Mesh, MaterialOverride = first.Kind == Kind.Tree || first.Kind == Kind.Berries ? leaf : lit });
             }
-            nodeCount = W.Nodes.Count;
+            nodeCount = W.Nodes.Count; Launch();
             Refresh();
         }
         /// <summary>Jeder Baum steht etwas anders gedreht und versetzt.</summary>
@@ -87,6 +94,7 @@ namespace Grenzmark.Game
         public Vector3 PosOf(Entity e, float alpha)
         {
             float x = Mathf.Lerp((float)e.PX, e.X, alpha) * Util.F, y = Mathf.Lerp((float)e.PY, e.Y, alpha) * Util.F; if (e.IsUnit && visuals.TryGetValue(e.Id, out var n) && n.Nook != Vector2.Zero) { x += n.Nook.X; y += n.Nook.Y; }
+            if (e.IsShip) return Util.At(x, visuals.TryGetValue(e.Id, out var s) && s.Afloat ? s.Tilt.Z : Terrain.WaterLevel, y); if (e.Kind == Kind.Harbor || e.Kind == Kind.Weir) return Util.At(x, 0, y); if (e.Kind.Fishy()) return Util.At(x, Terrain.WaterLevel, y);
             if (e.IsBuilding && Models.Fits(e.Kind))
             {
                 if (e.Kind != Kind.Trap && e.Kind != Kind.Pitch) return Util.At(x, Base, y);
@@ -99,7 +107,7 @@ namespace Grenzmark.Game
         const float Base = .03f;
         public bool Shown(Entity e) => e.Inside == 0 && (e.Kind == Kind.Trap ? Vision.RevealAll || W.Spotted(e, W.TeamOf(Me)) : e.IsAnimal ? Vision.RevealAll || Vision.Visible(e.X, e.Y) : e.Owner < 0 || W.TeamOf(e.Owner) == W.TeamOf(Me) || Vision.RevealAll || Vision.Visible(e) || e.Kind == Kind.Marker && Vision.Explored(e.TX, e.TY)
             || e.IsBuilding && visuals.TryGetValue(e.Id, out var v) && v.Seen);
-        public void Ping(Vector2 p, bool hostile) { ping.Position = Util.At(p.X, Land.Height(p.X, p.Y) + .06f, p.Y); pingAt = now; pingMat.AlbedoColor = hostile ? new Color(1, .35f, .2f, .9f) : new Color(.5f, 1, .5f, .9f); }
+        public void Ping(Vector2 p, bool hostile) { ping.Position = Util.At(p.X, Top(p.X, p.Y) + .06f, p.Y); pingAt = now; pingMat.AlbedoColor = hostile ? new Color(1, .35f, .2f, .9f) : new Color(.5f, 1, .5f, .9f); }
 
         void Refresh()
         {
@@ -125,7 +133,7 @@ namespace Grenzmark.Game
             }
             alive.Clear(); Sync(W.Markers); Sync(W.Buildings); Sync(W.Units); Sync(W.Animals); foreach (var u in W.Units) if (u.Crew != null && u.Crew.Count > 0) Sync(u.Crew); foreach (var b in W.Buildings) if (b.Crew != null && b.Crew.Count > 0) Sync(b.Crew);
             gone.Clear(); foreach (var kv in visuals) if (!alive.Contains(kv.Key)) gone.Add(kv.Key);
-            foreach (int id in gone) { var v = visuals[id]; visuals.Remove(id); if (v.E.IsAnimal || v.E.Left) continue; if (v.Go != null ? v.Go.Visible : v.Shown) { v.DeadAt = now; dying.Add(v); if (v.Go != null) { Dust(v); Strew(v.E); } } else v.Go?.QueueFree(); }
+            foreach (int id in gone) { var v = visuals[id]; visuals.Remove(id); if (v.E.IsAnimal || v.E.Left) continue; if (v.Go != null ? v.Go.Visible : v.Shown) { v.DeadAt = now; v.Beat = v.E.IsUnit ? 0 : v.Beat; dying.Add(v); if (v.Go != null) { if (v.E.Kind != Kind.Weir) Dust(v); Strew(v.E); if (v.E.Kind == Kind.Harbor || v.E.Kind == Kind.Weir) Wreck(v.E.X * Util.F, v.E.Y * Util.F, v.E.Size * .55f, v.Yaw, v.E.Size * 6, v.E.Id, true); } } else { v.Go?.QueueFree(); v.Deck?.QueueFree(); } }
         }
         void Sync(List<Entity> list)
         {
@@ -133,12 +141,12 @@ namespace Grenzmark.Game
             {
                 alive.Add(e.Id);
                 if (visuals.TryGetValue(e.Id, out var v)) { if (v.Owner == e.Owner) continue; v.Go?.QueueFree(); }
-                v = new Visual { E = e, Owner = e.Owner, Yaw = e.IsUnit || e.IsAnimal ? e.Id * 77 % 360 : e.IsBuilding ? 180 : 0, Hp = e.Hp };
+                v = new Visual { E = e, Owner = e.Owner, Yaw = e.IsUnit || e.IsAnimal ? e.Id * 77 % 360 : e.Kind == Kind.Harbor ? Sides[e.Facing] : e.Kind == Kind.Weir ? Sides[e.Id % 4] : e.IsBuilding ? 180 : 0, Hp = e.Hp };
                 v.Model = ModelCache.Get(e.Kind, e.Owner, e.Owner < 0 ? Faction.Boehmen : W.Players[e.Owner].Faction, e.Id);
                 visuals[e.Id] = v; if (e.IsUnit || e.IsAnimal) { v.Act = new Act { Kind = e.Kind, Seed = e.Id }; v.Last = PosOf(e, 1); if (e.Inside != 0) { v.Host = e.Inside; v.Open = 1; } continue; }
                 if (Models.Fits(e.Kind)) { (v.Form, v.Yaw) = Models.Shape(W, e); v.Model = ModelCache.Get(e.Kind, e.Owner, W.Players[e.Owner].Faction, v.Form); }
                 v.Go = new Node3D { Position = PosOf(e, 1), Rotation = Util.Yaw(v.Yaw) }; AddChild(v.Go);
-                v.Parts = ModelCache.Spawn(v.Model, v.Go, Coat(e.Kind)); if (e.IsBuilding && !e.Built && !e.Def.Work && e.Kind != Kind.Palisade && e.Kind != Kind.Drawbridge) Scaffold(v);
+                v.Parts = ModelCache.Spawn(v.Model, v.Go, Coat(e.Kind)); for (int i = 1; i < v.Parts.Length; i++) if (v.Model.Source.Parts[i].Motion == Motion.Stage) v.Parts[i].Visible = false; if (e.IsBuilding && !e.Built && !e.Def.Work && e.Kind != Kind.Weir && e.Kind != Kind.Palisade && e.Kind != Kind.Drawbridge) Scaffold(v);
             }
         }
 
@@ -159,10 +167,10 @@ namespace Grenzmark.Game
         void Dust(Visual v) { var p = Particles(this, v.Go.Position + Vector3.Up * .3f, new Color(.72f, .66f, .56f, .8f), new Color(.6f, .55f, .48f), 26, 1.7f, 1.1f, v.E.Size * .7f, false, true); GetTree().CreateTimer(3).Timeout += () => { if (IsInstanceValid(p)) p.QueueFree(); }; }
         void Scaffold(Visual v)
         {
-            var d = new MeshData(); float r = v.E.Size * .5f - .06f, h = Mathf.Max(.5f, v.Model.Source.Height * .85f); var wood = new Rgb(0xA87C50, Mat.Planks); int n = v.E.Size + 1;
+            var d = new MeshData(); float r = v.E.Size * .5f - .06f, h = Mathf.Max(.5f, v.Model.Source.Height * .85f), foot = v.E.Kind == Kind.Harbor ? -1 : -.1f; var wood = new Rgb(0xA87C50, Mat.Planks); int n = v.E.Size + 1;
             for (int side = 0; side < 4; side++)
             {
-                d.Group(0, 0, 0, side * 90); for (int i = 0; i < n - 1; i++) d.Limb(new V3(-r + 2 * r * i / (n - 1), -.1f, r), new V3(-r + 2 * r * i / (n - 1), h, r), .03f, .025f, wood, 6);
+                d.Group(0, 0, 0, side * 90); for (int i = 0; i < n - 1; i++) d.Limb(new V3(-r + 2 * r * i / (n - 1), foot, r), new V3(-r + 2 * r * i / (n - 1), h, r), .03f, .025f, wood, 6);
                 for (float y = .45f; y < h; y += .55f) { d.Limb(new V3(-r - .08f, y, r), new V3(r + .08f, y + .02f, r), .022f, .022f, wood, 5); if (side % 2 == 0) d.Beam(new V3(-r, y + .03f, r - .1f), new V3(r, y + .03f, r - .1f), .2f, .03f, wood * 1.1f); }
                 d.Beam(new V3(-r, .1f, r + .03f), new V3(r * .2f, h * .9f, r + .03f), .03f, .03f, wood);
             }
@@ -188,7 +196,7 @@ namespace Grenzmark.Game
         {
             var e = v.E; var parts = v.Model.Source.Parts; bool work = e.Queue != null && e.Queue.Count > 0 || e.Def.Crafts && W.WorkerOf(e) is { Working: true }; v.Busy = Mathf.MoveToward(v.Busy, work ? 1 : 0, dt * .6f); v.Beat += dt * (.22f + .78f * v.Busy);
             float t = now + e.Id * 1.37f, beat = v.Beat + e.Id * 2.1f, gust = Mathf.Sin(now * .23f) + .5f * Mathf.Sin(now * .71f + 1), lift = .5f - .5f * Mathf.Cos(beat * .55f);
-            for (int i = 1; i < parts.Count; i++)
+            float ship = e.Kind == Kind.Harbor ? Yard(v, dt) : 0; for (int i = 1; i < parts.Count; i++)
             {
                 var p = parts[i]; var node = v.Parts[i];
                 switch (p.Motion)
@@ -203,6 +211,7 @@ namespace Grenzmark.Game
                     case Motion.Rope: { float len = .12f + p.Speed * lift; node.Rotation = Hang(t); node.Scale = new Vector3(1, len, 1); break; }
                     case Motion.Hoist: { var hang = Hang(t); node.Rotation = hang; node.Position = Util.V(p.Pivot) + Basis.FromEuler(hang) * new Vector3(0, -(.12f + p.Speed * lift), 0); break; }
                     case Motion.Sails: node.Rotation = new Vector3(0, 0, beat * 1.3f); break;
+                    case Motion.Stage: node.Visible = ship >= p.Speed; break;
                     case Motion.Wind: node.Rotation = new Vector3(-p.Speed * lift * 14, 0, 0); break;
                 }
             }
@@ -273,13 +282,14 @@ namespace Grenzmark.Game
         bool InView(Vector3 p) { float x = p.X - Focus.X, y = -p.Z - Focus.Y, r = Distance * 1.35f + 5; return x * x + y * y < r * r; }
         void Draw(Visual v)
         {
-            if (!v.Within) crowd.Draw(v.Model, v.Pose, v.Act, Distance > 21, Pack(v.E));
+            if (v.Within) return; int load = Pack(v.E); if (v.E.Kind == Kind.Settler) { if (v.Act.Job == Models.Job.Rod) v.Angler = true; else if (v.E.Order == Order.Gather) v.Angler = false; if (load == 0 && v.Angler) load = 10; }
+            crowd.Draw(v.Model, v.Pose, v.Act, Distance > (v.E.IsShip ? 25 : 21), load);
         }
         Models.Job JobOf(Entity e)
         {
             if (e.Order == Order.Build) return Models.Job.Hammer; if (Travels(e)) return Models.Job.Stick; var t = W.Get(e.Target);
             if (e.Order == Order.Work) return t != null && t.Kind == Kind.Bakery ? Models.Job.Peel : Models.Job.Paddle; if (e.Order == Order.Gather && t != null && t.Def.Tilled) return t.Kind == Kind.Wheat ? Models.Job.Scythe : t.Kind == Kind.Hopyard ? Models.Job.Hops : Models.Job.Hoe;
-            if (e.Order == Order.Gather && t != null) return t.Kind == Kind.Tree ? Models.Job.Axe : t.Kind == Kind.StoneRock || t.Kind == Kind.SilverRock ? Models.Job.Pick : t.IsAnimal ? t.Hp > 0 && t.Kind != Kind.Sheep ? Models.Job.Javelin : Models.Job.Knife : t.Kind == Kind.Berries ? Models.Job.Basket : Models.Job.Hoe;
+            if (e.Order == Order.Gather && t != null) return t.Kind == Kind.Tree ? Models.Job.Axe : t.Kind == Kind.StoneRock || t.Kind == Kind.SilverRock ? Models.Job.Pick : t.IsAnimal ? t.Hp > 0 && t.Kind != Kind.Sheep ? Models.Job.Javelin : Models.Job.Knife : t.Kind == Kind.Berries ? Models.Job.Basket : t.Kind == Kind.ShoreFish ? Models.Job.Rod : Models.Job.Hoe;
             return e.Carry == Res.Grain ? Models.Job.Scythe : e.Carry == Res.Wood ? Models.Job.Axe : e.Carry == Res.Stone || e.Carry == Res.Silver ? Models.Job.Pick : Models.Job.Hoe;
         }
 
@@ -291,32 +301,33 @@ namespace Grenzmark.Game
         }
         public void Impact(float x, float y, bool shell)
         {
-            var at = Util.At(x, Land.Height(x, y) + .15f, y); Burst(at, new Color(.55f, .46f, .34f, .85f), new Color(.62f, .56f, .46f), 22, 1.3f, 1.6f, .7f, false); if (shell) Burst(at, new Color(1, .8f, .4f, 1), new Color(1, .3f, .1f), 16, .35f, 3f, .35f, true);
+            if (foam != null && Wet(x, y)) { Splash(x, y, shell ? 1.1f : .9f); return; } var at = Util.At(x, Land.Height(x, y) + .15f, y); Burst(at, new Color(.55f, .46f, .34f, .85f), new Color(.62f, .56f, .46f), 22, 1.3f, 1.6f, .7f, false); if (shell) Burst(at, new Color(1, .8f, .4f, 1), new Color(1, .3f, .1f), 16, .35f, 3f, .35f, true);
         }
         public void Muzzle(int fx, int fy)
         {
-            Visual gun = null; foreach (var v in visuals.Values) if (v.E.Kind == Kind.Cannon && v.E.X == fx && v.E.Y == fy) gun = v; if (gun == null) return;
-            var at = gun.Pose * new Vector3(0, .6f, -.86f); Burst(at, new Color(1, .85f, .5f, 1), new Color(1, .4f, .1f), 14, .22f, 2.4f, .5f, true); Burst(at, new Color(.86f, .85f, .82f, .9f), new Color(.7f, .7f, .7f), 26, 2.4f, 1.1f, .95f, false);
+            Visual gun = null; foreach (var v in visuals.Values) if ((v.E.Kind == Kind.Cannon || v.E.Kind == Kind.ThunderCog) && v.E.X == fx && v.E.Y == fy) gun = v; if (gun == null) return;
+            var at = gun.Pose * (gun.E.IsShip ? Util.V(gun.Act.Skin[Spars.Gun].At(new V3(0, 1.1f, 1.62f))) : new Vector3(0, .6f, -.86f)); Burst(at, new Color(1, .85f, .5f, 1), new Color(1, .4f, .1f), 14, .22f, 2.4f, .5f, true); Burst(at, new Color(.86f, .85f, .82f, .9f), new Color(.7f, .7f, .7f), 26, 2.4f, 1.1f, .95f, false);
         }
         public void Sparks(float x, float y, Kind k) { if (Distance < 30 && (Defs.Get(k).Tags & (Tag.Infantry | Tag.Mounted)) != 0 && k != Kind.Settler) Burst(Util.At(x, Land.Height(x, y) + .6f, y), new Color(1, .9f, .6f, 1), new Color(1, .5f, .15f), 6, .25f, 1.8f, .07f, true); }
         public void Chips(float x, float y, Kind k) { var c = k == Kind.Tree ? new Color(.85f, .66f, .42f, 1) : k == Kind.StoneRock ? new Color(.75f, .72f, .66f, 1) : k == Kind.SilverRock ? new Color(.85f, .92f, 1, 1) : new Color(0, 0, 0, 0); if (c.A > 0) Burst(Util.At(x, Land.Height(x, y) + .35f, y), c, c, 5, .5f, 1.5f, .075f, false); }
 
         public void Tick(float dt, float alpha, List<Entity> selection)
         {
-            now += dt; frame++;
+            if (Still) dt = 0; now += dt; frame++;
             if (W.Tick - lastVision >= 4 || W.Tick < lastVision) { lastVision = W.Tick; Vision.Update(); }
             UpdateFog(dt); Refresh(); ramps.Clear(); foreach (var u in W.Units) if (u.RampAt >= 0 && visuals.TryGetValue(u.Id, out var t)) ramps[u.RampAt] = t;
             foreach (var v in visuals.Values)
             {
                 var e = v.E; if (e.Inside != 0) { aboard.Add(v); continue; }
-                if (e.IsUnit || e.IsAnimal) { v.Shown = Shown(e); if (v.Shown) Animate(v, alpha, dt); }
+                if (e.IsUnit || e.IsAnimal) { v.Shown = Shown(e); if (v.Shown) { if (e.IsShip) Sailing(v, alpha, dt); else Animate(v, alpha, dt); } else if (v.Deck != null) v.Deck.Visible = false; }
                 else if (e.IsBuilding) Building(v, dt);
             }
             foreach (var v in aboard) Aboard(v, alpha, dt); aboard.Clear();
             for (int i = dying.Count - 1; i >= 0; i--)
             {
                 var v = dying[i]; float t = now - v.DeadAt;
-                if (t > (v.E.IsUnit ? 11 : 1.6f)) { v.Go?.QueueFree(); v.Scaffold?.QueueFree(); dying.RemoveAt(i); continue; }
+                if (t > (v.E.IsUnit ? 11 : 1.6f)) { v.Go?.QueueFree(); v.Scaffold?.QueueFree(); v.Deck?.QueueFree(); dying.RemoveAt(i); continue; }
+                if (v.E.IsShip) { Sinking(v, t, dt); continue; } if (v.Adrift) { if (Drown(v, t, dt)) dying.RemoveAt(i); continue; }
                 if (v.E.IsUnit)
                 {
                     bool tower = v.E.Kind == Kind.SiegeTower; if (t > 8.5f) v.Pose.Origin += Vector3.Down * (dt * (tower ? .4f : .16f));
@@ -329,7 +340,7 @@ namespace Grenzmark.Game
                 var (go, at, dir) = falling[i]; float t = now - at; if (t > 3.2f) { go.QueueFree(); falling.RemoveAt(i); continue; }
                 float a = Mathf.Min(1.5f, 1.5f * t * t * .9f), bounce = t > 1.05f ? .06f * Mathf.Exp(-(t - 1.05f) * 5) * Mathf.Sin((t - 1.05f) * 18) : 0; go.Basis = new Basis(new Vector3(Mathf.Cos(dir), 0, Mathf.Sin(dir)), a - bounce) * new Basis(Vector3.Up, dir) * Basis.FromScale(Vector3.One); if (t > 2) go.Position += Vector3.Down * (dt * .55f);
             }
-            Seep(); Ruins(); critters.Tick(dt, Focus, Distance);
+            Seep(); Ruins(); critters.Tick(dt, Focus, Distance); AtSea();
             foreach (var b in batches.Values) b.Flush(); crowd.Flush();
             if (planted != Options.Detail) { planted = Options.Detail; scape.Plant(lit, leaf, planted == 0 ? 0 : planted == 1 ? 5 : 12); }
             Shots(alpha); Rings(alpha, selection);
@@ -353,8 +364,8 @@ namespace Grenzmark.Game
             v.Rung = false; float low = v.Lift; var side = Lift(v, alpha, dt); bool ladder = v.Rung, cling = e.Climb > 0 && !e.Up;
             // Wer an Leiter, Seil oder Turm greift oder oben heraustritt, tut das von dort, wo er eben stand
             if (cling != v.Clung) { v.Clung = cling; var here = PosOf(e, alpha); var gap = new Vector2(v.Last.X - here.X, here.Z - v.Last.Z) - side; if (gap.LengthSquared() < 2.6f) v.Shift = gap; }
-            if (v.Shift != Vector2.Zero) { side += v.Shift; v.Shift *= Mathf.Exp((cling ? -7 : -4) * dt); if (v.Shift.LengthSquared() < 1e-5f) v.Shift = Vector2.Zero; }
-            var pos = PosOf(e, alpha) + new Vector3(side.X, 0, -side.Y); float moved = new Vector2(pos.X - v.Last.X, pos.Z - v.Last.Z).Length(); v.Last = pos; if (moved > 1.5f) moved = 0; if (e.Climb > 0 && !e.Up) moving = !ladder && moved > dt * .3f; else if (v.Shuffle) { moving = true; step = Mathf.Max(step, moved / Mathf.Max(dt, .001f) / 20 / Util.F); } v.Pose = new Transform3D(Basis.FromEuler(Util.Yaw(v.Yaw)), pos);
+            if (v.Shift != Vector2.Zero) { side += v.Shift; v.Shift *= Mathf.Exp((cling ? -7 : v.Size < .99f ? -1.7f : -4) * dt); if (v.Shift.LengthSquared() < 1e-5f) v.Shift = Vector2.Zero; }
+            var pos = PosOf(e, alpha) + new Vector3(side.X, 0, -side.Y); float moved = new Vector2(pos.X - v.Last.X, pos.Z - v.Last.Z).Length(); v.Last = pos; if (moved > 1.5f) moved = 0; if (e.Climb > 0 && !e.Up) moving = !ladder && moved > dt * .3f; else if (v.Shuffle) { moving = true; step = Mathf.Max(step, moved / Mathf.Max(dt, .001f) / 20 / Util.F); } v.Pose = new Transform3D(Basis.FromEuler(Util.Yaw(v.Yaw)), pos); v.Adrift = false; if (v.Size < 1) { v.Size = Mathf.MoveToward(v.Size, 1, dt * .6f); v.Pose.Basis = v.Pose.Basis.ScaledLocal(Vector3.One * v.Size); }
             if (e.Hp < v.Hp) v.HurtAt = now; v.Hp = e.Hp; if (!InView(pos)) return;
             if (e.IsAnimal)
             {
@@ -369,8 +380,8 @@ namespace Grenzmark.Game
             var e = v.E; var a = v.Act; const float Sec = 1f / 20; var target = e.Target != 0 ? W.Get(e.Target) : null; a.Time = now; a.Dt = dt; a.Moving = moving; a.Climbing = ladder; a.Moved = moving || ladder ? moved : 0; a.Speed = Mathf.Lerp(a.Speed, moving ? speed : 0, 1 - Mathf.Exp(-10 * dt)); a.Hurt = Util.Clamp01(1 - (now - v.HurtAt) * 3.2f); a.Dead = -1;
             float cool = e.Kind == Kind.Settler && target != null && target.IsAnimal ? 32 : Mathf.Max(8, W.CooldownOf(e)), since = W.Tick + alpha - e.LastAttackTick, until = e.NextAttack - W.Tick - alpha; a.Cool = cool * Sec; a.Since = e.LastAttackTick > 0 ? since * Sec : 99; bool foe = target != null && (target.Owner >= 0 && W.TeamOf(target.Owner) != W.TeamOf(e.Owner) || target.IsAnimal && target.Hp > 0);
             float near = foe ? new Vector2(target.X - e.X, target.Y - e.Y).Length() * Util.F - (target.IsBuilding ? target.Size * .5f : 0) : 99; a.Combat = foe && (near < e.Def.Range * Util.F + 1.6f || since < cool + 6); a.Until = a.Combat && !moving && e.LastAttackTick > 0 && until > -1 ? Mathf.Max(0, until * Sec) : 99;
-            a.Working = e.Working && !moving; a.Loaded = Pack(e) >= 0; if (e.Kind == Kind.Settler) { a.Job = JobOf(e); a.Bare = e.Order == Order.Work ? !a.Working : e.Carry >= Res.Flour && e.Carry != Res.None && a.Loaded && !e.Working; int mood = W.Players[e.Owner].Mood; a.Mood = mood >= World.Joining ? 1 : mood < World.Leaving ? -1 : 0; int beat = e.Order == Order.Build ? 16 : 20; a.Beat = (((W.Tick + e.Id) % beat + alpha) / beat) % 1; if (a.Job == Models.Job.Knife && target != null && target.Hp > 0) a.Working = !moving && near < 1.6f; } else a.Beat = 0;
-            a.Step(v.Model.Source.Rig); Draw(v);
+            a.Working = e.Working && !moving; a.Loaded = Pack(e) >= 0; if (e.Kind == Kind.Settler) { a.Job = JobOf(e); a.Bare = e.Order == Order.Work ? !a.Working : e.Carry >= Res.Flour && e.Carry != Res.None && a.Loaded && !e.Working; int mood = W.Players[e.Owner].Mood; a.Mood = mood >= World.Joining ? 1 : mood < World.Leaving ? -1 : 0; int beat = e.Order == Order.Build ? 16 : a.Job == Models.Job.Rod ? 100 : 20; a.Beat = (((W.Tick + e.Id) % beat + alpha) / beat) % 1; if (a.Job == Models.Job.Knife && target != null && target.Hp > 0) a.Working = !moving && near < 1.6f; } else a.Beat = e.Kind == Kind.FishingBoat ? ((W.Tick + e.Id) % 100 + alpha) / 100 : 0;
+            a.Step(v.Model.Source.Rig); Draw(v); if (a.Working && a.Job == Models.Job.Rod && e.Kind == Kind.Settler && foam != null) Angling(v);
         }
 
         void Shots(float alpha)
@@ -379,16 +390,17 @@ namespace Grenzmark.Game
             foreach (var p in W.Projectiles)
             {
                 if (!Vision.Visible(p.X1, p.Y1) && !Vision.Visible(p.X0, p.Y0)) continue;
-                if (W.Tick < p.Born) continue; alive.Add(p.Id); bool big = p.Source == Kind.Catapult, shell = p.Source == Kind.Cannon; var mesh = big ? stone : shell ? ball : p.Source == Kind.BoltThrower ? bolt : p.Source == Kind.Settler ? javelin : p.Fire ? fireArrow : arrow; if (p.Fire && mesh == bolt) mesh = fireBolt;
-                if (!shots.TryGetValue(p.Id, out var t)) { shots[p.Id] = t = new MeshInstance3D { Mesh = mesh, MaterialOverride = lit }; AddChild(t); }
+                if (W.Tick < p.Born) continue; alive.Add(p.Id); bool big = p.Source == Kind.Catapult, shell = p.Source == Kind.Cannon || p.Source == Kind.ThunderCog; var mesh = big ? stone : shell ? ball : p.Source == Kind.BoltThrower ? bolt : p.Source == Kind.Settler || p.Source == Kind.Longship ? javelin : p.Fire ? fireArrow : arrow; if (p.Fire && mesh == bolt) mesh = fireBolt;
+                if (!shots.TryGetValue(p.Id, out var t)) { shots[p.Id] = t = new MeshInstance3D { Mesh = mesh, MaterialOverride = lit }; AddChild(t); if (Aloft(p, out var deckAt)) decks[p.Id] = deckAt; }
                 float k = Util.Clamp01((W.Tick + alpha - p.Born) / Mathf.Max(1, p.Lands - p.Born));
                 float d = new Vector2(p.X1 - p.X0, p.Y1 - p.Y0).Length() * Util.F, h0 = p.Source == Kind.Tower ? 2.1f : p.Source == Kind.Hall ? 2.4f : p.Source == Kind.Fortress ? 2.7f : .6f, h1 = .4f; if (p.High) h0 = Models.PlatformAt + .55f; else if (p.Source == Kind.Bastion) h0 = Models.BastionTop + .5f; else if (p.Source.Mobile() && W.Paths.Deck(p.X0 >> 10, p.Y0 >> 10) == 1) h0 += Models.Standing(W, p.X0 * Util.F, p.Y0 * Util.F); var aim = W.Get(p.Target); if (aim != null && aim.Up) h1 += Models.Standing(W, p.X1 * Util.F, p.Y1 * Util.F);
-                Vector3 At(float q) => Util.At(Mathf.Lerp((float)p.X0, p.X1, q) * Util.F, Mathf.Lerp(h0, h1, q) + d * (big ? .9f : shell ? .12f : p.Source == Kind.BoltThrower ? .16f : .35f) * q * (1 - q), Mathf.Lerp((float)p.Y0, p.Y1, q) * Util.F);
+                bool deck = decks.TryGetValue(p.Id, out var from); if (aim != null && aim.IsShip) h1 = Terrain.WaterLevel + .3f; else if (Wet(p.X1 * Util.F, p.Y1 * Util.F)) h1 = Terrain.WaterLevel;
+                Vector3 At(float q) => (deck ? from.Lerp(Util.At(p.X1 * Util.F, h1, p.Y1 * Util.F), q) : Util.At(Mathf.Lerp((float)p.X0, p.X1, q) * Util.F, Mathf.Lerp(h0, h1, q), Mathf.Lerp((float)p.Y0, p.Y1, q) * Util.F)) + Vector3.Up * (d * (big ? .9f : shell ? .12f : p.Source == Kind.BoltThrower ? .16f : .35f) * q * (1 - q));
                 var pos = At(k); var dir = At(k + .03f) - pos; t.Position = pos;
                 if (dir.LengthSquared() > 1e-6f && Mathf.Abs(dir.Normalized().Y) < .99f) t.Basis = Basis.LookingAt(dir);
             }
             gone.Clear(); foreach (var kv in shots) if (!alive.Contains(kv.Key)) gone.Add(kv.Key);
-            foreach (int id in gone) { var s = shots[id]; if ((s.Mesh == fireArrow || s.Mesh == fireBolt) && bursts < 14 && InView(s.Position)) Burst(s.Position, new Color(1, .75f, .3f, 1), new Color(1, .25f, .05f), 7, .4f, .9f, .17f, true); s.QueueFree(); shots.Remove(id); }
+            foreach (int id in gone) { var s = shots[id]; if ((s.Mesh == fireArrow || s.Mesh == fireBolt) && bursts < 14 && InView(s.Position)) Burst(s.Position, new Color(1, .75f, .3f, 1), new Color(1, .25f, .05f), 7, .4f, .9f, .17f, true); s.QueueFree(); shots.Remove(id); decks.Remove(id); }
         }
 
         void Rings(float alpha, List<Entity> sel)
@@ -397,11 +409,11 @@ namespace Grenzmark.Game
             {
                 if (i >= rings.Count) rings.Add(Flat(ringMat));
                 rings[i].Visible = i < sel.Count; if (i >= sel.Count) continue;
-                var e = sel[i]; rings[i].Position = PosOf(e, alpha) + Vector3.Up * .07f;
+                var e = sel[i]; rings[i].Position = PosOf(e, alpha) + Vector3.Up * .07f; rings[i].Rotation = Vector3.Zero; if (e.IsShip && visuals.TryGetValue(e.Id, out var hull)) { float l = e.Def.Length * Util.F; rings[i].Mesh = wide; rings[i].Position = hull.Pose.Origin with { Y = hull.Tilt.Z + .05f }; rings[i].Rotation = Util.Yaw(hull.Yaw); rings[i].Scale = new Vector3(l * .66f, 1, l * 1.22f); continue; }
                 bool small = e.IsUnit || e.IsAnimal; rings[i].Mesh = small ? ring : wide; float s = e.IsAnimal ? .95f : e.IsUnit ? e.Kind == Kind.SiegeTower ? 1.6f : (e.Def.Tags & (Tag.Mounted | Tag.Siege)) != 0 ? 1.25f : .8f : e.Size * 1.35f; rings[i].Scale = new Vector3(s, 1, s);
             }
             rally.Visible = sel.Count == 1 && sel[0].HasRally && sel[0].Owner == Me;
-            if (rally.Visible) { float x = sel[0].RallyX * Util.F, y = sel[0].RallyY * Util.F; rally.Position = Util.At(x, Land.Height(x, y) + .08f, y); rally.Scale = Vector3.One * (.7f + .1f * Mathf.Sin(now * 5)); }
+            if (rally.Visible) { float x = sel[0].RallyX * Util.F, y = sel[0].RallyY * Util.F; rally.Position = Util.At(x, Top(x, y) + .08f, y); rally.Scale = Vector3.One * (.7f + .1f * Mathf.Sin(now * 5)); }
             float t = now - pingAt; ping.Visible = t < .45f; if (ping.Visible) ping.Scale = Vector3.One * (1.3f - t * 2.4f);
         }
 

@@ -335,7 +335,7 @@ namespace Grenzmark.Game
             var r = Window(340, 380); Ui.Label(new Rect(r.x, r.y + 14, r.width, 34), "Pause", Ui.CenterHead); float y = r.y + 62;
             bool B(string s, bool on = true) { bool h = Ui.Btn(new Rect(r.x + 40, y, 260, 40), s, on); y += 50; return h; }
             if (B("Weiterspielen")) ToggleMenu();
-            if (B("Spiel speichern", m.Solo && !W.Over)) App.I.SaveGame();
+            if (B("Spiel speichern", m.Solo)) App.I.SaveGame();
             if (B("Optionen")) options = true;
             if (B("Steuerung")) { ToggleMenu(); ShowHelp = true; }
             if (B("Aufgeben", !m.P.Defeated && !W.Over)) { m.Client.Issue(new Command { Type = Cmd.Resign }); ToggleMenu(); }
@@ -348,7 +348,7 @@ namespace Grenzmark.Game
             void Row(string a, string b, string c, string d, string e, Color col) { Ui.Shadow(new Rect(r.x + 30, y, 230, 24), a, Ui.Text, col); Ui.Label(new Rect(r.x + 270, y, 130, 24), b, Ui.Text); Ui.Label(new Rect(r.x + 400, y, 100, 24), c, Ui.Text); Ui.Label(new Rect(r.x + 500, y, 100, 24), d, Ui.Text); Ui.Label(new Rect(r.x + 600, y, 130, 24), e, Ui.Text); y += 32; }
             Row("Spieler", "Epoche", "Besiegt", "Verluste", "Siegpunkte", Ui.Gold);
             foreach (var p in W.Players) if (p.Active) Row(p.Name + (p.Defeated ? " (besiegt)" : ""), Defs.EraNames[p.Era], p.Kills.ToString(), p.Losses.ToString(), W.TeamPoints[p.Team].ToString(), Util.Team(p.Id));
-            if (Ui.Btn(new Rect(r.x + 130, r.yMax - 60, 230, 40), "Weiter zusehen")) ShowEnd = false; if (Ui.Btn(new Rect(r.x + 400, r.yMax - 60, 230, 40), "Zum Hauptmenü")) App.I.Leave();
+            if (Ui.Btn(new Rect(r.x + 130, r.yMax - 60, 230, 40), m.P.Defeated ? "Weiter zusehen" : "Weiterspielen")) ShowEnd = false; if (Ui.Btn(new Rect(r.x + 400, r.yMax - 60, 230, 40), "Zum Hauptmenü")) App.I.Leave();
         }
         static readonly string[] helpTabs = { "Steuerung", "Regeln", "Versorgung", "Burgbau", "Belagerung", "Völker" }; static int helpPage;
         static readonly Kind[] folk = { Kind.Thresher, Kind.Hammerer, Kind.HorseArcher, Kind.Harpooner, Kind.Cataphract, Kind.Stalker };

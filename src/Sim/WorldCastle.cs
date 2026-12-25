@@ -8,16 +8,16 @@ namespace Grenzmark.Sim
     {
         /// <summary>Dauer eines Aufstiegs über die Sturmleiter und Brenndauer eines Pechfelds in Ticks.</summary>
         public const int ClimbTicks = 50, BurnTicks = 240;
-        static readonly int[] SX = { 1, -1, 0, 0 }, SY = { 0, 0, 1, -1 };
+        internal static readonly int[] SX = { 1, -1, 0, 0 }, SY = { 0, 0, 1, -1 };
 
         public Climb ClimbOf(Entity e)
         {
-            if (!e.IsUnit || (e.Def.Tags & (Tag.Mounted | Tag.Siege)) != 0) return Climb.None;
+            if (!e.IsUnit || (e.Def.Tags & (Tag.Mounted | Tag.Siege | Tag.Ship)) != 0) return Climb.None;
             var c = e.IsMilitary ? Climb.Stairs | Climb.Rope : Climb.Stairs; return (e.Def.Tags & Tag.Infantry) != 0 && Players[e.Owner].Has(Tech.Ladders) ? c | Climb.Ladders : c;
         }
         /// <summary>Nahkämpfer erreichen nur Gegner auf ihrer eigenen Ebene.</summary>
         static bool Reaches(Entity e, Entity t) => !t.IsUnit || e.Def.Pierce || e.Def.Lob || e.Up == t.Up;
-        static bool CanFill(Entity e) => e.IsUnit && (e.Def.Tags & (Tag.Mounted | Tag.Siege)) == 0 && e.Kind != Kind.Healer;
+        static bool CanFill(Entity e) => e.IsUnit && (e.Def.Tags & (Tag.Mounted | Tag.Siege | Tag.Ship)) == 0 && e.Kind != Kind.Healer;
         /// <summary>Reichweite von oben: Mauer +1,5 Felder, Bastion +2,5.</summary>
         int HeightBonus(Entity e) { var b = Get(Occ[(e.Y >> 10) * Size + (e.X >> 10)]); return b != null && b.Kind == Kind.Bastion ? 2560 : 1536; }
         /// <summary>Liegt am Zielpunkt ein Wehrgang, auf den diese Einheit kann? Tore zählen nicht, dort will man meist hindurch.</summary>
@@ -26,7 +26,7 @@ namespace Grenzmark.Sim
             int t = (y >> 10) * Size + (x >> 10); if (Deck[t] != 1 || ClimbOf(e) == Climb.None) return 0;
             var b = Get(Occ[t]); return b != null && b.Kind == Kind.Gate ? e.Up ? 1 : 0 : 1;
         }
-        bool Free(Entity e, int tx, int ty) => e.Up ? Paths.Deck(tx, ty) != 0 : Paths.Passable(tx, ty, TeamOf(e.Owner));
+        bool Free(Entity e, int tx, int ty) => e.Up ? Paths.Deck(tx, ty) != 0 : Ways(e).Passable(tx, ty, TeamOf(e.Owner));
 
         /// <summary>Anstieg der Treppe: zur Mauer hin, vom freien Feld weg. -1, wenn keine Mauer anliegt.</summary>
         public int StairFacing(int player, int tx, int ty)
@@ -133,7 +133,7 @@ namespace Grenzmark.Sim
         {
             int cx = x >> 12, cy = y >> 12;
             for (int gy = Math.Max(0, cy - 1); gy <= Math.Min(cellN - 1, cy + 1); gy++) for (int gx = Math.Max(0, cx - 1); gx <= Math.Min(cellN - 1, cx + 1); gx++)
-                    foreach (var u in cells[gy * cellN + gx]) if (!u.Dead && !u.Up && u.Inside == 0 && FMath.Dist(u.X, u.Y, x, y) <= range) yield return u;
+                    foreach (var u in cells[gy * cellN + gx]) if (!u.Dead && !u.Up && !u.IsShip && u.Inside == 0 && FMath.Dist(u.X, u.Y, x, y) <= range) yield return u;
         }
         /// <summary>Kennt dieses Team die Fallgrube? Eigene immer, fremde nur mit einem Späher in der Nähe.</summary>
         public bool Spotted(Entity trap, int team)

@@ -25,7 +25,7 @@ namespace Grenzmark.Sim
         {
             planned = true; if (S.Castle == 0) return; int n = w.Size;
             int x0 = P.StartX - RingR, x1 = P.StartX + RingR, y0 = P.StartY - RingR, y1 = P.StartY + RingR;
-            bool west = x0 >= Edge, east = x1 < n - Edge, south = y0 >= Edge, north = y1 < n - Edge;
+            bool west = x0 >= Edge && Inland(x0, y0, x0, y1, -1, 0), east = x1 < n - Edge && Inland(x1, y0, x1, y1, 1, 0), south = y0 >= Edge && Inland(x0, y0, x1, y0, 0, -1), north = y1 < n - Edge && Inland(x0, y1, x1, y1, 0, 1);
             if (!west) x0 = 0; if (!east) x1 = n - 1; if (!south) y0 = 0; if (!north) y1 = n - 1;
             var cells = new List<(int x, int y, int dx, int dy)>();
             if (south) for (int x = x0; x <= x1; x++) cells.Add((x, y0, 0, 1));
@@ -35,7 +35,8 @@ namespace Grenzmark.Sim
             var line = new HashSet<int>(); foreach (var c in cells) line.Add(c.y * n + c.x);
 
             // Von der Kartenmitte aus erreichbar, ohne den Ring zu queren? Und von der Halle aus? Nur dort nützt ein Tor.
-            var outside = Flood(n / 2, n / 2, line); var inside = Flood(P.StartX, P.StartY + 3, line); if (outside.Contains((P.StartY + 3) * n + P.StartX)) return;
+            int ox = n / 2, oy = n / 2; if (Naval) { ox = -1; foreach (var p in w.Players) if (p.Active && p != P && w.IsleAt(p.StartX, p.StartY) == isle) { ox = p.StartX; oy = p.StartY + 3; } if (ox < 0) return; }
+            var outside = Flood(ox, oy, line); var inside = Flood(P.StartX, P.StartY + 3, line); if (outside.Contains((P.StartY + 3) * n + P.StartX)) return;
             bool Fits(int i) { var c = cells[i]; for (int s = 1; s <= 2; s++) if (!inside.Contains((c.y + c.dy * s) * n + c.x + c.dx * s) || !outside.Contains((c.y - c.dy * s) * n + c.x - c.dx * s)) return false; int o = w.Occ[c.y * n + c.x]; return o == 0 && w.Ground[c.y * n + c.x] != Ground.Water; }
             foreach (var (dx, dy) in new[] { (0, 1), (-1, 0), (0, -1), (1, 0) })
                 foreach (int want in S.Castle > 1 ? new[] { -6, 5 } : new[] { 2 })
@@ -57,6 +58,13 @@ namespace Grenzmark.Sim
                 foreach (var (cx, cy, on) in new[] { (x0, y0, west && south), (x1 - 1, y0, east && south), (x1 - 1, y1 - 1, east && north), (x0, y1 - 1, west && north) })
                     if (on) corners.Add((cx, cy));
             ring.AddRange(cells); foreach (int t in line) reserved.Add(t); foreach (var (x, y) in corners) for (int i = 0; i < 4; i++) reserved.Add((y + i / 2) * n + x + i % 2);
+        }
+        /// <summary>Seekarten: Liegt jenseits dieser Seite des Rings noch genug Land? Wenn nicht, übernimmt das Meer den Schutz.</summary>
+        bool Inland(int x0, int y0, int x1, int y1, int ox, int oy)
+        {
+            if (!Naval) return true; int dry = 0, all = 0;
+            for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) { all++; bool land = true; for (int s = 0; s <= 6 && land; s += 2) land = w.IsleAt(x + ox * s, y + oy * s) != 0; if (land) dry++; }
+            return dry * 2 > all;
         }
         HashSet<int> Flood(int x, int y, HashSet<int> wall)
         {

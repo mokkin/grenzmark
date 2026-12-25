@@ -58,7 +58,7 @@ namespace Grenzmark.Art
         }
         static void Natural(Model m) { var b = m.Parts[0].Mesh; if (m.Rig.Man >= 0) Natural(b, m.Rig.Man); if (m.Rig.Mate >= 0) Natural(b, m.Rig.Mate); }
         /// <summary>Größe im Spiel: Menschen sind für den Überblick etwas größer als im Maßstab der Häuser.</summary>
-        public static float Size(Kind k) => k.Beast() ? 1 : k == Kind.Scout || k == Kind.Rider || k == Kind.HorseArcher || k == Kind.Cataphract || k == Kind.Lancer ? 1.08f : k == Kind.Catapult || k == Kind.Ram || k == Kind.BoltThrower || k == Kind.Cannon || k == Kind.SiegeTower ? Tall : 1.15f;
+        public static float Size(Kind k) => k.Beast() || k >= Kind.FishingBoat && k <= Kind.Dromon ? 1 : k == Kind.Scout || k == Kind.Rider || k == Kind.HorseArcher || k == Kind.Cataphract || k == Kind.Lancer ? 1.08f : k == Kind.Catapult || k == Kind.Ram || k == Kind.BoltThrower || k == Kind.Cannon || k == Kind.SiegeTower ? Tall : 1.15f;
 
         // ------------------------------------------------------------ Kopf
         static float Hump(float x, float y, float x0, float y0, float sx, float sy) { x = (x - x0) / sx; y = (y - y0) / sy; return MathF.Exp(-x * x - y * y); }

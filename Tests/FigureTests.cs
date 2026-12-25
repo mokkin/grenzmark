@@ -44,6 +44,7 @@ static partial class Program
                 foreach (var d in new[] { m.Parts[0].Mesh, c.Parts[0].Mesh }) { if (d.Skin.Count != d.Pos.Count) badSkin++; foreach (var (a, b, w) in d.Skin) if (a < 0 || b < 0 || a >= m.Rig.Count || b >= m.Rig.Count || !(w >= 0 && w <= 1)) badBone++; }
                 int a0 = m.Parts[0].Mesh.Pos.Count, a1 = c.Parts[0].Mesh.Pos.Count; tn += a0; tf += a1; if (a1 > a0 * .7f) thick++;
             }
+        foreach (var k in kinds.Where(k => Defs.Get(k).IsShip)) { var m = Models.Build(k, 0, Faction.Boehmen, 0); MeshData.Coarse = true; var c = Models.Build(k, 0, Faction.Boehmen, 0); MeshData.Coarse = false; Console.WriteLine($"  Info: {k,-12} {m.Parts[0].Mesh.Pos.Count / 3,6} Dreiecke nah, {c.Parts[0].Mesh.Pos.Count / 3,6} fern, {m.Rig.Count} Knochen"); }
         Console.WriteLine($"  Info: {n} Figuren, je {near / n:0.0} + {far / n:0.0} ms Bauzeit, längste {worst:0} ms ({slow}); Ecken nah {tn / n}, fern {tf / n}"); Check(badSkin == 0 && badBone == 0, "alle Ecken hängen an gültigen Knochen"); Check(thick == 0, "grobe Fassung deutlich leichter");
         int broken = 0, steps = 0; double sum = 0; float slip = 0, deep = 0, lost = 0; string where = "", whereSlip = "", whereDeep = "", whereLost = "";
         foreach (var k in kinds)

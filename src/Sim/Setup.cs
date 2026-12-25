@@ -3,7 +3,9 @@ using System.IO;
 
 namespace Grenzmark.Sim
 {
-    public enum MapType : byte { Flusstal, Hochwald, Heide, Freiland }
+    public enum MapType : byte { Flusstal, Hochwald, Heide, Freiland,
+        /// <summary>Seekarten: ein Meer in der Mitte mit einer Insel darin; ein Festland ringsum von See umgeben; jeder auf seiner eigenen Insel.</summary>
+        Binnenmeer, Kueste, Inseln }
     public enum SlotType : byte { Closed, Open, Human, Ai }
 
     public sealed class Slot
@@ -30,6 +32,8 @@ namespace Grenzmark.Sim
         public uint Seed = 1;
         public MapType Map;
         public int PointLimit = 1000;      // 0 = nur Eroberung
+        /// <summary>Karte mit offenem Meer.</summary>
+        public bool Maritime => Map >= MapType.Binnenmeer;
         public Slot[] Slots = { new Slot(), new Slot(), new Slot(), new Slot(), new Slot(), new Slot(), new Slot(), new Slot() };
 
         public void Write(BinaryWriter w)
@@ -40,7 +44,7 @@ namespace Grenzmark.Sim
         public static GameSetup Read(BinaryReader r)
         {
             var g = new GameSetup { Seed = r.ReadUInt32(), Map = (MapType)r.ReadByte(), PointLimit = r.ReadInt32() };
-            if (g.Map > MapType.Freiland || g.PointLimit < 0) throw new InvalidDataException("Ungültige Spieleinstellungen");
+            if (g.Map > MapType.Inseln || g.PointLimit < 0) throw new InvalidDataException("Ungültige Spieleinstellungen");
             for (int i = 0; i < MaxPlayers; i++) g.Slots[i] = Slot.Read(r);
             return g;
         }
@@ -94,6 +98,17 @@ namespace Grenzmark.Sim
 
     public static class FMath
     {
+        /// <summary>Richtung eines Vektors: 0 = +x, 256 = +y, 512 = −x, 768 = −y; auf rund ein Viertelgrad genau.</summary>
+        public static int Angle(int dx, int dy)
+        {
+            if (dx == 0 && dy == 0) return 0; long ax = System.Math.Abs((long)dx), ay = System.Math.Abs((long)dy), r = System.Math.Min(ax, ay) * 1024 / System.Math.Max(ax, ay);
+            int a = (int)((128 * r + r * (1024 - r) * 89 / 2048 + 512) >> 10); if (ay > ax) a = 256 - a; if (dx < 0) a = 512 - a; if (dy < 0) a = 1024 - a; return a & 1023;
+        }
+        /// <summary>Kürzeste Drehung von a nach b, −512 bis 511.</summary>
+        public static int Turn(int a, int b) => ((b - a + 512) & 1023) - 512;
+        /// <summary>Sinus mal 1024 eines Winkels von 0 bis 1023, nach Bhaskara auf zwei Tausendstel genau.</summary>
+        public static int Sin(int a) { a &= 1023; int x = a & 511, q = x * (512 - x), v = (int)(16384L * q / (5 * 512 * 512 - 4 * q)); return a >= 512 ? -v : v; }
+        public static int Cos(int a) => Sin(a + 256);
         public static int Sqrt(long v)
         {
             if (v <= 0) return 0;

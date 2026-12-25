@@ -20,6 +20,8 @@ static partial class Program
         if (only == "" || only == "net") NetTests();
         if (only == "" || only == "regeln") RuleTests();
         if (only == "" || only == "versorgung") SupplyTests();
+        if (only == "" || only == "karten") SeaMapTests();
+        if (only == "" || only == "schiffe") ShipTests();
         if (only == "" || only == "tiere") AnimalTests();
         if (only == "" || only == "figuren") FigureTests();
         if (only == "" || only == "bauten") BuildingTests();
@@ -29,9 +31,10 @@ static partial class Program
         if (only == "" || only == "belagerung") SiegeTests();
         if (only == "" || only == "kisturm") AiSiegeTests();
         if (only == "" || only.StartsWith("kiburg")) AiCastleTests(only.Length > 6 ? only[6] - '1' : -1);
+        if (only == "" || only.StartsWith("kisee")) AiSeaTests(only.Length > 5 ? only[5] - '1' : -1);
         if (only == "" || only.StartsWith("stufen")) SkillTests(only.Length > 6 ? only[6] - '1' : -1);
         if (only == "duell") { DuelLog(int.Parse(args[1]), int.Parse(args[2]), int.Parse(args[3])); return 0; }
-        if (only == "" || only.StartsWith("sim")) SimTests(only.Length > 3 ? only[3] - '1' : -1);
+        if (only == "" || only.StartsWith("sim")) SimTests(only.Length > 3 ? int.Parse(only.Substring(3)) - 1 : -1);
         Console.WriteLine(failed == 0 ? "ALLE TESTS BESTANDEN" : failed + " TEST(S) FEHLGESCHLAGEN");
         return failed == 0 ? 0 : 1;
     }
@@ -39,7 +42,7 @@ static partial class Program
     static void SimTests(int pick)
     {
         int index = 0;
-        foreach (var (n, seed, map) in new[] { (2, 1u, MapType.Flusstal), (2, 7u, MapType.Heide), (3, 5u, MapType.Hochwald), (4, 9u, MapType.Flusstal), (4, 23u, MapType.Hochwald), (6, 4u, MapType.Freiland), (8, 11u, MapType.Freiland) })
+        foreach (var (n, seed, map) in new[] { (2, 1u, MapType.Flusstal), (2, 7u, MapType.Heide), (3, 5u, MapType.Hochwald), (4, 9u, MapType.Flusstal), (4, 23u, MapType.Hochwald), (6, 4u, MapType.Freiland), (8, 11u, MapType.Freiland), (2, 3u, MapType.Inseln), (4, 6u, MapType.Kueste), (4, 8u, MapType.Binnenmeer), (3, 2u, MapType.Inseln) })
         {
             if (pick >= 0 && index++ != pick) continue;
             var a = new World(Setup(n, seed, map)); var b = new World(Setup(n, seed, map));
@@ -49,17 +52,17 @@ static partial class Program
             while (!a.Over && a.Tick < 20 * 60 * 60)
             {
                 // Der kürzere von zwei gleichen Takten zählt, sonst mäße man vor allem Pausen des Rechners
-                long t0 = sw.ElapsedTicks; a.Step(null); long t1 = sw.ElapsedTicks; b.Step(null); worst = Math.Max(worst, Math.Min(t1 - t0, sw.ElapsedTicks - t1)); a.Events.Clear(); b.Events.Clear(); effort = Math.Max(effort, a.Paths.Effort);
+                long t0 = sw.ElapsedTicks; a.Step(null); long t1 = sw.ElapsedTicks; b.Step(null); worst = Math.Max(worst, Math.Min(t1 - t0, sw.ElapsedTicks - t1)); a.Events.Clear(); b.Events.Clear(); effort = Math.Max(effort, a.Paths.Effort + a.Seaways.Effort);
                 if (a.Tick % 100 == 0 && a.Checksum() != b.Checksum()) { same = false; break; }
                 foreach (var u in a.Units) seen.Add(u.Kind);
                 if (a.Tick % 6000 == 0 && Environment.GetEnvironmentVariable("LAUT") != null)
                 {
                     foreach (var p in a.Players) if (p.Active)
                         {
-                            int wk = 0, idle = 0, ar = 0; foreach (var u in a.Units) if (u.Owner == p.Id) { if (u.Kind == Kind.Settler) { wk++; if (u.Order == Order.Idle) idle++; } else ar++; }
+                            int wk = 0, idle = 0, ar = 0, fish = 0, ferry = 0, ships = 0; foreach (var u in a.Units) if (u.Owner == p.Id) { if (u.Kind == Kind.Settler) { wk++; if (u.Order == Order.Idle) idle++; } else if (u.IsShip) { if (u.Kind == Kind.FishingBoat) fish++; else if (u.Kind == Kind.Ferry) ferry++; else ships++; ar += u.Crew == null ? 0 : u.Crew.Count; } else ar++; }
                             int bl = 0; foreach (var x in a.Buildings) if (x.Owner == p.Id) bl++;
                             int wl = 0, gt = 0, st = 0, ba = 0, br = 0, up = 0; foreach (var x in a.Buildings) if (x.Owner == p.Id && x.Built) { if (x.Kind == Kind.Wall || x.Kind == Kind.Palisade) wl++; else if (x.Kind == Kind.Gate) gt++; else if (x.Kind == Kind.Stair) st++; else if (x.Kind == Kind.Bastion) ba++; else if (x.Kind == Kind.Brazier) br++; } foreach (var u in a.Units) if (u.Owner == p.Id && u.Up) up++;
-                            Console.WriteLine($"   {a.Tick / 1200,2} min {p.Name} Ep{p.Era} Siedler {wk} (untätig {idle}) Armee {ar} Geb {bl} Pop {p.Pop}/{p.PopCap} [{string.Join(",", p.Stock)}] Stimmung {p.Mood} Steuern {p.Tax} Brot {p.Loaf} Bier {p.Merry} K{p.Kills} P{a.TeamPoints[p.Team]} Mauer {wl} Tore {gt} Treppen {st} Bastionen {ba} Körbe {br} oben {up}");
+                            if (a.Setup.Maritime) Console.WriteLine($"   {a.Tick / 1200,2} min {p.Name} {a.Report(p.Id)}"); Console.WriteLine($"   {a.Tick / 1200,2} min {p.Name} Ep{p.Era} Siedler {wk} (untätig {idle}) Armee {ar} Kähne {fish}/{ferry} Flotte {ships} Geb {bl} Pop {p.Pop}/{p.PopCap} [{string.Join(",", p.Stock)}] Stimmung {p.Mood} Steuern {p.Tax} Brot {p.Loaf} Bier {p.Merry} K{p.Kills} P{a.TeamPoints[p.Team]} Mauer {wl} Tore {gt} Treppen {st} Bastionen {ba} Körbe {br} oben {up}");
                         }
                 }
             }

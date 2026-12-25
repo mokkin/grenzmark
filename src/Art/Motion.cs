@@ -240,7 +240,7 @@ namespace Grenzmark.Art
             Dt = Math.Clamp(Dt, 0, .1f); float size = Models.Size(Kind) * (r.Engine < 0 && r.Horse < 0 && r.Beast < 0 ? .965f + .07f * Rnd(15) : 1), real = Moved; Moved /= size; if (!begun) { begun = true; phase = Rnd(1); cape = 4; go = Moving ? 1 : 0; }
             float over = MathF.Min(.95f, Cool * .55f); if (lastSince < over && Since >= over) blow++; lastSince = Since;
             Heavy(ref go, ref goV, Moving && Dead < 0 ? 1 : 0, Moving ? 17 : 13); Heavy(ref run, ref runV, S01(1.15f, 1.7f, Speed) * go, 9); Heavy(ref ready, ref readyV, Combat && Dead < 0 ? 1 : 0, Combat ? 13 : 5); HideTool = false; for (int i = 0; i < r.Count; i++) Skin[i] = Xf.Id;
-            if (r.Engine >= 0) Machine(r); else if (r.Beast >= 0) Beast(r); else if (r.Horse >= 0) Mounted(r); else OnFoot(r);
+            if (r.Ship) Vessel(r); else if (r.Engine >= 0) Machine(r); else if (r.Beast >= 0) Beast(r); else if (r.Horse >= 0) Mounted(r); else OnFoot(r);
             Moved = real; if (size != 1) { var big = Xf.Id.Scaled(size); for (int i = 0; i < r.Count; i++) Skin[i] = big * Skin[i]; }
         }
         void OnFoot(Rig r)
@@ -315,9 +315,9 @@ namespace Grenzmark.Art
             down.ChestP += -9 * hands; if (Since < .09f) return Stance.Mix(aim, kick, Since / .09f); if (t < .3f) return Stance.Mix(kick, down, S01(.08f, .28f, t)); return t < .66f ? down : Stance.Mix(down, aim, S01(.68f, .84f, t));
         }
         /// <summary>Sehne, Pfeil, Bolzen, Harpune und Flegelschlägel: der Knochen Extra.</summary>
-        void Finish(Rig r, in Xf root)
+        void Finish(Rig r, in Xf root, int o = -1)
         {
-            int o = r.Man, x = o + Bones.Extra; var J = r.Joint[x]; float t = Since / Cool; var hr = Skin[o + Bones.HandR];
+            if (o < 0) o = r.Man; int x = o + Bones.Extra; var J = r.Joint[x]; float t = Since / Cool; var hr = Skin[o + Bones.HandR];
             switch (StyleOf(Kind))
             {
                 case Style.Bow:
@@ -367,6 +367,13 @@ namespace Grenzmark.Art
                     {
                         float t = Frac(Time * .4f + Rnd(18)), k = S01(.08f, .32f, t) * (1 - S01(.5f, .76f, t)), tip = S01(.3f, .38f, t) * (1 - S01(.42f, .52f, t)); two = .21f; a = Stand(); a.FootR = P(.1f, Sole, -.13f); a.FootL = P(-.08f, Sole, .1f); a.TurnR = 34; a.ToeR = 20 * k; a.FootR.Y += .02f * k;
                         a.Hip = P(0, -.02f - .012f * k, -.03f + .09f * k); a.HipY = 14; a.ChestP = 7 + 15 * k; a.ChestY = 26 - 34 * k; a.HeadP = 6; a.HeadY = -18 + 20 * k; a.R = P(.13f - .03f * k, .47f + .02f * tip, -.06f + .24f * k); a.RD = P(-.08f, -.2f - .06f * tip, 1); return a;
+                    }
+                case Models.Job.Rod: // warten, anschlagen, den Fisch abnehmen, neu auswerfen
+                    {
+                        float k = Beat, hold = S01(0, .03f, k) * (1 - S01(.2f, .235f, k)), swing = S01(.2f, .25f, k) * (1 - S01(.265f, .295f, k)), take = S01(.05f, .09f, k) * (1 - S01(.17f, .2f, k)), nod = k > .3f ? Sin(Time * .31f + Rnd(18)) : 0, tug = k > .93f ? Sin(k * 46) * S01(.93f, .96f, k) : 0; two = Lerp(-.19f, 0, take); if (take > .5f) two = 0;
+                        a = Stand(); a.FootR = P(.1f, Sole, -.1f); a.FootL = P(-.09f, Sole, .1f); a.TurnR = 34; a.TurnL = -8; a.Hip = P(0, -.014f, -.02f * hold); a.HipY = 10; a.ChestP = 6 - 10 * hold - 5 * swing + 1.5f * nod; a.ChestY = 8; a.HeadP = 8 + 5 * nod - 6 * hold; a.HeadY = -6 + 16 * nod * (1 - hold);
+                        a.R = P(.1f, .46f, .2f); a.RD = P(-.02f, .3f + .025f * nod - .06f * tug, 1); a.L = P(-.09f, .4f, .16f); a.LD = P(.6f, .3f, .7f); b = a; b.R = P(.13f, .62f, .13f); b.RD = P(-.02f, 1.05f, .62f); var c = a; c.R = P(.15f, .72f, -.02f); c.RD = P(.05f, .8f, -.75f);
+                        if (take > 0) { b.L = V3.Mix(b.L, P(-.04f, .6f, .33f), take); b.LD = P(.3f, .8f, .5f); b.HeadP = 2; } a = Stance.Mix(a, b, hold); return Stance.Mix(a, c, swing);
                     }
                 case Models.Job.Paddle: // im Kessel rühren
                     {

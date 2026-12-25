@@ -38,6 +38,7 @@ namespace Grenzmark.Sim
                 case Cmd.Move:
                 case Cmd.AttackMove:
                     var units = group.FindAll(e => e.IsUnit);
+                    if (units.Exists(e => e.IsShip)) { Voyage(units.FindAll(e => e.IsShip), c.X, c.Y, c.Type == Cmd.AttackMove); units.RemoveAll(e => e.IsShip); }
                     // Auf die Mauer: Schützen und Fußvolk verteilen sich auf dem Wehrgang, alle anderen bleiben davor
                     if (units.Exists(e => WantUp(e, c.X, c.Y) == 1))
                     {
@@ -59,7 +60,7 @@ namespace Grenzmark.Sim
                     if (!Undermine(group.FindAll(e => e.Kind == Kind.Sapper), target, false)) foreach (var e in group) if (e.Kind == Kind.Sapper) SetOrder(e, Order.Attack, target.Id, target.X, target.Y);
                     // Türme legen an der Mauer an oder suchen sich im Angriffsmarsch den Weg
                     foreach (var e in group) if (e.Kind == Kind.SiegeTower && !(target.Def.Deck && Dock(e, target, false))) SetOrder(e, Order.AttackMove, 0, target.X, target.Y);
-                    foreach (var e in group) if (e.IsUnit && e.Def.Attack > 0 && e.Kind != Kind.Sapper) SetOrder(e, Order.Attack, target.Id, target.X, target.Y);
+                    foreach (var e in group) if (e.IsUnit && e.Def.Attack > 0 && e.Kind != Kind.Sapper && (!Across(e, target) || Hits(e, target))) SetOrder(e, Order.Attack, target.Id, target.X, target.Y);
                     break;
                 case Cmd.Board:
                     if (target == null || target.Owner != p.Id || target.Crew == null) return;
@@ -67,6 +68,8 @@ namespace Grenzmark.Sim
                     Board(group, target);
                     break;
                 case Cmd.Unload:
+                    // Schiffe: Arg 1 = an dieser Küste an Land gehen, 2 = dort im Angriff weiter, 0 = gleich hier
+                    var used = new List<(int, int)>(); foreach (var e in group) if (e.IsShip && e.Crew != null && e.Crew.Count > 0) Land(e, c.Arg == 0 ? -1 : c.X, c.Y, c.Arg == 2, used);
                     foreach (var e in group)
                         if (e.Kind == Kind.SiegeTower && e.Crew.Count > 0) { if (e.RampAt >= 0 && e.Order == Order.Dock) e.Empty = true; else SetOrder(e, Order.Unload, 0, e.X, e.Y); }
                     break;
@@ -74,12 +77,20 @@ namespace Grenzmark.Sim
                     if (target == null || target.Dead) return;
                     if (target.IsBuilding) { Hire(group, target); return; }
                     if (target.Yields == Res.None) return;
-                    foreach (var e in group) if (e.Kind == Kind.Settler) StartGather(e, target);
+                    foreach (var e in group) if (e.Kind == Kind.Settler && target.Kind != Kind.Shoal || e.Kind == Kind.FishingBoat && target.Kind.Fishy()) StartGather(e, target);
                     break;
                 case Cmd.Assist:
                     if (target != null && target.IsUnit && TeamOf(target.Owner) == p.Team)
                     { foreach (var e in group) if (e.Kind == Kind.Healer && e != target) SetOrder(e, Order.Heal, target.Id, target.X, target.Y); return; }
                     if (target == null || !target.IsBuilding || TeamOf(target.Owner) != p.Team) return;
+                    if (target.Kind == Kind.Harbor || target.Kind == Kind.Weir)
+                    {
+                        // Schiffe: Fang abliefern, an der Reuse bauen oder zum Ausbessern an den Hafen
+                        var ships = group.FindAll(e => e.IsShip); group.RemoveAll(e => e.IsShip); var idle = new List<Entity>();
+                        foreach (var e in ships) if (e.Kind == Kind.FishingBoat && target.Owner == p.Id && (target.Kind == Kind.Weir || e.CarryAmount > 0 && target.Built)) SetOrder(e, target.Kind == Kind.Weir ? Order.Build : Order.Return, target.Id, target.X, target.Y); else idle.Add(e);
+                        foreach (var e in idle) if (Mooring(target.TX, target.TY, target.Size, e.X, e.Y, BasinAt(e.X >> 10, e.Y >> 10), out int fx, out int fy, e)) SetOrder(e, Order.Move, 0, fx * One + 512, fy * One + 512);
+                        if (target.Kind == Kind.Weir) return;
+                    }
                     foreach (var e in group)
                     {
                         if (e.Kind != Kind.Settler) continue;
@@ -151,12 +162,12 @@ namespace Grenzmark.Sim
 
         void DoBuild(Command c, Player p)
         {
-            var k = (Kind)c.Arg;
-            if (Array.IndexOf(Defs.Buildable, k) < 0 && Array.IndexOf(Defs.Supply, k) < 0 && Array.IndexOf(Defs.Castle, k) < 0 || Defs.Get(k).Era > p.Era || !CanPlace(p.Id, k, c.X, c.Y)) return;
+            var k = (Kind)c.Arg; bool afloat = Array.IndexOf(Defs.Afloat, k) >= 0;
+            if (!afloat && Array.IndexOf(Defs.Buildable, k) < 0 && Array.IndexOf(Defs.Supply, k) < 0 && Array.IndexOf(Defs.Castle, k) < 0 || Defs.Get(k).Era > p.Era || !CanPlace(p.Id, k, c.X, c.Y)) return;
             var cost = CostOf(p.Id, k);
             if (!CanPay(p.Id, cost)) return;
             var builders = new List<Entity>();
-            foreach (int id in c.Ids) { var e = Get(id); if (e != null && !e.Dead && e.Owner == p.Id && e.Kind == Kind.Settler && e.Order != Order.Leave && !builders.Contains(e)) builders.Add(e); }
+            foreach (int id in c.Ids) { var e = Get(id); if (e != null && !e.Dead && e.Owner == p.Id && e.Inside == 0 && e.Kind == (afloat ? Kind.FishingBoat : Kind.Settler) && e.Order != Order.Leave && !builders.Contains(e)) builders.Add(e); }
             if (builders.Count == 0) return;
             Pay(p.Id, cost);
             if (k == Kind.Drawbridge) { var moat = Get(Occ[c.Y * Size + c.X]); moat.Dead = true; Occ[c.Y * Size + c.X] = 0; }

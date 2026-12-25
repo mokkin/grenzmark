@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Grenzmark.Sim;
 
 static partial class Program
@@ -46,6 +47,15 @@ static partial class Program
             var ws = Building(w, Kind.Workshop); var ram = Train(w, ws, Kind.Ram); var foe = w.Buildings.Find(b => b.Owner == 1 && b.Kind == Kind.Hall); int before = foe.Hp;
             ram.X = ram.PX = foe.X; ram.Y = ram.PY = (foe.TY + foe.Size) * 1024 + 512; w.Execute(new Command { Type = Cmd.Attack, Player = 0, Ids = new[] { ram.Id }, Target = foe.Id }); Run(w, 600);
             Check(foe.Hp < before - 400 && !ram.Dead, $"Rammbock beschädigt Gebäude ({before} → {foe.Hp}) und übersteht Pfeile");
+        }
+        {
+            // Entschiedene Partie: Der Sieger spielt weiter, der Besiegte sieht zu; auf allen Rechnern gleich
+            World Duel() { var s = new GameSetup { Seed = 5, Map = MapType.Heide, PointLimit = 0 }; s.Slots[0] = new Slot { Type = SlotType.Human, Name = "S0" }; s.Slots[1] = new Slot { Type = SlotType.Ai, Name = "S1", Team = 1 }; return new World(s); }
+            var a = Duel(); var b = Duel(); foreach (var w in new[] { a, b }) { Run(w, 1200); w.Step(new List<Command> { new Command { Type = Cmd.Resign, Player = 0 } }); Run(w, 40); }
+            bool over = a.Over && a.WinnerTeam == 1 && a.Players[0].Defeated; int men = a.Units.Count(u => u.Owner == 1), houses = a.Buildings.Count(x => x.Owner == 1), walked = 0; foreach (var w in new[] { a, b }) for (int i = 0; i < 4800; i++) { w.Step(null); w.Events.Clear(); if (w == a) foreach (var u in w.Units) if (u.Moving) walked++; }
+            Check(over && a.WinnerTeam == 1 && a.Units.Count(u => u.Owner == 1) > men && a.Buildings.Count(x => x.Owner == 1) > houses && walked > 9000, $"nach der Niederlage geht es weiter: Leute {men} → {a.Units.Count(u => u.Owner == 1)}, Bauwerke {houses} → {a.Buildings.Count(x => x.Owner == 1)}"); Check(a.Checksum() == b.Checksum(), "auch danach rechnen alle gleich");
+            var p = New(Faction.Boehmen); p.TeamPoints[1] = p.Setup.PointLimit; Run(p, 40); over = p.Over && p.WinnerTeam == 1 && !p.Players[0].Defeated; var man = p.Units.Find(u => u.Owner == 0 && u.Kind == Kind.Settler); int from = man.X; p.Execute(new Command { Type = Cmd.Move, Player = 0, Ids = new[] { man.Id }, X = man.X + 5000, Y = man.Y }); p.TeamPoints[0] = 5000; Run(p, 200); bool moves = Math.Abs(man.X - from) > 2000;
+            p.Step(new List<Command> { new Command { Type = Cmd.Resign, Player = 1 } }); Run(p, 40); Check(over && moves && p.WinnerTeam == 1 && p.Players[1].Defeated, "nach einem Sieg nach Punkten kann jeder weiterspielen, das Ergebnis bleibt");
         }
         {
             // Bauplatz mitten in einer Gruppe: Alle gehen hinaus, niemand springt, und jeder macht danach weiter

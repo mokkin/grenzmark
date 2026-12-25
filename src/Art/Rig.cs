@@ -42,6 +42,10 @@ namespace Grenzmark.Art
         public int Man = -1, Mate = -1, Horse = -1, Engine = -1, Beast = -1;
         /// <summary>Schrittlänge der Vierbeiner, Fußabstand des Reiters, Radhalbmesser der Geräte.</summary>
         public float Stride = .5f, FootX = .2f, WheelRadius = .2f;
+        /// <summary>Schiffe: Standplätze der Mannschaft an Deck und ihre Größe dort.</summary>
+        public bool Ship; public readonly Xf[] Berth = { Xf.Id, Xf.Id }; public float Crew = 1;
+        /// <summary>Segel: Richtung, in der das Tuch von der Rah hängt, und die, in die es sich bläht. Tiller: Griff des Ruders; Lever: Übersetzung vom Riemen auf den Ruderer.</summary>
+        public V3 Furl = new V3(0, -1, 0), Blow = new V3(0, 0, 1), Tiller; public float Lever = 1;
         public int Count => Joint.Count;
         public int Add(float x, float y, float z) { Joint.Add(new V3(x, y, z)); return Joint.Count - 1; }
 

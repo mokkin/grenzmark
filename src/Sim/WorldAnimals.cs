@@ -27,7 +27,7 @@ namespace Grenzmark.Sim
                 for (int gx = Math.Max(0, cx - r); gx <= Math.Min(cellN - 1, cx + r); gx++)
                     foreach (var o in cells[gy * cellN + gx])
                     {
-                        if (o.Dead || o.Inside != 0 || owner >= 0 && o.Owner != owner) continue;
+                        if (o.Dead || o.IsShip || o.Inside != 0 || owner >= 0 && o.Owner != owner) continue;
                         int d = FMath.Dist(x, y, o.X, o.Y);
                         if (d < bd || d == bd && best != null && o.Id < best.Id) { bd = d; best = o; }
                     }
@@ -98,7 +98,7 @@ namespace Grenzmark.Sim
                 for (int gx = Math.Max(0, cx - 1); gx <= Math.Min(cellN - 1, cx + 1); gx++)
                     foreach (var u in cells[gy * cellN + gx])
                     {
-                        if (u.Dead || u.Inside != 0 || u.Up || u.Climb > 0 || u.Target == e.Id) continue;
+                        if (u.Dead || u.IsShip || u.Inside != 0 || u.Up || u.Climb > 0 || u.Target == e.Id) continue;
                         int rx = e.X - u.X, ry = e.Y - u.Y, d = FMath.Dist(0, 0, rx, ry), body = berth - 80; if (d > 0 && d < body) { sx += rx * (body - d) / d; sy += ry * (body - d) / d; }
                         int vx = u.X - u.PX, vy = u.Y - u.PY, v = FMath.Dist(0, 0, vx, vy); if (v < 12) continue;
                         int ahead = (int)(((long)rx * vx + (long)ry * vy) / v); if (ahead < -300 || ahead > Foresight * v) continue;

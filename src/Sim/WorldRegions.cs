@@ -13,22 +13,24 @@ namespace Grenzmark.Sim
         /// das mitten im Dickicht liegt und nie zu erreichen wäre. Läuft fest einmal je Sekunde innerhalb der Simulation,
         /// nie auf Anfrage: sonst hinge der Stand davon ab, wer wann fragt, und die Rechner liefen auseinander.
         /// </summary>
-        void MarkRegions()
+        void MarkRegions() { region ??= new int[Size * Size]; Label(Block, region, regionSize); }
+        /// <summary>Nummeriert zusammenhängende Felder, die nicht den Wert 1 tragen, ab 1; sizes: ihre Größe.</summary>
+        void Label(byte[] wall, int[] into, List<int> sizes)
         {
-            int n = Size, m = n * n; region ??= new int[m]; flood ??= new int[m]; Array.Clear(region, 0, m); regionSize.Clear(); regionSize.Add(0);
+            int n = Size, m = n * n; flood ??= new int[m]; Array.Clear(into, 0, m); sizes.Clear(); sizes.Add(0);
             for (int s = 0; s < m; s++)
             {
-                if (region[s] != 0 || Block[s] == 1) continue;
-                int id = regionSize.Count, head = 0, tail = 0; region[s] = id; flood[tail++] = s;
+                if (into[s] != 0 || wall[s] == 1) continue;
+                int id = sizes.Count, head = 0, tail = 0; into[s] = id; flood[tail++] = s;
                 while (head < tail)
                 {
                     int t = flood[head++], x = t % n;
-                    if (x > 0 && region[t - 1] == 0 && Block[t - 1] != 1) { region[t - 1] = id; flood[tail++] = t - 1; }
-                    if (x < n - 1 && region[t + 1] == 0 && Block[t + 1] != 1) { region[t + 1] = id; flood[tail++] = t + 1; }
-                    if (t >= n && region[t - n] == 0 && Block[t - n] != 1) { region[t - n] = id; flood[tail++] = t - n; }
-                    if (t < m - n && region[t + n] == 0 && Block[t + n] != 1) { region[t + n] = id; flood[tail++] = t + n; }
+                    if (x > 0 && into[t - 1] == 0 && wall[t - 1] != 1) { into[t - 1] = id; flood[tail++] = t - 1; }
+                    if (x < n - 1 && into[t + 1] == 0 && wall[t + 1] != 1) { into[t + 1] = id; flood[tail++] = t + 1; }
+                    if (t >= n && into[t - n] == 0 && wall[t - n] != 1) { into[t - n] = id; flood[tail++] = t - n; }
+                    if (t < m - n && into[t + n] == 0 && wall[t + n] != 1) { into[t + n] = id; flood[tail++] = t + n; }
                 }
-                regionSize.Add(tail);
+                sizes.Add(tail);
             }
         }
         /// <summary>Fläche, zu der ein Feld gehört; bei gesperrten Feldern die größte in der Nähe.</summary>
@@ -59,6 +61,6 @@ namespace Grenzmark.Sim
             best = 0; for (int y = b.TY - 1; y <= b.TY + b.Size; y++) for (int x = b.TX - 1; x <= b.TX + b.Size; x++) if (InMap(x, y)) { int id = region[y * Size + x]; if (regionSize[id] > regionSize[best]) best = id; }
             return best;
         }
-        bool Reachable(Entity n, int id) => n.Def.Tilled ? RegionAt(n.X >> 10, n.Y >> 10) == id : n.IsAnimal ? Borders(n.X >> 10, n.Y >> 10, 1, id) : Borders(n.TX, n.TY, 1, id);
+        bool Reachable(Entity n, int id, bool afloat = false) => afloat ? Laps(n.TX, n.TY, n.Size, id) : n.Kind == Kind.Shoal || n.Kind == Kind.Weir ? false : n.Def.Tilled ? RegionAt(n.X >> 10, n.Y >> 10) == id : n.IsAnimal ? Borders(n.X >> 10, n.Y >> 10, 1, id) : Borders(n.TX, n.TY, 1, id);
     }
 }

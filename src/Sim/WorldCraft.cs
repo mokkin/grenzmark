@@ -23,7 +23,7 @@ namespace Grenzmark.Sim
         /// <summary>Stellt einen Siedler an einem fertigen Feld oder in einer Werkstatt an. false: kein Arbeitsplatz oder schon besetzt.</summary>
         bool Employ(Entity e, Entity b)
         {
-            if (!b.Built || b.Dead || b.Owner != e.Owner || !b.Def.Tilled && !b.Def.Crafts) return false;
+            if (!b.Built || b.Dead || b.Owner != e.Owner || !b.Def.Tilled && !b.Def.Crafts || b.Kind == Kind.Weir != e.IsShip) return false;
             if (b.Def.Tilled) { StartGather(e, b); if (WorkerOf(b) == null) b.FieldWorker = e.Id; return true; }
             var w = WorkerOf(b); if (w != null && w != e) return false;
             SetOrder(e, Order.Work, b.Id, b.X, b.Y); if (e.Carry != b.Def.In && e.Carry != b.Def.Out) e.CarryAmount = 0; if (e.CarryAmount == 0) e.Carry = Res.None;
@@ -33,7 +33,7 @@ namespace Grenzmark.Sim
         void Hire(List<Entity> group, Entity b)
         {
             if (!b.Def.Tilled && !b.Def.Crafts || b.Owner != group[0].Owner || !b.Built) return;
-            var hands = group.FindAll(e => e.Kind == Kind.Settler); if (hands.Count == 0) return;
+            var hands = group.FindAll(e => e.Kind == (b.Kind == Kind.Weir ? Kind.FishingBoat : Kind.Settler)); if (hands.Count == 0) return;
             // Auf dem Feld suchen sich Überzählige selbst das nächste
             if (b.Def.Tilled) { foreach (var e in hands) Employ(e, b); return; }
             var there = WorkerOf(b); if (hands.Contains(there)) hands.Remove(there); else if (there == null) { var best = Closest(hands, b); Employ(best, b); hands.Remove(best); }
@@ -56,10 +56,10 @@ namespace Grenzmark.Sim
         {
             var b = Get(e.Target); var w = b == null ? null : WorkerOf(b);
             if (b == null || b.Dead || !b.Built || w != null && w != e) { e.Target = e.LastNode = 0; if (e.CarryAmount > 0) GoReturn(e); else e.Order = Order.Idle; return; }
-            b.FieldWorker = e.Id; var d = b.Def; var p = Players[e.Owner]; int cap = CarryCap(e.Owner);
+            b.FieldWorker = e.Id; var d = b.Def; var p = Players[e.Owner]; int cap = CarryCap(e);
             if (e.CarryAmount > 0 && e.Carry == d.Out && (b.Amount == 0 || e.CarryAmount >= cap) || e.CarryAmount == 0 && b.Amount == 0 && p.Stock[(int)d.In] >= Batch)
             {
-                var store = NearestDropOff(e.Owner, b.X, b.Y); if (store == null) return;
+                var store = NearestDropOff(e.Owner, b.X, b.Y, e); if (store == null) return;
                 if (DistTo(e.X, e.Y, store) > TouchRange) { if (Approach(e, store) && ++e.Fails > 3) e.Order = Order.Idle; return; }
                 if (e.CarryAmount > 0) Store(e); e.Fails = 0; e.Path = null; e.RepathAt = 0;
                 if (b.Amount > 0 || p.Stock[(int)d.In] < Batch) return;

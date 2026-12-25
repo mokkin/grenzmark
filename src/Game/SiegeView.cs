@@ -64,8 +64,9 @@ namespace Grenzmark.Game
         void Aboard(Visual v, float alpha, float dt)
         {
             var e = v.E; v.Shown = false; var into = W.Get(e.Inside); if (into == null || !visuals.TryGetValue(into.Id, out var host)) return;
-            if (v.Host != into.Id) { v.Host = into.Id; v.Open = 0; v.Wait = 0; v.At = v.Last; v.Shift = Vector2.Zero; }
-            if (W.TeamOf(e.Owner) != W.TeamOf(Me) && !Vision.RevealAll && !Vision.Visible(into.X, into.Y)) { v.Open = 1; return; }
+            if (v.Host != into.Id) { v.Host = into.Id; v.Open = 0; v.Berth = Vector3.Zero; v.Wait = 0; v.At = v.Last; v.Shift = Vector2.Zero; }
+            if (W.TeamOf(e.Owner) != W.TeamOf(Me) && !Vision.RevealAll && !Vision.Visible(into.X, into.Y)) { v.Open = 1; v.Berth = Vector3.Zero; return; }
+            if (into.IsShip) { Stow(v, host, alpha, dt); return; }
             if (into.Kind == Kind.SiegeTower) OnTower(v, host, alpha, dt); else AtTunnel(v, host, alpha, dt);
         }
         void OnTower(Visual v, Visual host, float alpha, float dt)
@@ -106,7 +107,9 @@ namespace Grenzmark.Game
         /// <summary>Eben ausgestiegen: Wo kommt derjenige heraus?</summary>
         void Emerge(Visual v)
         {
-            var e = v.E; visuals.TryGetValue(v.Host, out var host); v.Host = 0; v.Open = 0; if (host == null || host.E.Dead) return; if (e.Up) { v.Lift = Mathf.Min(v.Lift, Models.BridgeAt + host.Act.Rise); return; }
+            var e = v.E; visuals.TryGetValue(v.Host, out var host); v.Host = 0; v.Open = 0; if (host == null || host.E.Dead) return;
+            if (host.E.IsShip) { var gate = host.Pose * Util.V(host.E.Kind == Kind.Ferry ? new V3(.1f * (e.Id % 3 - 1), .02f, 1.5f) : new V3(.4f * (e.Id % 2 * 2 - 1), .1f, .8f)); v.Shift = new Vector2(gate.X - e.X * Util.F, -gate.Z - e.Y * Util.F); v.Lift = .14f; v.Last = gate; return; }
+            if (e.Up) { v.Lift = Mathf.Min(v.Lift, Models.BridgeAt + host.Act.Rise); return; }
             bool tower = host.E.Kind == Kind.SiegeTower; var at = tower ? Local(host.Pose, (e.Id % 3 - 1) * .15f, 0, -.66f) : Local(new Transform3D(host.Go.Basis.Orthonormalized(), host.Go.Position), 0, 0, -.5f); v.Shift = new Vector2(at.X - e.X * Util.F, -at.Z - e.Y * Util.F); v.Lift = tower ? .7f : 0; v.Last = at;
         }
 

@@ -6,10 +6,11 @@ namespace Grenzmark.Sim
     public enum Ground : byte { Grass, Meadow, Dirt, Water }
 
     /// <summary>Erzeugt eine vierfach drehsymmetrische (und damit faire) Karte.</summary>
-    static class MapGen
+    static partial class MapGen
     {
         public static void Generate(World w, Rng rng)
         {
+            if (w.Setup.Maritime) { Maritime(w, rng); return; }
             int n = w.Size;
             var ground = w.Ground;
             var obj = new Kind[n * n];
@@ -133,19 +134,7 @@ namespace Grenzmark.Sim
 
             foreach (var (k, t) in herd) if (w.Block[t] == 0 && w.Occ[t] == 0) w.AddAnimal(k, t % n, t / n);
 
-            // Startplätze: bei zwei Spielern gegenüberliegend
-            int[] corner = w.Setup.ActiveCount == 2 ? new[] { 0, 2, 1, 3 } : new[] { 0, 1, 2, 3 };
-            int used = 0;
-            for (int p = 0; p < GameSetup.MaxPlayers; p++)
-            {
-                if (!w.Players[p].Active) continue;
-                int x = sx, y = sy, turns;
-                if (ring) { int place = used * 8 / w.Setup.ActiveCount; turns = place / 2; if (place % 2 == 1) x = n / 2; }
-                else turns = corner[used];
-                for (int r = 0; r < turns; r++) Rot(ref x, ref y);
-                used++;
-                w.PlaceStart(p, x, y);
-            }
+            Settle(w, n, sx, sy, ring);
         }
     }
 }

@@ -32,6 +32,8 @@ namespace Grenzmark.Game
             ghostOk = Util.Lit(new Color(.6f, 1.4f, .75f)); ghostBad = Util.Lit(new Color(1.6f, .3f, .25f));
             for (int i = 0; i < 10; i++) groups[i] = new List<int>();
             c.Ticked += OnTick;
+            // Spielstand einer schon entschiedenen Partie: gleich weiterspielen oder zusehen
+            if (W.Over || P.Defeated) { wasOver = W.Over; wasDefeated = P.Defeated; View.Vision.RevealAll = true; }
             Note("Willkommen in der Grenzmark! F1 zeigt die Steuerung.", Colors.White);
         }
         public override void _ExitTree() { if (Client != null) Client.Ticked -= OnTick; }
@@ -52,8 +54,8 @@ namespace Grenzmark.Game
                 if (seen && vol > .1f && e.Player >= 0 && e.Kind != Kind.Settler && (e.Type == Ev.Hit || e.Type == Ev.Shot)) Music.I.Fight(.03f);
                 switch (e.Type)
                 {
-                    case Ev.Hit: if (seen) { Hear(Defs.Get(e.Kind).Lob ? Sfx.Boulder : Sfx.Clash, vol * .7f); if (Defs.Get(e.Kind).Lob) View.Impact(x, z, e.Kind == Kind.Cannon); else View.Sparks(x, z, e.Kind); } break;
-                    case Ev.Shot: if (seen) { if (e.Kind == Kind.Cannon) { Hear(Sfx.Cannon, vol); View.Muzzle(e.X, e.Y); } else Hear(Sfx.Bow, vol * .6f); } break;
+                    case Ev.Hit: if (seen) { Hear(Defs.Get(e.Kind).Lob ? Sfx.Boulder : Sfx.Clash, vol * .7f); if (Defs.Get(e.Kind).Lob) View.Impact(x, z, e.Kind == Kind.Cannon || e.Kind == Kind.ThunderCog); else View.Sparks(x, z, e.Kind); } break;
+                    case Ev.Shot: if (seen) { if (e.Kind == Kind.Cannon || e.Kind == Kind.ThunderCog) { Hear(Sfx.Cannon, vol); View.Muzzle(e.X, e.Y); } else Hear(Sfx.Bow, vol * .6f); } break;
                     case Ev.Death: if (seen) Hear(e.Kind == Kind.Sheep ? Sfx.Bleat : e.Kind == Kind.Boar ? Sfx.Grunt : Sfx.Death, vol * .7f); break;
                     case Ev.Collapse: if (seen) Hear(Sfx.Collapse, vol); break;
                     case Ev.Chop: if (seen) Hear(e.Kind == Kind.StoneRock || e.Kind == Kind.SilverRock ? Sfx.Dig : Sfx.Chop, vol * .35f); if (seen && Rig.Distance < 30) View.Chips(x, z, e.Kind); break;
@@ -70,6 +72,11 @@ namespace Grenzmark.Game
                         if (seen) { Hear(Sfx.Rumble, vol * .7f); View.Tremor(x, z); } if (!mine || App.Now - tremorAt < 24) break; tremorAt = App.Now; Note("Der Boden unter deiner Mauer bebt: Feinde graben einen Stollen! (Leertaste)", new Color(1, .5f, .35f)); Sound.I.Play(Sfx.Alarm, .7f); alarmAt = new Vector2(x, z); hasAlarm = true; alarmTime = App.Now; break;
                     case Ev.CaveIn: if (seen) { Hear(Sfx.CaveIn, vol); View.CavedIn(x, z); Rig.Shake(vol); } if (mine) Note("Ein Stollen ist unter deiner Mauer eingestürzt!", new Color(1, .5f, .35f)); break;
                     case Ev.Flood: if (seen) { Hear(Sfx.Flood, vol); View.Flooded(x, z); } if (mine) Note("Wasser bricht in deinen Stollen! Die Mineure retten sich hinaus.", new Color(.6f, .85f, 1)); break;
+                    case Ev.Catch: if (seen) View.Caught(x, z, e.Kind == Kind.FishingBoat); break;
+                    case Ev.Embark: break;
+                    case Ev.Sink: if (seen) Hear(Sfx.Collapse, vol); if (mine) Note(Defs.Get(e.Kind).Name + " gesunken.", new Color(1, .6f, .45f)); break;
+                    case Ev.Flame: if (seen) { Hear(Sfx.Ignite, vol * .6f); View.Flame(e.X, e.Y, e.Player); Music.I.Fight(.03f); } break;
+                    case Ev.Blast: if (seen) { Hear(Sfx.Cannon, vol); View.Exploded(x, z); Rig.Shake(vol); } break;
                     case Ev.Craft: if (seen) Hear(e.Kind == Kind.Mill ? Sfx.Mill : e.Kind == Kind.Bakery ? Sfx.Oven : Sfx.Brew, vol * .4f); break;
                     case Ev.Hunger: if (mine && App.Now - hungerAt > 45) { hungerAt = App.Now; Note("Deine Leute hungern: Es fehlt Nahrung oder Brot. (L)", new Color(1, .6f, .45f)); Sound.I.Play(Sfx.Gloom, .7f); } break;
                     case Ev.Leave: if (mine) { if (App.Now - leaveAt > 20) { leaveAt = App.Now; Note("Unzufriedene Siedler verlassen dich. (L)", new Color(1, .6f, .45f)); Sound.I.Play(Sfx.Gloom, .7f); } } break;

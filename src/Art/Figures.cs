@@ -297,6 +297,7 @@ namespace Grenzmark.Art
                     On(b, o + Bones.Chest); for (int i = 0; i < 5; i++) { float x = (i - 2) * .066f, dz = -.018f * MathF.Abs(i - 2); b.At(x, .2f + .012f * MathF.Abs(i - 2), -.155f - dz).Box(.064f, .47f - .03f * MathF.Abs(i - 2), .022f, i == 2 ? Linen.As(Mat.Planks) : paint); } b.At(0, .43f, -.172f).Blob(.03f, .03f, .015f, Brass, 1, 0, 8); foreach (float y in new[] { .25f, .6f }) b.At(0, y, -.17f).Box(.3f, .022f, .012f, Iron * .7f); On(b, o + Bones.Hips); Quiver(b, .13f, .3f, -.02f, team); CrossbowIn(m, o, team); break;
 
                 case Kind.Sapper: Miner(m, b, team, v); break;
+                case Kind.FishingBoat: case Kind.Ferry: case Kind.Cog: case Kind.FireShip: case Kind.ThunderCog: case Kind.Longship: case Kind.Dromon: Ship(m, k, team, v); return;
 
                 // ---------------------------------------------------- Berittene
                 case Kind.Scout:

@@ -8,9 +8,9 @@ namespace Grenzmark.Art
     /// <summary>Bewegte Bauteile an Gebäuden: Turn dreht um X, Spin um Y, Sway pendelt, Pump hebt und senkt; Grate und Bridge öffnen sich für eigene Leute.</summary>
     /// <summary>
     /// Bewegung eines Gebäudeteils: Turn Wetterfahne, Spin dreht um X, Sway pendelt, Pump Blasebalg, Quintain Drehpuppe, Nod Pferdekopf,
-    /// Hoist hebt und senkt eine Last am Seil (Rope) mit der Haspel (Wind); Speed ist dort der Hub. Sails: Mühlenflügel. Grate und Bridge: Burgtore.
+    /// Hoist hebt und senkt eine Last am Seil (Rope) mit der Haspel (Wind); Speed ist dort der Hub. Sails: Mühlenflügel. Grate und Bridge: Burgtore. Stage: sichtbar, sobald das Schiff auf der Helling so weit gebaut ist (Speed = Anteil).
     /// </summary>
-    public enum Motion { None, Turn, Spin, Sway, Pump, Grate, Bridge, Quintain, Nod, Hoist, Rope, Wind, Sails }
+    public enum Motion { None, Turn, Spin, Sway, Pump, Grate, Bridge, Quintain, Nod, Hoist, Rope, Wind, Sails, Stage }
     public sealed class Part { public MeshData Mesh = new MeshData(); public V3 Pivot; public Motion Motion; public float Speed = 1; }
     /// <summary>Smoke: Schornsteine; Fire: Stellen, an denen ein beschädigtes Gebäude brennt. Airy: wirft keinen Schatten, dichtes Korn läge sonst selbst im Dunkeln.</summary>
     public sealed class Model { public Rig Rig; public readonly List<Part> Parts = new List<Part>(); public float Height = 1; public bool Airy; public readonly List<V3> Smoke = new List<V3>(), Fire = new List<V3>(); }
@@ -75,6 +75,8 @@ namespace Grenzmark.Art
                     b.At(0, .14f, -.68f).Box(1.4f, .5f, .04f, s.Wall.M == Mat.Planks ? s.Wall : Wood * .9f); Crate(b, -.46f, .14f, -.42f, .36f, 4); Crate(b, -.42f, .47f, -.43f, .24f, 20); Crate(b, -.08f, .14f, -.47f, .26f, -8); Barrel(b, .28f, .14f, -.45f, .13f, .32f); Barrel(b, .53f, .14f, -.3f, .13f, .32f, true); Sack(b, -.5f, .14f, .12f, .13f, 1); Sack(b, -.3f, .14f, .2f, .13f, 2, Straw); Sack(b, -.42f, .14f, .42f, .12f, 4);
                     Logs(b, .42f, .14f, .32f, 3, .62f, .062f); for (int i = 0; i < 5; i++) b.At(-.02f + .13f * (i % 3), .14f + .1f * (i / 3), .42f + .05f * (i % 2), i * 30).Block(.13f, .1f, .12f, Rock * 1.05f, i, .15f); Wheel(b, .93f, .22f, -.1f, .22f, .05f); b.At(0, 0, 0); Fire(.2f, 1.3f, 0); Fire(-.4f, 1.1f, .2f); m.Height = 1.4f; break;
                 case Kind.Field: case Kind.Wheat: case Kind.Hopyard: case Kind.Mill: case Kind.Bakery: case Kind.Brewery: case Kind.Tavern: Provide(m, k, team, faction, v); break;
+                case Kind.Harbor: Haven(m, team, faction, v); break;
+                case Kind.Weir: Creel(m, team, v); break;
                 case Kind.Barracks:
                     Paving(b, -.0f, .1f, 1.35f, 1.35f, 5); b.Group(-.62f, 0, 0); Walls(b, s, 1.3f, 2.5f, .95f, .8f, 6); Roof(b, s, 1.3f, 2.5f, .95f, .8f, .18f); Door(b, s, .66f, .08f, .45f, 90, .46f, .66f); foreach (float z in new[] { -.3f, 1f }) Window(b, s, .66f, .4f, z, 90, .18f, .28f); foreach (float z in new[] { -.8f, 0, .8f }) Window(b, s, -.66f, .42f, z, -90, .18f, .26f); Window(b, s, 0, .38f, 1.26f, 0, .26f, .32f); Drape(b, .42f, .92f, 1.27f, team, .62f); Drape(b, -.42f, .92f, 1.27f, team, .62f); b.Group();
                     b.Group(.78f, 0, -.8f); Footing(b, 1.02f, 1.02f, .2f, 8); b.At(0, .1f, 0).Box(.92f, 1.25f, .92f, Stone); b.At(0, 1.3f, 0).Box(1.14f, .08f, 1.14f, s.Timber); b.At(0, 1.38f, 0).Box(1.04f, .42f, 1.04f, s.Gable); b.At(0, 0, 0); foreach (int x in new[] { -1, 1 }) foreach (int z in new[] { -1, 1 }) { b.Beam(P(x * .52f, 1.36f, z * .52f), P(x * .52f, 1.82f, z * .52f), .08f, .08f, s.Timber); b.Beam(P(x * .46f, 1.02f, z * .46f), P(x * .55f, 1.32f, z * .55f), .06f, .06f, s.Timber); }
@@ -224,6 +226,7 @@ namespace Grenzmark.Art
                         m.Height = 1.5f * s;
                     }
                     break;
+                case Kind.Shoal: case Kind.ShoreFish: School(m, k == Kind.Shoal, v); break;
                 case Kind.Berries:
                     var bg = new Rgb(0x5F9446, Mat.Leaf); for (int p = 0; p < 4; p++) { float a = p * 1.7f + v, q = p == 0 ? 0 : .2f; V3 c = P(MathF.Cos(a) * q, p == 0 ? .3f : .19f, MathF.Sin(a) * q); float r = p == 0 ? .27f : .2f; b.At(c.X, c.Y, c.Z).Blob(r * .75f, r * .7f, r * .75f, (bg * .6f).As(Mat.Grass), v + p, .12f, 8); b.At(0, 0, 0); for (int i = 0; i < 12; i++) { float yy = 1 - 1.5f * (i + .5f) / 12, rr = MathF.Sqrt(MathF.Max(0, 1 - yy * yy)), t = i * 2.39996f + p; var d = P(MathF.Cos(t) * rr, yy, MathF.Sin(t) * rr); var side = V3.Cross(MathF.Abs(d.Y) > .9f ? P(1, 0, 0) : P(0, 1, 0), d).Normalized(); b.Card(c + d * (r * .85f), side * (r * .68f), V3.Cross(d, side) * (r * .68f), d, bg * (.82f + .3f * R(i + p * 12))); if (i > 1) for (int z = 0; z < 2; z++) b.At(c.X + d.X * r * (1.08f + .1f * z), c.Y + d.Y * r - .035f * z, c.Z + d.Z * r * (1.08f - .1f * z)).Blob(.03f, .032f, .03f, new Rgb(0xDB2F5E), i, 0, 7); } } b.At(0, 0, 0); m.Height = .6f; break;
                 case Kind.StoneRock:
@@ -235,24 +238,54 @@ namespace Grenzmark.Art
         }
     }
 
+    /// <summary>
+    /// Dünung auf tiefem Wasser; am Ufer läuft sie aus. Dieselben Zahlen stehen in shaders/swell.gdshaderinc, damit Schiffe genau auf den gezeichneten Wellen liegen.
+    /// </summary>
+    public static class Swell
+    {
+        static readonly (float x, float y, float k, float a, float w)[] waves = { (.69f, .72f, .80f, .040f, 1.05f), (-.05f, 1.00f, 1.37f, .023f, 1.45f), (.98f, .20f, 2.35f, .011f, 2.05f), (.42f, .91f, 3.10f, .007f, 2.45f) };
+        /// <summary>So stark wogt es über dieser Wassertiefe, 0 bis 1.</summary>
+        public static float Force(float depth) { float q = Math.Clamp((depth - .14f) / .9f, 0, 1); return q * q * (3 - 2 * q); }
+        public static float Height(float x, float y, float t) { float h = 0; foreach (var w in waves) h += w.a * MathF.Sin((x * w.x + y * w.y) * w.k - t * w.w); return h; }
+    }
+
     /// <summary>Geländenetz und Geländehöhen; rein optisch.</summary>
     public sealed class Terrain
     {
         readonly World w; readonly float[] h; readonly int m;
         public const float WaterLevel = -.16f;
         /// <summary>Höhe der Uferkante und Tiefe des Grunds. Die Kante bleibt trocken: Wasser steht nur auf Wasserfeldern, sonst liefe jeder am Ufer durchs Nasse.</summary>
-        const float Bank = -.09f, Bed = -.42f, Deep = -.55f;
+        const float Bank = -.09f, Bed = -.42f, Deep = -.55f, Abyss = -1.75f;
 
         public Terrain(World world)
         {
             // Stützpunkte im halben Feldabstand: Feldecken, Kanten und Feldmitten
             w = world; int n = w.Size; m = 2 * n + 1; h = new float[m * m]; float Land(int x, int y) => .07f * MathF.Sin(x * .55f) * MathF.Cos(y * .47f) + .05f * MeshData.Hash(x, y);
+            // Vor der Küste flach und hell, dann stetig tiefer; Lachen und Flüsse haben ein festes Bett
+            var off = w.Nautical ? Offshore(true) : null; float Floor(int i, int j, bool open)
+            {
+                if (off == null) return open ? Deep : Bed; float sum = 0; int c = 0; for (int y = (j - 1) >> 1; y <= j >> 1; y++) for (int x = (i - 1) >> 1; x <= i >> 1; x++) if (w.InMap(x, y)) { sum += off[y * n + x]; c++; }
+                float d = sum / c - 1; return MathF.Max(Abyss, -.33f - .12f * d - .11f * MathF.Max(0, d - 1)) + .06f * MathF.Min(1, d * .4f) * MathF.Sin(i * .21f + 1) * MathF.Sin(j * .17f);
+            }
+            // In der Ecke zwischen zwei Landfeldern reicht das Ufer bis zur Feldmitte: So läuft die Küste schräg statt in Stufen
+            bool Nook(int x, int y) { bool e = Is(x + 1, y), o = Is(x - 1, y), u = Is(x, y + 1), s = Is(x, y - 1); return e != o && u != s && (!w.InMap(x, y) || Is(x + (e ? 1 : -1), y + (u ? 1 : -1))); }
             for (int j = 0; j < m; j++) for (int i = 0; i < m; i++)
                 {
                     int wet = 0, all = 0; for (int y = (j - 1) >> 1; y <= j >> 1; y++) for (int x = (i - 1) >> 1; x <= i >> 1; x++) if (w.InMap(x, y)) { all++; if (Is(x, y)) wet++; }
                     bool open = wet == all; if (open) for (int y = (j - 2) >> 1; y <= (j + 1) >> 1; y++) for (int x = (i - 2) >> 1; x <= (i + 1) >> 1; x++) if (w.InMap(x, y) && !Is(x, y)) open = false;
-                    int a = i >> 1, b = j >> 1, c = (i + 1) >> 1, d = (j + 1) >> 1; h[j * m + i] = open ? Deep : wet == all ? Bed : wet > 0 ? Bank : (Land(a, b) + Land(c, b) + Land(a, d) + Land(c, d)) / 4;
+                    int a = i >> 1, b = j >> 1, c = (i + 1) >> 1, d = (j + 1) >> 1, x0 = a, y0 = b; h[j * m + i] = wet == all ? (i & j & 1) == 1 && x0 > 0 && y0 > 0 && x0 < n - 1 && y0 < n - 1 && Nook(x0, y0) ? -.147f : Floor(i, j, open) : wet > 0 ? Bank : (Land(a, b) + Land(c, b) + Land(a, d) + Land(c, d)) / 4;
                 }
+        }
+        /// <summary>Abstand jedes Wasserfelds vom Land in Feldern, oder umgekehrt jedes Landfelds vom Wasser.</summary>
+        float[] Offshore(bool sea)
+        {
+            int n = w.Size; var d = new float[n * n]; for (int t = 0; t < d.Length; t++) d[t] = w.Ground[t] == Ground.Water == sea ? 99 : 0;
+            for (int pass = 0; pass < 2; pass++) for (int q = 0; q < n * n; q++)
+                {
+                    int t = pass == 0 ? q : n * n - 1 - q, x = t % n, y = t / n, s = pass == 0 ? -1 : 1; void By(int a, int b, float c) { if (w.InMap(x + a, y + b)) d[t] = MathF.Min(d[t], d[(y + b) * n + x + a] + c); }
+                    By(s, 0, 1); By(0, s, 1); By(s, s, 1.414f); By(-s, s, 1.414f);
+                }
+            return d;
         }
         bool Is(int x, int y) => w.InMap(x, y) && w.Ground[y * w.Size + x] == Ground.Water;
         float C(int x, int y) => h[Math.Clamp(y, 0, m - 1) * m + Math.Clamp(x, 0, m - 1)];
@@ -264,11 +297,11 @@ namespace Grenzmark.Art
             return (C(ix, iz) * (1 - fx) + C(ix + 1, iz) * fx) * (1 - fz) + (C(ix, iz + 1) * (1 - fx) + C(ix + 1, iz + 1) * fx) * fz;
         }
         public V3 Normal(float x, float z) { const float e = .12f; return new V3(Height(x - e, z) - Height(x + e, z), 2 * e, Height(x, z - e) - Height(x, z + e)).Normalized(); }
-        /// <summary>Bodenart je Feld als Anteile: R Wiese, G Erde, B Wasser.</summary>
+        /// <summary>Bodenart je Feld als Anteile: R Wiese, G Erde, B Nähe zum Meer (Strand), A Wald.</summary>
         public byte[] Splat()
         {
-            int n = w.Size; var o = new byte[n * n * 4];
-            for (int i = 0; i < n * n; i++) { var g = w.Ground[i]; o[i * 4] = (byte)(g == Ground.Meadow ? 255 : 0); o[i * 4 + 1] = (byte)(g == Ground.Dirt ? 255 : 0); o[i * 4 + 2] = (byte)(g == Ground.Water ? 255 : 0); int near = 0, cx = i % n, cy = i / n; for (int b = -1; b <= 1; b++) for (int a = -1; a <= 1; a++) { if (!w.InMap(cx + a, cy + b)) continue; var t = w.Get(w.Occ[(cy + b) * n + cx + a]); if (t != null && t.Kind == Kind.Tree) near++; } o[i * 4 + 3] = (byte)Math.Min(255, near * 42); }
+            int n = w.Size; var o = new byte[n * n * 4]; var inland = w.Setup.Maritime ? Offshore(false) : null;
+            for (int i = 0; i < n * n; i++) { var g = w.Ground[i]; o[i * 4] = (byte)(g == Ground.Meadow ? 255 : 0); o[i * 4 + 1] = (byte)(g == Ground.Dirt ? 255 : 0); o[i * 4 + 2] = (byte)(inland == null ? 0 : 255 * Math.Clamp(1.12f - inland[i] * .27f, 0, 1)); int near = 0, cx = i % n, cy = i / n; for (int b = -1; b <= 1; b++) for (int a = -1; a <= 1; a++) { if (!w.InMap(cx + a, cy + b)) continue; var t = w.Get(w.Occ[(cy + b) * n + cx + a]); if (t != null && t.Kind == Kind.Tree) near++; } o[i * 4 + 3] = (byte)Math.Min(255, near * 42); }
             return o;
         }
         public bool Water(int x, int y) => Is(x, y);

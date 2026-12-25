@@ -20,7 +20,7 @@ float gust(vec3 w, float t) {
 // Ziehende Wolkenschatten, nachts kaum sichtbar
 float clouds(vec3 w, float t) {
 	if (fog_scale <= 0.0) return 1.0;
-	vec2 p = w.xz * 0.0105 + vec2(t * 0.0021, t * 0.0013);
+	vec2 p = w.xz * 0.0105 + vec2(-t * 0.0021, t * 0.0017);
 	float n = textureLod(detail, vec3(p, float(GRASS)), 5.0).r * 0.65 + textureLod(detail, vec3(p.yx * 2.3 + 0.4, float(GRASS)), 5.0).r * 0.35;
 	return 1.0 - 0.30 * (1.0 - night * 0.8) * smoothstep(0.44, 0.60, n);
 }

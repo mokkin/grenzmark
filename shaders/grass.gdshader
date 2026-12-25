@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode diffuse_lambert, specular_disabled, cull_disabled;
 #include "common.gdshaderinc"
 #include "ground.gdshaderinc"
+uniform float dune = 0.0;                             // 1 = Strandhafer: steht im Sand, blassgrün mit strohigen Spitzen
 varying vec3 tone;
 varying float lamp;
 
@@ -12,6 +13,7 @@ void vertex() {
 	float n = textureLod(detail, vec3(p.yx * 0.113, float(GRASS)), 2.0).r;
 	vec4 w = ground_mix(p, n, f.g);
 	float keep = 1.0 - smoothstep(0.22, 0.5, w.y);
+	keep = mix(keep, 1.0, dune);
 	keep *= 1.0 - smoothstep(0.02, 0.12, f.g);
 	keep *= 1.0 - 0.6 * smoothstep(0.3, 0.7, w.w);
 	float k = UV.x;                                   // 0 Wurzel, 1 Spitze
@@ -25,6 +27,7 @@ void vertex() {
 	tone = mix(GRASS_A, GRASS_B, clamp(w.x + (v - 0.5) * 0.5, 0.0, 1.0)) * (0.74 + 0.52 * k + 0.5 * (n - 0.45)) * (0.9 + 0.25 * v) * f.r * f.r * clouds(root, TIME);
 	float wide = textureLod(detail, vec3(p * 0.017 + 0.2, float(GRASS)), 3.0).r;
 	tone *= mix(vec3(0.80, 0.86, 0.84), vec3(1.14, 1.08, 1.0), smoothstep(0.38, 0.58, wide));
+	tone = mix(tone, mix(vec3(0.27, 0.30, 0.15), vec3(0.56, 0.50, 0.30), k * 0.85 + (v - 0.5) * 0.4) * (0.62 + 0.55 * k) * f.r * f.r * clouds(root, TIME), dune);
 	lamp = f.b;
 }
 

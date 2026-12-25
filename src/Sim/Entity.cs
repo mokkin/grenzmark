@@ -55,6 +55,10 @@ namespace Grenzmark.Sim
         public int Bridge, RampAt = -1; public bool Empty;
         /// <summary>Stand der Durchlässe beim letzten Anlauf, siehe World.gaps.</summary>
         public int Seen;
+        /// <summary>Schiff: wohin der Bug zeigt (0 = +x, 256 = +y, 1024 = rundum) und wie viel Fahrt es gerade macht, in Festkomma je Tick.</summary>
+        public int Course, Pace;
+        /// <summary>Schiff: ab diesem Tick kann der Nächste an Bord oder an Land gehen.</summary>
+        public int Gang;
 
         // Gebäude
         public bool Built = true;
@@ -65,6 +69,8 @@ namespace Grenzmark.Sim
         public int FieldWorker;
         /// <summary>Treppe: Richtung des Anstiegs (0 +x, 1 −x, 2 +y, 3 −y), ebenso Fahrtrichtung des Belagerungsturms und Grabrichtung des Stollens. Pech: verbleibende Brenndauer.</summary>
         public int Facing, Burn;
+        /// <summary>Gebäude: Landmasse, von der aus es zu Fuß zu erreichen ist, 0 mitten im Wasser. Siehe World.IsleAt.</summary>
+        public int Isle;
 
         // Umgebung
         public int Amount;
@@ -73,9 +79,10 @@ namespace Grenzmark.Sim
         public bool IsUnit => Def.IsUnit;
         public bool IsBuilding => Def.IsBuilding;
         public bool IsAnimal => Def.IsAnimal;
+        public bool IsShip => (Def.Tags & Tag.Ship) != 0;
         public bool IsMilitary => Def.IsUnit && (Def.Tags & Tag.Worker) == 0;
         public int Size => Def.Size;
-        public Res Yields => Def.Tilled ? Def.Grows : Kind == Kind.Tree ? Res.Wood : Kind == Kind.Berries || Def.IsAnimal ? Res.Food
+        public Res Yields => Def.Tilled ? Def.Grows : Kind == Kind.Tree ? Res.Wood : Kind == Kind.Berries || Kind.Fishy() || Def.IsAnimal ? Res.Food
             : Kind == Kind.StoneRock ? Res.Stone : Kind == Kind.SilverRock ? Res.Silver : Res.None;
     }
 
@@ -119,6 +126,8 @@ namespace Grenzmark.Sim
         /// <summary>Fallbrücke schlägt auf; Erschütterung über einem Stollen (Player: wem das Bauwerk gehört); Stollen bricht ein; Stollen läuft voll.</summary>
         Bridge, Rumble, CaveIn, Flood,
         /// <summary>In einer Werkstatt wird gearbeitet; die Leute hungern; ein Siedler geht fort oder zieht zu (alle nur für den Spieler selbst von Belang).</summary>
-        Craft, Hunger, Leave, Arrive }
+        Craft, Hunger, Leave, Arrive,
+        /// <summary>Netz oder Angel eingeholt; Leute gehen an Bord oder an Land; ein Schiff geht unter; Griechisches Feuer; ein Brander fliegt auf.</summary>
+        Catch, Embark, Sink, Flame, Blast }
     public struct SimEvent { public Ev Type; public int X, Y, Player; public Kind Kind; public string Text; }
 }

@@ -25,7 +25,7 @@ namespace Grenzmark.Game
             glow = B(new MeshData().Blob(.022f, .022f, .022f, new Rgb(0xD8FF6A, Mat.Glow), 0, 0, 5));
             var rng = new Random(23); float R() => (float)rng.NextDouble();
             bool Open(int x, int y) { for (int b = -1; b <= 1; b++) for (int a = -1; a <= 1; a++) if (!w.InMap(x + a, y + b) || w.Ground[(y + b) * n + x + a] != Ground.Water || w.Occ[(y + b) * n + x + a] != 0) return false; return true; }
-            for (int i = 0; i < 4000 && pond.Count < 60; i++)
+            for (int i = 0; i < 4000 && pond.Count < 60 && !w.Setup.Maritime; i++)
             {
                 int x = rng.Next(1, n - 1), y = rng.Next(1, n - 1); if (!Open(x, y)) continue; bool near = false; foreach (var q in pond) near |= Mathf.Abs(q.X - x) + Mathf.Abs(q.Y - y) < 9 && q.P < 0; if (near) continue;
                 int c = 2 + rng.Next(3); for (int j = 0; j < c; j++) pond.Add(new Spot { X = x + .5f, Y = y + .5f, R = .35f + .22f * j, P = j == 0 ? -1 - R() * 6 : R() * 6, V = j % 2 });

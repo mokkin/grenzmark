@@ -94,9 +94,9 @@ namespace Grenzmark.Art
         public static MeshData Moth() { var b = new MeshData(); var w = new Rgb(1, 1, 1); b.Slab(P(0, 0, .004f), P(0, 0, -.012f), P(.03f, 0, -.028f), P(.045f, 0, .03f), .001f, P(.02f, -.1f, 0), w, w * .6f); b.Slab(P(0, 0, -.01f), P(0, 0, -.022f), P(.018f, 0, -.045f), P(.03f, 0, -.026f), .001f, P(.02f, -.1f, 0), w * .85f, w * .6f); return b; }
 
         // ------------------------------------------------------------ Siedler: Werkzeug je Arbeit und Last auf dem Rücken
-        /// <summary>Scythe Sense, Peel Brotschieber, Paddle Rührholz, Mug Bierkrug eines Gastes, Stick Wanderstab.</summary>
-        public enum Job { Hoe, Axe, Pick, Hammer, Javelin, Basket, Knife, Scythe, Peel, Paddle, Mug, Stick, Hops }
-        public const int Jobs = 13;
+        /// <summary>Scythe Sense, Peel Brotschieber, Paddle Rührholz, Mug Bierkrug eines Gastes, Stick Wanderstab, Rod Angel.</summary>
+        public enum Job { Hoe, Axe, Pick, Hammer, Javelin, Basket, Knife, Scythe, Peel, Paddle, Mug, Stick, Hops, Rod }
+        public const int Jobs = 14;
         /// <summary>Werkzeug in der rechten Hand: Griff im Ursprung der Faust, Stiel entlang +Z, Schneide nach unten.</summary>
         public static MeshData ToolOf(Job j)
         {
@@ -118,14 +118,15 @@ namespace Grenzmark.Art
                 case Job.Paddle: Haft(a, -.32f, .3f, .0135f, Wood * 1.05f); a.At(0, -.006f, .37f).Box(.08f, .013f, .19f, Wood * .95f, .9f); foreach (int s in new[] { -1, 1 }) a.At(s * .02f, -.0075f, .38f).Box(.018f, .0155f, .07f, DarkWood * .6f); break;
                 case Job.Mug: a.At(0, -.045f, .028f).Lathe(11, Wood * .95f, 1, 1, (0, 0), (.037f, 0), (.0335f, .088f), (.027f, .088f), (.027f, .072f), (0, .072f)); foreach (float y in new[] { -.03f, .018f }) a.At(0, y, .028f).Lathe(11, Iron * .6f, 1, 1, (.032f, 0), (.0385f, .001f), (.0375f, .011f), (.032f, .012f)); a.At(0, .036f, .028f).Blob(.028f, .015f, .028f, new Rgb(0xF6EED6), 3, .14f, 8); break;
                 case Job.Stick: Haft(a, -.55f, .36f, .0125f, DarkWood * 1.3f); a.At(0, 0, .37f).Blob(.021f, .021f, .024f, DarkWood * 1.4f, 2, .15f, 8); break;
+                case Job.Rod: Rod(a); break;
                 case Job.Basket: case Job.Hops: // Korb am linken Arm
                     a.Bone = Bones.HandL; a.Group(GripL.X - .01f, GripL.Y - .16f, GripL.Z); a.At(0, 0, 0).Lathe(12, new Rgb(0xA98250, Mat.Straw), 1, .85f, (0, 0), (.065f, .0f), (.09f, .06f), (.1f, .105f), (.09f, .105f), (.075f, .08f), (0, .08f)); foreach (float y in new[] { .03f, .09f }) a.At(0, y, 0).Lathe(12, DarkWood * 1.4f, 1, .85f, (.075f + y * .2f, 0), (.09f + y * .15f, .003f), (.09f + y * .15f, .014f), (.075f + y * .2f, .016f));
                     a.At(0, 0, 0); for (int i = 0; i < 8; i++) { float q = i * MathF.PI / 8, w = (i + 1) * MathF.PI / 8; a.Limb(P(0, .1f + MathF.Sin(q) * .075f, MathF.Cos(q) * .08f), P(0, .1f + MathF.Sin(w) * .075f, MathF.Cos(w) * .08f), .008f, .008f, DarkWood * 1.4f, 5); } for (int i = 0; i < 14; i++) { float q = i * 2.4f, r = .07f * MathF.Sqrt((i + .5f) / 14); a.At(MathF.Cos(q) * r, .088f + .014f * (1 - i / 14f), MathF.Sin(q) * r * .85f).Blob(.0165f, j == Job.Hops ? .021f : .0165f, .0165f, j == Job.Hops ? i % 3 == 0 ? new Rgb(0x8FB04E) : new Rgb(0xBFD37C) : i % 4 == 0 ? new Rgb(0x8E2A4E) : new Rgb(0xC23A3A), 0, 0, 6); } break;
             }
             a.Group(); Natural(a, 0); return a;
         }
-        /// <summary>Traglast in der Reihenfolge der Waren, dazu 9 = Bündel eines Wanderers.</summary>
-        public const int Loads = 10;
+        /// <summary>Traglast in der Reihenfolge der Waren, dazu 9 = Bündel eines Wanderers und 10 = Korb mit Fischen.</summary>
+        public const int Loads = 11;
         public static MeshData LoadOf(int res)
         {
             var b = new MeshData { Bone = Bones.Chest }; b.Group(0, .4f, -.17f);
@@ -150,6 +151,7 @@ namespace Grenzmark.Art
                 case 8: // Fässchen auf dem Tragreff
                     foreach (int s in new[] { -1, 1 }) { b.At(0, 0, 0).Beam(P(s * .075f, -.17f, .045f), P(s * .07f, .2f, .06f), .02f, .022f, DarkWood); b.Beam(P(s * .075f, -.13f, .04f), P(s * .075f, -.13f, -.12f), .02f, .02f, DarkWood); } b.At(-.14f, -.015f, -.045f, 90, 90).Lathe(13, Wood * .95f, 1, 1, (0, 0), (.08f, 0), (.103f, .07f), (.108f, .14f), (.103f, .21f), (.08f, .28f), (0, .28f));
                     foreach (float k in new[] { .02f, .075f, .185f, .24f }) { float q = .108f * (1.0f - .7f * (k / .28f - .5f) * (k / .28f - .5f)); b.At(-.14f + k, -.015f, -.045f, 90, 90).Lathe(13, Iron * .55f, 1, 1, (q * .95f, 0), (q + .006f, .002f), (q + .006f, .019f), (q * .95f, .021f)); } break;
+                case 10: Catch(b); break;
                 case 9: // Bündel und zusammengerollte Decke
                     b.At(0, .0f, -.02f).Blob(.105f, .1f, .085f, new Rgb(0xA8794E, Mat.Cloth), 5, .1f, 10); foreach (int s in new[] { -1, 1 }) b.At(0, 0, 0).Limb(P(0, .085f, -.02f), P(s * .05f, .13f, -.03f), .02f, .012f, new Rgb(0xA8794E, Mat.Cloth) * .9f, 6); b.Limb(P(-.16f, .13f, .01f), P(.16f, .13f, .01f), .046f, .046f, new Rgb(0x6E7E8A, Mat.Cloth), 10); foreach (int s in new[] { -1, 1 }) b.At(s * .09f, .13f, .01f, 90, 90).Lathe(10, Leather, 1, 1, (.04f, 0), (.051f, .002f), (.051f, .018f), (.04f, .02f)); break;
                 default: // Korb mit Broten oder Hopfendolden

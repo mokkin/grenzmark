@@ -32,7 +32,7 @@ namespace Grenzmark.Art
             var (mute, dim) = m == Mat.Leaf || m == Mat.Needle || m == Mat.Grass ? (.24f, .70f) : m == Mat.Thatch || m == Mat.Straw ? (.42f, .74f) : m == Mat.Tile || m == Mat.Shingle ? (.34f, .84f) : m == Mat.Masonry || m == Mat.Rock ? (.15f, .74f) : m == Mat.Plaster ? (.22f, .84f) : m == Mat.Planks || m == Mat.Bark ? (.2f, .88f) : m == Mat.Fur || m == Mat.Leather ? (.18f, .92f) : m == Mat.Cloth ? (.12f, .92f) : m == Mat.Metal ? (.2f, .94f) : (0f, 1f);
             float l = .3f * R + .55f * G + .15f * B; R = (R + (l - R) * mute) * dim; G = (G + (l - G) * mute) * dim; B = (B + (l - B) * mute) * dim;
         }
-        public Rgb As(Mat m) { M = m; return this; }
+        public readonly Rgb As(Mat m) { var c = this; c.M = m; return c; }
         public static Rgb operator *(Rgb c, float f) => new Rgb(Math.Min(1, c.R * f), Math.Min(1, c.G * f), Math.Min(1, c.B * f), c.M) { Team = c.Team };
         public static Rgb Mix(Rgb a, Rgb b, float t) => new Rgb(a.R + (b.R - a.R) * t, a.G + (b.G - a.G) * t, a.B + (b.B - a.B) * t, a.M) { Team = a.Team && b.Team };
         /// <summary>Setzt die Spielerfarbe ein.</summary>
@@ -83,6 +83,8 @@ namespace Grenzmark.Art
             if (flip) { Put(a, A, col, ua); Put(c, C, col, uc); Put(b, B, col, ub); } else { Put(a, A, col, ua); Put(b, B, col, ub); Put(c, C, col, uc); }
         }
         void Put(V3 p, V3 n, Rgb c, (float, float) uv) { Pos.Add(p); Nor.Add(n); Col.Add(c); Uv.Add(uv); Hold(p); }
+        /// <summary>Übernimmt eine fertige Ecke samt Knochen, etwa aus einer eingefrorenen Haltung.</summary>
+        public void Set(V3 p, V3 n, Rgb c, (float, float) uv, int a, int b, float w) { Pos.Add(p); Nor.Add(n); Col.Add(c); Uv.Add(uv); Skin.Add(((byte)a, (byte)b, w)); }
         public void Raw(V3 a, V3 b, V3 c, V3 n, Rgb ca, Rgb cb, Rgb cc) { Put(a, n, ca, Auto); Put(b, n, cb, Auto); Put(c, n, cc, Auto); }
         /// <summary>Weich schattiertes Höhenfeld über nx × nz Feldern; f und c mit u, v von 0 bis 1 liefern Lage und Farbe.</summary>
         public MeshData Relief(int nx, int nz, Func<float, float, V3> f, Func<float, float, Rgb> c)
@@ -158,6 +160,25 @@ namespace Grenzmark.Art
             }
         }
 
+        /// <summary>
+        /// Einseitige, weich schattierte Fläche über einem Gitter: Planken, Decks. Sichtbar ist die Seite, nach der du × dv zeigt, mit back die andere;
+        /// die Maserung läuft längs u.
+        /// </summary>
+        public MeshData Shell(int nu, int nv, Func<float, float, V3> f, Func<float, float, Rgb> c, bool back = false)
+        {
+            if (Coarse) { nu = Math.Max(3, nu / 2); nv = Math.Max(1, nv / 2); } const float e = .01f; var p = new V3[nu + 1, nv + 1]; var n = new V3[nu + 1, nv + 1]; var k = new Rgb[nu + 1, nv + 1]; var t = new (float u, float v)[nu + 1, nv + 1];
+            for (int j = 0; j <= nv; j++) for (int i = 0; i <= nu; i++)
+                {
+                    float u = i / (float)nu, v = j / (float)nv, a = Math.Clamp(u, e, 1 - e), b = Math.Clamp(v, e, 1 - e); p[i, j] = f(u, v); k[i, j] = c(u, v); n[i, j] = V3.Cross(f(a + e, v) - f(a - e, v), f(a, b + e) - f(a, b - e)).Normalized() * (back ? -1 : 1);
+                    t[i, j] = (i > 0 ? t[i - 1, j].u + (p[i, j] - p[i - 1, j]).Length() : 0, j > 0 ? t[i, j - 1].v + (p[i, j] - p[i, j - 1]).Length() : 0);
+                }
+            for (int i = 0; i < nu; i++) for (int j = 0; j < nv; j++) { Face(i, j, i + 1, j, i + 1, j + 1); Face(i, j, i + 1, j + 1, i, j + 1); } return this;
+            void Face(int a, int b, int x, int y, int r, int s)
+            {
+                V3 A = T(p[a, b]), B = T(p[x, y]), D = T(p[r, s]), g = V3.Cross(B - A, D - A); if (V3.Dot(g, g) < 1e-14f) return; V3 na = Dir(n[a, b]), nb = Dir(n[x, y]), nd = Dir(n[r, s]);
+                if (back) { Put(A, na, k[a, b], t[a, b]); Put(D, nd, k[r, s], t[r, s]); Put(B, nb, k[x, y], t[x, y]); } else { Put(A, na, k[a, b], t[a, b]); Put(B, nb, k[x, y], t[x, y]); Put(D, nd, k[r, s], t[r, s]); }
+            }
+        }
         /// <summary>Drehkörper aus Radien und Höhen, rundum weich schattiert; sx/sz stauchen zur Ellipse.</summary>
         public MeshData Lathe(int n, Rgb c, float sx, float sz, params (float r, float y)[] prof)
         {

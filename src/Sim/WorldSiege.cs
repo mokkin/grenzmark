@@ -29,13 +29,13 @@ namespace Grenzmark.Sim
 
         // ------------------------------------------------------------ Ein- und Aussteigen
         /// <summary>Darf diese Einheit in den Turm oder Stollen? Ob noch Platz ist, prüft <see cref="Room"/>.</summary>
-        public bool Boards(Entity e, Entity into) => into != null && !into.Dead && into.Owner == e.Owner && e.Inside == 0 && into.Def.Crew > 0 && e.IsMilitary
-            && (into.Kind == Kind.Tunnel ? e.Kind == Kind.Sapper : ClimbOf(e) != Climb.None);
+        public bool Boards(Entity e, Entity into) => into != null && !into.Dead && into.Owner == e.Owner && e.Inside == 0 && into.Def.Crew > 0 && (into.IsShip ? !e.IsShip && e.IsUnit && (e.Crew == null || e.Crew.Count == 0) : e.IsMilitary)
+            && (into.IsShip || into.Kind == Kind.Tunnel ? into.IsShip || e.Kind == Kind.Sapper : ClimbOf(e) != Climb.None);
         public static int Room(Entity b) => b.Def.Crew - b.Crew.Count;
 
         void Enter(Entity e, Entity b)
         {
-            e.Inside = b.Id; e.Up = true; e.Climb = 0; e.Working = true; e.Order = Order.Idle; e.Target = 0; e.Path = null; e.ResumeAttackMove = false; e.X = b.X; e.Y = b.Y; b.Crew.Add(e); boarded = true;
+            e.Inside = b.Id; e.Up = !b.IsShip; e.Climb = 0; e.Working = true; e.Order = Order.Idle; e.Target = 0; e.Path = null; e.ResumeAttackMove = false; e.X = b.X; e.Y = b.Y; b.Crew.Add(e); boarded = true;
         }
         void Leave(Entity u, int x, int y, bool up)
         {
@@ -48,14 +48,15 @@ namespace Grenzmark.Sim
         {
             var b = Get(e.Target); if (b != null && Room(b) <= 0) { b = Vacant(e, 10 * One); if (b != null) { e.Target = b.Id; e.Path = null; } }
             if (b == null || !Boards(e, b)) { SetOrder(e, Order.Idle, 0, e.X, e.Y); return; }
+            if (b.IsShip) { StepEmbark(e, b); return; }
             if (e.Up || e.Climb > 0 || DistTo(e.X, e.Y, b) > (b.IsUnit ? 420 : TouchRange)) { if (Approach(e, b) && !e.PathComplete && ++e.Fails > 60) SetOrder(e, Order.Idle, 0, e.X, e.Y); return; }
             Enter(e, b);
         }
         /// <summary>Nächster eigener Turm mit freiem Platz.</summary>
         Entity Vacant(Entity e, int range)
         {
-            Entity best = null; int bd = range;
-            foreach (var b in Units) if (b.Def.Crew > 0 && Boards(e, b) && Room(b) > 0) { int d = DistTo(e.X, e.Y, b); if (d < bd) { bd = d; best = b; } }
+            Entity best = null; int bd = range; bool ship = Get(e.Target) is Entity old && old.IsShip;
+            foreach (var b in Units) if (b.Def.Crew > 0 && b.IsShip == ship && Boards(e, b) && Room(b) > 0) { int d = DistTo(e.X, e.Y, b); if (d < bd) { bd = d; best = b; } }
             return best;
         }
         /// <summary>Verteilt eine Gruppe: zuerst in das gewünschte Ziel, wer nicht mehr hineinpasst, in weitere eigene Türme in der Nähe.</summary>
@@ -64,12 +65,13 @@ namespace Grenzmark.Sim
             var men = group.FindAll(e => Boards(e, into)); if (men.Count == 0) return;
             men.Sort((a, b) => { int d = DistTo(a.X, a.Y, into).CompareTo(DistTo(b.X, b.Y, into)); return d != 0 ? d : a.Id.CompareTo(b.Id); });
             var vessels = new List<Entity> { into };
-            if (into.IsUnit) { var more = Units.FindAll(u => u != into && u.Kind == into.Kind && !u.Dead && u.Owner == into.Owner && FMath.Dist(u.X, u.Y, into.X, into.Y) < 12 * One); more.Sort((a, b) => { int d = DistTo(into.X, into.Y, a).CompareTo(DistTo(into.X, into.Y, b)); return d != 0 ? d : a.Id.CompareTo(b.Id); }); vessels.AddRange(more); }
+            if (into.IsUnit) { var more = Units.FindAll(u => u != into && (u.Kind == into.Kind || u.IsShip && into.IsShip && u.Def.Crew > 0) && !u.Dead && u.Owner == into.Owner && FMath.Dist(u.X, u.Y, into.X, into.Y) < (into.IsShip ? 18 : 12) * One); more.Sort((a, b) => { int d = DistTo(into.X, into.Y, a).CompareTo(DistTo(into.X, into.Y, b)); return d != 0 ? d : a.Id.CompareTo(b.Id); }); vessels.AddRange(more); }
             int next = 0;
             foreach (var v in vessels)
             {
-                int room = Room(v); foreach (var u in Units) if (u.Order == Order.Board && u.Target == v.Id && !men.Contains(u)) room--;
+                int room = Room(v), first = next; foreach (var u in Units) if (u.Order == Order.Board && u.Target == v.Id && !men.Contains(u)) room--;
                 for (; room > 0 && next < men.Count; room--) { var e = men[next++]; if (e.Order == Order.Board && e.Target == v.Id) continue; SetOrder(e, Order.Board, v.Id, v.X, v.Y); }
+                if (v.IsShip && next > first) Rendezvous(v, men.GetRange(first, next - first));
             }
         }
 
@@ -78,6 +80,7 @@ namespace Grenzmark.Sim
         {
             foreach (var (b, by) in wrecked)
             {
+                if (b.IsShip) { Founder(b, by); continue; }
                 for (int i = 0; i < b.Crew.Count; i++)
                 {
                     var u = b.Crew[i]; if (u.Dead || Players[u.Owner].Defeated) { u.Dead = true; byId.Remove(u.Id); continue; }
@@ -169,6 +172,7 @@ namespace Grenzmark.Sim
         /// <summary>Alle hinaus, hinten herunter und rund um den Turm verteilt.</summary>
         void StepUnload(Entity e)
         {
+            if (e.IsShip) { StepLand(e); return; }
             e.Working = true; if (Tick < e.NextAttack) return; if (e.Crew.Count == 0) { e.Order = Order.Idle; return; }
             var u = e.Crew[0]; e.Crew.RemoveAt(0); e.NextAttack = Tick + 5; int bx = (e.X >> 10) - SX[e.Facing], by = (e.Y >> 10) - SY[e.Facing]; if (!Paths.Passable(bx, by, TeamOf(e.Owner))) { bx = e.X >> 10; by = e.Y >> 10; }
             var spots = Formation(bx, by, e.Def.Crew + 1, TeamOf(e.Owner)); var (x, y) = spots[e.Crew.Count]; Leave(u, e.X, e.Y, false);
