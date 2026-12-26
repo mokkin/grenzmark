@@ -11,7 +11,7 @@ namespace Grenzmark.Art
 
         static void Moving(Model m, Kind k, Rgb team, int faction, int v)
         {
-            var s = Of(faction); var b = m.Parts[0].Mesh; b.Group(); b.At(0, 0, 0); var paint = team.As(Mat.Planks);
+            var s = Of(faction); var b = m.Parts[0].Mesh; b.Group(); b.At(0, 0, 0); var paint = team.As(Mat.Planks); void Vane(Model m, float x, float y, float z, int form) => Weathervane(m, s, x, y, z, form);
             switch (k)
             {
                 case Kind.Hall: Vane(m, 0, 2.5f, -1.38f, 0); Lantern(m, .5f, .98f, 1.95f); Lantern(m, -.5f, .98f, 1.95f); break;
@@ -87,6 +87,8 @@ namespace Grenzmark.Art
             }
             b.Group(); b.At(0, 0, 0);
         }
+        /// <summary>Wetterfahne nach Landesart: Franken zeigen den Hahn, Wikinger den Drachen, osmanische Kuppeln tragen schon den Halbmond.</summary>
+        static void Weathervane(Model m, Style s, float x, float y, float z, int form) { if (s.Manner != Manner.Ottoman) Vane(m, x, y, z, s.Manner == Manner.Frankish ? 0 : s.Manner == Manner.Stave ? 3 : form); }
         /// <summary>Wetterfahne: Hahn, Pfeil, Fisch oder Drache.</summary>
         static void Vane(Model m, float x, float y, float z, int form)
         {

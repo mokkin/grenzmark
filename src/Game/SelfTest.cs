@@ -42,7 +42,7 @@ namespace Grenzmark.Game
         async Task Run()
         {
             if (Part != "spaet" && Part != "seefahrt" && Part != "schau" && Part != "nacht" && Part != "burg" && Part != "kiburg" && Part != "menue" && Part != "ufer" && Part != "turm" && Part != "mineure" && Part != "siedlung" && Part != "see" && Part != "wache" && Part != "posten" && Part != "gebiet") Options.Detail = 0; if (Part == "partie") Options.Shadows = false;     // Rechner ohne Grafikkarte zeichnen das Gras sehr langsam
-            App.Bare = Part == "absturz" || Part == "wiederholung" || Part == "formation" || Part == "kette" || Part == "hilfe" || Part == "bewegung" || Part == "seefahrt" || Part == "werft" || Part == "see" || Part == "seeschlacht" || Part == "ende" || Part == "gastgeber" || Part == "gast" || Part == "nachzuegler" || Part == "galerie" || Part == "symbole" || Part == "partie" || Part == "klang" || Part == "musik" || Part == "kampfklang" || Part == "burg" || Part == "kiburg" || Part == "sturm" || Part == "leitern" || Part == "ufer" || Part == "turm" || Part == "mineure" || Part == "siedlung" || Part == "bau" || Part == "drehen" || Part == "wache" || Part == "posten" || Part == "gebiet" || Part == "seiten" || Part == "reliquien" || Part == "handel" || Part == "wunder"; lazy = Part == "menue" || Part == "partie" || App.Bare && Part != "galerie" && Part != "symbole" && Part != "bewegung" && Part != "werft"; if (lazy) RenderingServer.RenderLoopEnabled = false;
+            App.Bare = Part == "absturz" || Part == "voelker" || Part == "wiederholung" || Part == "formation" || Part == "kette" || Part == "hilfe" || Part == "bewegung" || Part == "seefahrt" || Part == "werft" || Part == "see" || Part == "seeschlacht" || Part == "ende" || Part == "gastgeber" || Part == "gast" || Part == "nachzuegler" || Part == "galerie" || Part == "symbole" || Part == "partie" || Part == "klang" || Part == "musik" || Part == "kampfklang" || Part == "burg" || Part == "kiburg" || Part == "sturm" || Part == "leitern" || Part == "ufer" || Part == "turm" || Part == "mineure" || Part == "siedlung" || Part == "bau" || Part == "drehen" || Part == "wache" || Part == "posten" || Part == "gebiet" || Part == "seiten" || Part == "reliquien" || Part == "handel" || Part == "wunder"; lazy = Part == "menue" || Part == "partie" || App.Bare && Part != "galerie" && Part != "symbole" && Part != "bewegung" && Part != "werft"; if (lazy) RenderingServer.RenderLoopEnabled = false;
             await Frames(10); float cx = Ui.W / 2;
             switch (Part)
             {
@@ -73,6 +73,7 @@ namespace Grenzmark.Game
                 case "posten": case "gebiet": await Start(cx); await Posts(Part == "gebiet"); break;
                 case "formation": case "kette": await Start(cx); await Drilling(); break;
                 case "hilfe": await Allies(); await Drilling(); break;
+                case "voelker": await Folks(); break;
                 case "wiederholung": await Tapes(cx); break;
                 case "absturz": await Crash(cx); break;
                 case "reliquien": case "handel": case "wunder": await Start(cx); await GloryScene(); break;
@@ -136,21 +137,31 @@ namespace Grenzmark.Game
             var crowd = new Crowd(); vp.AddChild(crowd); var root = new Node3D(); vp.AddChild(root); var lit = Util.Lit(); var leaf = Util.Shaded("foliage");
             async Task Take(string name, Vector3 look, float dist, float pitch, System.Collections.Generic.List<(Kind k, int owner, Faction f, int v, float x, float z, float yaw)> set)
             {
-                if (OS.GetEnvironment("NUR") is string only && only != "" && !name.Contains(only)) return; foreach (var c in root.GetChildren()) c.QueueFree();
+                if (OS.GetEnvironment("NUR") is string only && only != "" && !Array.Exists(only.Split('|'), name.Contains)) return; foreach (var c in root.GetChildren()) c.QueueFree();
                 var ground = new Art.MeshData(); ground.At(0, -.1f, 0).Box(40, .1f, 40, new Art.Rgb(0x86A552, Art.Mat.Grass)); root.AddChild(new MeshInstance3D { Mesh = Util.ToMesh(ground), MaterialOverride = lit });
                 foreach (var (k, o, f, v, x, z, yaw) in set) if (ModelCache.Get(k, o, f, v).Source.Rig != null) crowd.Draw(ModelCache.Get(k, o, f, v), new Transform3D(Basis.FromEuler(Util.Yaw(yaw)), Util.At(x, 0, z)), Until(k, v + 3, 1 + v, (a, t) => { a.Job = (Art.Models.Job)(v % 4); a.Bridge = v == 1 ? 1 : 0; })); else { var n = new Node3D { Position = Util.At(x, 0, z), Rotation = Util.Yaw(yaw) }; root.AddChild(n); ModelCache.Spawn(ModelCache.Get(k, o, f, v), n, k == Kind.Tree || k == Kind.Berries ? leaf : Defs.Get(k).Tilled ? Util.Grown(k) : lit); }
                 int tris = 0; foreach (var e in set) foreach (var me in ModelCache.Get(e.k, e.owner, e.f, e.v).Meshes) tris += me.SurfaceGetArrayLen(0) / 3; GD.Print($"  Info: {name} {tris / set.Count} Dreiecke je Modell"); crowd.Flush();
-                // NAH=x,y,z,Abstand[,Neigung] holt einen Punkt des Aufbaus heran
-                if (OS.GetEnvironment("NAH") is string near && near.Split(',') is { Length: >= 4 } q) { look = new Vector3(q[0].ToFloat(), q[1].ToFloat(), q[2].ToFloat()); dist = q[3].ToFloat(); if (q.Length > 4) pitch = Mathf.DegToRad(q[4].ToFloat()); }
-                cam.Position = look + new Vector3(0, Mathf.Sin(pitch), Mathf.Cos(pitch)) * dist; cam.LookAt(look); await Frames(4); await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); vp.GetTexture().GetImage().SavePng(Folder + "/" + name + ".png");
+                // NAH=x,y,z,Abstand[,Neigung[,Drehung]] holt einen Punkt des Aufbaus heran, mehrere durch Strichpunkt getrennt
+                float turn = 0; int shot = 0; var views = OS.GetEnvironment("NAH") is string near && near != "" ? near.Split(';') : new[] { "" };
+                foreach (var one in views)
+                {
+                    if (one.Split(',') is { Length: >= 4 } q) { look = new Vector3(q[0].ToFloat(), q[1].ToFloat(), q[2].ToFloat()); dist = q[3].ToFloat(); if (q.Length > 4) pitch = Mathf.DegToRad(q[4].ToFloat()); if (q.Length > 5) turn = Mathf.DegToRad(q[5].ToFloat()); }
+                    cam.Position = look + new Vector3(Mathf.Cos(pitch) * Mathf.Sin(turn), Mathf.Sin(pitch), Mathf.Cos(pitch) * Mathf.Cos(turn)) * dist; cam.LookAt(look); await Frames(shot == 0 ? 4 : 2); await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); vp.GetTexture().GetImage().SavePng(Folder + "/" + name + (shot++ > 0 ? "-" + shot : "") + ".png");
+                }
             }
             var l = new System.Collections.Generic.List<(Kind, int, Faction, int, float, float, float)>(); int i = 0;
             foreach (var k in new[] { Kind.Settler, Kind.Spearman, Kind.Swordsman, Kind.Archer, Kind.Healer, Kind.Thresher, Kind.Hammerer, Kind.Harpooner, Kind.Stalker }) l.Add((k, i % 8, Faction.Boehmen, i, -3.2f + .8f * i++, 0, 165 + 8 * (i % 3)));
             await Take("g1-fusstruppen", new Vector3(0, .42f, 0), 6.6f, .22f, l);
             l.Clear(); i = 0; foreach (var k in new[] { Kind.Scout, Kind.Rider, Kind.HorseArcher, Kind.Cataphract, Kind.Ram, Kind.Catapult }) l.Add((k, i, Faction.Boehmen, i, -3.6f + 1.45f * i++, 0, 140));
             await Take("g2-reiter", new Vector3(0, .6f, 0), 7.6f, .3f, l);
-            l.Clear(); for (i = 0; i < 6; i++) { l.Add((Kind.Hall, i, (Faction)i, 0, (i % 3 - 1) * 5f, i < 3 ? 2.6f : -2.4f, 200)); }
-            await Take("g3-hallen", new Vector3(0, .6f, .3f), 23, .6f, l);
+            l.Clear(); for (i = 0; i < 9; i++) { l.Add((Kind.Hall, i % 8, (Faction)i, 0, (i % 3 - 1) * 5f, 4.6f - 4.8f * (i / 3), 200)); }
+            await Take("g3-hallen", new Vector3(0, .6f, .3f), 28, .66f, l);
+            // Alle Gebäude eines der drei jüngsten Völker
+            for (int folk = 6; folk < 9; folk++)
+            {
+                l.Clear(); i = 0; foreach (var k in new[] { Kind.Hall, Kind.Barracks, Kind.Stable, Kind.Workshop, Kind.Range, Kind.Market, Kind.Tavern, Kind.Fortress, Kind.Hut, Kind.Depot, Kind.Mill, Kind.Bakery, Kind.Brewery, Kind.Smithy, Kind.Tower, Kind.Hut }) { l.Add((k, folk - 6, (Faction)folk, i, i < 8 ? (i % 4 - 1.5f) * 4.1f : (i - 11.5f) * 2.1f, i < 4 ? -3.6f : i < 8 ? .4f : 3.6f, i < 8 ? 200 : 190)); i++; }
+                await Take("g3" + (folk - 5) + "-" + new[] { "franken", "wikinger", "osmanen" }[folk - 6], new Vector3(0, .7f, 0), 27, .62f, l);
+            }
             l.Clear(); i = 0; foreach (var k in new[] { Kind.Barracks, Kind.Range, Kind.Stable, Kind.Workshop, Kind.Market, Kind.Smithy, Kind.Hut, Kind.Depot }) { l.Add((k, 2, Faction.Boehmen, 1, (i % 4 - 1.5f) * 3.7f, i < 4 ? 2.1f : -1.9f, 200)); i++; }
             await Take("g4-gebaeude", new Vector3(0, .5f, 0), 21, .62f, l);
             l.Clear(); for (i = 0; i < 6; i++) l.Add((Kind.Hut, i, (Faction)i, i, (i - 2.5f) * 2.3f, 1.8f, 200)); l.Add((Kind.Tower, 1, Faction.Byzantiner, 0, -5, -1, 180)); l.Add((Kind.Field, 0, Faction.Boehmen, 0, 1.6f, -1, 180)); l.Add((Kind.Marker, 4, Faction.Boehmen, 0, 4, -1, 180));
@@ -162,9 +173,12 @@ namespace Grenzmark.Game
             l.Clear(); i = 0; foreach (var k in new[] { Kind.Crossbow, Kind.Lancer, Kind.BoltThrower, Kind.Cannon, Kind.Rider, Kind.Catapult }) l.Add((k, i % 2, Faction.Boehmen, i, -3.4f + new[] { 0, 1.15f, 2.6f, 4.15f, 5.6f, 6.9f }[i++], 0, 140)); await Take("g9-neue-truppen", new Vector3(0, .6f, 0), 7f, .3f, l);
             l.Clear(); l.Add((Kind.Fortress, 1, Faction.Boehmen, 0, -4.4f, 0, 200)); l.Add((Kind.Fortress, 0, Faction.Sachsen, 0, .4f, 0, 200)); l.Add((Kind.Fortress, 3, Faction.Byzantiner, 0, 5.2f, 0, 200)); await Take("g10-feste", new Vector3(.4f, 1.3f, 0), 17, .5f, l);
             l.Clear(); for (i = 0; i < 6; i++) l.Add((Kind.Abbey, i, (Faction)i, 0, (i % 3 - 1) * 3.6f, (i / 3) * -4.0f + 1.4f, i == 1 ? 215 : 180)); await Take("g26-kloster", new Vector3(0, .8f, -.4f), 17, .62f, l);
+            l.Clear(); for (i = 0; i < 3; i++) { l.Add((Kind.Abbey, i, (Faction)(i + 6), 0, (i - 1) * 3.7f, 1.6f, 180)); l.Add((Kind.Abbey, i, (Faction)(i + 6), 0, (i - 1) * 3.7f, -2.4f, 20)); } await Take("g34-kloster", new Vector3(0, .8f, -.4f), 17, .62f, l);
+            // Hafen von vorn, dazu Werkstatt, Schießplatz und Kaserne von hinten
+            l.Clear(); for (i = 0; i < 3; i++) { l.Add((Kind.Harbor, i, (Faction)(i + 6), 0, (i - 1) * 4.6f, 2.2f, 180)); l.Add((Kind.Workshop, i, (Faction)(i + 6), 0, (i - 1) * 4.6f - 1.1f, -1.6f, 20)); l.Add((Kind.Range, i, (Faction)(i + 6), 0, (i - 1) * 4.6f + 1.2f, -1.6f, 20)); } await Take("g35-hafen", new Vector3(0, .6f, -.4f), 17, .62f, l);
             l.Clear(); l.Add((Kind.Relic, -1, 0, 0, -.8f, 0, 180)); l.Add((Kind.Relic, -1, 0, 4, .6f, 0, 210)); await Take("g27-schrein", new Vector3(0, .4f, 0), 3.6f, .4f, l);
             l.Clear(); l.Add((Kind.TradeCart, 0, 0, 0, -1.3f, 0, 250)); l.Add((Kind.TradeCart, 1, 0, 1, 1.4f, .3f, 60)); l.Add((Kind.TradeCart, 2, 0, 2, .2f, -2.2f, 180)); await Take("g28-karren", new Vector3(0, .5f, -.4f), 6.2f, .42f, l);
-            for (i = 0; i < 6; i++) { l.Clear(); l.Add((Kind.Wonder, i, (Faction)i, 0, -3.2f, 0, 180)); l.Add((Kind.Wonder, i, (Faction)i, 0, 3.4f, 0, 38)); await Take("g2" + i + "-wunder", new Vector3(0, 1.75f, .3f), 17, .46f, l); }
+            for (i = 0; i < 9; i++) { l.Clear(); l.Add((Kind.Wonder, i % 8, (Faction)i, 0, -3.2f, 0, 180)); l.Add((Kind.Wonder, i % 8, (Faction)i, 0, 3.4f, 0, 38)); await Take((i < 6 ? "g2" + i : "g4" + i) + "-wunder", new Vector3(0, 1.75f, .3f), 17, .46f, l); }
             l.Clear(); i = 0; foreach (var k in new[] { Kind.Smithy, Kind.Workshop, Kind.Depot }) l.Add((k, i, (Faction)i, 0, (i++ - 1) * 3.2f, 0, 180)); await Take("g12-handwerk", new Vector3(0, .6f, 0), 9.5f, .5f, l);
             l.Clear(); i = 0; foreach (var k in new[] { Kind.Barracks, Kind.Market, Kind.Stable }) l.Add((k, i + 3, (Faction)i, 0, (i++ - 1) * 3.3f, 0, 180)); await Take("g13-hof", new Vector3(0, .6f, 0), 9.5f, .5f, l);
             l.Clear(); for (i = 0; i < 3; i++) l.Add((Kind.Hut, i, (Faction)i, i, (i - 1) * 2.4f, 0, 20)); await Take("g14-huetten", new Vector3(0, .5f, 0), 6.6f, .5f, l);

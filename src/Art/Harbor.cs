@@ -32,7 +32,7 @@ namespace Grenzmark.Art
             var winch = Mover(m, -.86f, 1.34f, -.14f, Motion.Wind, .5f); winch.Limb(P(-.045f, 0, 0), P(.045f, 0, 0), .04f, .04f, DarkWood * 1.2f, 9); for (int i = 0; i < 3; i++) { float a = i * 2.094f; winch.Beam(P(0, 0, 0), P(.04f, MathF.Cos(a) * .07f, MathF.Sin(a) * .07f), .012f, .012f, Iron * .6f); }
             var cord = Mover(m, -.86f, 1.31f, -.14f, Motion.Rope, .62f); cord.Limb(P(0, 0, 0), P(0, -1, 0), .008f, .008f, Rope * .9f, 5); var sacks = Mover(m, -.86f, 1.31f, -.14f, Motion.Hoist, .62f); Sack(sacks, 0, -.27f, 0, .1f, 3); sacks.At(0, 0, 0).Limb(P(0, -.1f, 0), P(0, 0, 0), .008f, .008f, Rope, 4);
             b.Group(.12f, QuayTop - .02f, -.95f); Walls(b, s, .8f, .92f, .64f, .46f, 32); Roof(b, s, .8f, .92f, .64f, .46f, .12f); Door(b, s, -.14f, .03f, .47f, 0, .26f, .44f); Window(b, s, .2f, .27f, .465f, 0, .17f, .2f, false, true); Window(b, s, 0, .75f, .465f, 0, .13f, .14f, false); Window(b, s, .41f, .27f, -.1f, 90, .16f, .18f); Door(b, s, 0, .03f, -.47f, 180, .26f, .42f); b.Group();
-            Chimney(b, .34f, .84f, -1.2f, .5f, .17f); m.Smoke.Add(P(.34f, 1.5f, -1.2f)); Drape(b, -.33f, .8f, -.47f, team, .5f); Vane(m, .12f, 1.42f, -.62f, 2);
+            Chimney(b, s, .34f, .84f, -1.2f, .5f, .17f); m.Smoke.Add(P(.34f, 1.5f, -1.2f)); Drape(b, -.33f, .8f, s.Manner == Manner.Plain ? -.47f : -.41f, team, .5f); Weathervane(m, s, .12f, 1.42f, -.62f, 2);
 
             // Stockfisch auf dem Gerüst
             for (int r = 0; r < 2; r++)

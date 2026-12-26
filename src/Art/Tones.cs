@@ -7,7 +7,9 @@ namespace Grenzmark.Art
         // Seefahrt
         Waves, Gull, Timber, Oars, Net, Splash, Embark, Mallet, Siphon, Blast, Sink,
         // Glaube und Handel
-        Cart, Chant, Handbell, Peal, Coins }
+        Cart, Chant, Handbell, Peal, Coins,
+        // Truppen der Franken, Wikinger und Osmanen
+        Musket, Hurl, Roar }
 
     /// <summary>Eine Eigenschwingung eines Körpers: Frequenz, Nachklingzeit bis -60 dB, Stärke.</summary>
     struct Mode { public float F, T60, A; public Mode(float f, float t60, float a) { F = f; T60 = t60; A = a; } }
@@ -286,7 +288,7 @@ namespace Grenzmark.Art
                 case Sfx.Order: case Sfx.Chat: case Sfx.Built: case Sfx.Ready: case Sfx.Research: case Sfx.Alarm: case Sfx.Capture: case Sfx.Gloom: case Sfx.Bell: case Sfx.Win: case Sfx.Lose: return 0;     // spielt die Kapelle, siehe Songs.Calls
                 case Sfx.Clash: return 9; case Sfx.Chop: case Sfx.Dig: case Sfx.Bow: case Sfx.Death: case Sfx.Chirp: return 7; case Sfx.Click: return 5;
                 case Sfx.Creak: return 5; case Sfx.Boulder: case Sfx.Bleat: case Sfx.Grunt: case Sfx.Cricket: case Sfx.Rumble: return 4; case Sfx.Cannon: case Sfx.Collapse: case Sfx.Trap: case Sfx.Pour: case Sfx.Slam: return 3; case Sfx.Mill: case Sfx.Oven: case Sfx.Brew: return 4;
-                case Sfx.Waves: case Sfx.Gull: case Sfx.Timber: case Sfx.Oars: case Sfx.Mallet: return 6; case Sfx.Net: case Sfx.Splash: case Sfx.Embark: return 4; case Sfx.Siphon: return 3; case Sfx.Blast: case Sfx.Sink: return 2; case Sfx.Tavern: return 5; case Sfx.Ignite: case Sfx.CaveIn: case Sfx.Flood: return 2; case Sfx.Cart: case Sfx.Coins: return 4; case Sfx.Chant: case Sfx.Handbell: return 3; case Sfx.Peal: return 2; default: return 1;
+                case Sfx.Waves: case Sfx.Gull: case Sfx.Timber: case Sfx.Oars: case Sfx.Mallet: return 6; case Sfx.Net: case Sfx.Splash: case Sfx.Embark: return 4; case Sfx.Siphon: return 3; case Sfx.Blast: case Sfx.Sink: return 2; case Sfx.Tavern: return 5; case Sfx.Ignite: case Sfx.CaveIn: case Sfx.Flood: return 2; case Sfx.Cart: case Sfx.Coins: return 4; case Sfx.Chant: case Sfx.Handbell: return 3; case Sfx.Peal: return 2; case Sfx.Musket: return 6; case Sfx.Hurl: return 4; case Sfx.Roar: return 4; default: return 1;
             }
         }
         const float A2 = 110, D3 = 146.83f, E3 = 164.81f, G3 = 196, A3 = 220, H3 = 246.94f, Cis4 = 277.18f, D4 = 293.66f, Fis4 = 369.99f, A4 = 440;
@@ -514,6 +516,8 @@ namespace Grenzmark.Art
 
                 // ------------------------------------------------ Glaube und Handel, siehe TonesGlory.cs
                 case Sfx.Cart: return Cart(new Track(3.2f, seed), v); case Sfx.Coins: return Coins(new Track(1.3f, seed)); case Sfx.Chant: return Chant(new Track(9.5f, seed), v); case Sfx.Handbell: return Handbell(new Track(3.4f, seed), v); case Sfx.Peal: return Peal(new Track(10, seed), v);
+                // ------------------------------------------------ Völkertruppen, siehe TonesFolk.cs
+                case Sfx.Musket: return Musket(new Track(2.4f, seed)); case Sfx.Hurl: return Hurl(new Track(1.1f, seed)); case Sfx.Roar: return Roar(new Track(2.3f, seed), v);
 
                 // ------------------------------------------------ Tiere
                 case Sfx.Bleat:

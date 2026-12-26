@@ -71,6 +71,9 @@ namespace Grenzmark.Sim
             if (f == Faction.Mongolen && (d.Tags & Tag.Mounted) != 0) return d.Cost.Percent(90);
             if (f == Faction.Normannen && k == Kind.Tower) return d.Cost.Percent(75);
             if (f == Faction.Schotten && d.IsBuilding) { var c = d.Cost; c.Wood = c.Wood * 85 / 100; return c; }
+            if (f == Faction.Franken && k == Kind.Fortress) return d.Cost.Percent(75);
+            if (f == Faction.Wikinger && d.IsShip) return d.Cost.Percent(80);
+            if (f == Faction.Osmanen && d.Needs == Tech.Powder) return d.Cost.Percent(80);
             return d.Cost;
         }
         /// <summary>Darf dieses Volk die Einheit überhaupt ausbilden?</summary>
@@ -90,6 +93,7 @@ namespace Grenzmark.Sim
             if (d.IsBuilding && p.Has(Tech.Masonry2)) hp = hp * 130 / 100;
             if (d.IsShip && p.Has(Tech.Hull)) hp = hp * 125 / 100;
             if (k(Tag.Infantry) && p.Faction == Faction.Sachsen) hp = hp * 110 / 100;
+            if (k(Tag.Mounted) && p.Faction == Faction.Franken) hp = hp * 115 / 100;
             if (k(Tag.Mounted) && p.Has(Tech.Breeding)) hp += 25;
             if (k(Tag.Siege) && p.Has(Tech.Frames)) hp = hp * 130 / 100;
             if (d.Kind == Kind.Spearman && p.Has(Tech.Pikes)) hp += 15;
@@ -109,7 +113,7 @@ namespace Grenzmark.Sim
             if (e.Kind == Kind.SiegeTower) return e.Def.Speed * (100 + 4 * e.Crew.Count) / 100;     // die Insassen schieben mit
             if (e.IsShip) return Players[e.Owner].Has(Tech.Rigging) ? e.Def.Speed * 112 / 100 : e.Def.Speed;
             if (e.Relic != 0) return e.Def.Speed * 4 / 5;      // der Schrein ist schwer
-            if ((e.Def.Tags & Tag.Mounted) == 0) return e.Def.Speed;
+            if ((e.Def.Tags & Tag.Mounted) == 0) return (e.Def.Tags & Tag.Infantry) != 0 && Players[e.Owner].Faction == Faction.Wikinger ? e.Def.Speed * 110 / 100 : e.Def.Speed;
             var p = Players[e.Owner]; if (e.Kind == Kind.TradeCart && p.Has(Tech.Caravan)) return e.Def.Speed * (140 + (p.Faction == Faction.Mongolen ? 10 : 0) + (p.Has(Tech.Horseshoes) ? 10 : 0)) / 100;
             return e.Def.Speed * (100 + (p.Faction == Faction.Mongolen ? 10 : 0) + (p.Has(Tech.Horseshoes) ? 10 : 0)) / 100;
         }
@@ -117,12 +121,14 @@ namespace Grenzmark.Sim
         public int AttackOf(Entity e)
         {
             var p = Players[e.Owner]; int a = e.Def.Attack;
-            if (e.Def.Pierce) a += (p.Has(Tech.Arrows1) ? 1 : 0) + (p.Has(Tech.Arrows2) ? 2 : 0) + (p.Has(Tech.Arrows3) ? 2 : 0);
+            if (e.Def.Pierce && !e.Def.Cleaves) a += (p.Has(Tech.Arrows1) ? 1 : 0) + (p.Has(Tech.Arrows2) ? 2 : 0) + (p.Has(Tech.Arrows3) ? 2 : 0);
             else if (e.IsMilitary && (e.Def.Tags & (Tag.Siege | Tag.Ship)) == 0) a += (p.Has(Tech.Blades1) ? 2 : 0) + (p.Has(Tech.Blades2) ? 3 : 0) + (p.Has(Tech.Blades3) ? 4 : 0);
             if (e.Kind == Kind.Spearman && p.Has(Tech.Pikes)) a += 2;
             var master = MasteryOf(e.Def); if (master != Tech.None && p.Has(master)) a = master == Tech.SiegeCraft ? a * 125 / 100 : a + (master == Tech.Champions || master == Tech.Arbalest || master == Tech.Fleet ? 2 : 3);
-            return a;
+            return Raging(e) ? a * 3 / 2 : a;
         }
+        /// <summary>Ein Berserker gerät in Raserei, sobald er die Hälfte seines Lebens verloren hat.</summary>
+        public static bool Raging(Entity e) => e.Kind == Kind.Berserker && e.Hp * 2 < e.MaxHp;
         public int ArmorOf(Entity e, bool pierce)
         {
             int a = pierce ? e.Def.PierceArmor : e.Def.Armor;
@@ -138,7 +144,7 @@ namespace Grenzmark.Sim
             if (e.Def.Pierce)
             {
                 var p = Players[e.Owner];
-                r += (p.Has(Tech.Arrows1) ? One / 2 : 0) + (p.Has(Tech.Arrows2) ? One / 2 : 0) + (p.Has(Tech.Arrows3) ? One / 2 : 0);
+                if (!e.Def.Cleaves) r += (p.Has(Tech.Arrows1) ? One / 2 : 0) + (p.Has(Tech.Arrows2) ? One / 2 : 0) + (p.Has(Tech.Arrows3) ? One / 2 : 0);
                 if (e.Kind == Kind.Archer && p.Faction == Faction.Normannen) r += One;
                 if (e.Up) r += HeightBonus(e);
             }
@@ -302,6 +308,7 @@ namespace Grenzmark.Sim
             if (boarded) { Units.RemoveAll(u => u.Inside != 0); boarded = false; }
             Separate();
             foreach (var e in Animals) { e.PX = e.X; e.PY = e.Y; e.Moving = false; if (!e.Dead) StepAnimal(e); e.TX = e.X >> 10; e.TY = e.Y >> 10; }
+            if (Tick % 30 == 0) { foreach (var u in Units) Knit(u); foreach (var b in Buildings) Knit(b); }
             if (Tick % 60 == 0)
                 foreach (var u in Units)
                     if (!u.Dead && u.Hp < u.MaxHp && u.Order != Order.Attack && (u.Def.Tags & (Tag.Siege | Tag.Ship)) == 0 && Players[u.Owner].Has(Tech.Herbs)) u.Hp++;
@@ -315,6 +322,9 @@ namespace Grenzmark.Sim
             if (Tick % 20 == 10) CheckVictory();
             Tick++;
         }
+
+        /// <summary>Die Wunden der Berserker schließen sich von selbst, auch mitten im Kampf, an Bord und hinter Mauern.</summary>
+        static void Knit(Entity e) { if (e.Kind == Kind.Berserker && !e.Dead && e.Hp < e.MaxHp) e.Hp++; if (e.Crew != null) foreach (var c in e.Crew) Knit(c); }
 
         readonly List<Entity> opened = new List<Entity>();     // zerstörte Zugbrücken: darunter liegt wieder der Graben
         void Cleanup()

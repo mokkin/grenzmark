@@ -9,7 +9,7 @@ namespace Grenzmark.Art
     {
         static void Wonder(Model m, MeshData b, Rgb team, int faction)
         {
-            switch (faction) { case 0: Cathedral(m, b, team); break; case 1: Palatium(m, b, team); break; case 2: Karakorum(m, b, team); break; case 3: Mount(m, b, team); break; case 4: HagiaSophia(m, b, team); break; default: MoatCastle(m, b, team); break; }
+            switch (faction) { case 0: Cathedral(m, b, team); break; case 1: Palatium(m, b, team); break; case 2: Karakorum(m, b, team); break; case 3: Mount(m, b, team); break; case 4: HagiaSophia(m, b, team); break; case 5: MoatCastle(m, b, team); break; case 6: PalatineChapel(m, b, team); break; case 7: StaveChurch(m, b, team); break; default: GreatMosque(m, b, team); break; }
             b.Group(); b.At(0, 0, 0);
         }
         static void Blazes(Model m, params V3[] at) { foreach (var p in at) m.Fire.Add(p); }

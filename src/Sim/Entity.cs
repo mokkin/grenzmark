@@ -147,7 +147,8 @@ namespace Grenzmark.Sim
         public int Appetite, Thirst, Purse, Crumbs;
         /// <summary>Seit der letzten Auswertung: Rationen insgesamt, davon Brot, davon ausgefallen; Biere, davon ausgefallen.</summary>
         public int Meals, Loaves, Missed, Rounds, Dry;
-        public bool Has(Tech t) => Techs[(int)t];
+        /// <summary>Ist die Forschung abgeschlossen? Mit Schießpulver kennen sich die Osmanen ab der Epoche Reich von Haus aus.</summary>
+        public bool Has(Tech t) => Techs[(int)t] || t == Tech.Powder && Faction == Faction.Osmanen && Era > 2;
     }
 
     public enum Ev : byte { Hit, Shot, Death, Collapse, Built, Trained, Researched, Captured, Attacked, Chop, Info, Trapped, Fire, Pour,

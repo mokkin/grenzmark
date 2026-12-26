@@ -20,7 +20,7 @@ namespace Grenzmark.Sim
         public static Slot Read(BinaryReader r)
         {
             var s = new Slot { Type = (SlotType)r.ReadByte(), Name = r.ReadString(), Faction = (Faction)r.ReadByte(), Team = r.ReadByte(), AiLevel = r.ReadByte() };
-            if (s.Type > SlotType.Ai || (int)s.Faction > 5 || s.Team >= GameSetup.MaxPlayers || s.AiLevel >= Skill.Count || s.Name.Length > 32) throw new InvalidDataException("Ungültiger Spielerplatz");
+            if (s.Type > SlotType.Ai || (int)s.Faction >= Defs.FactionNames.Length || s.Team >= GameSetup.MaxPlayers || s.AiLevel >= Skill.Count || s.Name.Length > 32) throw new InvalidDataException("Ungültiger Spielerplatz");
             return s;
         }
     }
@@ -33,10 +33,10 @@ namespace Grenzmark.Sim
         public MapType Map;
         public int PointLimit = 1000;      // 0 = nur Eroberung
         /// <summary>
-        /// Stand der Spielregeln: 1 = Fassung 0.9, 2 = 0.9.1 (Gebäude lassen sich drehen, Wachen bleiben oben), 3 = 0.9.2 (Besatzung in Türmen und Festen, wehrhafte Siedler, Stellung halten, Gebiet bewachen), 4 = 0.10 (Reliquien, Handelskarren, Wunder), 5 = Formationen, angestellte Befehle, Patrouille und Hilfslieferungen. Geht nicht übers Netz, dort spielen alle nach dem neuesten;
+        /// Stand der Spielregeln: 1 = Fassung 0.9, 2 = 0.9.1 (Gebäude lassen sich drehen, Wachen bleiben oben), 3 = 0.9.2 (Besatzung in Türmen und Festen, wehrhafte Siedler, Stellung halten, Gebiet bewachen), 4 = 0.10 (Reliquien, Handelskarren, Wunder), 5 = 0.11 (Formationen, angestellte Befehle, Patrouille, Hilfslieferungen), 6 = 0.12 (Franken, Wikinger, Osmanen). Geht nicht übers Netz, dort spielen alle nach dem neuesten;
         /// nur ein älterer Spielstand setzt ihn herab, damit er sich beim Laden genauso wiederholt, wie er gespielt wurde.
         /// </summary>
-        public const int Latest = 5; public int Rules = Latest;
+        public const int Latest = 6; public int Rules = Latest;
         /// <summary>Wunder und der Besitz aller Reliquien entscheiden die Partie, wenn sie lange genug währen.</summary>
         public bool Glory = true;
         /// <summary>Karte mit offenem Meer.</summary>

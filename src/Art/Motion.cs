@@ -160,13 +160,13 @@ namespace Grenzmark.Art
         static Stance Lunge(Stance s, float fwd, float down, float chestP, float chestYaw, V3 r, V3 rd) { s.Hip = P(0, -down, fwd); s.ChestP = chestP; s.ChestY = chestYaw; s.HipY *= .4f; s.FootL.Z += fwd * .9f; s.ToeR = 24; s.FootR.Y += .024f; s.R = r; s.RD = rd; return s; }
         static Stance Coil(Stance s, float back, float chestP, float chestYaw, V3 r, V3 rd) { s.Hip = P(0, s.Hip.Y - .01f, -back); s.ChestP = chestP; s.ChestY = chestYaw; s.R = r; s.RD = rd; return s; }
 
-        enum Style { Tool, Spear, Sword, Bow, Cross, Flail, Hammer, Harpoon, Staff, Lance, Mace, Banner }
+        enum Style { Tool, Spear, Sword, Bow, Cross, Flail, Hammer, Harpoon, Staff, Lance, Mace, Banner, Throw, Twin, Gun }
         static Style StyleOf(Kind k)
         {
             switch (k)
             {
                 case Kind.Spearman: return Style.Spear; case Kind.Swordsman: return Style.Sword; case Kind.Archer: case Kind.HorseArcher: return Style.Bow; case Kind.Stalker: case Kind.Crossbow: return Style.Cross; case Kind.Thresher: return Style.Flail; case Kind.Hammerer: case Kind.Sapper: return Style.Hammer;
-                case Kind.Harpooner: return Style.Harpoon; case Kind.Healer: return Style.Staff; case Kind.Rider: case Kind.Lancer: return Style.Lance; case Kind.Cataphract: return Style.Mace; case Kind.Scout: return Style.Banner; default: return Style.Tool;
+                case Kind.Axeman: return Style.Throw; case Kind.Berserker: return Style.Twin; case Kind.Janissary: return Style.Gun; case Kind.Harpooner: return Style.Harpoon; case Kind.Healer: return Style.Staff; case Kind.Rider: case Kind.Lancer: return Style.Lance; case Kind.Cataphract: return Style.Mace; case Kind.Scout: return Style.Banner; default: return Style.Tool;
             }
         }
         /// <summary>Haltungen je Waffe: Ruhe, Marsch, Kampf, Ausholen, Treffer, Nachschwung; arms = wie weit die Arme beim Gehen pendeln.</summary>
@@ -213,14 +213,17 @@ namespace Grenzmark.Art
                     idle.L = P(-.21f, .4f, .09f); idle.LD = P(.05f, .6f, .8f); march = idle; march.LD = P(.1f, .25f, .96f); arms = .5f; guard = new Stance { HipY = 40, ChestY = 40, FootL = P(-.02f, Sole, .14f), FootR = P(.03f, Sole, -.14f), TurnL = 14, TurnR = 74, L = P(-.02f, .67f, .42f), LD = P(.04f, 1, -.1f), R = P(.03f, .67f, .29f), RD = P(0, 1, 0), HeadR = -6 }; back = hit = after = guard; break;
                 case Style.Cross:
                     two = .2f; idle.R = P(.12f, .47f, .12f); idle.RD = P(-.62f, .16f, .75f); march.R = P(.12f, .5f, .13f); march.RD = P(-.66f, .3f, .68f); arms = .12f; guard = Fight(.02f, 26, 14, P(.075f, .68f, .1f), P(-.02f, .05f, 1)); guard.HeadR = -9; back = hit = after = guard; break;
+                case Style.Throw: shield = true; ThrowPoses(n, out idle, out march, out guard, out back, out hit, out after); break;
+                case Style.Twin: arms = .55f; TwinPoses(n, out idle, out march, out guard, out back, out hit, out after); break;
+                case Style.Gun: arms = .3f; GunPoses(Seed, out idle, out march, out guard); back = hit = after = guard; break;
                 default:
                     idle.R = P(.23f, .42f, .1f); idle.RD = P(.05f, -.92f, .38f); idle.L = P(-.19f, .37f, .06f); march.R = P(.17f, .56f, .1f); march.RD = P(.06f, .62f, -.78f); arms = .75f; guard = Fight(.03f, 18, 12, P(.2f, .6f, .06f), P(-.1f, .8f, .55f)); back = Coil(guard, .03f, -8, 34, P(.17f, .9f, -.06f), P(.08f, .5f, -.86f)); hit = Lunge(guard, .07f, .04f, 18, -20, P(.05f, .56f, .3f), P(-.05f, -.05f, 1)); after = Stance.Mix(hit, guard, .4f); break;
             }
-            if (st == Style.Banner || st == Style.Tool || st == Style.Staff || st == Style.Bow || two != 0) return;
+            if (st == Style.Banner || st == Style.Tool || st == Style.Staff || st == Style.Bow || st == Style.Twin || st == Style.Gun || two != 0) return;
             if (shield) { Guarded(ref idle, si, P(-.6f, 0, .8f)); Guarded(ref march, P(-.2f, .46f, .12f), P(-.42f, .02f, .9f)); Guarded(ref guard, sg, P(-.12f, .06f, 1)); Guarded(ref back, sg + P(.02f, .03f, .02f), P(-.05f, .1f, 1)); Guarded(ref hit, P(-.2f, .5f, .08f), P(-.6f, .05f, .8f)); Guarded(ref after, P(-.17f, .5f, .12f), P(-.45f, .05f, .9f)); }
         }
         /// <summary>So lange braucht die Waffe, bis sie wieder in der Deckung ist: Schweres schwingt länger nach.</summary>
-        static float Drag(Style st) => st == Style.Hammer ? .95f : st == Style.Flail || st == Style.Mace ? .86f : st == Style.Spear || st == Style.Lance ? .6f : .72f;
+        static float Drag(Style st) => st == Style.Hammer ? .95f : st == Style.Twin ? .62f : st == Style.Flail || st == Style.Mace ? .86f : st == Style.Spear || st == Style.Lance ? .6f : .72f;
         /// <summary>Hieb: ausholen vor dem Treffer, durchschlagen, nachschwingen, zurück in die Deckung. Die Kraft kommt aus der Hüfte: sie dreht vor, Schultern und Arme folgen.</summary>
         Stance Strike(in Stance guard, in Stance back, in Stance hit, in Stance after, float wind)
         {
@@ -252,14 +255,15 @@ namespace Grenzmark.Art
             if (Kind == Kind.Settler) flag = Working && (Job == Models.Job.Peel || Job == Models.Job.Scythe) ? P(0, 1, 0) : default;     // Blatt und Sense bleiben waagerecht
             Ease(ref climb, Climbing ? 1 : 0, 11); phase += Moved / (Climbing ? .38f : StrideOf(run)); var e = new Extra(); Breathe(ref e, 1 - climb);
             // Jeder hält sich anders; der Aufprall des Hiebs geht durch den ganzen Körper
-            e.ChestP += 4 * Rnd(16) - 1; e.HipY += 3 * (Rnd(17) - .5f); if (Combat && Since < .8f && StyleOf(Kind) != Style.Bow) { float q = MathF.Exp(-7 * Since), w = MathF.Sin(Since * 26); e.Hip += P(0, -.012f * q * MathF.Abs(w), .008f * q * w); e.ChestP += 3.5f * q * w; e.HeadP += 5 * q * MathF.Sin(Since * 26 - .8f); } var s = Armed(r, false, ref e, out float two, out float arms); if (Working && Kind == Kind.Settler) s = Labour(s, ref two); if (Loaded) { e.ChestP += 9 + 7 * go; e.HeadP -= 7; s.L = V3.Mix(s.L, P(-.1f, .6f, .12f), .85f); s.LD = Stance.Slerp(s.LD, P(.3f, .8f, .4f), .85f); }
+            e.ChestP += 4 * Rnd(16) - 1; e.HipY += 3 * (Rnd(17) - .5f); if (Combat && Since < .8f && StyleOf(Kind) != Style.Bow && StyleOf(Kind) != Style.Gun) { float q = MathF.Exp(-7 * Since), w = MathF.Sin(Since * 26); e.Hip += P(0, -.012f * q * MathF.Abs(w), .008f * q * w); e.ChestP += 3.5f * q * w; e.HeadP += 5 * q * MathF.Sin(Since * 26 - .8f); } var s = Armed(r, false, ref e, out float two, out float arms); if (Working && Kind == Kind.Settler) s = Labour(s, ref two); if (Loaded) { e.ChestP += 9 + 7 * go; e.HeadP -= 7; s.L = V3.Mix(s.L, P(-.1f, .6f, .12f), .85f); s.LD = Stance.Slerp(s.LD, P(.3f, .8f, .4f), .85f); }
             if (climb > .01f) { s = Stance.Mix(s, Rungs(StyleOf(Kind)), climb); if (climb > .4f) two = 0; }
+            if (Kind == Kind.Berserker) Frenzy(ref s, ref e); else if (Kind == Kind.Janissary) { barrel = s.LU; s.LU = default; slip = Lerp(Lerp(-.3f, .07f, go), 0, ready); slip = Lerp(slip, .07f, climb); if (climb > .5f) barrel = P(0, -.67f, -.74f); }
             Gait(ref s, ref e, phase, go * (1 - climb), run, arms); Man(r, r.Man, Xf.Id, s, e, two, 3, Lerp(.74f, 1, climb)); Finish(r, Xf.Id);
         }
         /// <summary>Hand über Hand: Die Linke greift nach oben und zieht, die Füße treten abwechselnd eine Sprosse höher, die Waffe bleibt an der Seite. Wer einen Schild trägt, hält ihn über den Kopf.</summary>
         Stance Rungs(Style st)
         {
-            float a = .5f + .5f * Sin(phase), up = a * a * (3 - 2 * a), low = 1 - up; bool shield = st == Style.Spear || st == Style.Sword || st == Style.Harpoon;
+            float a = .5f + .5f * Sin(phase), up = a * a * (3 - 2 * a), low = 1 - up; bool shield = st == Style.Spear || st == Style.Sword || st == Style.Harpoon || st == Style.Throw;
             var s = new Stance { Hip = P(.012f * (up - low), .015f, -.02f), HipP = 6, HipR = 3.5f * (up - low), ChestP = 7, ChestY = 7 * (up - low), HeadP = -20, FootR = P(.062f, Sole + .02f + .19f * up, .12f), FootL = P(-.062f, Sole + .02f + .19f * low, .12f), ToeR = 6, ToeL = 6, TurnR = 6, TurnL = -6 };
             // Die Waffenhand stützt sich auf die Sprosse, lange Schäfte liegen über der Schulter
             bool bow = st == Style.Bow; s.R = P(.15f, .56f + .12f * low, .15f); s.RD = bow ? P(-1, 0, .1f) : st == Style.Cross ? P(.1f, .35f, -1) : P(.14f, .74f, -.66f);
@@ -282,13 +286,14 @@ namespace Grenzmark.Art
             if (Kind == Kind.Settler && Combat && Job == Models.Job.Javelin) { guard = Fight(.02f, 28, 22, P(.22f, .76f, -.04f), P(-.05f, .12f, 1)); back = Coil(guard, .05f, -8, 42, P(.2f, .85f, -.15f), P(-.03f, .18f, 1)); hit = Lunge(guard, .09f, .03f, 16, -28, P(.05f, .8f, .3f), P(0, -.1f, 1)); after = Lunge(guard, .07f, .04f, 22, -36, P(-.02f, .52f, .26f), P(-.2f, -.4f, .9f)); HideTool = Since < MathF.Min(.75f, Cool * .5f); }
             if (st == Style.Staff) { float sway = Sin(Time * .55f + Rnd(2)); var heal = guard; heal.R += P(-.02f * sway, .03f * sway, .02f); heal.L += P(0, .025f * Sin(Time * .55f + .3f), .015f * sway); heal.ChestY = 6 * sway; guard = heal; Ease(ref carry, Working ? 1 : 0, 6); var h = Stance.Mix(idle, Strike(heal, back, hit, after, .4f), MathF.Max(carry, ready)); return Stance.Mix(h, march, go); }
             if (!Working && go < .3f && ready < .3f) Gesture(ref idle, st, r);
-            var calm = Stance.Mix(idle, march, go); Stance fight = st == Style.Bow ? Shoot(guard, seated) : st == Style.Cross ? Crank(guard, ref two) : Strike(guard, back, hit, after, MathF.Min(.5f, Cool * .4f)); if (st == Style.Bow && go > .05f) fight = Stance.Mix(fight, march, go * .85f);
+            var calm = Stance.Mix(idle, march, go); Stance fight = st == Style.Bow ? Shoot(guard, seated) : st == Style.Cross ? Crank(guard, ref two) : st == Style.Gun ? Reload(guard) : Strike(guard, back, hit, after, MathF.Min(.5f, Cool * .4f)); if (st == Style.Bow && go > .05f) fight = Stance.Mix(fight, march, go * .85f);
+            if (st == Style.Throw) fight = Redraw(fight); if (st == Style.Gun && ready < .5f) held = ram = 0;
             return Stance.Mix(calm, fight, ready * (1 - .55f * go * (Since < .7f ? 0 : 1)));
         }
         /// <summary>Kleine Gesten: am Kopf kratzen, Stirn wischen, sich strecken, die Waffe prüfen.</summary>
         void Gesture(ref Stance s, Style st, Rig r)
         {
-            float every = 7 + 5 * Rnd(12), t = Time + Rnd(13) * every; int turn = (int)MathF.Floor(t / every); float u = (t - turn * every) / 2.6f; if (u > 1) return; float w = S01(0, .22f, u) * (1 - S01(.78f, 1, u)); int pick = (int)(MeshData.Hash(Seed, turn + 60) * 5); bool shield = V3.Dot(s.LU, s.LU) > .01f; float q = Sin(u * 5.2f); if (Mood > 0 && pick > 2) pick = 5; else if (Mood < 0 && pick > 1) pick = 6;
+            float every = 7 + 5 * Rnd(12), t = Time + Rnd(13) * every; int turn = (int)MathF.Floor(t / every); float u = (t - turn * every) / 2.6f; if (u > 1) return; float w = S01(0, .22f, u) * (1 - S01(.78f, 1, u)); int pick = (int)(MeshData.Hash(Seed, turn + 60) * 5); bool shield = st != Style.Gun && V3.Dot(s.LU, s.LU) > .01f; if (st == Style.Twin && pick < 2) pick += 7; float q = Sin(u * 5.2f); if (Mood > 0 && pick > 2) pick = 5; else if (Mood < 0 && pick > 1) pick = 6;
             var g = s; switch (pick)
             {
                 case 0: if (shield) { g.L += P(.05f, .1f, .06f); g.HeadY = -14; g.HeadP = 18; } else { g.L = P(-.07f + .012f * q, .8f, .06f); g.LD = P(.6f, .3f, .2f); g.HeadR = 9; g.HeadP = 6; } break;          // Kopf kratzen / Schild prüfen
@@ -297,6 +302,8 @@ namespace Grenzmark.Art
                 case 3: g.ChestP = -9; g.HeadP = -13; g.Hip = P(0, .004f, .012f); if (!shield) { g.L = P(-.27f, .62f + .02f * q, .02f); g.LD = P(-.3f, .5f, .6f); } break;                                                       // Strecken
                 case 5: g.R = P(.2f, .93f + .05f * q, .06f); g.RD = P(.12f, 1, .15f); g.L = P(-.2f, .93f - .05f * q, .06f); g.LD = P(-.12f, 1, .15f); g.ChestP = -9; g.HeadP = -12; g.Hip = P(0, -.02f + .035f * MathF.Abs(q), 0); break;                                                                                 // Jubeln
                 case 6: g.L = P(-.13f, .74f + .05f * MathF.Abs(q), .19f); g.LD = P(.25f, .9f, .4f); g.HeadY = 20 * Sin(u * 4); g.HeadP = 10; g.ChestP = 9; g.Hip = P(0, -.008f, .012f); break;                                                                                                                         // Faust schütteln
+                case 7: g.R = P(.05f + .07f * MathF.Abs(q), .72f, .28f); g.RD = P(-.62f, .74f, .25f); g.L = P(-.05f - .07f * MathF.Abs(q), .7f, .3f); g.LD = P(.62f, .74f, .25f); g.HeadP = -5; g.ChestP = 7; break;                                                       // Äxte aneinanderschlagen
+                case 8: g.L = P(-.06f, .56f, .27f); g.LD = P(.55f, .62f, .55f); g.R = P(.24f, .42f, .1f); g.HeadP = 17; g.HeadY = -10; g.ChestP = 6; break;                                                                                                                  // Schneide mustern
                 default: g.FootL = P(-.1f, Sole + .03f * MathF.Abs(q), .06f); g.HeadP = 16; g.HeadY = -10; g.TurnL = -20; break;                                                                                                   // Fuß scharren
             }
             s = Stance.Mix(s, g, w);
@@ -331,7 +338,8 @@ namespace Grenzmark.Art
                     {
                         float set = Since > 20 ? 1 : Since < .05f ? 0 : S01(.3f, .6f, t); bool bolt = Since > 20 || t > .66f; var m = hr; m.O = hr.At(J + Models.Moved(1) + P(0, -.012f * set, -.155f * set)); Skin[x] = m * Xf.Id.Scaled(bolt ? 1 : .001f) * Xf.Move(J * -1); break;
                     }
-                case Style.Harpoon: { bool have = Since > 20 || t > .5f; var m = hr; m.O = hr.At(Bones.Grip); Skin[x] = m * Xf.Id.Scaled(have ? 1 : .001f) * Xf.Move(J * -1); break; }
+                case Style.Gun: Gun(r, root, o); break;
+                case Style.Throw: case Style.Harpoon: { bool have = Since > 20 || t > (Kind == Kind.Axeman ? .4f : .5f); var m = hr; m.O = hr.At(Bones.Grip); Skin[x] = m * Xf.Id.Scaled(have ? 1 : .001f) * Xf.Move(J * -1); break; }
                 case Style.Flail:
                     {
                         // Schlägel an der Kette: träge Masse, die dem Schaft folgt
@@ -420,7 +428,7 @@ namespace Grenzmark.Art
                 float yaw = way == 2 ? 62 * down : 0; fall = Xf.Move(0, .115f * down, 0) * Xf.Rot(-86 * down + 5 * settle, yaw * .5f); d = Stand(); d.R = P(.34f, .68f, -.02f); d.RD = P(.55f, .83f, .02f); d.L = P(-.31f, .5f, -.01f); d.LD = P(-.1f, .15f, 1); d.HeadY = way == 2 ? 40 : -34; d.HeadP = -8; d.FootR = P(.13f, .03f, .03f); d.FootL = P(-.09f, .1f, .11f); d.ToeR = 46; d.ToeL = 20; d.TurnR = 40; d.TurnL = -22; if (way == 2) { d.HipR = 6; d.ChestR = -9; }
                 s.Hip = P(0, -.07f * buckle * (1 - lie01), -.04f * buckle); s.ChestP = -20 * buckle; s.HeadP = -26 * buckle; s.R = V3.Mix(s.R, P(.3f, .72f, .1f), buckle); s.RD = Stance.Slerp(s.RD, P(.4f, .8f, .4f), buckle); s.L = V3.Mix(s.L, P(-.29f, .74f, .1f), buckle);
             }
-            if (st == Style.Bow) d.LD = P(-.5f, .86f, 0); s = Stance.Mix(s, d, lie01); float g = go; go = 0; Man(r, o, root * fall, s, e, 0, 1); go = g; int x = o + Bones.Extra; var h = Skin[o + (st == Style.Bow ? Bones.HandL : Bones.HandR)]; if (st == Style.Bow || st == Style.Cross) Skin[x] = h * Xf.Id.Scaled(.001f).Around(r.Joint[x]); else if (st == Style.Flail) { var m = h; m.O = h.At(Bones.Grip + P(0, 0, .5f)); Skin[x] = m * Xf.Rot(0, 34 * lie01, 0) * Xf.Move(r.Joint[x] * -1); } else if (st == Style.Harpoon) { var m = h; m.O = h.At(Bones.Grip); Skin[x] = m * Xf.Move(r.Joint[x] * -1); }
+            if (st == Style.Bow) d.LD = P(-.5f, .86f, 0); s = Stance.Mix(s, d, lie01); float g = go; go = 0; Man(r, o, root * fall, s, e, 0, 1); go = g; int x = o + Bones.Extra; var h = Skin[o + (st == Style.Bow ? Bones.HandL : Bones.HandR)]; if (st == Style.Bow || st == Style.Cross) Skin[x] = h * Xf.Id.Scaled(.001f).Around(r.Joint[x]); else if (st == Style.Flail) { var m = h; m.O = h.At(Bones.Grip + P(0, 0, .5f)); Skin[x] = m * Xf.Rot(0, 34 * lie01, 0) * Xf.Move(r.Joint[x] * -1); } else if (st == Style.Harpoon || st == Style.Throw || st == Style.Gun) { var m = h; m.O = h.At(Bones.Grip); Skin[x] = m * Xf.Move(r.Joint[x] * -1); if (st == Style.Gun) Rod(o, m, 0); }
         }
     }
 }

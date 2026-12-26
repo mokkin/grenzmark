@@ -44,6 +44,8 @@ namespace Grenzmark.Game
             if (Client.CatchingUp) return;
             // Räder knarren, im Stollen wird gegraben
             foreach (var u in W.Units) if (u.Moving && (u.Def.Tags & Tag.Siege) != 0 && (W.Tick + u.Id * 17) % 46 == 0 && View.Vision.Visible(u.X, u.Y)) From(u.X, u.Y, Sfx.Creak, u.Kind == Kind.SiegeTower ? .55f : .3f);
+            // Halbtot geschlagen gerät der Berserker in Raserei
+            foreach (var u in W.Units) if (u.Kind == Kind.Berserker) { if (!World.Raging(u)) mad.Remove(u.Id); else if (mad.Add(u.Id) && View.Vision.Visible(u.X, u.Y)) From(u.X, u.Y, Sfx.Roar, .75f); }
             // Vor der Schenke klappern Krüge, dazu leise eine Laute
             foreach (var b in W.Buildings) if (b.Def.Guests > 0 && b.Built && W.Players[b.Owner].Merry > 20 && (W.Tick + b.Id * 31) % 190 == 0 && View.Vision.Visible(b.X, b.Y)) From(b.X, b.Y, Sfx.Tavern, .5f);
             Bustle();
@@ -53,7 +55,7 @@ namespace Grenzmark.Game
             {
                 foreach (var u in W.Units)
                 {
-                    if (!u.IsShip || u.Inside != 0) continue; bool rowed = u.Kind == Kind.Longship || u.Kind == Kind.Dromon; if ((W.Tick + u.Id * 37) % (u.Moving ? 130 : 260) != 0 && !(rowed && u.Moving && (W.Tick + u.Id * 5) % 32 == 0) || !View.Vision.Visible(u.X, u.Y)) continue;
+                    if (!u.IsShip || u.Inside != 0) continue; bool rowed = u.Kind == Kind.Longship || u.Kind == Kind.Dromon || u.Kind == Kind.Drekkar; if ((W.Tick + u.Id * 37) % (u.Moving ? 130 : 260) != 0 && !(rowed && u.Moving && (W.Tick + u.Id * 5) % 32 == 0) || !View.Vision.Visible(u.X, u.Y)) continue;
                     From(u.X, u.Y, rowed && (W.Tick + u.Id * 5) % 32 == 0 ? Sfx.Oars : Sfx.Timber, u.Kind == Kind.FishingBoat ? .25f : .5f);
                 }
                 foreach (var b in W.Buildings) if (b.Kind == Kind.Harbor && b.Built && b.Queue.Count > 0 && b.Queue[0].Kind != Kind.None && (W.Tick + b.Id * 11) % 36 == 0 && View.Vision.Visible(b.X, b.Y)) From(b.X, b.Y, Sfx.Mallet, .4f);
@@ -66,7 +68,7 @@ namespace Grenzmark.Game
                 switch (e.Type)
                 {
                     case Ev.Hit: if (seen) { Hear(!Defs.Get(e.Kind).Lob ? Sfx.Clash : View.Afloat(x, z) ? Sfx.Splash : Sfx.Boulder, vol * .7f); if (Defs.Get(e.Kind).Lob) View.Impact(x, z, e.Kind == Kind.Cannon || e.Kind == Kind.ThunderCog); else View.Sparks(x, z, e.Kind); } break;
-                    case Ev.Shot: if (seen) { if (e.Kind == Kind.Cannon || e.Kind == Kind.ThunderCog) { Hear(Sfx.Cannon, vol); View.Muzzle(e.X, e.Y); } else Hear(Sfx.Bow, vol * .6f); } break;
+                    case Ev.Shot: if (seen) { if (e.Kind == Kind.Cannon || e.Kind == Kind.ThunderCog) { Hear(Sfx.Cannon, vol); View.Muzzle(e.X, e.Y); } else if (e.Kind == Kind.Janissary) { Hear(Sfx.Musket, vol * .8f); View.Volley(e.X, e.Y); } else Hear(e.Kind == Kind.Axeman ? Sfx.Hurl : Sfx.Bow, vol * .6f); } break;
                     case Ev.Death: if (seen) Hear(e.Kind == Kind.Sheep ? Sfx.Bleat : e.Kind == Kind.Boar ? Sfx.Grunt : Sfx.Death, vol * .7f); break;
                     case Ev.Collapse: if (seen) Hear(Sfx.Collapse, vol); break;
                     case Ev.Chop: if (seen) Hear(e.Kind == Kind.StoneRock || e.Kind == Kind.SilverRock ? Sfx.Dig : e.Kind == Kind.Harbor ? Sfx.Mallet : Sfx.Chop, vol * .35f); if (seen && Rig.Distance < 30) View.Chips(x, z, e.Kind); break;
@@ -103,7 +105,7 @@ namespace Grenzmark.Game
                 }
             }
         }
-        float alarmTime = -99, fireAt = -9, tremorAt = -99, hungerAt = -99, leaveAt = -99; int newcomers;
+        readonly HashSet<int> mad = new HashSet<int>(); float alarmTime = -99, fireAt = -9, tremorAt = -99, hungerAt = -99, leaveAt = -99; int newcomers;
         /// <summary>Wie laut etwas an diesem Ort klingt und von welcher Seite.</summary>
         float Loud(float x, float z, out float side)
         {

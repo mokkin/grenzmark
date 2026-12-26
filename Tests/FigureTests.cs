@@ -13,7 +13,7 @@ static partial class Program
         foreach (Kind k in Enum.GetValues(typeof(Kind)))
         {
             if (!k.Structure()) continue; var d = Defs.Get(k); bool fits = Models.Fits(k); int forms = !fits ? 1 : k == Kind.Bastion ? 256 : k == Kind.Wall || k == Kind.Moat ? 256 : k == Kind.Cauldron ? 4096 : k == Kind.Pitch ? 128 : k == Kind.Palisade ? 48 : 16;
-            for (int f = 0; f < 6; f++) for (int v = 0; v < forms; v += forms > 1000 ? 73 : f > 0 && forms > 16 ? 37 : 1)
+            for (int f = 0; f < 9; f++) for (int v = 0; v < forms; v += forms > 1000 ? 73 : f > 0 && forms > 16 ? 37 : 1)
                 {
                     var m = Models.Build(k, 0, (Faction)f, v); count++; float half = d.Size * .5f, over = 0;
                     foreach (var part in m.Parts) foreach (var p in part.Mesh.Pos)

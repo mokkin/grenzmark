@@ -38,9 +38,11 @@ namespace Grenzmark.Game
             await Take("w3-kogge", new Vector3(0, .95f, 0), 6.6f, .25f, (Kind.Cog, 1, -1.7f, 0, 125, 1, Sail(1.4f, 30)), (Kind.Cog, 4, 1.4f, 0, 50, 1.7f, Calm));
             await Take("w4-donner", new Vector3(0, 1.1f, 0), 7.6f, .25f, (Kind.ThunderCog, 1, -1.9f, 0, 125, 1, Sail(1.1f, 30)), (Kind.ThunderCog, 0, 1.7f, 0, 215, 2.2f, Attack(7, 40)));
             await Take("w5-lang", new Vector3(0, .6f, 0), 6.0f, .32f, (Kind.Longship, 1, -1.6f, 0, 125, 1.1f, Sail(1.8f, 30)), (Kind.Longship, 4, 1.4f, 0, 215, 1.2f, Attack(2, -30)));
+            await Take("w9-drachenschiff", new Vector3(0, .8f, 0), 7.4f, .3f, (Kind.Drekkar, 0, -1.8f, 0, 125, 1.1f, Sail(1.8f, 30)), (Kind.Drekkar, 3, 1.6f, 0, 215, 1.2f, Attack(2, -30)));
+            await Take("w10-drachen", new Vector3(0, .75f, 0), 8.4f, .3f, (Kind.Longship, 1, -2.6f, .2f, 60, 1.1f, Sail(1.8f, 30)), (Kind.Drekkar, 0, .2f, 0, 60, 1.3f, Sail(1.8f, 30)), (Kind.Drekkar, 4, 3.1f, 0, 320, 1.7f, Calm));
             await Take("w6-dromone", new Vector3(0, .7f, 0), 6.2f, .3f, (Kind.Dromon, 2, -1.7f, 0, 125, 1.1f, Sail(1.5f, 50)), (Kind.Dromon, 1, 1.4f, 0, 215, 1.2f, Attack(.8f, -20)));
             await Take("w7-heck", new Vector3(0, .8f, 0), 9.6f, .3f, (Kind.Cog, 1, -3.4f, 0, 320, 1, Sail(1.4f, 20)), (Kind.ThunderCog, 2, -.9f, 0, 320, 1, Sail(1.4f, -30)), (Kind.Longship, 0, 1.6f, 0, 320, 1, Sail(1.4f, 30)), (Kind.Dromon, 3, 4f, 0, 320, 1, Sail(1.4f, -50)));
-            await Take("w8-untergang", new Vector3(0, .8f, 0), 9.6f, .3f, (Kind.Cog, 1, -3.4f, 0, 120, .8f, Fall()), (Kind.Longship, 2, -.9f, 0, 120, 1.4f, Fall()), (Kind.Dromon, 0, 1.6f, 0, 120, 1.9f, Fall()), (Kind.Ferry, 3, 4f, 0, 120, 1.2f, Fall()));
+            await Take("w8-untergang", new Vector3(0, .8f, 0), 9.6f, .3f, (Kind.Cog, 1, -3.4f, 0, 120, .8f, Fall()), (Kind.Longship, 2, -.9f, 0, 120, 1.4f, Fall()), (Kind.Dromon, 0, 1.6f, 0, 120, 1.9f, Fall()), (Kind.Drekkar, 3, 4.3f, 0, 120, 1.3f, Fall()));
         }
         // ------------------------------------------------------------ Echte Partien auf See
         Match sea; Entity port;

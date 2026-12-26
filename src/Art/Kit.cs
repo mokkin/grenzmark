@@ -3,10 +3,20 @@ using System;
 namespace Grenzmark.Art
 {
     /// <summary>Bauweise eines Volkes: Dach, Wand, Holz und ob Fachwerk sichtbar ist.</summary>
-    public struct Style { public Rgb Roof, Wall, Gable, Timber, Shutter; public bool Frame; public float Thick; public int Courses; }
+    public struct Style
+    {
+        public Rgb Roof, Wall, Gable, Timber, Shutter; public bool Frame; public float Thick; public int Courses;
+        /// <summary>Handschrift, Mauerwerk der Türme und Ziegel der Wohnhäuser, wo sie vom Üblichen abweichen; Homely: schlichtes Haus statt Prachtbau.</summary>
+        public Manner Manner; public Rgb? Body, Tile; public bool Homely;
+        /// <summary>Anbau: Nur der vordere Giebel trägt Schmuck, der hintere steckt im Hauptdach.</summary>
+        public bool Wing; public Style AsWing() { var s = this; s.Wing = true; return s; }
+        public Rgb Tower => Body ?? Kit.Stone; public Rgb Tiles => Tile ?? Roof;
+        /// <summary>Dieselbe Bauweise mit anderer Dachdicke und Zahl der Lagen.</summary>
+        public Style Lean(float thick, int courses) { var s = this; s.Thick = thick; s.Courses = courses; return s; }
+    }
 
     /// <summary>Wiederkehrende Bauteile und Gegenstände, aus denen die Modelle zusammengesetzt sind.</summary>
-    static class Kit
+    static partial class Kit
     {
         public static readonly Rgb Skin = new Rgb(0xD9A47C, Mat.Skin), Wood = new Rgb(0x9A7048, Mat.Planks), DarkWood = new Rgb(0x6A4B34, Mat.Planks), Iron = new Rgb(0xA3ADB4, Mat.Metal), Stone = new Rgb(0xB4AD9F, Mat.Masonry),
             Rock = new Rgb(0xA8A294, Mat.Rock), Cloth = new Rgb(0xC2AE8A, Mat.Cloth), Leather = new Rgb(0x7A5236, Mat.Leather), Straw = new Rgb(0xDDBC5E, Mat.Straw), Dark = new Rgb(0x2A2523), Brass = new Rgb(0xD0A848, Mat.Metal), Rope = new Rgb(0xC0A878, Mat.Cloth), Glow = new Rgb(0xF6C46A, Mat.Glow);
@@ -18,6 +28,9 @@ namespace Grenzmark.Art
             new Style { Roof = new Rgb(0x66A08E, Mat.Shingle), Wall = new Rgb(0x9FAFB2, Mat.Planks), Gable = new Rgb(0x8FA2A8, Mat.Planks), Timber = new Rgb(0xE2DED0, Mat.Planks), Shutter = new Rgb(0x35596B, Mat.Planks), Frame = true, Thick = .06f, Courses = 5 },
             new Style { Roof = new Rgb(0xD8794A, Mat.Tile), Wall = new Rgb(0xEBC98E, Mat.Plaster), Gable = new Rgb(0xEBC98E, Mat.Plaster), Timber = new Rgb(0x8A5A3A, Mat.Planks), Shutter = new Rgb(0x3E7D86, Mat.Planks), Frame = false, Thick = .07f, Courses = 4 },
             new Style { Roof = new Rgb(0x6F8A42, Mat.Shingle), Wall = new Rgb(0x7E5B3E, Mat.Planks), Gable = new Rgb(0x8E6A48, Mat.Planks), Timber = new Rgb(0x4C3526, Mat.Bark), Shutter = new Rgb(0xA0713A, Mat.Planks), Frame = true, Thick = .09f, Courses = 4 },
+            new Style { Manner = Manner.Frankish, Roof = new Rgb(0x86333A, Mat.Tile), Wall = new Rgb(0xD9CBA8, Mat.Hewn), Gable = new Rgb(0xD6C8A6, Mat.Hewn), Timber = new Rgb(0x6B4A34, Mat.Planks), Shutter = new Rgb(0x34588A, Mat.Planks), Frame = false, Thick = .05f, Courses = 6, Body = new Rgb(0xD2C5A4, Mat.Masonry) },
+            new Style { Manner = Manner.Stave, Roof = new Rgb(0x7C6A58, Mat.Planks), Wall = new Rgb(0x8F6A49, Mat.Planks), Gable = new Rgb(0xA0764E, Mat.Planks), Timber = new Rgb(0x5F4432, Mat.Planks), Shutter = new Rgb(0xAE4430, Mat.Planks), Frame = true, Thick = .06f, Courses = 5, Body = new Rgb(0x86634A, Mat.Planks) },
+            new Style { Manner = Manner.Ottoman, Roof = new Rgb(0x93A0A8, Mat.Plaster), Wall = new Rgb(0xDCCDAF, Mat.Hewn), Gable = new Rgb(0xE6DAC2, Mat.Plaster), Timber = new Rgb(0x6E4030, Mat.Planks), Shutter = new Rgb(0x2C8C94, Mat.Planks), Frame = false, Thick = .05f, Courses = 5, Body = new Rgb(0xDACBAA, Mat.Masonry), Tile = new Rgb(0xB5603F, Mat.Leather) },
         };
         public static Style Of(int faction) => styles[faction % styles.Length];
         static V3 P(float x, float y, float z) => new V3(x, y, z);
@@ -26,6 +39,7 @@ namespace Grenzmark.Art
         /// <summary>Satteldach, First entlang Z, Traufe auf Höhe y, mit Lagen, Ortgang, Sparrenköpfen und Firstbalken.</summary>
         public static void Roof(MeshData b, Style s, float w, float d, float y, float h, float over = .2f)
         {
+            if (s.Manner != Manner.Plain) { if (s.Manner == Manner.Frankish) Glazed(b, s, w, d, y, h, over); else if (s.Manner == Manner.Stave) Keel(b, s, w, d, y, h, over); else Domes(b, s, w, d, y, h, over); return; }
             float slope = h / (w / 2), ex = w / 2 + over, ey = y - over * slope, z = d / 2 + over * .9f; var inside = P(0, y - 1, 0);
             foreach (int sx in new[] { -1, 1 })
             {
@@ -45,6 +59,7 @@ namespace Grenzmark.Art
         /// <summary>Wände mit Sockel, Fachwerk und Giebeln; Ursprung Mitte Boden, First entlang Z.</summary>
         public static void Walls(MeshData b, Style s, float w, float d, float h, float rh, int seed, float y0 = 0)
         {
+            if (s.Manner != Manner.Plain) { if (s.Manner == Manner.Frankish) Limestone(b, s, w, d, h, rh, seed, y0); else if (s.Manner == Manner.Stave) Staves(b, s, w, d, h, rh, seed, y0); else Coursed(b, s, w, d, h, rh, seed, y0); return; }
             Footing(b, w + .1f, d + .1f, .16f, seed, y0);
             b.At(0, y0 + .1f, 0).Box(w, h - .1f, d, s.Wall); b.At(0, 0, 0); float y = y0 + h;
             foreach (int sz in new[] { -1, 1 })
@@ -68,8 +83,8 @@ namespace Grenzmark.Art
             for (int i = 1; i < n; i++) { var a = V3.Mix(p, q, i / (float)n); b.Beam(a, a + up, .065f, .065f, s.Timber); }
             var c = V3.Mix(p, q, 1f / n); b.Beam(p + up * .06f, c + up * .54f, .05f, .05f, s.Timber); c = V3.Mix(p, q, 1 - 1f / n); b.Beam(q + up * .06f, c + up * .54f, .05f, .05f, s.Timber);
         }
-        public static void Quoins(MeshData b, float x, float y, float z, float h, int seed)
-        { int n = Math.Max(3, (int)(h / .17f)); for (int i = 0; i < n; i++) b.At(x, y + i * h / n, z, i % 2 * 90).Block(.24f, h / n * .97f, .15f, Rock * 1.08f, seed * 31 + i, .08f); b.At(0, 0, 0); }
+        public static void Quoins(MeshData b, float x, float y, float z, float h, int seed, Rgb? stone = null)
+        { int n = Math.Max(3, (int)(h / .17f)); for (int i = 0; i < n; i++) b.At(x, y + i * h / n, z, i % 2 * 90).Block(.24f, h / n * .97f, .15f, (stone ?? Rock) * 1.08f, seed * 31 + i, .08f); b.At(0, 0, 0); }
         /// <summary>Sockel aus einzelnen Feldsteinen.</summary>
         public static void Footing(MeshData b, float w, float d, float h, int seed, float y = 0)
         {
@@ -84,6 +99,7 @@ namespace Grenzmark.Art
         /// <summary>Fenster in einer Wand; yaw = Blickrichtung nach außen.</summary>
         public static void Window(MeshData b, Style s, float x, float y, float z, float yaw, float w = .26f, float h = .32f, bool shutters = true, bool flowers = false)
         {
+            if (s.Manner != Manner.Plain) { FolkWindow(b, s, x, y, z, yaw, w, h, shutters, flowers); return; }
             float a = yaw * MathF.PI / 180, c = MathF.Cos(a), q = MathF.Sin(a); MeshData L(float lx, float ly, float lz) => b.At(x + lx * c + lz * q, y + ly, z - lx * q + lz * c, yaw);
             L(0, 0, .0f).Box(w, h, .05f, Glow); L(0, 0, .02f).Box(.025f, h, .04f, s.Timber); L(0, h * .5f, .02f).Box(w, .025f, .04f, s.Timber);
             L(-w / 2, -.02f, .02f).Box(.045f, h + .05f, .08f, s.Timber); L(w / 2, -.02f, .02f).Box(.045f, h + .05f, .08f, s.Timber); L(0, h, .02f).Box(w + .08f, .05f, .09f, s.Timber); L(0, -.045f, .035f).Box(w + .12f, .045f, .12f, s.Timber);
@@ -93,6 +109,7 @@ namespace Grenzmark.Art
         }
         public static void Door(MeshData b, Style s, float x, float y, float z, float yaw, float w = .4f, float h = .62f)
         {
+            if (s.Manner != Manner.Plain) { FolkDoor(b, s, x, y, z, yaw, w, h); return; }
             float a = yaw * MathF.PI / 180, c = MathF.Cos(a), q = MathF.Sin(a); MeshData L(float lx, float ly, float lz) => b.At(x + lx * c + lz * q, y + ly, z - lx * q + lz * c, yaw);
             L(0, 0, .0f).Box(w, h, .06f, DarkWood * 1.15f); int n = Math.Max(3, (int)(w / .11f)); for (int i = 0; i < n; i++) L(-w / 2 + (i + .5f) * w / n, .01f, .03f).Box(w / n * .9f, h - .02f, .04f, Wood * (.82f + .1f * (i % 2)));
             foreach (float yy in new[] { .2f, .72f }) L(-.02f, h * yy, .055f).Box(w * .8f, .035f, .02f, Iron * .55f); L(w * .3f, h * .45f, .07f).Blob(.022f, .022f, .022f, Brass, 1, 0, 6);

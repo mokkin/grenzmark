@@ -197,7 +197,7 @@ namespace Grenzmark.Art
             var b = m.Parts[0].Mesh; switch (k)
             {
                 case Kind.FishingBoat: Smack(m, b, team, v); break; case Kind.Ferry: Barge(m, b, team, v); break; case Kind.Cog: WarCog(m, b, team, v); break; case Kind.FireShip: Brander(m, b, team, v); break;
-                case Kind.ThunderCog: GreatCog(m, b, team, v); break; case Kind.Longship: DragonBoat(m, b, team, v); break; case Kind.Dromon: Galley(m, b, team, v); break;
+                case Kind.ThunderCog: GreatCog(m, b, team, v); break; case Kind.Longship: DragonBoat(m, b, team, v); break; case Kind.Dromon: Galley(m, b, team, v); break; case Kind.Drekkar: GreatDragon(m, b, team, v); break;
             }
             b.Weigh = null; b.Group();
         }

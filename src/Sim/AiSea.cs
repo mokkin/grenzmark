@@ -93,7 +93,7 @@ namespace Grenzmark.Sim
             if (S.Learns) limit = Math.Min(limit + 4, Math.Max(limit, hostile * 5 / 4));
             if (P.Era >= 2 && slip != null && have < limit)
             {
-                var own = P.Faction == Faction.Normannen ? Kind.Longship : P.Faction == Faction.Byzantiner ? Kind.Dromon : Kind.Cog; int guns = 0; foreach (var u in fleet) if (u.Kind == Kind.ThunderCog) guns++;
+                var own = P.Faction == Faction.Normannen ? Kind.Longship : P.Faction == Faction.Byzantiner ? Kind.Dromon : P.Faction == Faction.Wikinger ? Kind.Drekkar : Kind.Cog; int guns = 0; foreach (var u in fleet) if (u.Kind == Kind.ThunderCog) guns++;
                 var k = (berthTurn % 5) switch { 1 => own, 3 => own, 2 => hostile > 1 ? Kind.FireShip : Kind.Cog, 4 => P.Has(Tech.Powder) && P.Era >= 3 && guns < 1 + fleet.Count / 4 ? Kind.ThunderCog : own, _ => Kind.Cog };
                 var cost = w.CostOf(P.Id, k); if (w.CanPay(P.Id, cost) && Spare(cost)) { Do(Cmd.Train, slip, 0, 0, 0, (byte)k); berthTurn++; }
             }

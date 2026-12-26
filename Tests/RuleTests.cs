@@ -26,7 +26,7 @@ static partial class Program
         }
         Entity Train(World w, Entity b, Kind k) { w.Execute(new Command { Type = Cmd.Train, Player = 0, Ids = new[] { b.Id }, Arg = (byte)k }); Run(w, 760); return w.Units.Find(u => u.Owner == 0 && u.Kind == k); }
 
-        var special = new[] { (Faction.Boehmen, Kind.Barracks, Kind.Thresher), (Faction.Sachsen, Kind.Barracks, Kind.Hammerer), (Faction.Mongolen, Kind.Stable, Kind.HorseArcher), (Faction.Normannen, Kind.Range, Kind.Harpooner), (Faction.Byzantiner, Kind.Stable, Kind.Cataphract), (Faction.Schotten, Kind.Range, Kind.Stalker) };
+        var special = new[] { (Faction.Boehmen, Kind.Barracks, Kind.Thresher), (Faction.Sachsen, Kind.Barracks, Kind.Hammerer), (Faction.Mongolen, Kind.Stable, Kind.HorseArcher), (Faction.Normannen, Kind.Range, Kind.Harpooner), (Faction.Byzantiner, Kind.Stable, Kind.Cataphract), (Faction.Schotten, Kind.Range, Kind.Stalker), (Faction.Franken, Kind.Barracks, Kind.Axeman), (Faction.Wikinger, Kind.Barracks, Kind.Berserker), (Faction.Osmanen, Kind.Range, Kind.Janissary) };
         for (int i = 0; i < special.Length; i++)
         {
             var (f, bk, uk) = special[i]; var w = New(f); var b = Building(w, bk);

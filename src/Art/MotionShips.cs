@@ -115,7 +115,7 @@ namespace Grenzmark.Art
                         var pb = Berth(r, 1, On(-.18f, -.24f), aim + 24); var b = Stand(); b.R = P(.16f, .62f, .13f); b.RD = P(-.1f, .92f, .4f); if (Combat && Until < .5f && Since > 1) { float k = S01(.5f, .1f, Until); var low = b; low.R = P(.08f, .64f, .22f); low.RD = P(-.05f, -.25f, 1); low.ChestP = 12; b = Stance.Mix(b, low, k); }
                         if (Since < .9f) { float k = S01(0, .06f, Since) * (1 - S01(.45f, .9f, Since)); a.ChestP += 17 * k; a.Hip.Y -= .06f * k; b.ChestP += 17 * k; b.Hip.Y -= .06f * k; a.L = V3.Mix(a.L, P(-.12f, .8f, .04f), k); b.L = V3.Mix(b.L, P(-.12f, .8f, .04f), k); } Sailor(r, 0, pa, a, two, swab ? 0 : .6f); Sailor(r, 1, pb, b, 0, Combat ? .1f : 1); break;
                     }
-                case Kind.Longship: Steer(0, b0, 8, r.Tiller, P(1, 0, 0)); Spearman(r, 1, Berth(r, 1, b1, Combat ? aim : 24 * Sin(Time * .033f + Rnd(79)))); break;
+                case Kind.Longship: case Kind.Drekkar: Steer(0, b0, 8, r.Tiller, P(1, 0, 0)); Spearman(r, 1, Berth(r, 1, b1, Combat ? aim : 24 * Sin(Time * .033f + Rnd(79)))); break;
                 case Kind.Dromon:
                     {
                         Steer(0, b0, 0, r.Tiller, P(1, 0, -.05f)); var g = Skin[Spars.Gun]; V3 piv = J[Spars.Gun], at = g.At(P(0, 0, piv.Z - .22f)); at.Y = b1.Y; var p = Berth(r, 1, at, aim); float kick = Combat ? .4f + .6f * MathF.Max(0, Sin(Time * 1.25f)) : 0; var s = Grasp(p, c, g.At(P(.08f, .598f, .95f)), g.At(P(-.08f, .598f, .95f)), g.Dir(P(0, .1f, 1)), 14 + 8 * kick); s.Hip = P(0, -.03f - .03f * kick, 0); Sailor(r, 1, p, s, 0, Combat ? 0 : .7f); break;

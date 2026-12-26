@@ -391,7 +391,7 @@ namespace Grenzmark.Sim
             if (e.Kind == Kind.FireShip) { Blast(e); return; }
             if (e.Def.Pierce || e.Def.Lob)
             {
-                int speed = e.Kind == Kind.Cannon || e.Kind == Kind.ThunderCog ? 1100 : e.Kind == Kind.Catapult ? 300 : e.Def.Skewer ? 760 : 520;
+                int speed = e.Kind == Kind.Janissary ? 1500 : e.Kind == Kind.Cannon || e.Kind == Kind.ThunderCog ? 1100 : e.Kind == Kind.Catapult ? 300 : e.Kind == Kind.Axeman ? 330 : e.Def.Skewer ? 760 : 520;
                 bool fire = Lit(e);
                 for (int i = 0; i < e.Def.Volley; i++)
                     Projectiles.Add(new Projectile { Id = nextId++, X0 = e.X, Y0 = e.Y, X1 = t.X, Y1 = t.Y, Target = t.Id, Owner = e.Owner, Born = Tick + i * 3, Lands = Tick + i * 3 + 2 + dist / speed, Damage = AttackOf(e), Splash = e.Def.Splash, Source = e.Kind, Fire = fire, High = e.Inside != 0 });
@@ -441,7 +441,7 @@ namespace Grenzmark.Sim
                     if (t != null && !t.Def.Work) Hurt(t, p.Damage, true, def, p.Owner, null);
                     Raise(Ev.Hit, p.X1, p.Y1, p.Owner, p.Source);
                 }
-                else if (p.Splash == 0) { if (t != null && !t.Def.Work) Hurt(t, p.Damage, true, def, p.Owner, NearestShooter(p, t)); }
+                else if (p.Splash == 0) { if (t != null && !t.Def.Work) Hurt(t, p.Damage, !def.Cleaves, def, p.Owner, NearestShooter(p, t)); }
                 else
                 {
                     foreach (var u in Units) if (Hostile(p.Owner, u.Owner) && DistTo(p.X1, p.Y1, u) <= p.Splash) Hurt(u, p.Damage, true, def, p.Owner, null);
@@ -650,7 +650,7 @@ namespace Grenzmark.Sim
                 return;
             }
             // Drill und Stimmung bestimmen das Tempo; der letzte Tick wartet auf Wohnraum
-            if (q.Left > 1) { b.WorkAcc += Vigor(p.Id) * (p.Has(Tech.Drill) && b.Kind != Kind.Hall && b.Kind != Kind.Harbor ? p.Has(Tech.Levy) ? 160 : 125 : 100) / 100; while (b.WorkAcc >= 100) { b.WorkAcc -= 100; if (q.Left > 1) q.Left--; } return; }
+            if (q.Left > 1) { b.WorkAcc += Vigor(p.Id) * (b.Kind == Kind.Hall || b.Kind == Kind.Harbor ? 100 : (p.Has(Tech.Drill) ? p.Has(Tech.Levy) ? 160 : 125 : 100) + (p.Faction == Faction.Osmanen && b.Kind != Kind.Market && b.Kind != Kind.Abbey ? 15 : 0)) / 100; while (b.WorkAcc >= 100) { b.WorkAcc -= 100; if (q.Left > 1) q.Left--; } return; }
             var d = Defs.Get(q.Kind);
             if (p.Pop + d.Pop > p.PopCap) return;     // wartet auf Wohnraum
             Doorstep(b, out int rx, out int ry); if (b.HasRally) { rx = b.RallyX; ry = b.RallyY; } int fx, fy;

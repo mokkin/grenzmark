@@ -85,9 +85,9 @@ namespace Grenzmark.Game
         /// <summary>Fahrgäste gehen über Klappe oder Bordwand auf ihren Platz an Deck und fahren dort mit.</summary>
         void Stow(Visual v, Visual ship, float alpha, float dt)
         {
-            var e = v.E; bool barge = ship.E.Kind == Kind.Ferry; var room = barge ? Models.BargeRoom : Models.DragonRoom; int i = ship.E.Crew.IndexOf(e); if (i < 0 || !ship.Afloat) return; var place = Util.V(room[i % room.Length]);
+            var e = v.E; bool barge = ship.E.Kind == Kind.Ferry, great = ship.E.Kind == Kind.Drekkar; var room = barge ? Models.BargeRoom : great ? Models.DrekkarRoom : Models.DragonRoom; int i = ship.E.Crew.IndexOf(e); if (i < 0 || !ship.Afloat) return; var place = Util.V(room[i % room.Length]);
             if (v.Open >= 1 && v.Berth == Vector3.Zero) { v.Berth = place; v.Size = Models.Aboard; v.Yaw = ship.Yaw; } else if (v.Open == 0) { v.Berth = ship.Pose.AffineInverse() * v.Last; v.Open = .01f; }
-            var goal = v.Open >= .5f ? place : barge ? Util.V(new V3(.12f * (e.Id % 3 - 1), .1f, 1.28f)) : Util.V(new V3(v.Berth.X >= 0 ? .42f : -.42f, .27f, Mathf.Clamp(-v.Berth.Z, -.5f, .6f)));
+            var goal = v.Open >= .5f ? place : barge ? Util.V(new V3(.12f * (e.Id % 3 - 1), .1f, 1.28f)) : Util.V(new V3((v.Berth.X >= 0 ? 1 : -1) * (great ? .5f : .42f), .27f, Mathf.Clamp(-v.Berth.Z, -.5f, .6f)));
             var way = goal - v.Berth; float left = way.Length(), step = Mathf.Min(left, dt * 1.35f); bool walks = left > .015f; if (left <= step + .001f) { v.Berth = goal; if (v.Open < 1) v.Open = v.Open < .5f ? .5f : 1; } else v.Berth += way * (step / left);
             v.Size = Mathf.MoveToward(v.Size, Models.Aboard, dt * .75f); var t = e.Target != 0 ? W.Get(e.Target) : null; float look = MeshData.Hash(e.Id, 33) - .5f, want = walks ? ship.Yaw + Bearing(way.X, -way.Z) : t != null && !t.Dead ? Bearing(t.X - e.X, t.Y - e.Y) : ship.Yaw + look * 90 + 14 * Mathf.Sin(now * .19f + look * 9);
             v.Yaw = Mathf.RadToDeg(Mathf.LerpAngle(Mathf.DegToRad(v.Yaw), Mathf.DegToRad(want), 1 - Mathf.Exp(-8 * dt))); var pos = ship.Pose * v.Berth; v.Pose = new Transform3D(ship.Pose.Basis * new Basis(Vector3.Up, -Mathf.DegToRad(v.Yaw - ship.Yaw)) * Basis.FromScale(Vector3.One * v.Size), pos); v.Last = pos; v.Lift = .2f; v.Shown = true; v.Adrift = true;
@@ -236,7 +236,7 @@ namespace Grenzmark.Game
         bool Aloft(Projectile p, out Vector3 at)
         {
             if (FromKeep(p, out at)) return true; at = default; Visual best = null; float bd = .9f; foreach (var v in visuals.Values) if (v.E.Owner == p.Owner && v.Shown && (v.E.IsShip ? v.E.Kind == p.Source || v.E.Crew != null : false)) { float d = new Vector2(v.E.X - p.X0, v.E.Y - p.Y0).Length() * Util.F; if (d < bd) { bd = d; best = v; } } if (best == null) return false;
-            if (best.E.Kind == p.Source) { int n = p.Id % 4; var o = p.Source == Kind.Cog ? new V3(.16f - .1f * n, 1.12f, n % 2 == 0 ? .92f : -.86f) : p.Source == Kind.ThunderCog ? new V3(0, 1.1f, 1.7f) : new V3(.16f - .11f * n, .62f, .55f - .3f * n); at = best.Pose * (p.Source == Kind.ThunderCog ? Util.V(best.Act.Skin[Spars.Gun].At(o)) : Util.V(o)); return true; }
+            if (best.E.Kind == p.Source) { int n = p.Id % 4; var o = p.Source == Kind.Cog ? new V3(.16f - .1f * n, 1.12f, n % 2 == 0 ? .92f : -.86f) : p.Source == Kind.ThunderCog ? new V3(0, 1.1f, 1.7f) : p.Source == Kind.Drekkar ? new V3(.2f - .2f * (p.Id % 3), .66f, .98f - .42f * (p.Id % 3)) : new V3(.16f - .11f * n, .62f, .55f - .3f * n); at = best.Pose * (p.Source == Kind.ThunderCog ? Util.V(best.Act.Skin[Spars.Gun].At(o)) : Util.V(o)); return true; }
             foreach (var u in best.E.Crew) if (u.Kind == p.Source && visuals.TryGetValue(u.Id, out var g) && g.Berth != Vector3.Zero) { at = best.Pose * (g.Berth + Vector3.Up * .34f); if (W.Tick - u.LastAttackTick < 3) return true; } return at != Vector3.Zero;
         }
 
