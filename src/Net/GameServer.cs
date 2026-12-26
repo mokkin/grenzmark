@@ -16,7 +16,7 @@ namespace Grenzmark.Net
     {
         sealed class Peer
         {
-            public Link Link; public int Slot = -1; public bool Host, Ready, Playing;
+            public Link Link; public int Slot = -1; public bool Host, Ready, Playing; public int Ping = -1;
             public int NextTurn, FirstTurn;
             /// <summary>Wer eben erst eingestiegen ist, schuldet frühere Runden nicht.</summary>
             public bool NextTurnDue(int turn) => turn >= FirstTurn;
@@ -37,7 +37,7 @@ namespace Grenzmark.Net
         readonly List<List<Command>> past = new List<List<Command>>();
         readonly bool[] dead = new bool[GameSetup.MaxPlayers];
         int delay;
-        volatile bool stop;
+        volatile bool stop; volatile Online online; long told;
         bool running, desync;
         int nextBundle;
         long bundleAt;
@@ -56,6 +56,13 @@ namespace Grenzmark.Net
             thread.Start();
         }
 
+        /// <summary>Gäste aus dem Internet; null, solange die Partie nur im eigenen Netz offen ist.</summary>
+        public Online Online => online;
+        /// <summary>Öffnet die Partie für Gäste mit Einladung, auf Wunsch auch über einen Vermittler. Ein zweiter Aufruf tauscht nur den Vermittler aus.</summary>
+        public void GoOnline(string broker = "") { if (!lan || stop) return; if (online == null) online = new Online(Protocol.DefaultPort, broker); else online.Use(broker); }
+
+        void Admit(Link l) { if (peers.Count >= 16) { l.Send(Msg.Reject, w => w.Write("Der Server ist voll.")); l.Dispose(); } else peers.Add(new Peer { Link = l }); }
+
         void Run()
         {
             UdpClient udp = null; long lastBeacon = 0;
@@ -68,15 +75,16 @@ namespace Grenzmark.Net
                     {
                         // Wer beim Anklopfen gleich wieder auflegt, darf die laufende Partie nicht stören
                         TcpClient c = null; Link l;
-                        try { c = listener.AcceptTcpClient(); l = new Link(c); }
+                        try { c = listener.AcceptTcpClient(); l = new Link(new TcpPipe(c)); }
                         catch (Exception e) when (e is SocketException || e is InvalidOperationException || e is IOException) { c?.Close(); break; }
-                        if (peers.Count >= 16) { l.Send(Msg.Reject, w => w.Write("Der Server ist voll.")); l.Dispose(); continue; }
-                        peers.Add(new Peer { Link = l });
+                        Admit(l);
                     }
+                    while (online != null && online.Accept(out var far)) Admit(new Link(far));
                     for (int i = 0; i < peers.Count; i++) { var p = peers[i]; p.Link.Poll((m, r) => Handle(p, m, r)); if (lan && p.Link.TimedOut) p.Link.Dispose(); }
                     for (int i = peers.Count - 1; i >= 0; i--) if (peers[i].Link.Closed) { var p = peers[i]; peers.RemoveAt(i); Left(p); }
                     if (running) Bundle();
                     if (udp != null && Environment.TickCount - lastBeacon > 1000) { lastBeacon = Environment.TickCount; Beacon(udp); }
+                    if (lan && Environment.TickCount64 - told > 2000) { told = Environment.TickCount64; TellPings(); }
                     Thread.Sleep(2);
                 }
             }
@@ -85,7 +93,7 @@ namespace Grenzmark.Net
             finally
             {
                 foreach (var p in peers) p.Link.Dispose();
-                udp?.Dispose();
+                udp?.Dispose(); online?.Dispose();
                 try { listener.Stop(); } catch (SocketException) { }
             }
         }
@@ -110,6 +118,13 @@ namespace Grenzmark.Net
                 setup.Write(w);
                 for (int i = 0; i < GameSetup.MaxPlayers; i++) { var q = peers.Find(p => p.Slot == i); w.Write(q != null && (q.Ready || q.Host)); }
             });
+        }
+
+        /// <summary>Laufzeit zu jedem Platz, für alle sichtbar: 0 = der Gastgeber selbst, 65535 = unbekannt. Das oberste Bit sagt, dass es über den Vermittler geht.</summary>
+        void TellPings()
+        {
+            var ms = new ushort[GameSetup.MaxPlayers]; Array.Fill(ms, ushort.MaxValue); foreach (var p in peers) if (p.Slot >= 0) { int t = p.Host ? 0 : p.Link.Rtt >= 0 ? p.Link.Rtt : p.Ping; if (t >= 0) ms[p.Slot] = (ushort)(Math.Min(t, 9999) | (p.Link.Relayed ? 0x8000 : 0)); }
+            Broadcast(Msg.Pings, w => { foreach (ushort t in ms) w.Write(t); });
         }
 
         void Handle(Peer p, Msg m, BinaryReader r)
@@ -191,7 +206,7 @@ namespace Grenzmark.Net
                     p.Link.Send(Msg.Activate, w => w.Write(p.NextTurn));
                     break;
                 case Msg.SlotDead: { int d = r.ReadByte(); if (p.Host && d < dead.Length) dead[d] = true; break; }
-                case Msg.Ping: p.Link.Send(Msg.Ping); break;
+                case Msg.Ping: if (r.BaseStream.Length - r.BaseStream.Position >= 2) p.Ping = Math.Min((int)r.ReadUInt16(), 9999); p.Link.Send(Msg.Ping); break;
             }
         }
 
@@ -212,7 +227,8 @@ namespace Grenzmark.Net
             foreach (var p in peers) if (p.Slot < 0) p.Link.Dispose();
             foreach (var s in setup.Slots) if (s.Type == SlotType.Open) s.Type = SlotType.Closed;
             var dice = new Random(); setup.DrawLots(dice); if (startTurn == 0) setup.Crown(dice); running = true;
-            delay = lan ? 3 : 1;
+            // Ein Befehl muss zum Gastgeber und wieder zurück sein, bevor seine Runde beginnt; weite Wege brauchen mehr Vorlauf
+            int far = 0; foreach (var p in peers) if (!p.Host) far = Math.Max(far, p.Link.Rtt >= 0 ? p.Link.Rtt : p.Ping); delay = lan ? Math.Clamp(1 + (far + 100) / 100, 3, 8) : 1;
             nextBundle = startTurn + delay; bundleAt = Environment.TickCount;
             foreach (var p in peers) { p.NextTurn = nextBundle; p.Playing = true; }
             started = Clone(setup);

@@ -37,7 +37,7 @@ namespace Grenzmark.Net
 
         readonly string name, token;
         readonly SaveGame resume;
-        readonly Task<TcpClient> connecting;
+        readonly Task<Pipe> connecting;
         Link link;
         readonly List<Command> pending = new List<Command>();
         readonly Dictionary<int, List<Command>> bundles = new Dictionary<int, List<Command>>();
@@ -46,12 +46,12 @@ namespace Grenzmark.Net
         double acc;
         long lastPing, lastUpdate = Environment.TickCount;
         bool disposed, asked; int firstTurn = 0;
-        readonly bool[] reported = new bool[GameSetup.MaxPlayers];
+        readonly bool[] reported = new bool[GameSetup.MaxPlayers]; readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew(); long asking = -1; int took = -1;
 
         public GameClient(string host, int port, string name, string token = "", SaveGame resume = null)
         {
             this.name = name; this.token = token; this.resume = resume;
-            connecting = Task.Run(async () =>
+            connecting = Task.Run<Pipe>(async () =>
             {
                 var c = new TcpClient();
                 try
@@ -59,11 +59,18 @@ namespace Grenzmark.Net
                     var t = c.ConnectAsync(host, port);
                     if (await Task.WhenAny(t, Task.Delay(8000)) != t) throw new TimeoutException();
                     await t;
-                    return c;
+                    return new TcpPipe(c);
                 }
                 catch { c.Close(); throw; }
             });
         }
+
+        /// <summary>Mit einer Einladung über das Internet. Der Weg kann dauern, bis der Gastgeber die Antwort eingetragen hat.</summary>
+        public GameClient(Visit visit, string name) { this.name = name; token = ""; Visit = visit; connecting = visit.Way; }
+        /// <summary>Wie der Gast zum Gastgeber findet; null ohne Einladung.</summary>
+        public Visit Visit { get; }
+        /// <summary>Laufzeit zu jedem Platz in Millisekunden, −1 = unbekannt; und ob sie über den Vermittler führt.</summary>
+        public int[] Pings { get; } = { -1, -1, -1, -1, -1, -1, -1, -1 }; public bool[] Relayed { get; } = new bool[GameSetup.MaxPlayers];
 
         void Fail(string why) { if (State == ClientState.Failed) return; State = ClientState.Failed; Error = why; link?.Dispose(); }
 
@@ -73,7 +80,7 @@ namespace Grenzmark.Net
             if (link == null)
             {
                 if (!connecting.IsCompleted) return;
-                if (connecting.Status != TaskStatus.RanToCompletion) { Fail("Keine Verbindung zum Server möglich."); return; }
+                if (connecting.Status != TaskStatus.RanToCompletion) { Fail(Visit != null ? "Keine Verbindung zum Gastgeber möglich. Läuft die Partie noch?" : "Keine Verbindung zum Server möglich."); return; }
                 link = new Link(connecting.Result);
                 link.Send(Msg.Hello, w => { w.Write(Protocol.Magic); w.Write(Protocol.Version); w.Write(name); w.Write(token); });
             }
@@ -84,7 +91,7 @@ namespace Grenzmark.Net
             if (link.TimedOut) link.Dispose();
             if (State == ClientState.Failed) return;
             if (link.Closed) { Fail("Die Verbindung zum Gastgeber wurde getrennt."); return; }
-            if (unchecked((int)(Environment.TickCount - lastPing)) > 1000) { lastPing = Environment.TickCount; link.Send(Msg.Ping); }
+            if (unchecked((int)(Environment.TickCount - lastPing)) > 1000) { lastPing = Environment.TickCount; if (asking < 0) asking = clock.ElapsedMilliseconds; link.Send(Msg.Ping, w => { if (took >= 0) w.Write((ushort)Math.Min(took, 9999)); }); }
             if (State == ClientState.Running && !Paused) Simulate(dt);
         }
 
@@ -116,6 +123,8 @@ namespace Grenzmark.Net
                     for (int t = firstTurn; t < NextLocalTurn + delay; t++) SendTurn(t, false, 0);
                     break;
                 case Msg.PlayerName: { int s = r.ReadByte(); string nm = r.ReadString(); if (World != null && s < World.Players.Length) World.Players[s].Name = nm; Named?.Invoke(s, nm); break; }
+                case Msg.Pings: for (int i = 0; i < Pings.Length; i++) { int v = r.ReadUInt16(); Pings[i] = v == ushort.MaxValue ? -1 : v & 0x7FFF; Relayed[i] = v != ushort.MaxValue && v >= 0x8000; } break;
+                case Msg.Ping: if (asking >= 0) { int t = (int)(clock.ElapsedMilliseconds - asking); took = took < 0 ? t : (took * 3 + t) / 4; asking = -1; } break;
                 case Msg.Desync: Desync = true; break;
                 case Msg.Waiting: WaitingFor = r.ReadString(); break;
             }
@@ -200,7 +209,8 @@ namespace Grenzmark.Net
         public void Dispose()
         {
             disposed = true; link?.Dispose(); Past?.Dispose();
-            if (link == null && connecting != null) connecting.ContinueWith(t => { if (t.Status == TaskStatus.RanToCompletion) t.Result.Close(); else { var _ = t.Exception; } });
+            if (link == null && connecting != null) connecting.ContinueWith(t => { if (t.Status == TaskStatus.RanToCompletion) t.Result.Dispose(); else { var _ = t.Exception; } });
+            Visit?.Dispose();
         }
     }
 

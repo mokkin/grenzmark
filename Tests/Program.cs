@@ -19,6 +19,8 @@ static partial class Program
         string only = args.Length > 0 ? args[0] : "";
         if (only == "" || only == "net") NetTests();
         if (only == "" || only == "netzsee") SeaNetTests();
+        if (only == "" || only == "strecke") StrandTests();
+        if (only == "" || only == "einladung") InviteTests();
         if (only == "" || only == "landung") LandingTests();
         if (only == "" || only == "regeln") RuleTests();
         if (only == "" || only == "voelker") FolkTests();

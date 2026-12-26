@@ -10,7 +10,7 @@ namespace Grenzmark.Net
         // Client → Server
         Hello = 1, Configure, SetSlot, Ready, StartGame, Turn, Chat, Ping, CaughtUp, SlotDead,
         // Server → Client
-        Welcome = 40, Lobby, Reject, Start, Bundle, ChatLine, Desync, Waiting, History, Activate, PlayerName
+        Welcome = 40, Lobby, Reject, Start, Bundle, ChatLine, Desync, Waiting, History, Activate, PlayerName, Pings
     }
 
     public static class Protocol
@@ -35,23 +35,44 @@ namespace Grenzmark.Net
         }
     }
 
-    /// <summary>TCP-Verbindung mit längenpräfigierten Nachrichten (4 Byte Länge, 1 Byte Typ, Nutzdaten).</summary>
+    /// <summary>
+    /// Ein Weg zur Gegenstelle: ein Strom von Bytes, der vollständig und in der richtigen Reihenfolge ankommt oder endet. Lesen und Schreiben warten nie.
+    /// Drei gibt es: TCP im lokalen Netz und zu einer Adresse, UDP mit einer Einladung (<see cref="Gate"/>) und über einen Vermittler (<see cref="Ferry"/>).
+    /// </summary>
+    abstract class Pipe : IDisposable
+    {
+        public abstract string Remote { get; }
+        /// <summary>Laufzeit hin und zurück in Millisekunden, wenn der Weg sie selbst misst; sonst −1.</summary>
+        public virtual int Rtt => -1;
+        /// <summary>Alles läuft über einen Dritten.</summary>
+        public virtual bool Relayed => false;
+        /// <summary>Liest, was schon da ist: Zahl der Bytes, 0 = gerade nichts, −1 = zu Ende.</summary>
+        public abstract int Read(byte[] into, int at, int most);
+        public abstract void Write(byte[] data);
+        public abstract void Dispose();
+    }
+
+    sealed class TcpPipe : Pipe
+    {
+        readonly TcpClient tcp; readonly NetworkStream stream;
+        public override string Remote { get; }
+        public TcpPipe(TcpClient c) { tcp = c; tcp.NoDelay = true; tcp.SendTimeout = 3000; stream = c.GetStream(); Remote = c.Client.RemoteEndPoint?.ToString() ?? "?"; }
+        public override int Read(byte[] into, int at, int most) { if (!tcp.Client.Poll(0, SelectMode.SelectRead)) return 0; int n = stream.Read(into, at, most); return n <= 0 ? -1 : n; }
+        public override void Write(byte[] data) => stream.Write(data, 0, data.Length);
+        public override void Dispose() { try { tcp.Close(); } catch (SocketException) { } }
+    }
+
+    /// <summary>Längenpräfigierte Nachrichten (4 Byte Länge, 1 Byte Typ, Nutzdaten) auf einem beliebigen Weg.</summary>
     sealed class Link : IDisposable
     {
-        readonly TcpClient tcp;
-        readonly NetworkStream stream;
+        readonly Pipe pipe;
         byte[] buf = new byte[8192];
         int have;
         public bool Closed { get; private set; }
         public long LastReceive = Environment.TickCount;
-        public string Remote { get; }
+        public string Remote => pipe.Remote; public int Rtt => pipe.Rtt; public bool Relayed => pipe.Relayed;
 
-        public Link(TcpClient c)
-        {
-            tcp = c; tcp.NoDelay = true; tcp.SendTimeout = 3000;
-            stream = c.GetStream();
-            Remote = c.Client.RemoteEndPoint?.ToString() ?? "?";
-        }
+        public Link(Pipe p) { pipe = p; }
 
         public void Send(Msg type, Action<BinaryWriter> body = null)
         {
@@ -67,7 +88,7 @@ namespace Grenzmark.Net
         void SendRaw(byte[] d)
         {
             if (Closed) return;
-            try { stream.Write(d, 0, d.Length); }
+            try { pipe.Write(d); }
             catch (Exception e) when (e is IOException || e is SocketException || e is ObjectDisposedException) { Dispose(); }
         }
 
@@ -78,11 +99,11 @@ namespace Grenzmark.Net
             bool ended = false;
             try
             {
-                while (tcp.Client.Poll(0, SelectMode.SelectRead))
+                while (true)
                 {
                     if (have == buf.Length) Array.Resize(ref buf, buf.Length * 2);
-                    int n = stream.Read(buf, have, buf.Length - have);
-                    if (n <= 0) { ended = true; break; }
+                    int n = pipe.Read(buf, have, buf.Length - have); if (n == 0) break;
+                    if (n < 0) { ended = true; break; }
                     have += n; LastReceive = Environment.TickCount;
                     if (have > Protocol.MaxFrame * 2) break;
                 }
@@ -102,6 +123,6 @@ namespace Grenzmark.Net
             catch (Exception e) when (e is IOException || e is InvalidDataException || e is SocketException || e is ObjectDisposedException || e is ArgumentException || e is FormatException) { Dispose(); }
         }
         public bool TimedOut => unchecked((int)(Environment.TickCount - LastReceive)) > Protocol.TimeoutMs;
-        public void Dispose() { Closed = true; try { tcp.Close(); } catch (SocketException) { } }
+        public void Dispose() { if (Closed) return; Closed = true; pipe.Dispose(); }
     }
 }
