@@ -71,6 +71,10 @@ namespace Grenzmark.Game
                 var march = new List<Entity>(); for (int i = 0; i < 12; i++) march.Add(U(folkTroop, 6 + .85f * (i / 2), 14.3f + .85f * (i % 2), p)); for (int i = 0; i < 4; i++) march.Add(U(Kind.Rider, 2.6f + 1.4f * (i / 2), 14.2f + 1.1f * (i % 2), p));
                 foreach (var u in march) w.Execute(new Command { Type = Cmd.Move, Player = (byte)p, Ids = new[] { u.Id }, X = u.X + 12 * 1024, Y = u.Y }); await Run(() => ++seen < 0, 110); Check(placed == wanted, $"Dorf der {Defs.FactionNames[(int)folk[p]]}: {placed} von {wanted} Bauten stehen");
                 await Look("24" + (7 - p) + "-dorf-" + name, 16.5f, 14.6f, 30, 0); await Look("24" + (7 - p) + "-dorf-" + name + "-nah", 15.5f, 14.4f, 14, -28); await Look("24" + (7 - p) + "-dorf-" + name + "-gasse", 12.5f, 12.4f, 8.5f, 24);
+                // Wieder abtragen: Das nächste Dorf kommt auf denselben Platz
+                bool Here(Entity e) => e.Owner == p && e.X >> 10 >= ox - 3 && e.X >> 10 < ox + 37 && e.Y >> 10 >= oy - 3 && e.Y >> 10 < oy + 37;
+                foreach (var b in w.Buildings.Where(Here)) { b.Dead = true; for (int y = b.TY; y < b.TY + b.Size; y++) for (int x = b.TX; x < b.TX + b.Size; x++) { w.Occ[y * w.Size + x] = 0; w.Block[y * w.Size + x] = 0; } }
+                foreach (var u in w.Units.Where(Here)) u.Dead = true; await Run(() => false, 3);
             }
             if (Only("feldschlacht"))
             {
