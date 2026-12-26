@@ -8,6 +8,6 @@
     <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../src/Sim/**/*.cs;../src/Net/**/*.cs;../src/Art/**/*.cs;../Kapelle/Score.cs;../Kapelle/Pieces.cs" />
+    <Compile Include="../src/Sim/**/*.cs;../src/Net/**/*.cs;../src/Art/**/*.cs;../Kapelle/Score.cs;../Kapelle/Pieces.cs;../Vermittler/Broker.cs" />
   </ItemGroup>
 </Project>

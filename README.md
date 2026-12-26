@@ -23,12 +23,22 @@ Spielstände, Aufzeichnungen und Einstellungen: Linux `~/.local/share/godot/app_
 ## Mehrspieler
 
 - *Mehrspieler → Freie Partie eröffnen* startet den Server im Spiel. Im lokalen Netz erscheint die Partie automatisch (UDP 47810).
-- Über das Internet: TCP **47811** am Router zum Gastgeber weiterleiten oder ein VPN nutzen; Mitspieler geben Adresse und Port ein.
+- **Über das Internet:** Im Warteraum *Übers Internet einladen* anklicken, die Einladung kopieren und verschicken. Mitspieler kopieren die Nachricht und klicken unter *Mehrspieler* neben „Einladung“ auf *Einfügen*. Am Router muss niemand etwas einstellen; mehr dazu unten.
+- Mit *Adresse und Port* geht es weiterhin von Hand: TCP **47811** am Router zum Gastgeber weiterleiten oder ein VPN nutzen.
 - Alle brauchen dieselbe Spielversion.
 - **Einstieg in laufende Partien:** Wer beitritt, übernimmt einen Platz, den gerade der Computer führt. Dafür im Warteraum *Offene Plätze: Computer* wählen; offene Plätze schließen beim Start.
 - Bricht eine Verbindung ab, übernimmt der Computer den Spieler. Beendet der Gastgeber, endet die Partie.
 - Der Verkehr ist unverschlüsselt und es gibt kein Passwort. Lockstep heißt auch: jeder Rechner kennt den ganzen Spielstand,
   ein veränderter Client könnte den Kriegsnebel umgehen. Für Partien unter Bekannten gedacht.
+
+### Wie die Partie durchs Internet kommt
+
+1. Gastgeber und Gast fragen STUN-Server (Cloudflare, Google, sipgate, Nextcloud), unter welcher Adresse sie von außen zu sehen sind. Die Server erfahren dabei nur die IP-Adresse. Das geschieht erst, wenn der Gastgeber die Tafel öffnet oder der Gast eine Einladung einfügt.
+2. Der Gastgeber bittet seinen Router um eine Freigabe für einen UDP-Anschluss (NAT-PMP oder UPnP), bevorzugt **47811**. Klappt das, genügt die Einladung. Kommt der Gast trotzdem nicht herein, versucht sein Spiel dasselbe an seinem Router. Am Ende nimmt das Spiel die Freigabe zurück.
+3. Sonst klopfen beide Seiten gleichzeitig beieinander an, dann halten beide Router die Pakete für erwartet. Dafür schickt der Gast dem Gastgeber eine kurze Antwort zurück, die ihm sein Spiel anzeigt.
+4. Wechseln beide Router ständig den Anschluss oder sperrt ein Netz UDP, bleibt der Vermittler: ein kleines eigenes Programm im Ordner [`Vermittler`](Vermittler/README.md), das der Gastgeber mit seiner Adresse einträgt.
+
+Die Einladung enthält einen Schlüssel; ohne ihn antwortet das Spiel nicht. Darin und in der Antwort stehen die öffentliche und die eigene Adresse im Heimnetz, also nur an Leute geben, die mitspielen sollen.
 
 ## Spiel
 
@@ -88,12 +98,13 @@ Spielstände, Aufzeichnungen und Einstellungen: Linux `~/.local/share/godot/app_
 | Ordner | Inhalt |
 |---|---|
 | `src/Sim` | Deterministische Simulation (nur Ganzzahlen, ohne Engine): Regeln, Wegsuche, Karten, KI. Werte in `Defs.cs`, Stimmung in `WorldMood.cs`, Werkstätten in `WorldCraft.cs`, Seefahrt in `WorldSea.cs`, Reliquien und Wunder in `WorldGlory.cs`, Handelskarren und Hilfslieferungen in `WorldTrade.cs`, Formationen in `WorldSquad.cs`, Befehlsketten und Patrouille in `WorldErrands.cs`. |
-| `src/Net` | TCP-Lockstep, Warteraum, LAN-Suche, Spielstände, Aufzeichnung (`Tape.cs`), Zwischenstände (`Snapshot.cs`) und Verlauf (`Chronicle.cs`) für die Wiedergabe (ohne Engine) |
+| `src/Net` | Lockstep über TCP, UDP (`Strand.cs`, `Gate.cs`) oder Vermittler (`Ferry.cs`), Einladungen (`Invite.cs`, `Online.cs`), Freigabe am Router (`Router.cs`), Warteraum, LAN-Suche, Spielstände, Aufzeichnung (`Tape.cs`), Zwischenstände (`Snapshot.cs`) und Verlauf (`Chronicle.cs`) für die Wiedergabe (ohne Engine) |
 | `src/Art` | Modelle (`Models.cs`, `Figures.cs`, `Machines.cs`, `Siege.cs`, `Ruins.cs`, `Animals.cs`), Felder und Werkstätten (`Supply.cs`), Wunder und Kloster (`Wonders.cs`, `WondersWest.cs`, `Abbey.cs`), Schiffe und Häfen (`Ships.cs`, `Warships.cs`, `Harbor.cs`), Skelett und Bewegungen (`Rig.cs`, `Motion*.cs`), Geräusche (`Tones.cs`), Verzeichnis der Musik (`Songs.cs`), bewegte Gebäudeteile (`Moving.cs`), Bauteile und Bauweise der Völker (`Kit.cs`), alles Eigene der Franken, Wikinger und Osmanen (`*Folk.cs`), Platte der Völkertafel (`Stand.cs`), Oberflächentexturen (`Textures.cs`), Gelände (ohne Engine) |
 | `src/Game` | Godot: Darstellung, Landschaft, Tageslauf, Kleingetier, Eingabe (`Match.cs`, Bauplatz in `MatchBuild.cs`), Oberfläche (`Hud*.cs`), Völkertafel (`Folks.cs`, `Showpiece.cs`), Ton |
 | `musik` | Die fertig eingespielten Stücke, in `signale` die kurzen Signale für Meldungen |
 | `Kapelle` | Werkzeug, das die Musik einspielt: Noten, Musiker, Raumklang. Das Spiel braucht es nicht. |
 | `shaders` | Oberflächen, Laub, Boden, Gras, Wasser |
+| `Vermittler` | Eigenes kleines Programm für Anschlüsse, die sich nicht direkt erreichen |
 | `Starter` | Symbol und Einrichtungsskript für Linux |
 | `Tests` | Tests ohne Engine (.NET 8) |
 
@@ -106,11 +117,15 @@ In `Sim` niemals Gleitkommazahlen, Uhrzeit, Zufall der Engine oder die Reihenfol
     dotnet run -c Release -- net     # nur Netzwerk und Spielstände
     dotnet run -c Release -- toene ORDNER   # alle Geräusche als WAV ablegen
 
-Einzelne Gruppen: `net`, `netzsee` (Netzpartie auf einer Seekarte), `regeln`, `voelker` (Franken, Wikinger, Osmanen, Auslosung), `richtung` (Ausrichtung der Gebäude, Sammelpunkte), `versorgung`, `karten` (Seekarten), `schiffe`, `landung` (zufällige Befehle auf See, nachgerechnet), `burg`, `wache` (Wachen auf der Mauer, Rammböcke davor), `posten` (Besatzung, Siedler, Stellung und Gebiet), `kiposten` (Computergegner und ihre Türme), `glanz` (Reliquien, Handelskarren, Wunder, vierte Epoche), `kiglanz` (zehn lange Partien unter Computergegnern), `formation`, `kette` (angestellte Befehle, Patrouille, Hilfslieferungen), `band` (Zwischenstände der Simulation), `wiedergabe` (Aufzeichnung, Sprünge, Verlauf, ab hier spielen), `belagerung`, `kisturm` (Computergegner erobern eine Burg), `tiere`, `figuren`, `bauten`, `toene`, `musik`, `kivolk1` bis `kivolk3` (Computergegner führt Franken, Wikinger und Osmanen), `kiburg1` bis `kiburg8` (Computergegner baut eine Burg), `kisee1` bis `kisee8` (Computergegner auf See), `stufen1` bis `stufen4` (Zweikämpfe der Schwierigkeitsgrade), `sim1` bis `sim11`. `duell 2 3 5` zeigt einen Zweikampf Minute für Minute (niedrigere Stufe, höhere Stufe, Partie). `voelkerkampf 4` lässt jedes Volk gegen jedes antreten und zählt die Siege.
+Partien zwischen nachgebauten Heimnetzen mit echten Routerregeln (Linux, root, `iproute2`, `iptables`, `miniupnpd`):
+
+    dotnet build -c Release Tests && python3 Tests/heimnetze.py
+
+Einzelne Gruppen: `net`, `netzsee` (Netzpartie auf einer Seekarte), `strecke` (verlässlicher Strom über UDP), `einladung`, `ferne` (weite, schlechte Leitungen), `vermittler`, `regeln`, `voelker` (Franken, Wikinger, Osmanen, Auslosung), `richtung` (Ausrichtung der Gebäude, Sammelpunkte), `versorgung`, `karten` (Seekarten), `schiffe`, `landung` (zufällige Befehle auf See, nachgerechnet), `burg`, `wache` (Wachen auf der Mauer, Rammböcke davor), `posten` (Besatzung, Siedler, Stellung und Gebiet), `kiposten` (Computergegner und ihre Türme), `glanz` (Reliquien, Handelskarren, Wunder, vierte Epoche), `kiglanz` (zehn lange Partien unter Computergegnern), `formation`, `kette` (angestellte Befehle, Patrouille, Hilfslieferungen), `band` (Zwischenstände der Simulation), `wiedergabe` (Aufzeichnung, Sprünge, Verlauf, ab hier spielen), `belagerung`, `kisturm` (Computergegner erobern eine Burg), `tiere`, `figuren`, `bauten`, `toene`, `musik`, `kivolk1` bis `kivolk3` (Computergegner führt Franken, Wikinger und Osmanen), `kiburg1` bis `kiburg8` (Computergegner baut eine Burg), `kisee1` bis `kisee8` (Computergegner auf See), `stufen1` bis `stufen4` (Zweikämpfe der Schwierigkeitsgrade), `sim1` bis `sim11`. `duell 2 3 5` zeigt einen Zweikampf Minute für Minute (niedrigere Stufe, höhere Stufe, Partie). `voelkerkampf 4` lässt jedes Volk gegen jedes antreten und zählt die Siege.
 
 Probelauf des echten Programms mit Maus- und Tastatureingaben, legt Bildschirmfotos ab:
 
     Grenzmark.x86_64 -- --probelauf=ORDNER --abschnitt=partie
 
-Abschnitte: `menue`, `voelkerwahl`, `voelker` (neue Truppen im Kampf), `symbole`, `partie`, `spaet`, `schau`, `nacht`, `burg`, `kiburg`, `sturm`, `leitern`, `turm`, `mineure`, `ufer`, `siedlung`, `bau`, `drehen`, `seiten`, `wache`, `posten`, `gebiet`, `formation`, `kette`, `hilfe`, `wiederholung`, `absturz` (zweimal starten: bricht ab, setzt fort), `reliquien`, `handel`, `wunder`, `seefahrt`, `see`, `seeschlacht`, `werft`, `ende`, `galerie`, `bewegung`, `klang`, `kampfklang`, `musik`, `tempo`; zusammen gestartet: `gastgeber`, `gast`, `nachzuegler`. In `galerie`, `bewegung`, `werft`, `see` und `seeschlacht` beschränkt die Umgebungsvariable `NUR=g18` den Lauf auf Blätter, deren Name das enthält; `NAH=x,y,z,Abstand` rückt in der Galerie näher heran.
+Abschnitte: `menue`, `voelkerwahl`, `voelker` (neue Truppen im Kampf), `symbole`, `partie`, `spaet`, `schau`, `nacht`, `burg`, `kiburg`, `sturm`, `leitern`, `turm`, `mineure`, `ufer`, `siedlung`, `bau`, `drehen`, `seiten`, `wache`, `posten`, `gebiet`, `formation`, `kette`, `hilfe`, `wiederholung`, `absturz` (zweimal starten: bricht ab, setzt fort), `reliquien`, `handel`, `wunder`, `seefahrt`, `see`, `seeschlacht`, `werft`, `ende`, `galerie`, `bewegung`, `klang`, `kampfklang`, `musik`, `tempo`; zusammen gestartet: `gastgeber`, `gast`, `nachzuegler`, dasselbe mit Einladungen: `einladen`, `eingeladen`, `spaetgast`. In `galerie`, `bewegung`, `werft`, `see` und `seeschlacht` beschränkt die Umgebungsvariable `NUR=g18` den Lauf auf Blätter, deren Name das enthält; `NAH=x,y,z,Abstand` rückt in der Galerie näher heran.
 

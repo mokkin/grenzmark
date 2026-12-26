@@ -43,7 +43,7 @@ namespace Grenzmark.Game
         async Task Run()
         {
             if (Part != "spaet" && Part != "seefahrt" && Part != "schau" && Part != "nacht" && Part != "burg" && Part != "kiburg" && Part != "menue" && Part != "ufer" && Part != "turm" && Part != "mineure" && Part != "siedlung" && Part != "see" && Part != "wache" && Part != "posten" && Part != "gebiet") Options.Detail = 0; if (Part == "partie") Options.Shadows = false;     // Rechner ohne Grafikkarte zeichnen das Gras sehr langsam
-            App.Bare = Part == "absturz" || Part == "voelker" || Part == "voelkerwahl" || Part == "wiederholung" || Part == "formation" || Part == "kette" || Part == "hilfe" || Part == "bewegung" || Part == "seefahrt" || Part == "werft" || Part == "see" || Part == "seeschlacht" || Part == "ende" || Part == "gastgeber" || Part == "gast" || Part == "nachzuegler" || Part == "galerie" || Part == "symbole" || Part == "partie" || Part == "klang" || Part == "musik" || Part == "kampfklang" || Part == "burg" || Part == "kiburg" || Part == "sturm" || Part == "leitern" || Part == "ufer" || Part == "turm" || Part == "mineure" || Part == "siedlung" || Part == "bau" || Part == "drehen" || Part == "wache" || Part == "posten" || Part == "gebiet" || Part == "seiten" || Part == "reliquien" || Part == "handel" || Part == "wunder"; lazy = Part == "menue" || Part == "partie" || App.Bare && Part != "galerie" && Part != "symbole" && Part != "bewegung" && Part != "werft"; if (lazy) RenderingServer.RenderLoopEnabled = false;
+            App.Bare = Part == "einladen" || Part == "eingeladen" || Part == "spaetgast" || Part == "absturz" || Part == "voelker" || Part == "voelkerwahl" || Part == "wiederholung" || Part == "formation" || Part == "kette" || Part == "hilfe" || Part == "bewegung" || Part == "seefahrt" || Part == "werft" || Part == "see" || Part == "seeschlacht" || Part == "ende" || Part == "gastgeber" || Part == "gast" || Part == "nachzuegler" || Part == "galerie" || Part == "symbole" || Part == "partie" || Part == "klang" || Part == "musik" || Part == "kampfklang" || Part == "burg" || Part == "kiburg" || Part == "sturm" || Part == "leitern" || Part == "ufer" || Part == "turm" || Part == "mineure" || Part == "siedlung" || Part == "bau" || Part == "drehen" || Part == "wache" || Part == "posten" || Part == "gebiet" || Part == "seiten" || Part == "reliquien" || Part == "handel" || Part == "wunder"; lazy = Part == "menue" || Part == "partie" || App.Bare && Part != "galerie" && Part != "symbole" && Part != "bewegung" && Part != "werft"; if (lazy) RenderingServer.RenderLoopEnabled = false;
             await Frames(10); float cx = Ui.W / 2;
             switch (Part)
             {
@@ -81,7 +81,7 @@ namespace Grenzmark.Game
                 case "reliquien": case "handel": case "wunder": await Start(cx); await GloryScene(); break;
                 case "seiten": await Start(cx); await Sides(); break;
                 case "kiburg": await AiCastle(); break;
-                case "gastgeber": case "gast": case "nachzuegler": await Online(cx); break;
+                case "gastgeber": case "gast": case "nachzuegler": case "einladen": case "eingeladen": case "spaetgast": await Online(cx); break;
                 default: Check(false, "unbekannter Abschnitt " + Part); break;
             }
         }
@@ -197,9 +197,9 @@ namespace Grenzmark.Game
         async Task Menus(float cx)
         {
             await Shot("01-hauptmenue");
-            await Gui(cx, 253 + 58 * 5); await Shot("02-hilfe"); for (int i = 1; i < 11; i++) { await Gui(cx + Hud.TabAt(i), Ui.H / 2 - 295); await Frames(4); if (i == 9) await Until(() => Showpiece.Show(Faction.Boehmen, 0) >= 1, 15); await Shot("02-hilfe" + (i + 1)); } await Gui(cx, Ui.H / 2 + 370 - 33);
+            await Gui(cx, 253 + 58 * 5); await Shot("02-hilfe"); for (int i = 1; i < 12; i++) { await Gui(cx + Hud.TabAt(i), Ui.H / 2 - 295); await Frames(4); if (i == 9) await Until(() => Showpiece.Show(Faction.Boehmen, 0) >= 1, 15); await Shot("02-hilfe" + (i + 1)); } await Gui(cx, Ui.H / 2 + 370 - 33);
             await Gui(cx, 253 + 58 * 4); await Shot("03-optionen"); await Gui(cx, 195 + 558 - 35);
-            await Gui(cx, 253 + 58); await Shot("04-mehrspieler"); await Gui(cx - 430 + 114, 195 + 500 - 40);
+            await Gui(cx, 253 + 58); await Shot("04-mehrspieler"); await Gui(cx - 430 + 114, 195 + 554 - 40);
             await Gui(cx, 253); await Shot("05-einzelspiel"); await Gui(cx - 430 + 24 + 300, 195 + 60 + 18); await Frames(3); await Until(() => Showpiece.Show(Faction.Boehmen, 0) >= 1, 15); await Shot("05-voelkerwahl"); var tile = Tile(7); await Gui(tile.X, tile.Y); Check(await Until(() => Options.Folk == 7 && App.I.Town == Faction.Wikinger, 60), "Wikinger gewählt: Im Hintergrund steht nun ihr Dorf"); async Task Flip(int n) { for (int i = 0; i < n; i++) await Gui(cx - 430 + 150, 195 + 60 + 314 + 17); } await Flip(3); await Shot("05-seekarte"); await Flip(4); await Gui(cx - 430 + 150, 195 + 60 + 314 + 84 + 17); await Shot("05-ohne-wunder"); await Gui(cx - 430 + 114, 195 + 572 - 40);
             await Gui(cx, 253 + 58 * 2); await Shot("06-laden-leer"); await Gui(cx - 450 + 114, 195 + 646 - 40); await Gui(cx, 253 + 58 * 3); await Shot("06-wiederholungen-leer"); await Tap(Key.Escape); await Frames(3); await Shot("07-wikingerdorf");
         }
@@ -388,27 +388,38 @@ namespace Grenzmark.Game
         /// <summary>Drei Programme spielen dieselbe Partie; Prüfsummen bei Tick 700 müssen übereinstimmen.</summary>
         async Task Online(float cx)
         {
-            string F(string n) => Folder + "/" + n; bool host = Part == "gastgeber";
+            string F(string n) => Folder + "/" + n; bool far = Part == "einladen" || Part == "eingeladen" || Part == "spaetgast", host = Part == "gastgeber" || Part == "einladen", late = Part == "nachzuegler" || Part == "spaetgast"; string broker = OS.GetEnvironment("VERMITTLER"); float bx = cx - 430, by = Ui.H / 2 - 298;
             // Dateien eines früheren Laufs zählen nicht: Alle drei Programme starten zusammen
             var begun = System.DateTime.UtcNow.AddMilliseconds(-(double)Time.GetTicksMsec() - 20000); bool Fresh(string path) => System.IO.File.Exists(path) && System.IO.File.GetLastWriteTimeUtc(path) > begun; string[] Sums() => System.Array.FindAll(System.IO.Directory.GetFiles(Folder, "summe-*"), Fresh);
-            if (Part == "nachzuegler") Check(await Until(() => Fresh(F("laeuft")), 90), "Partie läuft schon");
+            if (late) Check(await Until(() => Fresh(F("laeuft")), 200), "Partie läuft schon");
             await Gui(cx, 253 + 58);
             if (host) await Gui(cx + 268, 195 + 75);
+            else if (far)
+            {
+                // Zuerst eine leere Zwischenablage, dann die Einladung mit ihrem ganzen Satz
+                Check(await Until(() => late ? System.IO.File.Exists(F("einladung")) : Fresh(F("einladung")), 60), "Einladung ist da"); DisplayServer.ClipboardSet("Nichts davon"); await Gui(bx + 748, 195 + 126); await Frames(3); Check(App.I.Visit == null, "ohne Einladung passiert nichts"); await Shot("23-keine-einladung-" + Part); await Gui(bx + 300, 195 + 126); await Tap(Key.Backspace);
+                string code = System.IO.File.ReadAllText(F("einladung")); if (!late && broker == "") { var g = Net.Invite.Find(code); g.Ways.Clear(); code = "Komm mit!\n" + g; }     // Diesem Gast bleibt der Weg versperrt, bis der Gastgeber seine Antwort hat
+                DisplayServer.ClipboardSet(code); await Gui(bx + 748, 195 + 126);
+                if (!late && broker == "")
+                {
+                    await Until(() => App.I.Visit != null, 5); await Shot("23-anklopfen"); Check(await Until(() => App.I.Visit?.Asking == true, 15), "Gast soll seine Antwort schicken"); await Frames(3); await Gui(cx + 430 - 128, 195 + 301); await Frames(3); await Shot("23-antwort"); string answer = DisplayServer.ClipboardGet(); Check(Net.Invite.Find(answer)?.Answer == true, "Antwort in der Zwischenablage"); System.IO.File.WriteAllText(F("antwort.neu"), answer); System.IO.File.Move(F("antwort.neu"), F("antwort"), true);
+                }
+            }
             else
             {
                 if (Part == "gast") await Until(() => Fresh(F("offen")), 60);
                 // Erst etwas Falsches eintippen: Beim zweiten Anklicken ist das Feld markiert, und die richtige Adresse ersetzt es
-                await Gui(cx - 430 + 340, 195 + 390); await Type("10.9.8.7"); await Gui(cx, 60); await Gui(cx - 430 + 340, 195 + 390); if (Part == "gast") await Shot("19-adresse"); await Type("127.0.0.1"); await Gui(cx - 430 + 748, 195 + 390);
+                await Gui(cx - 430 + 340, 195 + 444); await Type("10.9.8.7"); await Gui(cx, 60); await Gui(cx - 430 + 340, 195 + 444); if (Part == "gast") await Shot("19-adresse"); await Type("127.0.0.1"); await Gui(cx - 430 + 748, 195 + 444);
             }
-            if (Part != "nachzuegler")
+            if (!late)
             {
                 bool lobby = await Until(() => App.I.Client?.State == Net.ClientState.Lobby && App.I.Client.Setup != null, 20); if (!lobby) { GD.Print("  Info: Zustand " + (App.I.Client == null ? "ohne Verbindung" : App.I.Client.State.ToString())); await Shot("fehler-" + Part); }
                 Check(lobby, "Warteraum erreicht"); if (!lobby) return;
                 if (host)
                 {
-                    System.IO.File.WriteAllText(F("offen"), ""); int guest = -1;
+                    System.IO.File.WriteAllText(F("offen"), ""); int guest = -1; if (far) await Invite();
                     Check(await Until(() => { for (int i = 1; i < 8; i++) if (App.I.Client.Setup.Slots[i].Type == SlotType.Human && App.I.Client.Ready[i]) guest = i; return guest > 0; }, 60), "Gast beigetreten und bereit");
-                    await Gui(cx - 430 + 355, 195 + 692 - 39); Check(await Until(() => System.Array.TrueForAll(App.I.Client.Setup.Slots, s => s.Type != SlotType.Open), 5), "offene Plätze an Computer vergeben"); await Shot("20-warteraum"); await Gui(cx + 430 - 129, 195 + 692 - 39);
+                    await Gui(cx - 430 + 355, 195 + 692 - 39); Check(await Until(() => System.Array.TrueForAll(App.I.Client.Setup.Slots, s => s.Type != SlotType.Open), 5), "offene Plätze an Computer vergeben"); await Until(() => App.I.Client.Pings.Any(v => v > 0), 5); await Frames(4); await Shot(far ? "20-warteraum-internet" : "20-warteraum"); await Gui(cx + 430 - 129, 195 + 692 - 39);
                 }
                 else
                 {
@@ -424,18 +435,31 @@ namespace Grenzmark.Game
             Check(await Until(() => !m.Client.CatchingUp && w.Players[m.Me].Active && !w.Players[m.Me].IsAi, 40), "aktiv dabei als Platz " + (m.Me + 1) + " ab Tick " + w.Tick);
             await Frames(10); var s = w.Units.Find(u => u.Owner == m.Me && u.Kind == Kind.Settler);
             if (s != null) { m.Rig.JumpTo(s.X * Util.F, s.Y * Util.F); await Frames(3); await Click(On(s)); var g = On(s) + new Vector2(-120, 60); await Click(g, MouseButton.Right); }
-            m.Client.Say("Hallo von " + Part);
+            m.Client.Say("Hallo von " + Part); if (far) Check(m.Client.Setup.Slots.Where((_, i) => m.Client.Pings[i] >= 0).Count() > 1 && !m.Client.Relayed.Any(v => v), "Laufzeiten bekannt, alle direkt verbunden: " + string.Join("/", m.Client.Pings.Where(v => v >= 0)) + " ms");
+            // Einladen geht auch aus der laufenden Partie, ohne sie anzuhalten
+            if (far && host) { await Tap(Key.Escape); await Frames(3); await Gui(Ui.W / 2, Ui.H / 2 - 190 + 132); await Frames(3); Check(App.I.Inviting && m.Hud.Modal, "Tafel aus dem Menü der Partie"); int on = w.Tick; Check(await Until(() => w.Tick > on + 20, 10), "die Partie läuft dabei weiter"); await Shot("24-einladen-im-spiel"); await Tap(Key.Escape); await Frames(3); Check(!App.I.Inviting && m.Hud.Modal, "Esc schließt nur die Tafel"); await Tap(Key.Escape); await Frames(3); Check(!m.Hud.Modal, "noch einmal Esc: zurück im Spiel"); }
             m.Client.Issue(new Command { Type = Cmd.Tax, Arg = 2 }); m.Client.Issue(new Command { Type = Cmd.Ration, Arg = 3 }); Check(await Until(() => w.Players[m.Me].Tax == 2 && w.Players[m.Me].Ration == 3, 20), "Steuern und Rationen eingestellt");
             Check(await Until(() => sum != 0, 70), "Tick 700 erreicht"); await Shot("21-" + Part);
             System.IO.File.WriteAllText(F("summe-" + Part), sum.ToString());
             Check(await Until(() => Sums().Length == 3, 60), "alle drei fertig");
             foreach (var f in Sums()) Check(System.IO.File.ReadAllText(f) == sum.ToString(), "gleiche Prüfsumme wie " + System.IO.Path.GetFileName(f).Substring(6));
-            Check(!m.Client.Desync, "keine Abweichung gemeldet"); if (Part == "nachzuegler") { await Frames(60); return; }
+            Check(!m.Client.Desync, "keine Abweichung gemeldet"); if (late) { await Frames(60); return; }
             // Rückfrage im Netzspiel: Der Gast geht zuerst, der Gastgeber sieht, dass der Computer übernimmt
             float mx = Ui.W / 2, my = Ui.H / 2; async Task Hit(float x, float y) { await Gui(x, y); await Frames(3); } async Task Leave() { await Tap(Key.Escape); await Hit(mx, my - 190 + 332); }
             if (host) Check(await Until(() => System.Array.TrueForAll(w.Players, p => p.Id == m.Me || !p.Active || p.IsAi), 90), "Gast und Nachzügler sind fort, der Computer führt ihre Siedlungen weiter");
             await Leave(); int tick = w.Tick; Check(App.I.Match == m && m.Hud.Modal && App.I.Hosting == host, "„Zum Hauptmenü“ fragt auch hier nach"); await Shot("22-rueckfrage-" + Part); Check(await Until(() => w.Tick > tick + 20, 20), "die Partie läuft dabei für alle weiter"); await Hit(mx - 112, my + 64); Check(App.I.Match == m && !m.Hud.Modal, "„Nein“: weiter im Spiel");
             await Leave(); await Hit(mx + 112, my + 64); Check(App.I.Match == null, "„Ja, beenden“ führt ins Hauptmenü");
+        }
+        /// <summary>Der Gastgeber öffnet die Tafel, kopiert die Einladung und trägt die Antwort ein.</summary>
+        async Task Invite()
+        {
+            string F(string n) => Folder + "/" + n; string broker = OS.GetEnvironment("VERMITTLER"); float bx = Ui.W / 2 - 430, by = Ui.H / 2 - 298; var begun = System.DateTime.UtcNow; await Gui(Ui.W / 2 + 430 - 144, 195 + 31); await Frames(3); Check(App.I.Inviting, "Tafel offen"); await Shot("22-einladen-sucht");
+            if (broker != "") { await Gui(bx + 400, by + 596 - 121); await Type(broker); await Shot("22-einladen-tippt"); await Gui(bx + 746, by + 596 - 121); Check(await Until(() => App.I.Guests.Reach == Net.Reach.Broker, 15), "Vermittler gefunden"); }
+            Check(await Until(() => App.I.Guests.Reach != Net.Reach.Searching && App.I.Guests.Code != "", 15), "Einladung steht: " + App.I.Guests.Reach); await Frames(70); await Gui(bx + 746, by + 75); await Frames(3); string text = DisplayServer.ClipboardGet(); Check(Net.Invite.Find(text)?.Answer == false, "Einladung in der Zwischenablage"); await Shot(broker == "" ? "22-einladen" : "22-einladen-vermittler");
+            // Aus Versehen die eigene Einladung eingefügt
+            await Gui(bx + 746, by + 201); await Frames(3); Check(App.I.Guests.Visitors.Length == 0, "die eigene Einladung ist keine Antwort"); await Shot("22-einladen-verwechselt"); System.IO.File.WriteAllText(F("einladung.neu"), text); System.IO.File.Move(F("einladung.neu"), F("einladung"), true);
+            if (broker == "") { Check(await Until(() => System.IO.File.Exists(F("antwort")) && System.IO.File.GetLastWriteTimeUtc(F("antwort")) > begun, 60), "Antwort des Gastes ist da"); DisplayServer.ClipboardSet(System.IO.File.ReadAllText(F("antwort"))); await Gui(bx + 400, by + 201); await Tap(Key.Backspace); await Gui(bx + 746, by + 201); }
+            Check(await Until(() => App.I.Guests.Visitors.Length == 1 && App.I.Guests.Visitors[0].Here, 15), "Gast und Gastgeber haben sich gefunden"); await Until(() => App.I.Client.Pings.Any(v => v > 0), 4); await Frames(6); await Shot("22-einladen-gast"); await Gui(bx + 746, by + 596 - 33); await Frames(3); Check(!App.I.Inviting, "Tafel zu");
         }
     }
 }

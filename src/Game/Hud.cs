@@ -9,7 +9,7 @@ namespace Grenzmark.Game
     {
         readonly Match m; World W => m.W;
         public bool ShowHelp, ShowEnd; bool menu, options, chat, focusChat; string chatText = "";
-        public bool Typing => chat; public bool Modal => menu || ShowHelp || ShowEnd || ask != Question.None;
+        public bool Typing => chat; public bool Modal => menu || App.I.Inviting || ShowHelp || ShowEnd || ask != Question.None;
         ImageTexture map; Image mapImg; byte[] px; float mapAt = -9;
         const float BottomH = 178, MapR = 118;
         static readonly Key[] Slots = { Key.Q, Key.E, Key.R, Key.T, Key.Z, Key.F, Key.G, Key.J, Key.K, Key.U, Key.Y, Key.X, Key.C, Key.V, Key.B };
@@ -33,6 +33,7 @@ namespace Grenzmark.Game
         }
         public void ToggleMenu()
         {
+            if (App.I.Inviting) return;     // Die Tafel schließt sich selbst
             if (ask != Question.None) { if (menu) Resume(); else ask = Question.None; return; }
             if (options) { options = false; return; }
             if (ShowHelp) { ShowHelp = false; Halt(); return; }
@@ -160,7 +161,7 @@ namespace Grenzmark.Game
             else if (m.Lining && m.Planning > 0) { var c = W.CostOf(m.Me, m.Placing); string k = ""; for (int j = 0; j < 4; j++) if (c[j] > 0) k += (k == "" ? ": " : ", ") + c[j] * m.Planning + " " + Defs.ResNames[j]; Banner(m.Planning + " × " + Defs.Get(m.Placing).Name + k); }
             else if (m.Placing != Kind.None && Defs.Get(m.Placing).Line) Banner(Defs.Get(m.Placing).Name + ": mit gedrückter Maustaste eine Linie ziehen"); else if (m.TurnHint is string turn) Banner(turn);
             Ui.Live = true;
-            if (ask != Question.None) Ask(); else if (ShowHelp) Help(() => ShowHelp = false); else if (menu) Menu(); else if (ShowEnd) End(); Halt();
+            if (App.I.Inviting) App.I.InviteBoard(); else if (ask != Question.None) Ask(); else if (ShowHelp) Help(() => ShowHelp = false); else if (menu) Menu(); else if (ShowEnd) End(); Halt();
         }
         void Banner(string s, float drop = 0) => Ui.Shadow(new Rect(Ui.W / 2 - 300, Mathf.Max(120, 50 + Below + terms * (TermH + 4)) + drop, 600, 40), s, Ui.Center, Ui.Gold);
 
@@ -199,7 +200,7 @@ namespace Grenzmark.Game
                 Ui.Fill_(r, new Color(0, 0, 0, .55f)); Ui.Fill_(new Rect(r.x, r.y, r.width * f, r.height), Util.Team(p.Id) * new Color(1, 1, 1, .75f));
                 string names = ""; float nx = 17; foreach (var q in W.Players) if (q.Active && q.Team == p.Team) { names += (names == "" ? "" : " + ") + q.Name; Ui.Fill_(new Rect(nx, y + 5, 8, 8), Util.Team(q.Id)); nx += 10; }
                 string tail = $": {W.TeamPoints[p.Team]}/{W.Setup.PointLimit}"; Ui.Shadow(new Rect(nx + 3, y + 1, 232 - nx, 18), Clip(names, Ui.Small, 214 - nx - Ui.Width(tail, Ui.Small)) + tail, Ui.Small, Colors.White);
-                if (Ui.Hover(r)) { note = ""; foreach (var q in W.Players) if (q.Active && q.Team == p.Team) note += $"{q.Name} · {Defs.FactionNames[(int)q.Faction]} · {(q.Defeated ? "besiegt" : Defs.EraNames[q.Era])}\n"; note += $"Punkte bringt jeder Markstein in der Hand. Bei {W.Setup.PointLimit} ist die Partie gewonnen."; noteX = r.xMax + 10; }
+                if (Ui.Hover(r)) { note = ""; foreach (var q in W.Players) if (q.Active && q.Team == p.Team) note += $"{q.Name} · {Defs.FactionNames[(int)q.Faction]} · {(q.Defeated ? "besiegt" : Defs.EraNames[q.Era])}{(!q.IsAi && m.Client.Pings[q.Id] > 0 ? " · " + App.I.Distance(q.Id) : "")}\n"; note += $"Punkte bringt jeder Markstein in der Hand. Bei {W.Setup.PointLimit} ist die Partie gewonnen."; noteX = r.xMax + 10; }
                 y += 21;
             }
         }
@@ -437,7 +438,7 @@ namespace Grenzmark.Game
             var r = Window(340, 380); Ui.Label(new Rect(r.x, r.y + 14, r.width, 34), "Pause", Ui.CenterHead); float y = r.y + 62;
             bool B(string s, bool on = true) { bool h = Ui.Btn(new Rect(r.x + 40, y, 260, 40), s, on); y += 50; return h; }
             if (B("Weiterspielen")) Resume();
-            if (B("Spiel speichern", m.Solo)) App.I.SaveGame();
+            if (App.I.Hosting) { if (B("Übers Internet einladen")) App.I.Invite(); } else if (B("Spiel speichern", m.Solo)) App.I.SaveGame();
             if (B("Optionen")) options = true;
             if (B("Steuerung")) ShowHelp = true;
             if (B("Aufgeben", !m.P.Defeated && !W.Over)) ask = Question.Resign;
@@ -453,9 +454,9 @@ namespace Grenzmark.Game
             if (Ui.Btn(new Rect(r.x + 30, r.yMax - 60, 220, 40), m.P.Defeated ? "Weiter zusehen" : "Weiterspielen")) ShowEnd = false; if (Ui.Btn(new Rect(r.x + 510, r.yMax - 60, 220, 40), "Zum Hauptmenü")) { if (W.Over || m.Solo) App.I.Leave(); else AskToQuit(); return; }
             if (Ui.Btn(new Rect(r.x + 270, r.yMax - 60, 220, 40), "Wiederholung ansehen", App.I.Worth && (W.Over || m.Solo))) App.I.Rewatch();
         }
-        static readonly string[] helpTabs = { "Steuerung", "Regeln", "Versorgung", "Burgbau", "Wachen", "Truppen", "Belagerung", "Seefahrt", "Wunder", "Völker", "Wiederholung" }; static int helpPage;
+        static readonly string[] helpTabs = { "Steuerung", "Regeln", "Versorgung", "Burgbau", "Wachen", "Truppen", "Belagerung", "Seefahrt", "Wunder", "Völker", "Wiederholung", "Im Netz" }; static int helpPage;
         const float HelpW = 1060;
-        public const int ReelTab = 10;
+        public const int ReelTab = 10, NetTab = 11;
         public static void ShowTab(int page) => helpPage = page;
         /// <summary>Reiter so breit wie ihre Aufschrift, zusammen über die ganze Breite.</summary>
         static float TabWidth(int i) { float all = 0; foreach (string s in helpTabs) all += Ui.Width(s, Ui.Text); return Ui.Width(helpTabs[i], Ui.Text) + (HelpW - 60 - 5 * (helpTabs.Length - 1) - all) / helpTabs.Length; }
@@ -505,6 +506,9 @@ namespace Grenzmark.Game
             else if (helpPage == ReelTab) Columns(
                 "#Noch einmal ansehen\nJede Partie wird von selbst aufgezeichnet. Im Hauptmenü unter „Wiederholungen“ oder gleich nach dem Ende siehst du sie noch einmal, mit freier Kamera. Die letzten zwanzig bleiben erhalten, mit „Behalten“ auch länger.\n\n#Zeitleiste\nEin Klick springt an die Stelle, vor wie zurück. Die Säulen zeigen Verluste, die Schwerter ein Gefecht, Fähnchen eine neue Epoche oder ein Wunder, ein Kreuz einen besiegten Spieler. Ein Klick auf ein Zeichen springt kurz davor und rückt die Karte an den Ort.\n\n#Wessen Sicht?\nZu Anfang ist alles aufgedeckt. „Sicht“ zeigt nur, was ein Spieler sah und kannte. Die Tabelle unten links vergleicht alle: Ein Klick wechselt den Spieler, ein zweiter springt zu seiner Markthalle.",
                 "#Tasten beim Ansehen\nLeertaste – anhalten und weiter\n+ / − – Tempo\nBild auf, Bild ab – 30 Sekunden zurück, vor\nN – nächstes Gefecht, mit Umschalt das vorige\n1 bis 8, Tab – Spieler,  H – seine Markthalle\nV – alles aufdecken oder nur seine Sicht\nL – Stimmung in seiner Siedlung\n\n#Ab hier spielen\nÜbernimm die Partie an jeder Stelle selbst, auch auf dem Platz eines anderen. Alle Übrigen führt der Computer.\n\n#Automatisch gesichert\nNach einem Absturz, oder wenn du ohne zu speichern gehst, ist nichts verloren: Die Einzelpartie steht unter „Spiel laden“ und geht dort weiter, wo sie aufhörte.");
+            else if (helpPage == NetTab) Columns(
+                "#Im selben Netz\nEiner eröffnet unter „Mehrspieler“ eine freie Partie. Bei den anderen erscheint sie dort von selbst in der Liste.\n\n#Übers Internet\nDer Gastgeber klickt im Warteraum auf „Übers Internet einladen“, kopiert die Einladung und schickt sie weiter, etwa per Messenger. Der Gast kopiert die Nachricht, öffnet „Mehrspieler“ und klickt neben „Einladung“ auf „Einfügen“.\n\nOft ist das alles. Lässt der Router des Gastgebers niemanden herein, zeigt das Spiel dem Gast eine Antwort. Er schickt sie zurück, der Gastgeber fügt sie auf seiner Tafel ein, und beide finden sich.\n\nEine Einladung gilt für alle Gäste, solange die Partie offen ist. Gib sie nur Leuten, die mitspielen sollen.",
+                "#Später einsteigen oder zurückkommen\nWer einer laufenden Partie beitritt, übernimmt einen Platz, den gerade der Computer führt, nach einem Abbruch wieder den eigenen. Dafür gilt dieselbe Einladung. Der Gastgeber kann auch aus dem Menü der Partie einladen.\n\n#Wenn es nicht klappt\nVersucht es andersherum: Der Gast eröffnet die Partie. Hilft das nicht, braucht ihr einen Vermittler, ein kleines Programm auf einem Rechner, den alle erreichen. Der Gastgeber trägt dessen Adresse auf der Einladungstafel ein.\n\n#Gut zu wissen\nAlle brauchen dieselbe Fassung des Spiels. Fragt Windows beim Eröffnen nach der Firewall, erlaube den Zugriff. Geht der Gastgeber, endet die Partie für alle. Wie weit jemand entfernt ist, steht im Warteraum unter dem Namen, in der Partie an seinen Siegpunkten.");
             else Folks.Table(new Rect(r.x + 30, r.y + 108, HelpW - 60, 568), App.I.Match?.Me ?? 0, Faction.Boehmen, false);
             if (Ui.Btn(new Rect(r.x + HelpW / 2 - 100, r.yMax - 52, 200, 38), "Schließen")) close();
         }

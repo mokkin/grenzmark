@@ -21,6 +21,8 @@ static partial class Program
         if (only == "" || only == "netzsee") SeaNetTests();
         if (only == "" || only == "strecke") StrandTests();
         if (only == "" || only == "einladung") InviteTests();
+        if (only == "" || only == "ferne") FarTests();
+        if (only == "" || only == "vermittler") BrokerTests();
         if (only == "" || only == "landung") LandingTests();
         if (only == "" || only == "regeln") RuleTests();
         if (only == "" || only == "voelker") FolkTests();
@@ -50,6 +52,7 @@ static partial class Program
         if (only == "" || only.StartsWith("kisee")) AiSeaTests(only.Length > 5 ? only[5] - '1' : -1);
         if (only == "" || only.StartsWith("stufen")) SkillTests(only.Length > 6 ? only[6] - '1' : -1);
         if (only == "voelkerkampf") { Contest(args.Length > 1 ? int.Parse(args[1]) : 2, args.Length > 2 ? int.Parse(args[2]) : -1); return 0; }
+        if (only == "gegenstelle") return Remote(args);
         if (only == "messen") { Measure(args.Length > 1 ? int.Parse(args[1]) : 1200); return 0; }
         if (only == "duell") { DuelLog(int.Parse(args[1]), int.Parse(args[2]), int.Parse(args[3])); return 0; }
         if (only == "" || only.StartsWith("sim")) SimTests(only.Length > 3 ? int.Parse(only.Substring(3)) - 1 : -1);

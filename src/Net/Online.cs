@@ -21,9 +21,9 @@ namespace Grenzmark.Net
         readonly Gate gate; readonly Router router; volatile Room room; readonly ulong key = Invite.Dice(); readonly List<Ferry> waiting = new List<Ferry>(); readonly List<Visitor> visitors = new List<Visitor>(); readonly long begun = Environment.TickCount64; string code = ""; long written = -10000;
         public string BrokerName => room?.Broker ?? ""; public string BrokerTrouble => room?.Trouble ?? ""; public int Port => gate.Port;
 
-        public Online(int port, string broker) { gate = new Gate(key, port); router = new Router(gate.Port); Use(broker); }
+        public Online(int port, string broker) { Part(900); gate = new Gate(key, port); router = new Router(gate.Port); Use(broker); }
         /// <summary>Nimmt einen anderen Vermittler oder keinen; wer über den alten spielt, bleibt mit ihm verbunden.</summary>
-        public void Use(string broker) { broker = (broker ?? "").Trim(); if (broker == BrokerName) return; var old = room; room = broker == "" ? null : new Room(broker); old?.Dispose(); written = -10000; }
+        public void Use(string broker) { broker = (broker ?? "").Trim(); if (broker == BrokerName) return; var old = room; room = broker == "" ? null : new Room(broker); if (old != null) Later(old.Dispose); written = -10000; }
 
         /// <summary>Offen ist der Weg nur, wenn der Router selbst im Internet steht und nicht hinter einem weiteren: Seine Adresse ist öffentlich, oder die STUN-Server sehen genau sie.</summary>
         public Reach Reach
@@ -67,44 +67,64 @@ namespace Grenzmark.Net
             }
             return false;
         }
-        public void Dispose() { room?.Dispose(); router.Dispose(); gate.Dispose(); foreach (var f in waiting) f.Dispose(); }
+        public void Dispose() { foreach (var f in waiting) f.Dispose(); var r = room; if (r != null) Later(r.Dispose); Later(router.Dispose); Later(gate.Dispose); }
+
+        // ------------------------------------------------------------ Abschied
+        static readonly List<Task> leaving = new List<Task>();
+        /// <summary>Sich verabschieden und Freigaben zurücknehmen dauert einen Moment; das Spiel wartet nicht darauf.</summary>
+        internal static void Later(Action a) { var t = Task.Run(a); lock (leaving) { leaving.RemoveAll(q => q.IsCompleted); leaving.Add(t); } }
+        /// <summary>Lässt laufenden Abschieden noch etwas Zeit: beim Beenden des Programms, und wenn gleich darauf derselbe Anschluss wieder gebraucht wird. Nur mit ihm lässt der Router der Gegenseite einen Rückkehrer ein.</summary>
+        public static void Part(int ms) { Task[] all; lock (leaving) all = leaving.ToArray(); try { Task.WaitAll(all, ms); } catch (AggregateException) { } }
     }
 
     /// <summary>
-    /// Der Weg eines Gastes zum Gastgeber: Er klopft auf allen Wegen der Einladung an. Kennt sie einen Vermittler, bringt der die Antwort hinüber und trägt notfalls die ganze Partie;
-    /// sonst muss der Gast dem Gastgeber die Antwort selbst schicken, wenn dessen Router niemanden einlässt.
+    /// Der Weg eines Gastes zum Gastgeber: Er klopft auf allen Wegen der Einladung an. Hört ihn niemand, bittet er seinen eigenen Router um eine Freigabe, damit wenigstens der Gastgeber zu ihm durchkommt.
+    /// Kennt die Einladung einen Vermittler, bringt der die Antwort hinüber und trägt notfalls die ganze Partie; sonst muss der Gast sie dem Gastgeber selbst schicken.
     /// </summary>
     public sealed class Visit : IDisposable
     {
-        const int Direct = 4000; readonly Gate gate; readonly Invite invite; readonly CancellationTokenSource stop = new CancellationTokenSource(); readonly long begun = Environment.TickCount64; string answer = ""; volatile bool lone; bool over;
+        const int Alone = 800, Direct = 4000, Patient = 7000; readonly Gate gate; readonly Invite invite; readonly CancellationTokenSource stop = new CancellationTokenSource(); readonly long begun = Environment.TickCount64; volatile Router router; volatile bool lone; string answer = ""; bool over;
         internal Task<Pipe> Way { get; }
         /// <param name="port">Bevorzugter eigener Anschluss. Immer derselbe erleichtert die Rückkehr nach einem Neustart.</param>
-        public Visit(Invite invite, int port) { this.invite = invite; lone = invite.Broker == "" || invite.Room == ""; gate = new Gate(invite, port); Way = Task.Run(Run); }
+        public Visit(Invite invite, int port) { this.invite = invite; lone = invite.Broker == "" || invite.Room == ""; Online.Part(900); gate = new Gate(invite, port); Way = Task.Run(Run); }
 
+        long Age => Environment.TickCount64 - begun; public int Seconds => (int)(Age / 1000); public int Port => gate.Port;
+        /// <summary>Mehr ist über die eigenen Wege nicht zu erfahren.</summary>
+        bool Sure => gate.Placed && (router != null && router.Done || Age > Patient);
+        string Compose() { var a = new Invite { Answer = true, Guest = gate.Me, Mark = invite.Mark }; a.Ways.AddRange(gate.Ways(router?.Outside)); return a.ToString(); }
         /// <summary>Die Antwort für den Gastgeber; leer, solange die eigene Adresse noch gesucht wird.</summary>
-        public string Answer { get { lock (stop) { if (answer == "" && gate.Placed) { var a = new Invite { Answer = true, Guest = gate.Me, Mark = invite.Mark }; a.Ways.AddRange(gate.Ways()); answer = a.ToString(); } return answer; } } }
+        public string Answer { get { lock (stop) { if (answer == "" && Sure) answer = Compose(); return answer; } } }
         /// <summary>Von allein klappt es offenbar nicht: Der Gast soll seine Antwort schicken.</summary>
         public bool Asking => lone && !Way.IsCompleted && Seconds >= 3 && Answer != "";
-        /// <summary>Der eigene Router wechselt den Anschluss; ohne Vermittler stehen die Aussichten schlecht.</summary>
-        public bool Fickle => gate.Fickle;
-        public int Seconds => (int)((Environment.TickCount64 - begun) / 1000);
+        /// <summary>Der eigene Router wechselt den Anschluss und gibt auch keinen frei; ohne Vermittler stehen die Aussichten schlecht.</summary>
+        public bool Fickle => gate.Fickle && router?.Outside == null;
 
         async Task<Pipe> Run()
         {
-            Ferry ferry = null;
+            Ferry ferry = null; bool Met() => gate.Met.IsCompleted;
             try
             {
                 if (!lone)
                 {
-                    try { for (int i = 0; i < 50 && !gate.Met.IsCompleted && Answer == ""; i++) await Task.Delay(50, stop.Token); if (!gate.Met.IsCompleted) { string a = Answer; ferry = await Ferry.Guest(invite.Broker, invite.Room, a == "" ? "?" : a, stop.Token); await Task.WhenAny(gate.Met, Task.Delay(Direct, stop.Token)); } }
-                    catch (Exception e) when (Ferry.Harmless(e)) { stop.Token.ThrowIfCancellationRequested(); }
-                    if (gate.Met.Status != TaskStatus.RanToCompletion && ferry != null && !ferry.Ended) { var f = ferry; ferry = null; _ = Task.Run(gate.Dispose); return f; }
+                    try
+                    {
+                        while (!Met() && !gate.Placed && Age < 2500) await Task.Delay(30, stop.Token); if (!Met()) ferry = await Ferry.Guest(invite.Broker, invite.Room, stop.Token); long since = Environment.TickCount64, until = since + Direct; string said = "";
+                        while (!Met() && ferry != null && !ferry.Ended && Environment.TickCount64 < until)
+                        {
+                            Help(); string now = Compose(); if (now != said) { bool more = said != ""; ferry.Say(said = now); if (more) until = Math.Max(until, Environment.TickCount64 + 1500); }
+                            if (router != null && !router.Done) until = Math.Max(until, Math.Min(since + Patient, Environment.TickCount64 + 300)); await Task.WhenAny(gate.Met, Task.Delay(100, stop.Token));
+                        }
+                    }
+                    catch (Exception e) when (Ferry.Harmless(e)) { }
+                    stop.Token.ThrowIfCancellationRequested(); if (gate.Met.Status != TaskStatus.RanToCompletion && ferry != null && !ferry.Ended) { var f = ferry; ferry = null; Online.Later(gate.Dispose); if (router != null) Online.Later(router.Dispose); return f; }
                     lone = true;
                 }
+                while (!Met()) { Help(); await Task.WhenAny(gate.Met, Task.Delay(100, stop.Token)); stop.Token.ThrowIfCancellationRequested(); }
                 var pipe = await gate.Met; if (stop.IsCancellationRequested) { pipe.Dispose(); throw new IOException("Abgebrochen."); } return pipe;
             }
             finally { ferry?.Dispose(); }
         }
-        public void Dispose() { if (over) return; over = true; stop.Cancel(); gate.Dispose(); }
+        void Help() { if (router == null && Age > Alone && !stop.IsCancellationRequested) router = new Router(gate.Port); }
+        public void Dispose() { if (over) return; over = true; stop.Cancel(); Online.Later(gate.Dispose); if (router != null) Online.Later(router.Dispose); }
     }
 }

@@ -70,7 +70,7 @@ namespace Grenzmark.Game
         {
             if (what == NotificationWMMouseEnter) MouseInside = true; else if (what == NotificationWMMouseExit) MouseInside = false;
         }
-        public override void _ExitTree() { Shutdown(); Showpiece.Clear(); ModelCache.Clear(); Icons.Clear(); Crowd.Clear(); }
+        public override void _ExitTree() { Shutdown(); Online.Part(1500); Showpiece.Clear(); ModelCache.Clear(); Icons.Clear(); Crowd.Clear(); }
 
         static GameSetup Fresh(bool lan)
         {
@@ -91,7 +91,7 @@ namespace Grenzmark.Game
         static Faction Liked(Faction other) { int f = Options.Folk; return f >= 0 && f < Defs.FactionNames.Length || f == (int)GameSetup.Lot ? (Faction)f : other; }
         static GameSetup Copy(GameSetup s) { var ms = new MemoryStream(); s.Write(new BinaryWriter(ms)); ms.Position = 0; return GameSetup.Read(new BinaryReader(ms)); }
 
-        void Shutdown() { StopTape(); replaced = null; client?.Dispose(); client = null; server?.Dispose(); server = null; browser?.Dispose(); browser = null; }
+        void Shutdown() { Inviting = false; StopTape(); replaced = null; client?.Dispose(); client = null; server?.Dispose(); server = null; browser?.Dispose(); browser = null; }
         public void Leave()
         {
             match?.QueueFree(); match = null;
@@ -176,7 +176,7 @@ namespace Grenzmark.Game
             float cx = Ui.W / 2; if (page != Page.Main) Ui.Fill_(new Rect(0, 0, Ui.W, Ui.H), new Color(.04f, .04f, .05f, .45f));
             for (int i = 3; i >= 1; i--) Ui.Label(new Rect(cx - 400, 50 + i * 2, 800, 80), "GRENZMARK", Ui.Title, new Color(.12f, .07f, .03f, .75f)); Ui.Label(new Rect(cx - 400, 50, 800, 80), "GRENZMARK", Ui.Title); Ui.Shadow(new Rect(cx - 400, 130, 800, 24), "Siedeln · Aufsteigen · Marksteine halten", Ui.Center, new Color(1, .95f, .85f));
             if (error != "") Ui.Shadow(new Rect(cx - 400, 158, 800, 26), error, Ui.Center, new Color(1, .55f, .45f));
-            Ui.Live = choosing < 0; if (Ui.Live && page != Page.Main && page != Page.Lobby && In.Pressed(Key.Escape)) Go(Page.Main);
+            Ui.Live = choosing < 0 && !Inviting; if (Ui.Live && page != Page.Main && page != Page.Lobby && In.Pressed(Key.Escape)) Go(Page.Main);
             switch (page)
             {
                 case Page.Main: Main(cx); break;
@@ -188,7 +188,7 @@ namespace Grenzmark.Game
                 case Page.Options: { var r = Box(cx, 560, 558); DrawOptions(new Rect(r.x + 30, r.y + 20, 500, 468)); if (Ui.Btn(new Rect(cx - 100, r.yMax - 54, 200, 38), "Zurück")) Go(Page.Main); break; }
                 case Page.Help: Hud.Help(() => Go(Page.Main)); break;
             }
-            if (choosing >= 0) Choose();
+            if (choosing >= 0) Choose(); if (Inviting) { Ui.Live = true; InviteBoard(); }
         }
         /// <summary>Tafel zur Wahl eines Volkes über Einzelspiel und Warteraum.</summary>
         void Choose()
@@ -220,8 +220,10 @@ namespace Grenzmark.Game
                 var p = s.Slots[i]; float y = r.y + i * 38;
                 Ui.Fill_(new Rect(r.x, y + 8, 18, 18), Util.Team(i));
                 bool human = p.Type == SlotType.Human;
-                if (i == mine || human && !host) Ui.Label(new Rect(r.x + 30, y + 7, 190, 30), (p.Name == "" ? Options.Name : p.Name) + (lobby && client.Ready[i] ? "  (bereit)" : ""), Ui.Text);
-                else if (human) { Ui.Label(new Rect(r.x + 30, y + 7, 130, 30), p.Name + (client.Ready[i] ? "  (bereit)" : ""), Ui.Text); if (Ui.Btn(new Rect(r.x + 160, y + 2, 60, 32), "raus")) { p.Type = SlotType.Open; changed = true; } }
+                // Im Warteraum unter dem Namen: wer bereit ist und wie weit weg er sitzt
+                void Named(float w) { string far = !lobby ? "" : client.Pings[i] > 0 ? Distance(i) : "", state = !lobby ? "" : client.Ready[i] ? far == "" ? "bereit" : "bereit, " + far : far; Ui.Label(new Rect(r.x + 30, y + (state == "" ? 7 : 0), w, 22), p.Name == "" ? Options.Name : p.Name, Ui.Text); if (state != "") Ui.Label(new Rect(r.x + 30, y + 19, w + 60, 18), state, Ui.Small, client.Ready[i] ? Good : null); }
+                if (i == mine || human && !host) Named(190);
+                else if (human) { Named(130); if (Ui.Btn(new Rect(r.x + 160, y + 2, 60, 32), "raus")) { p.Type = SlotType.Open; changed = true; } }
                 else
                 {
                     // Geschlossen, (Offen), Computer; daneben seine Stärke
@@ -261,19 +263,22 @@ namespace Grenzmark.Game
         }
         void Multi(float cx)
         {
-            var r = Box(cx, 860, 500); Ui.Label(new Rect(r.x + 24, r.y + 14, 400, 30), "Mehrspieler", Ui.Head);
+            var r = Box(cx, 860, 554); Ui.Label(new Rect(r.x + 24, r.y + 14, 400, 30), "Mehrspieler", Ui.Head);
             Ui.Label(new Rect(r.x + 24, r.y + 64, 120, 26), "Dein Name", Ui.Text); string n = Ui.TextField(new Rect(r.x + 150, r.y + 58, 240, 32), "Options.Name", Options.Name, 20, out _, true); if (n != Options.Name) Options.Name = n;
             if (Ui.Btn(new Rect(r.x + 560, r.y + 56, 276, 38), "Freie Partie eröffnen")) { Host(); return; }
-            Ui.Label(new Rect(r.x + 24, r.y + 112, 400, 26), "Partien im lokalen Netz", Ui.Text); float y = r.y + 142;
+            // Einladung aus dem Internet: Ein Klick holt sie aus der Zwischenablage, wer lieber tippt oder Strg+V drückt, kann auch das
+            Ui.Label(new Rect(r.x + 24, r.y + 116, 120, 26), "Einladung", Ui.Text); invitation = Ui.TextField(new Rect(r.x + 150, r.y + 110, 490, 32), "invitation", invitation, 1500, out bool enter, true); bool some = invitation.Trim() != "";
+            if (Ui.Btn(new Rect(r.x + 660, r.y + 108, 176, 36), some ? "Beitreten" : "Einfügen") || enter && some) { string s = some ? invitation : DisplayServer.ClipboardGet(); if (Accept(s)) { invitation = Net.Invite.Find(s).ToString(); return; } }
+            Ui.Label(new Rect(r.x + 24, r.y + 166, 400, 26), "Partien im lokalen Netz", Ui.Text); float y = r.y + 196;
             if (browser == null || browser.Games.Count == 0) Ui.Label(new Rect(r.x + 24, y, 600, 26), "Suche läuft …", Ui.Small);
             else foreach (var g in browser.Games.ToArray())
                 {
-                    if (y > r.y + 330) break; Ui.Label(new Rect(r.x + 24, y + 6, 560, 26), $"{g.Name}  ({g.Host}, {g.Open} frei{(g.Running ? ", läuft – Einstieg möglich" : "")})", Ui.Text);
+                    if (y > r.y + 384) break; Ui.Label(new Rect(r.x + 24, y + 6, 560, 26), $"{g.Name}  ({g.Host}, {g.Open} frei{(g.Running ? ", läuft – Einstieg möglich" : "")})", Ui.Text);
                     if (Ui.Btn(new Rect(r.x + 660, y, 176, 32), "Beitreten", g.Open > 0)) { Connect(g.Host, g.Port); return; }
                     y += 38;
                 }
-            Ui.Label(new Rect(r.x + 24, r.y + 380, 170, 26), "Adresse und Port", Ui.Text); joinHost = Ui.TextField(new Rect(r.x + 190, r.y + 374, 300, 32), "joinHost", joinHost, 80, out _, true); joinPort = Ui.TextField(new Rect(r.x + 500, r.y + 374, 90, 32), "joinPort", joinPort, 5, out _, true);
-            if (Ui.Btn(new Rect(r.x + 660, r.y + 372, 176, 36), "Verbinden", joinHost.Trim() != ""))
+            Ui.Label(new Rect(r.x + 24, r.y + 434, 170, 26), "Adresse und Port", Ui.Text); joinHost = Ui.TextField(new Rect(r.x + 190, r.y + 428, 300, 32), "joinHost", joinHost, 80, out _, true); joinPort = Ui.TextField(new Rect(r.x + 500, r.y + 428, 90, 32), "joinPort", joinPort, 5, out _, true);
+            if (Ui.Btn(new Rect(r.x + 660, r.y + 426, 176, 36), "Verbinden", joinHost.Trim() != ""))
             {
                 if (!int.TryParse(joinPort, out int port) || port < 1 || port > 65535) error = "Ungültiger Port."; else { Options.LastHost = joinHost.Trim(); Connect(joinHost.Trim(), port); return; }
             }
@@ -291,9 +296,9 @@ namespace Grenzmark.Game
         void Lobby(float cx)
         {
             var r = Box(cx, 860, 692);
-            if (client == null || client.State == ClientState.Connecting || client.Setup == null || solo) { Ui.Label(new Rect(r.x, r.y + 200, r.width, 40), solo ? "Welt wird erzeugt …" : "Verbinde …", Ui.Center); if (Ui.Btn(new Rect(cx - 90, r.yMax - 60, 180, 42), "Abbrechen")) Leave(); return; }
+            if (client == null || client.State == ClientState.Connecting || client.Setup == null || solo) { if (Visit != null) Knocking(r); else Ui.Label(new Rect(r.x, r.y + 200, r.width, 40), solo ? "Welt wird erzeugt …" : "Verbinde …", Ui.Center); if (Ui.Btn(new Rect(cx - 90, r.yMax - 60, 180, 42), "Abbrechen")) Leave(); return; }
             Ui.Label(new Rect(r.x + 24, r.y + 14, 500, 30), "Warteraum", Ui.Head);
-            if (client.IsHost) Ui.Label(new Rect(r.x + 200, r.y + 20, 636, 24), $"Deine Adresse: {Addresses()}   Port {server.Port}", Ui.Small);
+            if (client.IsHost) { Ui.Label(new Rect(r.x + 200, r.y + 20, 390, 24), $"Im eigenen Netz: {Addresses()}   Port {server.Port}", Ui.Small); if (Ui.Btn(new Rect(r.xMax - 264, r.y + 14, 240, 34), "Übers Internet einladen")) Invite(); }
             var s = Copy(client.Setup); if (!greeted) { greeted = true; var like = Liked(s.Slots[client.Slot].Faction); if (!client.IsHost && like != s.Slots[client.Slot].Faction) client.SetSlot(like, s.Slots[client.Slot].Team); }
             if (Slots(new Rect(r.x + 24, r.y + 60, 810, 250), s, client.Slot, client.IsHost, true))
             { if (client.IsHost) client.Configure(s); else client.SetSlot(s.Slots[client.Slot].Faction, s.Slots[client.Slot].Team); }

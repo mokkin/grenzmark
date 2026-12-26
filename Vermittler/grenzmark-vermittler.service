@@ -1,0 +1,21 @@
+# Nach /etc/systemd/system/ kopieren, dann: systemctl enable --now grenzmark-vermittler
+[Unit]
+Description=Vermittler für Grenzmark-Partien
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/opt/grenzmark/grenzmark-vermittler --port 47812 --pfad HIER-EIN-EIGENES-WORT
+Restart=on-failure
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_INET AF_INET6
+MemoryMax=256M
+Environment=DOTNET_BUNDLE_EXTRACT_BASE_DIR=%T/grenzmark
+
+[Install]
+WantedBy=multi-user.target

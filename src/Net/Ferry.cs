@@ -14,7 +14,7 @@ namespace Grenzmark.Net
     /// <summary>Weg über einen Vermittler (<see cref="Broker"/>). Das erste Wort des Gastes ist seine Antwort, alles Weitere gehört der Partie.</summary>
     sealed class Ferry : Pipe
     {
-        readonly ClientWebSocket ws; readonly CancellationTokenSource stop = new CancellationTokenSource(); readonly Channel<byte[]> outgoing = Channel.CreateUnbounded<byte[]>(); readonly Queue<byte[]> ready = new Queue<byte[]>(); int taken; long backlog; volatile bool ended;
+        readonly ClientWebSocket ws; readonly CancellationTokenSource stop = new CancellationTokenSource(); readonly Channel<(byte[] d, bool word)> outgoing = Channel.CreateUnbounded<(byte[], bool)>(); readonly Queue<byte[]> ready = new Queue<byte[]>(); int taken; long backlog; volatile bool ended;
         /// <summary>Die Antwort des Gastes, sobald sie da ist, und ob schon etwas zur Partie kam.</summary>
         public volatile string Hello; public volatile bool Begun;
         public override string Remote { get; } public override bool Relayed => true;
@@ -32,14 +32,16 @@ namespace Grenzmark.Net
             var at = Address(broker, path) ?? throw new IOException("Die Adresse des Vermittlers ist ungültig."); var ws = new ClientWebSocket(); ws.Options.KeepAliveInterval = TimeSpan.FromSeconds(15);
             using (var late = CancellationTokenSource.CreateLinkedTokenSource(t)) { late.CancelAfter(8000); try { await ws.ConnectAsync(at, late.Token); return ws; } catch { ws.Dispose(); throw; } }
         }
-        /// <summary>Betritt den Raum als Gast und nennt die eigene Antwort.</summary>
-        public static async Task<Ferry> Guest(string broker, string room, string answer, CancellationToken t) { var ws = await Dial(broker, "/gast/" + room, t); await ws.SendAsync(new ArraySegment<byte>(Encoding.ASCII.GetBytes(answer)), WebSocketMessageType.Text, true, t); return new Ferry(ws, "Vermittler"); }
+        /// <summary>Betritt den Raum als Gast.</summary>
+        public static async Task<Ferry> Guest(string broker, string room, CancellationToken t) => new Ferry(await Dial(broker, "/gast/" + room, t), "Vermittler");
+        /// <summary>Nennt dem Gastgeber die eigene Antwort. Weiß der Gast später mehr, darf er sie wiederholen.</summary>
+        public void Say(string answer) => outgoing.Writer.TryWrite((Encoding.ASCII.GetBytes(answer), true));
         /// <summary>Kommt als Gastgeber einem Gast entgegen.</summary>
         public static async Task<Ferry> Meet(string broker, string mark, CancellationToken t) => new Ferry(await Dial(broker, "/dazu/" + mark, t), "Vermittler");
 
         async Task Send()
         {
-            try { while (await outgoing.Reader.WaitToReadAsync(stop.Token)) while (outgoing.Reader.TryRead(out var d)) { await ws.SendAsync(new ArraySegment<byte>(d), WebSocketMessageType.Binary, true, stop.Token); Interlocked.Add(ref backlog, -d.Length); } await ws.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "", stop.Token); }
+            try { while (await outgoing.Reader.WaitToReadAsync(stop.Token)) while (outgoing.Reader.TryRead(out var o)) { await ws.SendAsync(new ArraySegment<byte>(o.d), o.word ? WebSocketMessageType.Text : WebSocketMessageType.Binary, true, stop.Token); if (!o.word) Interlocked.Add(ref backlog, -o.d.Length); } await ws.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "", stop.Token); }
             catch (Exception e) when (Harmless(e)) { ended = true; }
         }
         async Task Receive()
@@ -61,7 +63,7 @@ namespace Grenzmark.Net
         {
             lock (ready) { bool last = ended; int n = 0; while (n < most && ready.Count > 0) { var d = ready.Peek(); int k = Math.Min(most - n, d.Length - taken); Buffer.BlockCopy(d, taken, into, at + n, k); n += k; taken += k; if (taken == d.Length) { ready.Dequeue(); taken = 0; } } return n == 0 && last ? -1 : n; }
         }
-        public override void Write(byte[] data) { if (ended || Interlocked.Add(ref backlog, data.Length) > 32 << 20) throw new IOException("Der Vermittler ist fort."); outgoing.Writer.TryWrite(data); }
+        public override void Write(byte[] data) { if (ended || Interlocked.Add(ref backlog, data.Length) > 32 << 20) throw new IOException("Der Vermittler ist fort."); outgoing.Writer.TryWrite((data, false)); }
         public bool Ended => ended;
         public override void Dispose() { if (!outgoing.Writer.TryComplete()) return; Task.Delay(2500).ContinueWith(_ => { stop.Cancel(); ws.Dispose(); }); }
     }

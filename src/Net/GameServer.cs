@@ -37,6 +37,8 @@ namespace Grenzmark.Net
         readonly List<List<Command>> past = new List<List<Command>>();
         readonly bool[] dead = new bool[GameSetup.MaxPlayers];
         int delay;
+        /// <summary>So viele Runden im Voraus werden Befehle erteilt.</summary>
+        public int Delay => delay;
         volatile bool stop; volatile Online online; long told;
         bool running, desync;
         int nextBundle;

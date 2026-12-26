@@ -63,12 +63,37 @@ static partial class Program
     /// <summary>Sagt jedem, unter welcher Adresse er zu sehen ist, wie es ein STUN-Server tut. Mit shift lügt er über den Anschluss: So sieht ein Router aus, der ihn ständig wechselt.</summary>
     sealed class Mirror : IDisposable
     {
-        readonly UdpClient udp = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0)); public int Asked; public string At => udp.Client.LocalEndPoint.ToString();
-        public Mirror(int shift = 0)
+        readonly UdpClient udp; public int Asked; public string At => udp.Client.LocalEndPoint.ToString();
+        public Mirror(int shift = 0, IPEndPoint at = null)
         {
+            udp = new UdpClient(at ?? new IPEndPoint(IPAddress.Loopback, 0));
             new Thread(() => { try { while (true) { var from = new IPEndPoint(IPAddress.Any, 0); var q = udp.Receive(ref from); if (q.Length < 20) continue; Asked++; var a = new byte[32]; Buffer.BlockCopy(q, 0, a, 0, 20); a[0] = 1; a[1] = 1; a[3] = 12; a[21] = 0x20; a[23] = 8; a[25] = 1; int port = from.Port + shift ^ 0x2112; a[26] = (byte)(port >> 8); a[27] = (byte)port; var ip = from.Address.GetAddressBytes(); var c = new byte[] { 0x21, 0x12, 0xA4, 0x42 }; for (int i = 0; i < 4; i++) a[28 + i] = (byte)(ip[i] ^ c[i]); udp.Send(a, a.Length, from); } } catch (Exception e) when (e is SocketException || e is ObjectDisposedException) { } }) { IsBackground = true }.Start();
         }
         public void Dispose() => udp.Dispose();
+    }
+    /// <summary>Weite, schlechte Leitung vor einem Anschluss: verzögert, vertauscht und verliert Pakete in beide Richtungen.</summary>
+    sealed class Swamp : IDisposable
+    {
+        readonly UdpClient front = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0)); readonly Dictionary<IPEndPoint, UdpClient> backs = new Dictionary<IPEndPoint, UdpClient>(); readonly List<(long due, UdpClient by, IPEndPoint to, byte[] d)> air = new List<(long, UdpClient, IPEndPoint, byte[])>(); readonly Random dice = new Random(7); volatile bool stop; public int Lost, Passed; public IPEndPoint At => (IPEndPoint)front.Client.LocalEndPoint;
+        public Swamp(int port, int delay, int jitter, double loss)
+        {
+            var goal = new IPEndPoint(IPAddress.Loopback, port); void Fly(UdpClient by, IPEndPoint to, byte[] d) { if (dice.NextDouble() < loss) Lost++; else { Passed++; air.Add((Environment.TickCount64 + delay + dice.Next(jitter + 1), by, to, d)); } }
+            new Thread(() =>
+            {
+                while (!stop)
+                {
+                    try
+                    {
+                        var from = new IPEndPoint(IPAddress.Any, 0); while (front.Available > 0) { var d = front.Receive(ref from); if (!backs.TryGetValue(from, out var b)) backs[from] = b = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0)); Fly(b, goal, d); }
+                        foreach (var (who, b) in backs) while (b.Available > 0) Fly(front, who, b.Receive(ref from)); long now = Environment.TickCount64; foreach (var p in air) if (p.due <= now) p.by.Send(p.d, p.d.Length, p.to); air.RemoveAll(p => p.due <= now);
+                    }
+                    catch (SocketException) { }
+                    Thread.Sleep(1);
+                }
+                front.Dispose(); foreach (var b in backs.Values) b.Dispose();
+            }) { IsBackground = true }.Start();
+        }
+        public void Dispose() => stop = true;
     }
     static GameSetup Open(int guests) { var s = new GameSetup { Seed = 31, Map = MapType.Heide }; s.Slots[0].Type = SlotType.Human; for (int i = 0; i < 8; i++) { s.Slots[i].Team = (byte)i; if (i > 0) s.Slots[i].Type = i <= guests ? SlotType.Open : SlotType.Closed; } return s; }
     /// <summary>Startet die Partie und spielt sie eine Weile; alle müssen dieselbe Welt sehen.</summary>
@@ -95,12 +120,12 @@ static partial class Program
             Gate.Mirrors = new[] { one.At, two.At }; var server = new GameServer(Open(3), "Test", true, 0); var cs = new List<GameClient> { new GameClient("127.0.0.1", server.Port, "Gastgeber", server.HostToken) }; server.GoOnline(); var on = server.Online;
             Check(Until(() => cs[0].State == ClientState.Lobby && on.Reach != Grenzmark.Net.Reach.Searching && on.Code != "", cs, 12000), $"Einladung steht ({on.Reach}, zweimal gespiegelt)"); var inv = Invite.Find(on.Code); Check(inv != null && inv.Ways.Exists(w => w.Port == on.Port && IPAddress.IsLoopback(w.Address)), "sie nennt die Adresse, die von außen zu sehen ist");
             cs.Add(new GameClient(new Visit(inv, 0), "Anna")); cs.Add(new GameClient(new Visit(inv, 0), "Bo")); Check(Until(() => cs.TrueForAll(c => c.State == ClientState.Lobby && c.Setup != null && c.Setup.ActiveCount == 3), cs), "zwei Gäste treten mit derselben Einladung bei");
-            var wrong = new Invite { Key = inv.Key ^ 1 }; wrong.Ways.AddRange(inv.Ways); using (var stranger = new GameClient(new Visit(wrong, 0), "Fremd")) { cs.Add(stranger); Until(() => false, cs, 700); Check(stranger.State == ClientState.Connecting && stranger.Visit.Answer != "" && cs[0].Setup.ActiveCount == 3, "mit falschem Schlüssel öffnet niemand"); Check(on.Answer(stranger.Visit.Answer).Contains("anderen Einladung") && on.Answer("Hallo") != "" && on.Answer(on.Code).Contains("eigene"), "falsche Antworten werden erklärt"); cs.Remove(stranger); }
+            var wrong = new Invite { Key = inv.Key ^ 1 }; wrong.Ways.AddRange(inv.Ways); using (var stranger = new GameClient(new Visit(wrong, 0), "Fremd")) { cs.Add(stranger); Until(() => stranger.Visit.Answer != "", cs, 9000); Check(stranger.State == ClientState.Connecting && stranger.Visit.Answer != "" && cs[0].Setup.ActiveCount == 3, "mit falschem Schlüssel öffnet niemand"); Check(on.Answer(stranger.Visit.Answer).Contains("anderen Einladung") && on.Answer("Hallo") != "" && on.Answer(on.Code).Contains("eigene"), "falsche Antworten werden erklärt"); cs.Remove(stranger); }
             using (var junk = new UdpClient()) for (int i = 0; i < 400; i++) { var d = new byte[i % 5 == 0 ? 0 : dice.Next(1, 1400)]; dice.NextBytes(d); if (d.Length > 0 && i % 3 == 0) d[0] = (byte)(0x91 + i % 5); junk.Send(d, d.Length, new IPEndPoint(IPAddress.Loopback, on.Port)); }
             Until(() => cs[0].Pings[1] >= 0 && cs[1].Pings[2] >= 0, cs, 6000); Check(cs[0].Pings[0] == 0 && cs[0].Pings[1] >= 0 && cs[0].Pings[1] < 80 && cs[1].Pings[2] >= 0 && cs[0].Pings[5] < 0 && !cs[0].Relayed[1], $"alle sehen, wie weit es zu jedem ist ({string.Join("/", cs[0].Pings.Take(3))} ms)");
             Check(Play(cs, 700), $"700 Takte gespielt, alle Welten gleich ({string.Join("/", cs.ConvertAll(c => c.World?.Tick ?? 0))})");
             cs[1].Dispose(); var rest = new List<GameClient> { cs[0], cs[2] }; int at = cs[0].World.Tick, slot = cs[1].Slot; Check(Until(() => rest.TrueForAll(c => c.World.Tick > at + 60 && c.World.Players[slot].IsAi), rest, 5000, .05), "wer geht, wird gleich durch den Computer ersetzt");
-            var late = new GameClient(new Visit(Invite.Find(on.Code), 0), "Anna"); rest.Add(late); Check(Until(() => late.State == ClientState.Running && !late.CatchingUp && rest.TrueForAll(c => !c.World.Players[slot].IsAi), rest, 15000, .05) && late.Slot == slot, "und kommt mit derselben Einladung zurück auf seinen Platz");
+            int door = cs[1].Visit.Port; var late = new GameClient(new Visit(Invite.Find(on.Code), door), "Anna"); rest.Add(late); Check(Until(() => late.State == ClientState.Running && !late.CatchingUp && rest.TrueForAll(c => !c.World.Players[slot].IsAi), rest, 15000, .05) && late.Slot == slot, "und kommt mit derselben Einladung zurück auf seinen Platz"); Check(late.Visit.Port == door, "auf demselben Anschluss");
             server.Dispose(); Check(Until(() => rest.TrueForAll(c => c.State == ClientState.Failed), rest, 3000), "Ende des Gastgebers wird sofort gemeldet"); foreach (var c in cs) c.Dispose(); late.Dispose();
         }
         // Ein Gastgeber, zu dem kein Weg der Einladung führt: Erst die Antwort des Gastes bringt beide zusammen
@@ -111,8 +136,28 @@ static partial class Program
         }
         using (var one = new Mirror()) using (var two = new Mirror(7)) { Gate.Mirrors = new[] { one.At, two.At }; using (var on = new Online(0, "")) { long t = Environment.TickCount64; while (on.Reach == Grenzmark.Net.Reach.Searching && Environment.TickCount64 - t < 10000) Thread.Sleep(20); Check(on.Reach == Grenzmark.Net.Reach.Fickle, "ein Router, der den Anschluss ständig wechselt, wird erkannt"); } }
         Gate.Mirrors = Array.Empty<string>(); using (var on = new Online(0, "")) { long t = Environment.TickCount64; while (on.Reach == Grenzmark.Net.Reach.Searching && Environment.TickCount64 - t < 10000) Thread.Sleep(20); Check(on.Reach == Grenzmark.Net.Reach.Alone && on.Code != "", "ohne Internet gilt die Einladung wenigstens im eigenen Netz"); }
-
+    }
+    static void FarTests()
+    {
+        Console.WriteLine("Partien über weite, schlechte Leitungen");
+        // Weite Wege mit Verlust: Die Partie passt ihren Vorlauf an und läuft im richtigen Tempo weiter
+        foreach (var (far, loss) in new[] { (40, .03), (110, .05) })
+        {
+            Gate.Mirrors = Array.Empty<string>(); var server = new GameServer(Open(1), "Test", true, 0); var cs = new List<GameClient> { new GameClient("127.0.0.1", server.Port, "Gastgeber", server.HostToken) }; server.GoOnline(); var on = server.Online; Until(() => on.Code != "", cs, 12000); var inv = Invite.Find(on.Code);
+            using (var swamp = new Swamp(on.Port, far / 2, 12, loss))
+            {
+                inv.Ways.Clear(); inv.Ways.Add(swamp.At); cs.Add(new GameClient(new Visit(inv, 0), "Fern")); Until(() => cs[1].State == ClientState.Lobby && cs[0].Pings[1] > 0, cs, 9000); Until(() => false, cs, 2500); int ms = cs[0].Pings[1]; cs[1].SetReady(true); Until(() => cs[0].Ready[1], cs); cs[0].StartGame(); Until(() => cs.TrueForAll(c => c.State == ClientState.Running), cs, 15000);
+                // In echter Zeit und bei jedem Bild gemessen: Wie oft steht das Spiel beim Gast, weil eine Runde fehlt?
+                var clock = System.Diagnostics.Stopwatch.StartNew(); double last = 0; long moved = 0; int tick = cs[1].World.Tick, start = tick, worst = 0; while (clock.ElapsedMilliseconds < 9000) { double now = clock.Elapsed.TotalSeconds; foreach (var c in cs) c.Update(now - last); last = now; if (cs[1].World.Tick != tick) { tick = cs[1].World.Tick; moved = clock.ElapsedMilliseconds; } else if (clock.ElapsedMilliseconds > 1500) worst = Math.Max(worst, (int)(clock.ElapsedMilliseconds - moved)); Thread.Sleep(4); }
+                Check(ms > far - 15 && ms < far + 60 && tick - start > 165 && worst < 700 && !cs[1].Desync, $"{ms} ms entfernt, {100.0 * swamp.Lost / (swamp.Lost + swamp.Passed):0.0} % verloren: {tick - start} von 180 Takten in neun Sekunden, längster Halt {worst} ms, Vorlauf {server.Delay} Runden");
+            }
+            server.Dispose(); foreach (var c in cs) c.Dispose();
+        }
+    }
+    static void BrokerTests()
+    {
         Console.WriteLine("Partien über einen Vermittler");
+        Gate.Mirrors = Array.Empty<string>();
         using (var broker = new Broker(0, "geheim"))
         {
             string where = $"127.0.0.1:{broker.Port}/geheim"; var server = new GameServer(Open(2), "Test", true, 0); var cs = new List<GameClient> { new GameClient("127.0.0.1", server.Port, "Gastgeber", server.HostToken) }; server.GoOnline(where); var on = server.Online;

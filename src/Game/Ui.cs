@@ -276,6 +276,14 @@ namespace Grenzmark.Game
             return enabled && Live && In.Down(MouseButton.Right) && r.Contains(Mouse) ? (v + n - 1) % n : v;
         }
 
+        /// <summary>Langes Wort in einem Rahmen, nur zum Ansehen; was nicht hineinpasst, wird in der Mitte ausgelassen.</summary>
+        public static void Shown(Rect r, string s)
+        {
+            Frame(r, new Color(.07f, .07f, .07f), Line); int n = s.Length; string t = s; while (n > 8 && Width(t, Entry) > r.width - 20) { n--; t = s.Substring(0, n - n / 3) + " … " + s.Substring(s.Length - n / 3); } Label(new Rect(r.x + 8, r.y, r.width, r.height), t, Entry, Colors.White);
+        }
+        /// <summary>Häkchen.</summary>
+        public static void Tick(Vector2 at, float size, Color c) { var p = at * Scale; float s = size * Scale; cmds.Add(k => k.DrawPolyline(new[] { p + new Vector2(-s, 0), p + new Vector2(-s * .25f, s * .8f), p + new Vector2(s, -s * .8f) }, c, Mathf.Max(1.5f, 2.2f * Scale), true)); }
+
         static bool marked;
         public static void Focus(string id) { focus = id; marked = false; }
         public static void Unfocus() => focus = null;

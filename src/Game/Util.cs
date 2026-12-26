@@ -221,6 +221,10 @@ namespace Grenzmark.Game
         static void Set<[MustBeVariant] T>(string k, T v) { if (cfg.HasSectionKey("optionen", k) && cfg.GetValue("optionen", k).Obj.Equals(Variant.From(v).Obj)) return; cfg.SetValue("optionen", k, Variant.From(v)); cfg.Save(File); }
         public static string Name { get => Get("name", "Spieler"); set => Set("name", value); }
         public static string LastHost { get => Get("host", ""); set => Set("host", value); }
+        /// <summary>Adresse des eigenen Vermittlers für Partien über das Internet; leer = keiner.</summary>
+        public static string Broker { get => Get("vermittler", ""); set => Set("vermittler", value); }
+        /// <summary>Der UDP-Anschluss, mit dem dieser Rechner zuletzt zu Gast war. Mit demselben findet er nach einem Abbruch leichter zurück.</summary>
+        public static int Door { get => Get("anschluss", 0); set => Set("anschluss", value); }
         public static float Volume { get => Get("vol", .6f); set => Set("vol", value); }
         public static float Music { get => Get("music", .55f); set => Set("music", value); }
         public static float UiScale { get => Get("ui", 1f); set => Set("ui", value); }

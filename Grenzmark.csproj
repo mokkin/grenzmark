@@ -9,6 +9,6 @@
     <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Remove="Tests/**;Build/**;Kapelle/**" />
+    <Compile Remove="Tests/**;Build/**;Kapelle/**;Vermittler/**" />
   </ItemGroup>
 </Project>
