@@ -16,7 +16,9 @@ if [ "$1" = "--entfernen" ]; then
     echo "Grenzmark steht nicht mehr im Anwendungsmenü. Spiel und Spielstände sind unverändert."
     exit 0
 fi
-if [ ! -f "$ordner/Grenzmark.x86_64" ]; then echo "Grenzmark.x86_64 fehlt neben diesem Skript." >&2; exit 1; fi
+for teil in Grenzmark.x86_64 data_Grenzmark_linuxbsd_x86_64; do
+    if [ ! -e "$ordner/$teil" ]; then echo "$teil fehlt neben diesem Skript." >&2; exit 1; fi
+done
 chmod +x "$ordner/Grenzmark.x86_64"
 mkdir -p "$daten/applications" "$daten/icons/hicolor/256x256/apps"
 cp "$ordner/Grenzmark.png" "$symbol"

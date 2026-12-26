@@ -5,8 +5,8 @@ Name, Völker, Einheiten, Karten, Modelle, Regeln, Geräusche und Musik sind eig
 
 ## Spielen
 
-Fertige Programme liegen nach dem Export in `Build/Linux/Grenzmark.x86_64` und `Build/Windows/Grenzmark.exe`. Eine Installation ist nicht nötig, .NET ist enthalten.
-Beim ersten Start packt eine neue Fassung .NET in den Zwischenspeicher des Benutzers aus. Bis das Titelbild erscheint, darf dabei weder eine ältere Fassung noch ein zweites Fenster offen sein; sonst bricht der Start ab (`Failed to load hostfxr`). Danach laufen auf einem Rechner auch mehrere Fenster zugleich.
+Fertige Programme liegen nach dem Export in `Build/Linux/Grenzmark.x86_64` und `Build/Windows/Grenzmark.exe`. Eine Installation ist nicht nötig, .NET ist enthalten: Es liegt im Ordner `data_Grenzmark_…` neben dem Programm, beide gehören zusammen. Auf einem Rechner laufen auch mehrere Fenster zugleich.
+Fassungen bis 0.10 haben .NET beim ersten Start ausgepackt, unter Linux nach `~/.cache/data_Grenzmark_linuxbsd_x86_64`, unter Windows nach `%LOCALAPPDATA%\data_Grenzmark_windows_x86_64`. Wer sie nicht mehr spielt, kann diesen Ordner löschen.
 Unter Linux trägt `Grenzmark-einrichten.sh` aus dem Spielordner das Spiel samt Symbol ins Anwendungsmenü ein (`--entfernen` macht das rückgängig); unter Windows trägt die Programmdatei das Symbol selbst.
 Voraussetzung ist eine Grafikkarte mit OpenGL 3.3. Läuft es zu langsam: *Optionen → Grafik* auf mittel oder niedrig, Schatten aus. `-- --probelauf=ORDNER --abschnitt=tempo` misst die Zeit je Bild mit verschiedenen Einstellungen.
 Spielstände, Aufzeichnungen und Einstellungen: Linux `~/.local/share/godot/app_userdata/Grenzmark`, Windows `%APPDATA%\Godot\app_userdata\Grenzmark`.
