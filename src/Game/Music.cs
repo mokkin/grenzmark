@@ -7,6 +7,7 @@ namespace Grenzmark.Game
 {
     /// <summary>
     /// Hintergrundmusik. Wählt Stücke passend zu Tageszeit, Ort und Lage, blendet weich über und lässt zwischen zwei Stücken Ruhe.
+    /// Eine Partie beginnt mit dem Stück des eigenen Volkes, und im Menü wechselt es sich mit der Titelmusik ab.
     /// Das nächste Stück wird im Hintergrund geladen; die Kampfmusik liegt immer bereit, denn ein Angriff wartet nicht.
     /// </summary>
     sealed partial class Music : Node
@@ -15,7 +16,7 @@ namespace Grenzmark.Game
         const float Level = -2;      // Musik liegt etwas unter den Geräuschen
         AudioStreamPlayer now, old; readonly Dictionary<int, AudioStream> shelf = new(); readonly HashSet<int> asked = new();
         Songs.Mood mood = Songs.Mood.Title, aim = Songs.Mood.Title; Match seen;
-        int last = -1, next = -1, turn; float pause = .4f, heat, calm, fade; bool closing, sea;
+        int last = -1, next = -1, turn, whose = -1; float pause = .4f, heat, calm, fade; bool closing, sea, opening;
         /// <summary>Laufendes Stück oder -1.</summary>
         public int Playing { get; private set; } = -1;
         public string Title => Playing < 0 ? "" : Songs.List[Playing].name;
@@ -38,8 +39,9 @@ namespace Grenzmark.Game
         {
             float dt = (float)delta; heat = Mathf.Max(0, heat - dt * .05f); if (old.Playing) { fade -= dt; if (fade <= 0) old.Stop(); else old.VolumeDb = Level + Mathf.LinearToDb(Mathf.Clamp(fade / 3.5f, .0001f, 1)); }
             if (Options.Music <= .001f) { if (now.Playing) now.Stop(); Playing = -1; closing = false; return; }
-            var match = App.I.Match; if (match != seen) { seen = match; closing = false; next = -1; sea = match != null && match.W.Setup.Maritime; if (sea) turn = Array.FindIndex(Songs.List, s => s.mood == Songs.Mood.Sea); }
+            var match = App.I.Match; if (match != seen) { seen = match; closing = false; next = -1; opening = match != null; sea = match != null && match.W.Setup.Maritime; if (sea) turn = Array.FindIndex(Songs.List, s => s.mood == Songs.Mood.Sea); }
             bool battle = mood == Songs.Mood.Battle ? heat > .12f : heat > .8f; var want = match == null ? Songs.Mood.Title : battle ? Songs.Mood.Battle : Sky.Night > .5f ? Songs.Mood.Night : Songs.Mood.Day;
+            int own = Own; if (own != whose) { whose = own; next = -1; }
             // Erst wechseln, wenn die Lage anhält; Menü und Kampf unterbrechen, Tag und Nacht warten auf das Ende des Stücks
             calm = want == aim ? calm + dt : 0; aim = want;
             if (!closing && want != mood && calm > (want == Songs.Mood.Battle ? 1.5f : 4)) { bool cut = want == Songs.Mood.Battle || mood == Songs.Mood.Battle || want == Songs.Mood.Title || mood == Songs.Mood.Title; mood = want; next = -1; if (cut) { Fade(); pause = want == Songs.Mood.Battle ? 0 : 3; } }
@@ -49,11 +51,20 @@ namespace Grenzmark.Game
         }
         void Begin(int id, AudioStream s) { now.Stream = s; now.VolumeDb = Level; now.Play(); Playing = last = id; }
         void Fade() { if (!now.Playing) return; (now, old) = (old, now); now.Stop(); fade = 3.5f; Playing = -1; }
-        /// <summary>Nächstes Stück zur Stimmung, reihum und möglichst nicht dasselbe zweimal; an der Küste gehört das Seestück zum Tag.</summary>
+        /// <summary>Das Stück des eigenen Volkes; im Menü das des Volkes, dessen Dorf dort zu sehen ist.</summary>
+        int Own { get { int f = seen != null ? (int)seen.W.Players[seen.Me].Faction : App.I.Town is { } t ? (int)t : -1; return f >= 0 && f < Songs.Anthems.Length ? Songs.Anthems[f] : -1; } }
+        bool Lost(int id) => shelf.TryGetValue(id, out var s) && s == null;
+        /// <summary>Ob ein Stück jetzt an die Reihe kommen darf; an der Küste gehört das Seestück zum Tag.</summary>
+        bool Fits(int id, int own)
+        {
+            var m = Songs.List[id].mood; if (Lost(id)) return false; if (m == mood || sea && m == Songs.Mood.Sea && mood == Songs.Mood.Day) return true;
+            return id == own && (mood == Songs.Mood.Title ? last >= 0 : m == Songs.Mood.Folk && (mood == Songs.Mood.Day || mood == Songs.Second(id)));
+        }
+        /// <summary>Nächstes Stück zur Stimmung, reihum und möglichst nicht dasselbe zweimal; das erste einer Partie ist das des eigenen Volkes.</summary>
         int Choose()
         {
-            int n = Songs.List.Length; for (int i = 0; i < n * 2; i++) { int k = (turn + i) % n; var m = Songs.List[k].mood; bool lost = shelf.TryGetValue(k, out var s) && s == null; if (!lost && (m == mood || sea && m == Songs.Mood.Sea && mood == Songs.Mood.Day) && (k != last || i >= n)) { turn = k + 1; return k; } }
-            return -1;
+            int n = Songs.List.Length, own = Own; if (opening && (mood == Songs.Mood.Day || mood == Songs.Mood.Night)) { opening = false; if (own >= 0 && !Lost(own)) { if (!sea) turn = own + 1; return own; } }
+            for (int i = 0; i < n * 2; i++) { int k = (turn + i) % n; if (Fits(k, own) && (k != last || i >= n)) { turn = k + 1; return k; } } return -1;
         }
         /// <summary>Holt ein Stück. Beim ersten Mal wird es im Hintergrund geladen und ist erst etwas später da; bleibt es aus, wird es übergangen.</summary>
         AudioStream Fetch(int id)

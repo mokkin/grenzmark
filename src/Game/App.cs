@@ -314,7 +314,7 @@ namespace Grenzmark.Game
         public static void DrawOptions(Rect r)
         {
             Ui.Label(new Rect(r.x, r.y, 300, 30), "Optionen", Ui.Head); float y = r.y + 48; Rect L() { var q = new Rect(r.x, y, r.width, 32); y += 46; return q; }
-            Options.Volume = Ui.Slider(L(), "Lautstärke", Options.Volume, 0, 1); Options.Music = Ui.Slider(L(), Options.Music <= .001f ? "Musik (aus)" : "Musik", Options.Music, 0, 1); Options.UiScale = Mathf.Round(Ui.Slider(L(), $"Größe der Oberfläche ({Options.UiScale:0.00})", Options.UiScale, .75f, 1.25f) * 20) / 20; Options.Scroll = Ui.Slider(L(), "Kameratempo", Options.Scroll, .4f, 2);
+            Options.Volume = Ui.Slider(L(), "Lautstärke", Options.Volume, 0, 1); var tune = L(); Options.Music = Ui.Slider(tune, Options.Music <= .001f ? "Musik (aus)" : "Musik", Options.Music, 0, 1); if (Music.I.Playing >= 0) Ui.Label(new Rect(tune.x + 250, tune.y + 23, tune.width - 250, 20), "Es spielt: " + Music.I.Title, Ui.Small); Options.UiScale = Mathf.Round(Ui.Slider(L(), $"Größe der Oberfläche ({Options.UiScale:0.00})", Options.UiScale, .75f, 1.25f) * 20) / 20; Options.Scroll = Ui.Slider(L(), "Kameratempo", Options.Scroll, .4f, 2);
             Options.Edge = Ui.Toggle(L(), "Kamera am Bildrand bewegen", Options.Edge); Options.Shadows = Ui.Toggle(L(), "Schatten", Options.Shadows); Options.Daytime = Ui.Toggle(L(), "Tag und Nacht", Options.Daytime);
             Options.Detail = Ui.Next(L(), new[] { "Grafik: niedrig (ohne Gras)", "Grafik: mittel", "Grafik: hoch" }, Options.Detail);
             bool full = DisplayServer.WindowGetMode() == DisplayServer.WindowMode.Fullscreen;

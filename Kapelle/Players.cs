@@ -61,6 +61,8 @@ namespace Grenzmark.Kapelle
         public static Touch Bow => new() { Gap = .004f, Fall = .085f, Tie = .034f, Flex = 1, Belly = 2.4f, Pairs = .8f };
         public static Touch Breath => new() { Gap = .032f, Fall = .032f, Tie = .02f, Flex = .4f, Belly = 1, Pairs = .55f };
         public static Touch Brass => new() { Gap = .045f, Fall = .06f, Tie = .03f, Flex = .8f, Belly = 1.5f, Pairs = .15f };
+        /// <summary>Rohrblatt mit gestütztem Atem: kaum Unterschiede in der Stärke, scharf im Klang.</summary>
+        public static Touch Reed => new() { Gap = .012f, Fall = .045f, Tie = .018f, Flex = .25f, Belly = .6f, Pairs = .7f, Bright = 3.5f };
         public static Touch Bag => new() { Gap = 0, Fall = .05f, Tie = .012f, Flex = 0, Belly = 0, Pairs = 1, Endless = true };
         public static Touch Pipes => new() { Gap = .03f, Fall = .07f, Tie = .02f, Flex = .1f, Belly = 0, Pairs = .3f };
     }
@@ -73,7 +75,9 @@ namespace Grenzmark.Kapelle
         public Singer(string name, List<Tone> plain, Touch touch, float angle, float far, float gain, List<Tone> warm = null, float wide = 0) { Name = name; this.plain = plain; this.warm = warm ?? plain; t = touch; Angle = angle; Far = far; Gain = gain; Wide = wide; lowLayer = plain.Min(x => x.Layer); highLayer = plain.Max(x => x.Layer); }
 
         /// <summary>Kurz angestoßene oder angestrichene Aufnahmen für Töne, die kürzer als ein Fünftel einer Sekunde sind.</summary>
-        public List<Tone> Brief;
+        public List<Tone> Brief; /// <summary>Um so viele Halbtöne neben der reinen Stimmung: Mehrere Bläser im Einklang schweben gegeneinander.</summary>
+        public float Off; /// <summary>Klangfarbe des Instruments, wo die Aufnahme von einem Verwandten stammt; wirkt auf alles, was der Spieler spielt.</summary>
+        public Dsp.Biquad[] Voice;
         /// <summary>Spielt eine Stimme ab einem Takt.</summary>
         public Singer Play(string tune, float from, float db = 0, int shift = 0) { var l = Score.Read(tune, out float whole); return Play(l, whole, from, db, shift); }
         public Singer Play(List<Note> l, float whole, float from, float db = 0, int shift = 0)
@@ -121,7 +125,7 @@ namespace Grenzmark.Kapelle
                 var s = strokes[i]; bool next = i + 1 < strokes.Count && strokes[i + 1].Tied && strokes[i + 1].On - s.Off < .03; double len = s.Off - s.On; int want = highLayer == lowLayer ? highLayer : s.Db < -7 ? lowLayer : s.Db > 1.5f ? highLayer : s.Db < -3 && highLayer - lowLayer > 1 ? lowLayer + 1 : highLayer;
                 bool dab = Brief != null && !s.Tied && !next && (len < .2 || s.Short); var pool = dab ? Brief : len > .85 ? warm : plain; Tone best = null; float low = 1e9f; foreach (var x in pool) { float c = MathF.Abs(x.Key - s.Key) + 1.4f * MathF.Abs(Math.Clamp(want, pool.Min(q => q.Layer), pool.Max(q => q.Layer)) - x.Layer) + (x == last ? 1.3f : 0) + (float)(Math.Max(0, len + .4 - x.Length) * 4); if (c < low) { low = c; best = x; } } last = best;
                 bool swellIn = s.Accent < -5; float fade = s.Tied ? t.Tie : swellIn ? .4f : .004f; double lead = s.Tied ? fade * .5 : swellIn ? .1 : Math.Min(.03, best.On / (double)Dsp.Rate); double t0 = s.On - lead; int i0 = (int)(t0 * Dsp.Rate); double off = next ? strokes[i + 1].On + t.Tie * .5 : s.Off, dur = off - t0; float fall = next ? 0 : t.Fall * (s.Taper > 0 ? 1.5f : 1); int n = (int)((dur + (next ? 0 : fall * 7)) * Dsp.Rate);
-                double rate = Math.Pow(2, (s.Key - best.Key) / 12), pos = s.Tied || swellIn ? best.On + (.2 + .12 * U()) * Dsp.Rate : best.On - lead * Dsp.Rate; float slide = s.Tied && i > 0 && t.Flex > .6f ? Math.Clamp(strokes[i - 1].Key - s.Key, -2, 2) * .3f : 0; var la = new OnePole(1700); var lb = new OnePole(1700); double end = best.X.Length - 30;
+                double rate = Math.Pow(2, (s.Key + Off - best.Key) / 12), pos = s.Tied || swellIn ? best.On + (.2 + .12 * U()) * Dsp.Rate : best.On - lead * Dsp.Rate; float slide = s.Tied && i > 0 && t.Flex > .6f ? Math.Clamp(strokes[i - 1].Key - s.Key, -2, 2) * .3f : 0; var la = new OnePole(1700); var lb = new OnePole(1700); double end = best.X.Length - 30;
                 for (int k = 0; k < n; k++)
                 {
                     int o = i0 + k; double tt = k / (double)Dsp.Rate; float u = (float)Math.Clamp((tt - lead) / Math.Max(.05, len), 0, 1); float db = s.Db + s.Belly * (MathF.Sin(MathF.PI * MathF.Pow(u, .85f)) - .45f) + (s.Accent > 0 ? s.Accent * MathF.Exp(-(float)(tt / .13)) : 0) - s.Taper * u * u;
@@ -130,6 +134,7 @@ namespace Grenzmark.Kapelle
                     pos += slide == 0 ? rate : rate * Math.Pow(2, slide * Math.Exp(-tt / .022) / 12);
                 }
             }
+            if (Voice != null) foreach (var x in new[] { a, b }) if (x != null) Array.Copy(Dsp.Filter(x, (Dsp.Biquad[])Voice.Clone()), x, x.Length);
         }
     }
     struct OnePole { readonly float k; float y; public OnePole(float f) { k = 1 - MathF.Exp(-6.2832f * f / Dsp.Rate); y = 0; } public float Run(float x) => y += k * (x - y); }

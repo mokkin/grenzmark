@@ -292,11 +292,16 @@ namespace Grenzmark.Game
         async Task MusicCheck(float cx)
         {
             async Task Hear(Songs.Mood mood, string what) { bool ok = await Until(() => Music.I.Playing >= 0 && Songs.List[Music.I.Playing].mood == mood, 75); Check(ok, $"{what}: {Music.I.Title}"); }
-            for (int i = 0; i < Songs.List.Length; i++) { double len = GD.Load<AudioStream>(Songs.Path(i))?.GetLength() ?? 0; bool signal = Songs.List[i].mood >= Songs.Mood.Win; if (len < (signal ? 6 : 75)) Check(false, $"{Songs.List[i].name}: {len:0.0} s"); }
+            for (int i = 0; i < Songs.List.Length; i++) { double len = GD.Load<AudioStream>(Songs.Path(i))?.GetLength() ?? 0; bool signal = Songs.List[i].mood is Songs.Mood.Win or Songs.Mood.Lose; if (len < (signal ? 6 : 75)) Check(false, $"{Songs.List[i].name}: {len:0.0} s"); }
             Check(true, $"alle {Songs.List.Length} Musikstücke liegen im Spiel");
-            Options.Music = .55f; Options.Apply(); await Hear(Songs.Mood.Title, "Musik im Menü"); await Record("musik-menue", () => Wait(4)); await Start(cx); await Hear(Songs.Mood.Day, "Musik am Tag"); float t0 = App.Now;
+            Options.Music = .55f; Options.Apply(); await Hear(Songs.Mood.Title, "Musik im Menü"); await Record("musik-menue", () => Wait(4)); await Start(cx); await Hear(Songs.Mood.Day, "Musik am Tag"); int folk = (int)App.I.Match.P.Faction; Check(Music.I.Playing == Songs.Anthems[folk], $"die Partie der {Defs.FactionNames[folk]} beginnt mit ihrem Stück"); float t0 = App.Now;
             while (App.Now - t0 < 6) { Music.I.Fight(.3f); await Frames(2); } var fight = Hear(Songs.Mood.Battle, "Musik im Kampf"); while (!fight.IsCompleted) { Music.I.Fight(.05f); await Frames(2); } await fight; await Record("musik-kampf", () => Wait(6));
             await Hear(Songs.Mood.Day, "danach wieder ruhige Musik"); Check(Music.I.Finale(true) && Songs.List[Music.I.Playing].mood == Songs.Mood.Win, "zum Sieg: " + Music.I.Title); Check(Music.I.Finale(false) && Songs.List[Music.I.Playing].mood == Songs.Mood.Lose, "zur Niederlage: " + Music.I.Title); await Wait(1); Options.Music = 0; await Frames(5); Check(Music.I.Playing < 0, "Regler auf null schaltet die Musik ab"); Options.Music = .55f;
+            foreach (int f in new[] { 6, 7, 8 })
+            {
+                App.I.Leave(); await Until(() => App.I.Match == null, 10); await Frames(10); var s = new GameSetup { Seed = 5, Map = MapType.Heide, PointLimit = 0 }; for (int i = 0; i < GameSetup.MaxPlayers; i++) s.Slots[i] = new Slot { Type = i == 0 ? SlotType.Human : i == 1 ? SlotType.Ai : SlotType.Closed, Name = i == 0 ? "Probe" : "Gegner", Team = (byte)i, Faction = i == 0 ? (Faction)f : Faction.Sachsen };
+                App.I.StartSolo(s); int want = Songs.Anthems[f]; Check(await Until(() => App.I.Match != null && Music.I.Playing == want, 75), $"{Defs.FactionNames[f]} beginnen mit „{Songs.List[want].name}“"); await Record("musik-" + Songs.List[want].file, () => Wait(5));
+            }
         }
         async Task Wait(float s) { float t = App.Now; await Until(() => App.Now - t > s, s + 5); }
         async Task Sounds() { Options.Music = 0; Check(await Until(() => Sound.I.Complete, 90), "alle Geräusche errechnet"); await Record("klang", async () =>

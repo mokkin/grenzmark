@@ -41,6 +41,9 @@ namespace Grenzmark.Kapelle
         public static List<Tone> Violas => Get(Strings + "Viola Section/susvib", Kind.Held, 12);
         public static List<Tone> Horn => Get("VSCO-2-CE/Brass/F Horn/sus", Kind.Held, 12);
         public static List<Tone> Sackbut => Get("VSCO-2-CE/Brass/Tenor Trombone/sus", Kind.Held, 12);
+        public static List<Tone> Trumpet => Get("VSCO-2-CE/Brass/Trumpet/sus", Kind.Held, 12);
+        public static List<Tone> Shawm => Get("VSCO-2-CE/Woodwinds/Oboe/Sus", Kind.Held, 12);
+        public static List<Tone> ShawmShort => Get("VSCO-2-CE/Woodwinds/Oboe/Stacc", Kind.Plucked, 12);
         public static List<Tone> Alto => Get(Winds + "Baroque Alto Recorder/Sustain", Kind.Held, 12);
         public static List<Tone> AltoWarm => Get(Winds + "Baroque Alto Recorder/SusVib", Kind.Held, 12);
         public static List<Tone> AltoShort => Get(Winds + "Baroque Alto Recorder/Staccato", Kind.Plucked, 12);
@@ -63,6 +66,10 @@ namespace Grenzmark.Kapelle
         public static List<Tone> FieldHigh => Get(Old + "tenor/tenor_higher", Kind.Struck, 0);
         public static List<Tone> Great => Get(Old + "other/ethnic/giant/mallet", Kind.Struck, 0);
         public static List<Tone> Snare => Get(Skins + "Snare Drum, Rope Tension/Low", Kind.Struck, 0, "_tsn_|_sn_");
+        /// <summary>Kesselpauken eins bis fünf; ihre Grundtöne liegen bei f, h, d, e und g.</summary>
+        public static List<Tone> Kettle(int size) => Get("VSCO-2-CE/Percussion/Timpani", Kind.Struck, 0, "^Timpani" + size + "_Hit");
+        public static List<Tone> Clash => Get(Metal + "Clash Cymbals 1", Kind.Struck, 0, "_(ff|mf)");
+        public static List<Tone> ClashShort => Get(Metal + "Clash Cymbals 1", Kind.Struck, 0, "_short");
         public static List<Tone> Tambourine => Get(Metal + "Tambourine 1", Kind.Struck, 0, "Hit|Shake");
         public static List<Tone> Bells => Get(Metal + "Sleigh Bells", Kind.Struck, 0, "Hit|hit");
         public static List<Tone> Block => Get(Metal + "Woodblock", Kind.Struck, 0, "^wood_click_(f|ff|mp)");

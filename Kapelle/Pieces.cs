@@ -4,7 +4,8 @@ namespace Grenzmark.Kapelle
 {
     /// <summary>
     /// Die Noten. Reihenfolge wie in Songs.List. Eigene Stücke in alten Kirchentonarten; dazu drei überlieferte Weisen:
-    /// Trotto (Italien, 14. Jahrhundert), Stella splendens (Llibre Vermell de Montserrat, um 1399) und L'homme armé (Burgund, 15. Jahrhundert).
+    /// Trotto (Italien, 14. Jahrhundert), Stella splendens (Llibre Vermell de Montserrat, um 1399) und L'homme armé (Burgund, 15. Jahrhundert);
+    /// für die Völker Ut queant laxis (Johannes-Hymnus, Weise bei Guido von Arezzo, um 1025) und Drømte mig en drøm (Codex Runicus, um 1300).
     /// Unterstimmen, Bässe und Auszierungen sind für dieses Spiel gesetzt.
     /// </summary>
     public static partial class Score
@@ -153,6 +154,46 @@ namespace Grenzmark.Kapelle
                 case 12: return (8, new[] {  // Sieg
                     new Part("D G C D", "d5.2> d5.1 d5.1 f#5.2 a5.2 | b5.3> a5.1 g5.2 b5.2 | c6.2> b5.1 a5.1 g5.4 | a5.8>",
                         "a4.2 a4.1 a4.1 d5.2 f#5.2 | g5.3 f#5.1 d5.2 g5.2 | g5.2 g5.1 f#5.1 e5.4 | f#5.8", "d3.4 d3.4 | g2.4 g2.4 | c3.4 c3.4 | d3.8") });
+                case 14: return (6, new[] {  // Ut queant laxis, Hymnus der Franken: Jede Halbzeile setzt eine Stufe höher an. Danach ein eigener Lobgesang
+                    new Part("F Dm Dm G C G F G C Dm Am F C Dm",
+                        "c4.2 d4.2 f4.2 | d4.1 e4.1 d4.4 | d4.2 d4.2 c4.2 | d4.2 e4.4 | e4.1 f4.1 g4.2 e4.2 | d4.2 e4.1 c4.1 d4.2 | f4.2 g4.2 a4.2 | g4.2 f4.1 d4.1 d4.2 | g4.1 a4.1 g4.2 e4.2 | f4.2 g4.2 d4.2 | a4.2 g4.2 a4.2 | f4.2 g4.1 a4.1 a4.2 | g4.1 f4.1 d4.2 c4.2 | e4.2 d4.4",
+                        "f3.2 a3.2 c4.2 | a3.1 b3.1 a3.4 | a3.2 a3.2 g3.2 | g3.2 b3.4 | c4.2 c4.2 g3.2 | b3.2 g3.2 g3.2 | c4.2 d4.2 e4.2 | d4.2 a3.1 b3.1 g3.2 | c4.2 c4.2 c4.2 | d4.2 d4.2 a3.2 | e4.2 d4.2 e4.2 | c4.2 d4.1 e4.1 f4.2 | e4.1 d4.1 a3.2 g3.2 | a3.2 a3.4",
+                        "f2.4 c3.2 | d3.6 | d3.4 a2.2 | g2.6 | c3.4 e3.2 | g2.4 b2.2 | f2.4 a2.2 | g2.4 b2.2 | c3.4 c3.2 | d3.4 d3.2 | a2.4 c3.2 | f2.4 a2.2 | c3.4 g2.2 | d3.6",
+                        "c4.2 d4.1 e4.1 f4.2 | d4.1 e4.1 d4.4* | d4.1 e4.1 d4.2 c4.2 | d4.2 e4.4% | e4.1 f4.1 g4.2 f4.1 e4.1 | d4.2 e4.1 c4.1 d4.2 | f4.2 g4.1 f4.1 a4.2 | g4.2% f4.1 d4.1 d4.2 | g4.1 a4.1 b4.1 g4.1 e4.2 | f4.2 g4.1 e4.1 d4.2 | a4.1 b4.1 g4.2 a4.2 | f4.2 g4.1 a4.1 a4.2 | g4.1 f4.1 d4.2 c4.2 | e4.2 d4.4&"),
+                    new Part("F Am G Dm F C F Dm",
+                        "a4.3 g4.1 a4.2 | c5.4 a4.2 | b4.2 a4.2 g4.2 | a4.6 | f4.2 g4.2 a4.2 | g4.3 f4.1 e4.2 | f4.2 e4.1 d4.1 c4.2 | d4.6",
+                        "f4.3 e4.1 f4.2 | e4.4 e4.2 | d4.2 d4.2 b3.2 | d4.6 | c4.2 d4.2 e4.2 | e4.3 d4.1 c4.2 | a3.2 g3.2 g3.2 | a3.6",
+                        "f2.4 c3.2 | a2.6 | g2.4 g2.2 | d3.6 | f2.4 a2.2 | c3.4 c3.2 | f2.4 a2.2 | d3.6",
+                        "a4.2 b4.1 g4.1 a4.2 | c5.3 b4.1 a4.2 | b4.1 c5.1 a4.2 g4.2 | a4.6+ | f4.1 e4.1 g4.2 a4.2 | g4.2 a4.1 f4.1 e4.2 | f4.1 g4.1 e4.1 d4.1 c4.2 | d4.6") });
+                case 15: return (6, new[] {  // Drømte mig en drøm, Weise der Wikinger; dazu eine eigene Antwort und ein Ruderlied
+                    new Part("Dm Dm F Dm Dm Bb F Dm",
+                        "f4.2 a4.1 g4.2 a4.1 | f4.2 e4.1 d4.2 f4.1 | a4.1 a4.1 a4.1 a4.2 f4.1 | d4.4 -.2 | f4.2 a4.1 g4.2 a4.1 | f4.2 e4.1 d4.2 f4.1 | a4.1 a4.1 a4.1 a4.2 f4.1 | d4.6",
+                        "d4.2 f4.1 d4.2 f4.1 | d4.2 c4.1 a3.2 d4.1 | f4.1 f4.1 f4.1 f4.2 c4.1 | a3.4 -.2 | d4.2 f4.1 d4.2 f4.1 | d4.2 c4.1 bb3.2 d4.1 | f4.1 f4.1 f4.1 f4.2 c4.1 | a3.6",
+                        "d3.3 d3.3 | d3.3 a2.3 | f2.3 f2.3 | d3.6 | d3.3 d3.3 | bb2.3 bb2.3 | f2.3 c3.3 | d3.6",
+                        "f4.1 g4.1 a4.1 g4.2 a4.1 | f4.1 g4.1 e4.1 d4.2 f4.1 | a4.1 g4.1 a4.1 c5.1 a4.1 f4.1 | d4.4 -.2 | f4.2 a4.1 g4.1 a4.1 c5.1 | f4.2 e4.1 d4.1 e4.1 f4.1 | a4.1 a4.1 c5.1 a4.1 g4.1 f4.1 | d4.6"),
+                    new Part("Dm C Dm Am F C Am Dm",
+                        "d5.3> c5.1 a4.2 | g4.2 a4.1 c5.3 | d5.2 e5.1 f5.2 e5.1 | c5.2 a4.1 a4.3 | c5.2 d5.1 c5.2 a4.1 | g4.2 e4.1 g4.3 | a4.1 g4.1 a4.1 c5.2 a4.1 | d4.6",
+                        "a4.3 g4.1 f4.2 | e4.2 f4.1 g4.3 | a4.2 c5.1 d5.2 c5.1 | a4.2 e4.1 e4.3 | a4.2 a4.1 a4.2 f4.1 | e4.2 c4.1 e4.3 | e4.1 e4.1 e4.1 g4.2 e4.1 | a3.6",
+                        "d3.3 d3.3 | c3.3 c3.3 | d3.3 d3.3 | a2.3 a2.3 | f2.3 f2.3 | c3.3 c3.3 | a2.3 a2.3 | d3.3 d3.3",
+                        "d5.2> e5.1 c5.1 a4.2 | g4.1 f4.1 a4.1 c5.3 | d5.1 c5.1 e5.1 f5.1 g5.1 e5.1 | c5.1 d5.1 c5.1 a4.3 | c5.1 d5.1 f5.1 c5.2 a4.1 | g4.1 f4.1 e4.1 g4.3 | a4.1 g4.1 a4.1 c5.1 d5.1 a4.1 | d4.6"),
+                    new Part("Dm Am C Dm F F C Dm",
+                        "d4.3> a4.3> | a4.6 | g4.3 f4.1 e4.2 | d4.6 | f4.3> c5.3> | c5.4 a4.2 | g4.2 a4.1 g4.1 e4.2 | d4.6",
+                        "a3.3 d4.3 | e4.6 | e4.3 d4.1 c4.2 | a3.6 | a3.3 f4.3 | a4.4 f4.2 | e4.2 f4.1 e4.1 c4.2 | a3.6",
+                        "d3.6 | a2.6 | c3.6 | d3.6 | f2.6 | f2.6 | c3.6 | d3.6") });
+                case 16: return (8, new[] {  // Marsch der Janitscharen, eigener Satz im Makam Hicaz auf a: Marsch, hoher Teil, Ruhe mit Ney und Ud
+                    new Part("A5 A5 D5 A5 A5 D5 A5 A5",
+                        "a4.2> a4.1 bb4.1 c#5.2 d5.2 | e5.2 f5.1 e5.1 d5.2 c#5.2 | d5.2 e5.1 d5.1 c#5.2 bb4.2 | a4.4> a4.2> -.2 | e5.2> e5.1 f5.1 g5.2 f5.2 | e5.2 d5.1 e5.1 f5.1 e5.1 d5.2 | c#5.2 d5.1 c#5.1 bb4.2 c#5.2 | a4.4> a4.2> -.2", null,
+                        "a2.2 a2.1 a2.1 e3.2 a2.2 | a2.2 a2.1 a2.1 e3.2 a2.2 | d3.2 d3.1 d3.1 a2.2 d3.2 | a2.2 a2.2 a2.2 -.2 | a2.2 a2.1 a2.1 e3.2 a2.2 | d3.2 d3.1 d3.1 a2.2 d3.2 | a2.2 a2.1 a2.1 e3.2 a2.2 | a2.2 a2.2 a2.2 -.2",
+                        "a4.1> bb4.1 a4.1 bb4.1 c#5.1 d5.1 d5.2 | e5.1 f5.1 g5.1 f5.1 e5.1 d5.1 c#5.2 | d5.1 e5.1 f5.1 d5.1 c#5.1 d5.1 bb4.2 | a4.4> a4.2> -.2 | e5.1> d5.1 e5.1 f5.1 g5.2 f5.1 g5.1 | e5.1 f5.1 d5.1 e5.1 f5.1 e5.1 d5.2 | c#5.1 d5.1 e5.1 c#5.1 bb4.1 a4.1 c#5.2 | a4.4> a4.2> -.2"),
+                    new Part("D5 G5 D5 A5 A5 G5 D5 A5",
+                        "a5.3> g5.1 f5.2 e5.2 | g5.2 f5.1 g5.1 e5.4% | f5.2 e5.1 f5.1 d5.2 e5.2 | c#5.2 d5.1 c#5.1 bb4.2 a4.2 | e5.3> f5.1 g5.2 a5.2 | g5.2 f5.1 e5.1 f5.2 e5.2 | d5.1 e5.1 f5.1 e5.1 d5.1 c#5.1 bb4.2 | a4.4> a4.2> -.2", null,
+                        "d3.2 d3.1 d3.1 a2.2 d3.2 | g2.2 g2.1 g2.1 d3.2 g2.2 | d3.2 d3.1 d3.1 a2.2 d3.2 | a2.2 a2.1 a2.1 e3.2 a2.2 | a2.2 a2.1 a2.1 e3.2 a2.2 | g2.2 g2.1 g2.1 d3.2 g2.2 | d3.2 d3.1 d3.1 a2.2 d3.2 | a2.2 a2.2 a2.2 -.2",
+                        "a5.2> g5.1 a5.1 g5.1 f5.1 e5.2 | g5.1 a5.1 g5.1 f5.1 e5.4+ | f5.1 g5.1 e5.1 f5.1 d5.2 e5.2 | c#5.1 d5.1 e5.1 c#5.1 bb4.2 a4.2 | e5.2> d5.1 e5.1 f5.1 g5.1 a5.2 | g5.1 a5.1 f5.1 e5.1 f5.1 g5.1 e5.2 | d5.1 e5.1 f5.1 e5.1 d5.1 c#5.1 bb4.2 | a4.4> a4.2> -.2"),
+                    new Part("A A A A Dm Gm A A",
+                        "e5.4 d5.1 e5.1 f5.2 | e5.6* d5.2 | c#5.3 d5.1 e5.2 d5.1 c#5.1 | bb4.2 c#5.2 a4.4 | a4.2 c#5.2 d5.2 e5.2 | g5.3 f5.1 e5.2 d5.2 | e5.1 d5.1 c#5.1 d5.1 c#5.2 bb4.2 | a4.8",
+                        "c#5.4 a4.2 a4.2 | c#5.6 a4.2 | a4.3 a4.1 c#5.2 a4.2 | g4.2 g4.2 e4.4 | f4.2 a4.2 a4.2 c#5.2 | d5.3 d5.1 c#5.2 bb4.2 | c#5.2 a4.2 a4.2 g4.2 | e4.8",
+                        "a2.8 | a2.8 | a2.4 e3.4 | a2.4 a2.4 | d3.4 a2.4 | g2.4 d3.4 | e3.4 a2.4 | a2.8",
+                        "e5.3 f5.1 d5.1 e5.1 f5.2 | e5.4* g5.1 f5.1 e5.1 d5.1 | c#5.3 d5.1 e5.1 f5.1 d5.1 c#5.1 | bb4.1 c#5.1 d5.1 c#5.1 a4.4* | a4.1 bb4.1 c#5.2 d5.1 c#5.1 e5.2 | g5.3 a5.1 f5.1 e5.1 d5.2 | e5.1 f5.1 d5.1 e5.1 c#5.1 d5.1 bb4.2 | a4.8+") });
                 default: return (8, new[] {  // Niederlage
                     new Part("Dm Am Bb Dm", "a4.4 g4.2 f4.2 | e4.4 c4.4 | d4.3 e4.1 f4.2 d4.2 | d4.8", "f4.4 e4.2 d4.2 | c4.4 a3.4 | bb3.3 c4.1 d4.2 bb3.2 | a3.8", "d3.8 | a2.8 | bb2.8 | d3.8") });
             }

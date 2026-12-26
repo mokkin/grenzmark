@@ -14,7 +14,7 @@ static partial class Program
         Console.WriteLine("Musik"); string bars = "", chords = "", clash = "", cross = "", deep = ""; int n = Songs.List.Length, notes = 0;
         for (int id = 0; id < n; id++)
         {
-            var (bar, parts) = Score.Piece(id); bool old = id >= 9 && id <= 11;     // überlieferte Weisen dürfen mehr Vorhalte haben
+            var (bar, parts) = Score.Piece(id); bool old = id >= 9 && id <= 11 || id == 14 || id == 15;     // überlieferte Weisen dürfen mehr Vorhalte haben
             for (int k = 0; k < parts.Length; k++)
             {
                 var p = parts[k]; string name = $" {Songs.List[id].name} {(char)('A' + k)}"; var tune = Score.Read(p.Tune, out _);

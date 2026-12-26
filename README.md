@@ -80,6 +80,7 @@ Spielstände, Aufzeichnungen und Einstellungen: Linux `~/.local/share/godot/app_
 - **Wiederholungen:** Jede Partie wird von selbst aufgezeichnet und lässt sich aus dem Hauptmenü noch einmal ansehen, mit freier Kamera, bis zu achtfachem Tempo und aus der Sicht jedes Spielers. Die Zeitleiste zeigt Gefechte, Verluste und Wendepunkte, ein Klick springt vor oder zurück. *Ab hier spielen* übernimmt die Partie an jeder Stelle selbst. Die letzten zwanzig bleiben erhalten, mit *Behalten* auch länger. Eine Aufzeichnung ist nur einige hundert Kilobyte groß und lässt sich weitergeben: in den Ordner `wiederholungen` neben den Spielständen legen.
 - **Automatisch gesichert:** Nach einem Absturz oder wenn man ohne zu speichern geht, steht die Einzelpartie unter *Spiel laden* und geht dort weiter, wo sie aufhörte.
 - Zwölf Musikstücke für Menü, Tag, Nacht, See und Kampf, dazu je eines für Sieg und Niederlage; eigener Regler unter *Optionen*.
+- Jede Partie beginnt mit dem Stück des eigenen Volkes, und im Menü wechselt es sich mit der Titelmusik ab. Drei Völker haben Musik, die nur sie hören: die Franken *Ut queant laxis*, die Wikinger *Drømte mig en drøm*, die Osmanen den *Marsch der Janitscharen*. Woher die Weisen stammen, steht in [`Kapelle/README.md`](Kapelle/README.md).
 - Steuerung: F1 im Spiel.
 
 ## Aufbau
