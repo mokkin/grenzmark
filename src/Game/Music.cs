@@ -39,7 +39,12 @@ namespace Grenzmark.Game
         {
             float dt = (float)delta; heat = Mathf.Max(0, heat - dt * .05f); if (old.Playing) { fade -= dt; if (fade <= 0) old.Stop(); else old.VolumeDb = Level + Mathf.LinearToDb(Mathf.Clamp(fade / 3.5f, .0001f, 1)); }
             if (Options.Music <= .001f) { if (now.Playing) now.Stop(); Playing = -1; closing = false; return; }
-            var match = App.I.Match; if (match != seen) { seen = match; closing = false; next = -1; opening = match != null; sea = match != null && match.W.Setup.Maritime; if (sea) turn = Array.FindIndex(Songs.List, s => s.mood == Songs.Mood.Sea); }
+            var match = App.I.Match; if (match != seen)
+            {
+                // Beim Springen in einer Wiederholung entsteht dieselbe Partie neu: Dann läuft die Musik einfach weiter
+                bool fresh = match != null && (seen == null || seen.W.Setup.Seed != match.W.Setup.Seed); seen = match; closing = false; next = -1; sea = match != null && match.W.Setup.Maritime; if (sea) turn = Array.FindIndex(Songs.List, s => s.mood == Songs.Mood.Sea);
+                opening = fresh || opening && match != null; if (fresh) { Fade(); Playing = -1; pause = 3; calm = 0; mood = aim = Sky.Night > .5f ? Songs.Mood.Night : Songs.Mood.Day; }
+            }
             bool battle = mood == Songs.Mood.Battle ? heat > .12f : heat > .8f; var want = match == null ? Songs.Mood.Title : battle ? Songs.Mood.Battle : Sky.Night > .5f ? Songs.Mood.Night : Songs.Mood.Day;
             int own = Own; if (own != whose) { whose = own; next = -1; }
             // Erst wechseln, wenn die Lage anhält; Menü und Kampf unterbrechen, Tag und Nacht warten auf das Ende des Stücks
