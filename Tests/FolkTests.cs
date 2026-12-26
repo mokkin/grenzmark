@@ -47,6 +47,10 @@ static partial class Program
             Check(fair, "das Los gibt jedem ein anderes Volk"); Check(kept, "und lässt jedem das, was er gewählt hat");
             Check(drawn[(int)Faction.Wikinger] == 0 && drawn[(int)Faction.Sachsen] == 0 && drawn.Where((n, f) => f != (int)Faction.Wikinger && f != (int)Faction.Sachsen).All(n => Math.Abs(n - rounds / 7) < rounds / 7 / 4), "alle übrigen kommen gleich oft dran");
             var same = Setup(8, 1, MapType.Heide); foreach (var s in same.Slots) s.Faction = Faction.Franken; same.Slots[7].Faction = GameSetup.Lot; same.DrawLots(new Random(3)); Check(same.Settled && same.Slots[7].Faction != Faction.Franken && same.Slots.Take(7).All(s => s.Faction == Faction.Franken), "wer dasselbe Volk wählt wie andere, darf es behalten");
+            // Computergegner heißen nach Herrschern ihres Volkes; bei fünf gleichen gehen die Namen aus
+            bool fits = Defs.Rulers.Length == 9 && Defs.Rulers.All(l => l.Length == 4) && Defs.Rulers.SelectMany(l => l).All(n => n.Length <= 20 && Protocol.Clean(n, 20) == n) && Defs.Rulers.SelectMany(l => l).Distinct().Count() == 36, crowned = true;
+            for (int i = 0; i < 200; i++) { var g = Setup(8, 1, MapType.Heide); for (int p = 0; p < 8; p++) { g.Slots[p].Name = "Computer " + (p + 1); g.Slots[p].Faction = p < 5 ? Faction.Franken : GameSetup.Lot; } g.Slots[0].Type = SlotType.Human; g.Slots[0].Name = "Kaiser Karl"; g.Slots[7].Name = "Tante Emma"; g.DrawLots(new Random(i)); g.Crown(new Random(i)); var own = g.Slots.Skip(1).Take(6).Where(s => !s.Name.StartsWith("Computer")).ToArray(); crowned &= g.Slots[0].Name == "Kaiser Karl" && g.Slots[7].Name == "Tante Emma" && own.Length == 5 && own.All(s => Defs.Rulers[(int)s.Faction].Contains(s.Name)) && g.Slots.Select(s => s.Name).Distinct().Count() == 8; }
+            Check(fits, "36 Herrscher, vier je Volk"); Check(crowned, "Computergegner heißen nach Herrschern ihres Volkes, keine zwei gleich");
         }
 
         Console.WriteLine("Franken");

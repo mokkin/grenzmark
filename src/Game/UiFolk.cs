@@ -27,6 +27,15 @@ namespace Grenzmark.Game
                 Color top = new Color(.17f, .22f, .3f), low = new Color(.5f, .47f, .41f); k.DrawPolygon(new[] { q.Position, new Vector2(q.End.X, q.Position.Y), q.End, new Vector2(q.Position.X, q.End.Y) }, new[] { top, top, low, low }); k.DrawRect(q.Grow(w), new Color(.05f, .035f, .025f), false, w * 2);
             });
         }
+        /// <summary>Dunkles Band mit goldenem Saum, das nach beiden Seiten ausläuft.</summary>
+        public static void Band(Rect r, float a)
+        {
+            var q = S(r); float w = Mathf.Max(1, Mathf.Round(Scale)); cmds.Add(k =>
+            {
+                void Fade(float y, float h, Color c) { var no = new Color(c, 0); float x0 = q.Position.X, x1 = q.End.X, m0 = Mathf.Lerp(x0, x1, .28f), m1 = Mathf.Lerp(x0, x1, .72f); foreach (var (l, m, cl, cm) in new[] { (x0, m0, no, c), (m0, m1, c, c), (m1, x1, c, no) }) k.DrawPolygon(new[] { new Vector2(l, y), new Vector2(m, y), new Vector2(m, y + h), new Vector2(l, y + h) }, new[] { cl, cm, cm, cl }); }
+                Fade(q.Position.Y, q.Size.Y, new Color(.07f, .05f, .035f, .66f * a)); Fade(q.Position.Y, 1.5f * w, new Color(.86f, .69f, .36f, a)); Fade(q.End.Y - 1.5f * w, 1.5f * w, new Color(.86f, .69f, .36f, a));
+            });
+        }
         /// <summary>Messingrahmen um ein fertiges Bild.</summary>
         public static void Brass(Rect r) { var q = S(r); float w = Mathf.Max(1, Mathf.Round(Scale)); cmds.Add(k => k.DrawRect(q, new Color(.62f, .49f, .27f), false, w * 1.5f)); }
     }

@@ -39,6 +39,7 @@ namespace Grenzmark.Game
 
         public override void _Ready()
         {
+            var german = (System.Globalization.CultureInfo)System.Globalization.CultureInfo.InvariantCulture.Clone(); german.NumberFormat.NumberDecimalSeparator = ","; System.Globalization.CultureInfo.CurrentCulture = german;     // „4,2 Felder“, auf jedem Rechner
             I = this; joinHost = Options.LastHost; Icons.Host = this; Icons.Clear();
             AddChild(new Sound()); AddChild(new Music()); ModelCache.Prepare();
             cam = new Camera3D { Fov = 35, Near = .5f, Far = 260 }; AddChild(cam); cam.Current = true;
@@ -84,6 +85,8 @@ namespace Grenzmark.Game
         /// <summary>Im Hintergrund der Menüs liegt ein Dorf des eigenen Volkes; wer noch keins gewählt hat, sieht jedes Mal ein anderes.</summary>
         static Faction Village => Options.Folk is int f && f >= 0 && f < Defs.FactionNames.Length ? (Faction)f : (Faction)(chance % (uint)Defs.FactionNames.Length);
         static readonly uint chance = GD.Randi();
+        /// <summary>Wessen Dorf gerade hinter dem Menü liegt.</summary>
+        public Faction? Town => scene?.Folk;
         /// <summary>Das Volk, das zuletzt gewählt wurde.</summary>
         static Faction Liked(Faction other) { int f = Options.Folk; return f >= 0 && f < Defs.FactionNames.Length || f == (int)GameSetup.Lot ? (Faction)f : other; }
         static GameSetup Copy(GameSetup s) { var ms = new MemoryStream(); s.Write(new BinaryWriter(ms)); ms.Position = 0; return GameSetup.Read(new BinaryReader(ms)); }
@@ -144,7 +147,7 @@ namespace Grenzmark.Game
             // Eine Schattenstufe genau über dem sichtbaren Bereich: scharf und sparsam
             Sun.DirectionalShadowMaxDistance = match?.Rig == null ? 40 : match.Rig.Distance * 1.75f + 5;
             Sky.Apply(Sun, Env, match == null ? Sky.Evening : Options.Daytime && match.W != null ? .08f + match.W.Tick / (float)Sky.Day : Sky.Noon);
-            Showpiece.Rest(); if (match == null && !Bare) { if (scene != null && scene.Folk != Village) { scene.QueueFree(); scene = null; } if (scene == null) { scene = new Backdrop { Cam = cam, Folk = Village }; AddChild(scene); } scene.Turn((float)delta); } else if (match != null && scene != null) { scene.QueueFree(); scene = null; }
+            Showpiece.Rest(); if (match == null && !Bare) { if (scene == null) { scene = new Backdrop { Cam = cam, Folk = Village }; AddChild(scene); } scene.Welcome(Village); scene.Turn((float)delta); } else if (match != null && scene != null) { scene.QueueFree(); scene = null; }
             Draw();
             canvas.QueueRedraw(); In.EndFrame();
         }
@@ -173,7 +176,7 @@ namespace Grenzmark.Game
             float cx = Ui.W / 2; if (page != Page.Main) Ui.Fill_(new Rect(0, 0, Ui.W, Ui.H), new Color(.04f, .04f, .05f, .45f));
             for (int i = 3; i >= 1; i--) Ui.Label(new Rect(cx - 400, 50 + i * 2, 800, 80), "GRENZMARK", Ui.Title, new Color(.12f, .07f, .03f, .75f)); Ui.Label(new Rect(cx - 400, 50, 800, 80), "GRENZMARK", Ui.Title); Ui.Shadow(new Rect(cx - 400, 130, 800, 24), "Siedeln · Aufsteigen · Marksteine halten", Ui.Center, new Color(1, .95f, .85f));
             if (error != "") Ui.Shadow(new Rect(cx - 400, 158, 800, 26), error, Ui.Center, new Color(1, .55f, .45f));
-            Ui.Live = choosing < 0;
+            Ui.Live = choosing < 0; if (Ui.Live && page != Page.Main && page != Page.Lobby && In.Pressed(Key.Escape)) Go(Page.Main);
             switch (page)
             {
                 case Page.Main: Main(cx); break;

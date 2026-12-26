@@ -186,6 +186,13 @@ namespace Grenzmark.Sim
         };
         /// <summary>Das Wunder jedes Volkes, nach einem Bauwerk seiner Zeit.</summary>
         public static readonly string[] WonderNames = { "Veitsdom zu Prag", "Kaiserpfalz zu Goslar", "Palast von Karakorum", "Abtei Mont-Saint-Michel", "Hagia Sophia", "Wasserburg Caerlaverock", "Pfalzkapelle zu Aachen", "Stabkirche zu Borgund", "Üç-Şerefeli-Moschee zu Edirne" };
+        /// <summary>Herrscher und Heerführer, nach denen Computergegner heißen; ohne Beinamen mit Artikel, damit „Wunder von …“ stimmt.</summary>
+        public static readonly string[][] Rulers =
+        {
+            new[] { "Jan Žižka", "König Ottokar", "König Wenzel", "König Johann" }, new[] { "Kaiser Otto", "König Heinrich", "Herzog Widukind", "Markgraf Gero" }, new[] { "Dschingis Khan", "Batu Khan", "Kublai Khan", "Ögedei Khan" },
+            new[] { "Herzog Wilhelm", "Robert Guiskard", "Herzog Rollo", "König Roger" }, new[] { "Kaiser Basileios", "Kaiser Alexios", "Kaiserin Irene", "Kaiser Justinian" }, new[] { "William Wallace", "Robert Bruce", "König Malcolm", "König David" },
+            new[] { "Kaiser Karl", "Karl Martell", "König Chlodwig", "König Pippin" }, new[] { "Harald Blauzahn", "Ragnar Lodbrok", "Erik Blutaxt", "König Knut" }, new[] { "Sultan Murad", "Sultan Mehmed", "Sultan Osman", "Sultan Orhan" }
+        };
         public static readonly string[] EraNames = { "", "Siedlung", "Mark", "Reich", "Großreich" };
         public static readonly string[] ResNames = { "Nahrung", "Holz", "Stein", "Silber", "Weizen", "Mehl", "Brot", "Hopfen", "Bier" };
 

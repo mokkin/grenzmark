@@ -130,13 +130,15 @@ namespace Grenzmark.Game
         });
         static (Model, MeshData) Shape(Kind k, int v) { var near = Models.Build(k, Models.Dyeable, Faction.Boehmen, v); MeshData.Coarse = true; var far = Models.Build(k, Models.Dyeable, Faction.Boehmen, v).Parts[0].Mesh; MeshData.Coarse = false; return (near, far); }
         static readonly Dictionary<int, System.Threading.Tasks.Task<Model>> drafts = new Dictionary<int, System.Threading.Tasks.Task<Model>>();
-        static int Key(Kind k, int owner, Faction f) => (int)k | (owner + 1) << 8 | (int)f << 12;
-        public static bool Has(Kind k, int owner, Faction f) => cache.ContainsKey(Key(k, owner, f));
+        static int Key(Kind k, int owner, Faction f, int v) => (int)k | (owner + 1) << 8 | (int)f << 12 | v << 16;
+        public static bool Has(Kind k, int owner, Faction f, int v = 0) => cache.ContainsKey(Key(k, owner, f, v));
         /// <summary>Entwirft ein Gebäude im Hintergrund; true, sobald Get ohne langes Warten geht.</summary>
-        public static bool Ahead(Kind k, int owner, Faction f)
+        public static bool Ahead(Kind k, int owner, Faction f, int v = 0)
         {
-            int key = Key(k, owner, f); if (cache.ContainsKey(key)) return true; if (!drafts.TryGetValue(key, out var t)) drafts[key] = t = System.Threading.Tasks.Task.Run(() => Models.Build(k, owner, f, 0)); return t.IsCompleted;
+            int key = Key(k, owner, f, v); if (cache.ContainsKey(key)) return true; if (!drafts.TryGetValue(key, out var t)) drafts[key] = t = System.Threading.Tasks.Task.Run(() => Models.Build(k, owner, f, v)); return t.IsCompleted;
         }
+        /// <summary>Vergisst ein Gebäude wieder; wer es noch zeigt, behält es.</summary>
+        public static void Drop(Kind k, int owner, Faction f) { int key = Key(k, owner, f, 0); cache.Remove(key); drafts.Remove(key); }
         public static Baked Get(Kind k, int owner, Faction f, int variant)
         {
             bool moves = Moves(k); int var = k.Scenery() || k.Beast() ? variant % 9 : Models.Fits(k) ? variant : k == Kind.Relic ? variant % 6 : moves || k == Kind.Hut || k == Kind.Mill || k.Structure() && Defs.Get(k).Tilled ? variant % 3 : 0; if (k == Kind.Relic || k == Kind.Wall || k == Kind.Palisade || k == Kind.Stair || k == Kind.Moat || k == Kind.Trap || k == Kind.Pitch || k == Kind.Brazier) { owner = -1; f = 0; } if (moves) { f = 0; if (k >= Kind.Sheep) owner = -1; }

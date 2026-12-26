@@ -211,7 +211,7 @@ namespace Grenzmark.Net
             if (problem != null) { host.Link.Send(Msg.ChatLine, w => { w.Write((byte)255); w.Write(problem); }); return; }
             foreach (var p in peers) if (p.Slot < 0) p.Link.Dispose();
             foreach (var s in setup.Slots) if (s.Type == SlotType.Open) s.Type = SlotType.Closed;
-            setup.DrawLots(new Random()); running = true;
+            var dice = new Random(); setup.DrawLots(dice); if (startTurn == 0) setup.Crown(dice); running = true;
             delay = lan ? 3 : 1;
             nextBundle = startTurn + delay; bundleAt = Environment.TickCount;
             foreach (var p in peers) { p.NextTurn = nextBundle; p.Playing = true; }

@@ -55,6 +55,13 @@ static partial class Program
             int me = i; sums[i] = new Dictionary<int, uint>();
             cs[i].Ticked += () => { var w = cs[me].World; if (w.Tick % 50 == 0) { sums[me][w.Tick] = w.Checksum(); } };
         }
+        // Ein Gast legt gleich ein Feld an und stellt Steuern ein; beides muss bei allen dreien zu sehen sein, auch wenn die wilden Befehle danach alles wieder umwerfen
+        var fields = new bool[3]; var taxes = new bool[3]; for (int i = 0; i < 3; i++) { int me = i; cs[i].Ticked += () => { var w = cs[me].World; int at = cs[1].Slot; if (!fields[me]) fields[me] = w.Buildings.Exists(b => b.Owner == at && b.Kind == Kind.Wheat); if (!taxes[me]) taxes[me] = w.Players[at].Tax == 1 && w.Players[at].Ration == 3; }; }
+        {
+            var c = cs[1]; var w = c.World; var man = w.Units.Find(u => u.Owner == c.Slot && u.Kind == Kind.Settler); c.Issue(new Command { Type = Cmd.Tax, Arg = 1 }); c.Issue(new Command { Type = Cmd.Ration, Arg = 3 }); bool laid = false;
+            for (int r = 2; r < 9 && !laid; r++) for (int d = 0; d < 8 && !laid; d++) { int x = (man.X >> 10) + r * (d < 3 ? 1 : d == 3 || d == 7 ? 0 : -1), y = (man.Y >> 10) + r * (d == 0 || d == 4 ? 0 : d == 1 || d == 3 || d == 5 ? 1 : -1); if (!w.CanPlace(c.Slot, Kind.Wheat, x, y)) continue; c.Issue(new Command { Type = Cmd.Build, Ids = new[] { man.Id }, Arg = (byte)Kind.Wheat, X = x, Y = y }); laid = true; }
+            Check(laid && Until(() => Array.TrueForAll(fields, v => v) && Array.TrueForAll(taxes, v => v), cs), "Steuern, Rationen und ein Weizenfeld kommen bei allen an");
+        }
         void Orders(GameClient c)
         {
             var w = c.World; var mine = w.Units.FindAll(u => u.Owner == c.Slot); if (mine.Count == 0) return;
@@ -77,7 +84,6 @@ static partial class Program
         Check(ran, $"3000 Ticks gespielt (erreicht: {string.Join("/", cs.ConvertAll(c => c.World.Tick))})");
         foreach (var kv in sums[0]) for (int i = 1; i < 3; i++) if (sums[i].TryGetValue(kv.Key, out uint o)) { compared++; equal &= o == kv.Value; }
         Check(equal && compared > 50 && cs.TrueForAll(c => !c.Desync), $"alle Welten identisch ({compared} Vergleiche)");
-        Check(cs[0].World.Buildings.Exists(b => b.Owner >= 0 && b.Owner != 3 && Array.IndexOf(Defs.Supply, b.Kind) >= 0) && Array.Exists(cs[0].World.Players, p => p.Active && !p.IsAi && (p.Tax > 0 || p.Ration != 2)), "Steuern, Rationen und Versorgungsbauten kommen bei allen an");
 
         cs[1].Say("Hallo"); Check(Until(() => cs[2].Chat.Count > 0, cs) && cs[2].Chat[0].text == "Hallo", "Chat kommt an");
         int gone = cs[1].Slot, stays = cs[2].Slot;     // Platzvergabe hängt von der Ankunft ab

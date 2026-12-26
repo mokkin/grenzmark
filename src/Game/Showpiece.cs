@@ -16,7 +16,7 @@ namespace Grenzmark.Game
         sealed class Figure { public ModelCache.Baked Model; public Act Act; public Vector3 At; public float Yaw, Cool, Shift, Size = 1; public bool Ship; }
         public enum View { All, Troop, Ship }
         static readonly SubViewport[] views = new SubViewport[3]; static readonly Camera3D[] cams = new Camera3D[3]; static Node3D stand; static Crowd crowd; static ShaderMaterial lit, leaf; static readonly List<Figure> cast = new List<Figure>();
-        static int shown = -1; static float last, turn, zoom = 1, fade; static bool mounted; static Vector2 grip;
+        static readonly List<(Kind kind, int owner, Faction folk)> brought = new List<(Kind, int, Faction)>(); static int shown = -1; static float last, turn, zoom = 1, fade; static bool mounted; static Vector2 grip;
         /// <summary>Sondertruppe und Sonderschiff eines Volkes, None, wenn es keins hat.</summary>
         public static (Kind troop, Kind ship) Own(Faction f) { var own = Defs.All.Where(d => d.Only == (int)f).ToArray(); return (own.First(d => !d.IsShip).Kind, own.FirstOrDefault(d => d.IsShip)?.Kind ?? Kind.None); }
         static Kind[] Parts(Faction f) => Own(f).ship == Kind.None ? new[] { Kind.Hall, Kind.Wonder, Kind.Fortress } : new[] { Kind.Hall, Kind.Wonder };
@@ -25,6 +25,7 @@ namespace Grenzmark.Game
         public static float Show(Faction f, int owner)
         {
             if (views[0] == null) Make(); int key = (int)f << 4 | owner; float now = App.Now, dt = Mathf.Clamp(now - last, 0, .1f); last = now; bool there = key == shown;
+            if (!there) foreach (var k in Parts(f)) if (!ModelCache.Has(k, owner, f) && !brought.Contains((k, owner, f))) brought.Add((k, owner, f));
             if (!there && Parts(f).All(k => ModelCache.Ahead(k, owner, f))) { var next = Parts(f).FirstOrDefault(k => !ModelCache.Has(k, owner, f)); if (next != Kind.None) ModelCache.Get(next, owner, f, 0); else { Raise(f, owner); shown = key; there = true; fade = 0; } }
             fade = there ? Mathf.Min(1, fade + dt * 4) : Mathf.Max(0, fade - dt * 8);
             foreach (var c in cast)
@@ -70,6 +71,8 @@ namespace Grenzmark.Game
         {
             for (int i = 0; i < 3; i++) { if (GodotObject.IsInstanceValid(views[i])) views[i].QueueFree(); views[i] = null; cams[i] = null; }
             stand = null; crowd = null; lit = leaf = null; cast.Clear(); shown = -1; fade = 0;
+            // Neun Völker mit Wunder und Feste sind viel Speicher: Behalten wird nur, was die laufende Partie braucht
+            var w = App.I?.Match?.W; foreach (var (k, o, f) in brought) if (w == null || w.Players[o].Faction != f) ModelCache.Drop(k, o, f); brought.Clear();
         }
     }
 }

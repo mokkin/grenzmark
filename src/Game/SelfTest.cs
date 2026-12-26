@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using Grenzmark.Art;
@@ -199,8 +200,8 @@ namespace Grenzmark.Game
             await Gui(cx, 253 + 58 * 5); await Shot("02-hilfe"); for (int i = 1; i < 11; i++) { await Gui(cx + Hud.TabAt(i), Ui.H / 2 - 295); await Frames(4); if (i == 9) await Until(() => Showpiece.Show(Faction.Boehmen, 0) >= 1, 15); await Shot("02-hilfe" + (i + 1)); } await Gui(cx, Ui.H / 2 + 370 - 33);
             await Gui(cx, 253 + 58 * 4); await Shot("03-optionen"); await Gui(cx, 195 + 558 - 35);
             await Gui(cx, 253 + 58); await Shot("04-mehrspieler"); await Gui(cx - 430 + 114, 195 + 500 - 40);
-            await Gui(cx, 253); await Shot("05-einzelspiel"); await Gui(cx - 430 + 24 + 300, 195 + 60 + 18); await Frames(3); await Until(() => Showpiece.Show(Faction.Boehmen, 0) >= 1, 15); await Shot("05-voelkerwahl"); await Tap(Key.Escape); async Task Flip(int n) { for (int i = 0; i < n; i++) await Gui(cx - 430 + 150, 195 + 60 + 314 + 17); } await Flip(3); await Shot("05-seekarte"); await Flip(4); await Gui(cx - 430 + 150, 195 + 60 + 314 + 84 + 17); await Shot("05-ohne-wunder"); await Gui(cx - 430 + 114, 195 + 572 - 40);
-            await Gui(cx, 253 + 58 * 2); await Shot("06-laden-leer"); await Gui(cx - 450 + 114, 195 + 646 - 40); await Gui(cx, 253 + 58 * 3); await Shot("06-wiederholungen-leer");
+            await Gui(cx, 253); await Shot("05-einzelspiel"); await Gui(cx - 430 + 24 + 300, 195 + 60 + 18); await Frames(3); await Until(() => Showpiece.Show(Faction.Boehmen, 0) >= 1, 15); await Shot("05-voelkerwahl"); var tile = Tile(7); await Gui(tile.X, tile.Y); Check(await Until(() => Options.Folk == 7 && App.I.Town == Faction.Wikinger, 60), "Wikinger gewählt: Im Hintergrund steht nun ihr Dorf"); async Task Flip(int n) { for (int i = 0; i < n; i++) await Gui(cx - 430 + 150, 195 + 60 + 314 + 17); } await Flip(3); await Shot("05-seekarte"); await Flip(4); await Gui(cx - 430 + 150, 195 + 60 + 314 + 84 + 17); await Shot("05-ohne-wunder"); await Gui(cx - 430 + 114, 195 + 572 - 40);
+            await Gui(cx, 253 + 58 * 2); await Shot("06-laden-leer"); await Gui(cx - 450 + 114, 195 + 646 - 40); await Gui(cx, 253 + 58 * 3); await Shot("06-wiederholungen-leer"); await Tap(Key.Escape); await Frames(3); await Shot("07-wikingerdorf");
         }
         async Task Start(float cx)
         {
@@ -404,9 +405,15 @@ namespace Grenzmark.Game
                     Check(await Until(() => { for (int i = 1; i < 8; i++) if (App.I.Client.Setup.Slots[i].Type == SlotType.Human && App.I.Client.Ready[i]) guest = i; return guest > 0; }, 60), "Gast beigetreten und bereit");
                     await Gui(cx - 430 + 355, 195 + 692 - 39); Check(await Until(() => System.Array.TrueForAll(App.I.Client.Setup.Slots, s => s.Type != SlotType.Open), 5), "offene Plätze an Computer vergeben"); await Shot("20-warteraum"); await Gui(cx + 430 - 129, 195 + 692 - 39);
                 }
-                else await Gui(cx + 430 - 129, 195 + 692 - 39);
+                else
+                {
+                    // Der Gast wählt sein Volk auf der Tafel, bevor er sich bereit meldet
+                    int own = App.I.Client.Slot; await Gui(cx - 430 + 24 + 300, 195 + 60 + 38 * own + 18); await Frames(3); await Until(() => Showpiece.Show(Faction.Franken, own) >= 1, 20); var tile = Tile(6); await Hover(tile); await Frames(3); await Shot("19-gast-waehlt"); await Gui(tile.X, tile.Y);
+                    Check(await Until(() => App.I.Client.Setup.Slots[own].Faction == Faction.Franken, 10), "Gast hat die Franken gewählt"); await Gui(cx + 430 - 129, 195 + 692 - 39);
+                }
             }
             Check(await Until(() => App.I.Match != null, 60), "Partie gestartet"); var m = App.I.Match; var w = m.W; uint sum = 0;
+            { var folk = m.Client.Setup.Slots.Where(q => q.Type >= SlotType.Human).Select(q => q.Faction).ToArray(); Check(m.Client.Setup.Settled && folk.Contains(Faction.Franken) && folk.Distinct().Count() >= folk.Length - 1, "Völker ausgelost: " + string.Join(", ", folk.Select(q => Defs.FactionNames[(int)q]))); }
             void Tick() { if (w.Tick == 700) sum = w.Checksum(); if (host && w.Tick == 200) System.IO.File.WriteAllText(F("laeuft"), ""); }
             m.Client.Ticked += Tick;
             Check(await Until(() => !m.Client.CatchingUp && w.Players[m.Me].Active && !w.Players[m.Me].IsAi, 40), "aktiv dabei als Platz " + (m.Me + 1) + " ab Tick " + w.Tick);

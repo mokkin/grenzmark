@@ -148,7 +148,7 @@ namespace Grenzmark.Game
             }
             if (App.Clean) return;
             Ui.Live = !Modal;
-            Vacancies(); HealthBars(); Steps(); DragBox(); TopBar(); Terms(); Floats(); LogLines(); MoodPanel(); AidPanel();
+            Vacancies(); HealthBars(); Steps(); DragBox(); Herald(); TopBar(); Terms(); Floats(); LogLines(); MoodPanel(); AidPanel();
             Ui.Panel(Bottom);
             BuildCards(); string tip = CardGrid(); Info(); Minimap(); Points();
             if (tip != null) { float h = Ui.Height(tip, Ui.Text, 340) + 18; var r = new Rect(8, Bottom.y - h - 6, 360, h); Ui.Panel(r); Ui.Label(new Rect(r.x + 10, r.y + 8, 340, h), tip, Ui.Text); }
@@ -197,8 +197,10 @@ namespace Grenzmark.Game
                 if (!p.Active || done[p.Team]) continue; done[p.Team] = true;
                 float f = Util.Clamp01(W.TeamPoints[p.Team] / (float)W.Setup.PointLimit); var r = new Rect(12, y, 210, 18);
                 Ui.Fill_(r, new Color(0, 0, 0, .55f)); Ui.Fill_(new Rect(r.x, r.y, r.width * f, r.height), Util.Team(p.Id) * new Color(1, 1, 1, .75f));
-                string names = ""; foreach (var q in W.Players) if (q.Active && q.Team == p.Team) names += (names == "" ? "" : " + ") + q.Name;
-                Ui.Shadow(new Rect(18, y + 1, 230, 18), $"{names}: {W.TeamPoints[p.Team]}/{W.Setup.PointLimit}", Ui.Small, Colors.White); y += 21;
+                string names = ""; float nx = 17; foreach (var q in W.Players) if (q.Active && q.Team == p.Team) { names += (names == "" ? "" : " + ") + q.Name; Ui.Fill_(new Rect(nx, y + 5, 8, 8), Util.Team(q.Id)); nx += 10; }
+                string tail = $": {W.TeamPoints[p.Team]}/{W.Setup.PointLimit}"; Ui.Shadow(new Rect(nx + 3, y + 1, 232 - nx, 18), Clip(names, Ui.Small, 214 - nx - Ui.Width(tail, Ui.Small)) + tail, Ui.Small, Colors.White);
+                if (Ui.Hover(r)) { note = ""; foreach (var q in W.Players) if (q.Active && q.Team == p.Team) note += $"{q.Name} · {Defs.FactionNames[(int)q.Faction]} · {(q.Defeated ? "besiegt" : Defs.EraNames[q.Era])}\n"; note += $"Punkte bringt jeder Markstein in der Hand. Bei {W.Setup.PointLimit} ist die Partie gewonnen."; noteX = r.xMax + 10; }
+                y += 21;
             }
         }
         void LogLines()

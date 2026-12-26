@@ -52,13 +52,13 @@ namespace Grenzmark.Game
         {
             Ui.Label(r, d.Info, Ui.Text); if (Ui.Height(d.Info, Ui.Text, r.width) > r.height - 18) return;
             string cost = string.Join(", ", Enumerable.Range(0, 4).Where(i => d.Cost[i] > 0).Select(i => d.Cost[i] + " " + Defs.ResNames[i]));
-            Ui.Label(new Rect(r.x, r.yMax - 17, r.width, 18), $"Leben {d.Hp}   Angriff {d.Attack}{(d.Volley > 1 ? " × " + d.Volley : "")}   Rüstung {d.Armor}/{d.PierceArmor}" + (d.Pierce ? $"   Reichweite {d.Range / (float)Defs.One:0.#}" : "") + $"   {cost}   ab Epoche {Defs.EraNames[d.Era]}", Ui.Small);
+            Ui.Label(new Rect(r.x, r.yMax - 17, r.width, 18), $"Leben {d.Hp}   Angriff {d.Attack}{(d.Volley > 1 ? " × " + d.Volley : "")}   Rüstung {d.Armor}/{d.PierceArmor}" + (d.Pierce ? $"   Reichweite {d.Range / (float)Defs.One:0.#}" : "") + $"   {cost}   ab {Defs.EraNames[d.Era]}", Ui.Small);
         }
         static void About(Rect r, int owner)
         {
             if (shown >= Defs.FactionNames.Length)
             {
-                var all = new Rect(r.x, r.y, r.width, r.height); Ui.Dusk(all); Ui.Die(new Vector2(r.x + r.width / 2, r.y + r.height * .4f), 88); Ui.Label(new Rect(r.x, r.y + r.height * .66f, r.width, 34), "Zufall", Ui.CenterHead); Ui.Label(new Rect(r.x + 60, r.y + r.height * .66f + 40, r.width - 120, 80), "Das Volk wird beim Start ausgelost, möglichst eines, das sonst niemand spielt. Bis dahin weiß keiner, gegen wen es geht.", new Style { Align = HorizontalAlignment.Center }); return;
+                var all = new Rect(r.x, r.y, r.width, r.height); Ui.Dusk(all); Ui.Die(new Vector2(r.x + r.width / 2, r.y + r.height * .4f), 88); Ui.Label(new Rect(r.x, r.y + r.height * .66f, r.width, 34), "Zufall", Ui.CenterHead); Ui.Label(new Rect(r.x + 60, r.y + r.height * .66f + 40, r.width - 120, 80), "Beim Start wird ein Volk ausgelost, das sonst niemand spielt. Bis dahin weiß keiner, gegen wen es geht.", new Style { Align = HorizontalAlignment.Center }); return;
             }
             var f = (Faction)shown; var (troop, ship) = Showpiece.Own(f); const float B = 112; float low = 32 + 65 + B + (ship != Kind.None ? B + 8 : 0) + 6, y = r.yMax - low; var top = new Rect(r.x, r.y, r.width, r.height - low - 6); float see = Showpiece.Show(f, owner);
             void Picture(Rect q, Showpiece.View v) { Ui.Dusk(q); Ui.Image(q, Showpiece.Picture(v, new Vector2(q.width, q.height) * Ui.Scale), new Color(1, 1, 1, see)); Ui.Brass(q); }

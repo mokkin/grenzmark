@@ -49,6 +49,15 @@ namespace Grenzmark.Sim
             var free = new List<Faction>(); for (int f = 0; f < Defs.FactionNames.Length; f++) if (!System.Array.Exists(Slots, s => s.Type >= SlotType.Human && s.Faction == (Faction)f)) free.Add((Faction)f);
             foreach (var s in Slots) if (s.Faction == Lot) { if (s.Type < SlotType.Human) { s.Faction = 0; continue; } int i = r.Next(free.Count); s.Faction = free[i]; free.RemoveAt(i); }
         }
+        /// <summary>Gibt jedem „Computer 3“ den Namen eines Herrschers seines Volkes, keinen zweimal. Wer schon anders heißt, behält seinen Namen.</summary>
+        public void Crown(System.Random r)
+        {
+            foreach (var s in Slots)
+            {
+                if (s.Type != SlotType.Ai || !s.Name.StartsWith("Computer")) continue; var l = Defs.Rulers[(int)s.Faction]; int at = r.Next(l.Length);
+                for (int k = 0; k < l.Length; k++) { string name = l[(at + k) % l.Length]; if (System.Array.Exists(Slots, o => o.Type >= SlotType.Human && o.Name == name)) continue; s.Name = name; break; }
+            }
+        }
         /// <summary>Karte mit offenem Meer.</summary>
         public bool Maritime => Map >= MapType.Binnenmeer;
         public Slot[] Slots = { new Slot(), new Slot(), new Slot(), new Slot(), new Slot(), new Slot(), new Slot(), new Slot() };
