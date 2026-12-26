@@ -36,6 +36,7 @@ static partial class Program
         cs[0].StartGame(); Until(() => cs[0].Chat.Count > 0, cs);
         Check(cs[0].State == ClientState.Lobby && cs[0].Chat.Count > 0, "Start erst, wenn alle bereit sind");
         cs[1].SetSlot(Faction.Byzantiner, 6); Check(Until(() => cs.TrueForAll(c => c.Setup.Slots[cs[1].Slot].Faction == Faction.Byzantiner && c.Setup.Slots[cs[1].Slot].Team == 6), cs), "Gäste wählen jedes Volk und jede Seite");
+        cs[2].SetSlot(GameSetup.Lot, 2); Check(Until(() => cs.TrueForAll(c => c.Setup.Slots[cs[2].Slot].Faction == GameSetup.Lot), cs), "oder lassen das Los entscheiden"); cs[2].SetSlot((Faction)9, 2); Until(() => false, cs, 60); Check(cs.TrueForAll(c => c.Setup.Slots[cs[2].Slot].Faction == GameSetup.Lot), "ein Volk, das es nicht gibt, nimmt der Server nicht an");
         cs[1].SetReady(true); cs[2].SetReady(true);
         Until(() => cs[0].Ready[1] && cs[0].Ready[2], cs);
         // Unsinn eines fremden Programms darf nichts stören
@@ -45,6 +46,7 @@ static partial class Program
         Until(() => false, cs, 150); Check(cs.TrueForAll(c => c.State == ClientState.Lobby), "Abgebrochene Verbindungen stören niemanden");
         cs[0].StartGame();
         Check(Until(() => cs.TrueForAll(c => c.State == ClientState.Running), cs), "Partie gestartet");
+        { var folk = cs[0].Setup.Slots.Where(s => s.Type >= SlotType.Human).Select(s => s.Faction).ToArray(); Check(cs.TrueForAll(c => c.Setup.Settled && c.Setup.Slots.Where(s => s.Type >= SlotType.Human).Select(s => s.Faction).SequenceEqual(folk) && c.World.Players[cs[1].Slot].Faction == Faction.Byzantiner && c.World.Players[cs[2].Slot].Faction == cs[0].Setup.Slots[cs[2].Slot].Faction) && folk.Count(f => f == cs[0].Setup.Slots[cs[2].Slot].Faction) == 1, $"das Los fällt für alle gleich ({Defs.FactionNames[(int)cs[0].Setup.Slots[cs[2].Slot].Faction]})"); }
 
         var rnd = new Random(5);
         var sums = new Dictionary<int, uint>[3]; bool equal = true; int compared = 0;

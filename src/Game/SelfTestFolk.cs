@@ -11,6 +11,18 @@ namespace Grenzmark.Game
     /// <summary>Probelauf „voelker“: Truppen und Siedlungen der Franken, Wikinger und Osmanen.</summary>
     sealed partial class SelfTest
     {
+        /// <summary>Völkertafel vor der Partie: ansehen, wählen, auslosen lassen.</summary>
+        async Task Choosing(float cx)
+        {
+            bool Only(string n) => OS.GetEnvironment("NUR") is not string only || only == "" || only.Split(',').Any(n.Contains); async Task Hover(Vector2 p) { p *= Ui.Scale; Input.ParseInputEvent(new InputEventMouseMotion { Position = p, GlobalPosition = p }); await Frames(2); }
+            await Gui(cx, 253); await Frames(4); await Shot("05-einzelspiel"); Vector2 Button(int slot) => new Vector2(cx - 430 + 24 + 230 + 70, 195 + 60 + 38 * slot + 18); await Gui(Button(0).X, Button(0).Y); await Frames(3);
+            float w = Mathf.Min(1180, Ui.W - 24), h = 716, tall = (h - 56 - 68 - 48 - 8 - 16) / 3; var o = new Vector2((Ui.W - w) / 2 + 24, (Ui.H - h) / 2 + 56); Vector2 Tile(int i) => o + new Vector2(i % 3 * 136 + 64, i / 3 * (tall + 8) + tall / 2);
+            string Named(int i) => "050-wahl-" + (i + 1) + "-" + Defs.FactionNames[i].ToLowerInvariant().Replace('ö', 'o'); for (int i = 0; i < 9; i++) if (Only(Named(i))) { await Hover(Tile(i)); int at = i; float t = App.Now; Check(await Until(() => Showpiece.Show((Faction)at, 0) >= 1, 20), $"Schaustück der {Defs.FactionNames[i]} nach {App.Now - t:0.0} s"); await Shot(Named(i)); }
+            if (Only("zufall")) { await Hover(o + new Vector2(200, h - 56 - 68 - 24)); await Until(() => false, .3f); await Shot("051-zufall"); }
+            await Click(Tile(7) * Ui.Scale); await Frames(3); await Shot("052-gewaehlt"); Check(Options.Folk == 7, "die Wahl bleibt gemerkt"); for (int i = 2; i < 6; i++) await Gui(cx - 430 + 24 + 30 + 60, 195 + 60 + 38 * i + 18); await Frames(3); await Shot("053-gegner");
+            await Gui(cx + 430 - 130, 195 + 572 - 40); Check(await Until(() => App.I.Match != null, 20), "Partie gestartet"); var s = App.I.Match.Client.Setup; var folk = s.Slots.Where(q => q.Type >= SlotType.Human).Select(q => q.Faction).ToArray(); Check(s.Slots[0].Faction == Faction.Wikinger && s.Settled && folk.Length == 6 && folk.Distinct().Count() == 6, "Wikinger gegen fünf ausgeloste Völker: " + string.Join(", ", folk));
+            await Frames(10); await Tap(Key.F1); Hud.ShowTab(9); await Frames(4); await Until(() => Showpiece.Show(Faction.Wikinger, 0) >= 1, 20); await Shot("054-hilfe");
+        }
         async Task Folks()
         {
             var folk = new[] { Faction.Osmanen, Faction.Wikinger, Faction.Franken }; var s = new GameSetup { Seed = 5, Map = MapType.Heide, PointLimit = 0 }; for (int i = 0; i < GameSetup.MaxPlayers; i++) s.Slots[i] = new Slot { Type = SlotType.Closed, Team = (byte)i };

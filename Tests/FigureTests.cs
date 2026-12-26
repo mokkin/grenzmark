@@ -48,7 +48,7 @@ static partial class Program
             }
         foreach (var k in kinds.Where(k => Defs.Get(k).IsShip)) { var m = Models.Build(k, 0, Faction.Boehmen, 0); MeshData.Coarse = true; var c = Models.Build(k, 0, Faction.Boehmen, 0); MeshData.Coarse = false; Console.WriteLine($"  Info: {k,-12} {m.Parts[0].Mesh.Pos.Count / 3,6} Dreiecke nah, {c.Parts[0].Mesh.Pos.Count / 3,6} fern, {m.Rig.Count} Knochen"); }
         Console.WriteLine($"  Info: {n} Figuren, je {near / n:0.0} + {far / n:0.0} ms Bauzeit, längste {worst:0} ms ({slow}); Ecken nah {tn / n}, fern {tf / n}"); Check(badSkin == 0 && badBone == 0, "alle Ecken hängen an gültigen Knochen"); Check(badSpot == 0, $"alle Ecken und Flächenrichtungen sind gültige Zahlen {spot}"); Check(thick == 0, "grobe Fassung deutlich leichter");
-        int broken = 0, steps = 0; double sum = 0; float slip = 0, deep = 0, lost = 0; string where = "", whereSlip = "", whereDeep = "", whereLost = "";
+        int broken = 0, steps = 0; double sum = 0; float slip = 0, deep = 0, lost = 0, loose = 0, aimed = 1; string whereLoose = "", where = "", whereSlip = "", whereDeep = "", whereLost = "";
         foreach (var k in kinds)
         {
             var rig = Models.Build(k, 0, Faction.Boehmen, 0).Rig; for (int mode = 0; mode < (rig.Man >= 0 && rig.Horse < 0 && rig.Engine < 0 ? 12 : 9); mode++) for (int seed = 0; seed < 4; seed++)
@@ -65,11 +65,13 @@ static partial class Program
                         }
                         // Zweihandwaffen: beide Hände am Schaft
                         if (mode == 2 && (k == Kind.Hammerer || k == Kind.Thresher || k == Kind.Sapper)) { var hr = a.Skin[Bones.HandR]; var gl = a.Skin[Bones.HandL].At(new V3(-Bones.Grip.X, Bones.Grip.Y, Bones.Grip.Z)); var d = gl - hr.At(Bones.Grip); var ax = hr.Dir(new V3(0, 0, 1)).Normalized(); float o = (d - ax * V3.Dot(d, ax)).Length(); if (o > lost) { lost = o; whereLost = $"{k} {seed} {a.Since:0.00}"; } }
+                        // Muskete: Die Linke führt sie beim Zielen wie beim Laden, und der Lauf zeigt beim Zielen nach vorn
+                        if (mode == 2 && k == Kind.Janissary && i > 20) { var gun = a.Skin[rig.Man + Bones.Extra]; var ax = gun.Dir(new V3(0, 0, 1)).Normalized(); var d = a.Skin[Bones.HandL].At(new V3(-Bones.Grip.X, Bones.Grip.Y, Bones.Grip.Z)) - gun.At(rig.Joint[rig.Man + Bones.Extra]); float o = (d - ax * V3.Dot(d, ax)).Length(); if (o > loose) { loose = o; whereLoose = $"{seed} {a.Since / a.Cool:0.00}"; } if (a.Since / a.Cool > .96f) aimed = Math.Min(aimed, ax.Z); }
                     }
                     sum += sw.Elapsed.TotalMilliseconds - w0;
                 }
         }
         Console.WriteLine($"  Info: {steps} Schritte, je {sum / steps * 1000:0.0} Mikrosekunden; größtes Rutschen {slip:0.00} Felder/s ({whereSlip}), tiefster Fuß {deep:0.000} ({whereDeep}), Handabstand vom Schaft {lost:0.000} ({whereLost})");
-        Check(broken == 0, "alle Haltungen gültig " + where); Check(slip < .4f, "Füße rutschen nicht"); Check(deep > -.03f, "Füße bleiben über dem Boden"); Check(lost < .02f, "beide Hände bleiben an der Waffe");
+        Check(broken == 0, "alle Haltungen gültig " + where); Check(slip < .4f, "Füße rutschen nicht"); Check(deep > -.03f, "Füße bleiben über dem Boden"); Check(lost < .02f, "beide Hände bleiben an der Waffe"); Check(loose < .035f && aimed > .97f, $"die Muskete bleibt in der Hand ({loose:0.000} bei {whereLoose}) und zielt nach vorn ({aimed:0.00})");
     }
 }

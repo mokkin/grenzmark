@@ -20,7 +20,7 @@ namespace Grenzmark.Sim
         public static Slot Read(BinaryReader r)
         {
             var s = new Slot { Type = (SlotType)r.ReadByte(), Name = r.ReadString(), Faction = (Faction)r.ReadByte(), Team = r.ReadByte(), AiLevel = r.ReadByte() };
-            if (s.Type > SlotType.Ai || (int)s.Faction >= Defs.FactionNames.Length || s.Team >= GameSetup.MaxPlayers || s.AiLevel >= Skill.Count || s.Name.Length > 32) throw new InvalidDataException("Ungültiger Spielerplatz");
+            if (s.Type > SlotType.Ai || (int)s.Faction >= Defs.FactionNames.Length && s.Faction != GameSetup.Lot || s.Team >= GameSetup.MaxPlayers || s.AiLevel >= Skill.Count || s.Name.Length > 32) throw new InvalidDataException("Ungültiger Spielerplatz");
             return s;
         }
     }
@@ -39,6 +39,16 @@ namespace Grenzmark.Sim
         public const int Latest = 6; public int Rules = Latest;
         /// <summary>Wunder und der Besitz aller Reliquien entscheiden die Partie, wenn sie lange genug währen.</summary>
         public bool Glory = true;
+        /// <summary>Platzhalter für ein zufälliges Volk. Gilt nur im Warteraum, beim Start wird ausgelost.</summary>
+        public const Faction Lot = (Faction)255;
+        /// <summary>Steht jedes Volk fest? Vorher lässt sich keine Welt erzeugen.</summary>
+        public bool Settled => System.Array.TrueForAll(Slots, s => s.Faction != Lot);
+        /// <summary>Lost die zufälligen Völker aus, jedes höchstens einmal und keines, das schon jemand spielt.</summary>
+        public void DrawLots(System.Random r)
+        {
+            var free = new List<Faction>(); for (int f = 0; f < Defs.FactionNames.Length; f++) if (!System.Array.Exists(Slots, s => s.Type >= SlotType.Human && s.Faction == (Faction)f)) free.Add((Faction)f);
+            foreach (var s in Slots) if (s.Faction == Lot) { if (s.Type < SlotType.Human) { s.Faction = 0; continue; } int i = r.Next(free.Count); s.Faction = free[i]; free.RemoveAt(i); }
+        }
         /// <summary>Karte mit offenem Meer.</summary>
         public bool Maritime => Map >= MapType.Binnenmeer;
         public Slot[] Slots = { new Slot(), new Slot(), new Slot(), new Slot(), new Slot(), new Slot(), new Slot(), new Slot() };
@@ -57,6 +67,8 @@ namespace Grenzmark.Sim
             for (int i = 0; i < MaxPlayers; i++) g.Slots[i] = Slot.Read(r);
             return g;
         }
+        /// <summary>Liest die Startdaten einer Partie: Darin steht jedes Volk fest.</summary>
+        public static GameSetup Begun(BinaryReader r, bool full = true) { var g = Read(r, full); return g.Settled ? g : throw new InvalidDataException("Ungültige Spieleinstellungen"); }
         public int ActiveCount { get { int n = 0; foreach (var s in Slots) if (s.Type >= SlotType.Human) n++; return n; } }
     }
 

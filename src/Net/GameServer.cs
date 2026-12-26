@@ -157,7 +157,7 @@ namespace Grenzmark.Net
                 case Msg.SetSlot:
                     if (running) return;
                     byte f = r.ReadByte(), t = r.ReadByte();
-                    if (f >= Defs.FactionNames.Length || t >= GameSetup.MaxPlayers) return;
+                    if (f >= Defs.FactionNames.Length && (Faction)f != GameSetup.Lot || t >= GameSetup.MaxPlayers) return;
                     setup.Slots[p.Slot].Faction = (Faction)f; setup.Slots[p.Slot].Team = t;
                     SendLobby();
                     break;
@@ -211,7 +211,7 @@ namespace Grenzmark.Net
             if (problem != null) { host.Link.Send(Msg.ChatLine, w => { w.Write((byte)255); w.Write(problem); }); return; }
             foreach (var p in peers) if (p.Slot < 0) p.Link.Dispose();
             foreach (var s in setup.Slots) if (s.Type == SlotType.Open) s.Type = SlotType.Closed;
-            running = true;
+            setup.DrawLots(new Random()); running = true;
             delay = lan ? 3 : 1;
             nextBundle = startTurn + delay; bundleAt = Environment.TickCount;
             foreach (var p in peers) { p.NextTurn = nextBundle; p.Playing = true; }

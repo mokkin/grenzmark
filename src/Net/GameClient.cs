@@ -96,7 +96,7 @@ namespace Grenzmark.Net
                 case Msg.Reject: Fail(r.ReadString()); break;
                 case Msg.Lobby: Setup = GameSetup.Read(r); for (int i = 0; i < Ready.Length; i++) Ready[i] = r.ReadBoolean(); break;
                 case Msg.Start:
-                    Setup = GameSetup.Read(r); int start = r.ReadInt32(); delay = r.ReadByte(); CatchingUp = r.ReadBoolean(); if (resume != null) Setup = resume.Setup;
+                    Setup = GameSetup.Begun(r); int start = r.ReadInt32(); delay = r.ReadByte(); CatchingUp = r.ReadBoolean(); if (resume != null) Setup = resume.Setup;
                     World = new World(Setup);
                     if (start > 0)
                     {
@@ -264,7 +264,7 @@ namespace Grenzmark.Net
         {
             var r = new BinaryReader(s); int magic = r.ReadInt32(); if (magic == Recorder.Magic) return Recorder.Read(r);
             if (magic != Magic) throw new InvalidDataException("Kein passender Spielstand."); int rules = Protocol.RulesOf(r.ReadInt32());
-            var g = new SaveGame { Slot = r.ReadByte(), Setup = GameSetup.Read(r, rules > 3) }; g.Setup.Rules = rules;
+            var g = new SaveGame { Slot = r.ReadByte(), Setup = GameSetup.Begun(r, rules > 3) }; g.Setup.Rules = rules;
             int n = r.ReadInt32();
             for (int i = 0; i < n; i++) g.Turns.Add(Command.ReadList(r));
             return g;

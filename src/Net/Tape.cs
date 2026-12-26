@@ -48,7 +48,7 @@ namespace Grenzmark.Net
         /// <summary>Liest eine Aufzeichnung; bricht sie mitten im Satz ab, gilt alles davor.</summary>
         internal static SaveGame Read(BinaryReader r)
         {
-            int rules = Protocol.RulesOf(r.ReadInt32()); var g = new SaveGame { Recorded = true, Slot = r.ReadByte(), Solo = r.ReadBoolean(), Began = new DateTime(Math.Clamp(r.ReadInt64(), 0, DateTime.MaxValue.Ticks)), Setup = GameSetup.Read(r, rules > 3) }; g.Setup.Rules = rules;
+            int rules = Protocol.RulesOf(r.ReadInt32()); var g = new SaveGame { Recorded = true, Slot = r.ReadByte(), Solo = r.ReadBoolean(), Began = new DateTime(Math.Clamp(r.ReadInt64(), 0, DateTime.MaxValue.Ticks)), Setup = GameSetup.Begun(r, rules > 3) }; g.Setup.Rules = rules;
             if (g.Slot >= GameSetup.MaxPlayers) throw new InvalidDataException("Ungültige Aufzeichnung");
             try
             {

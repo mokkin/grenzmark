@@ -10,6 +10,8 @@ namespace Grenzmark.Game
     sealed partial class Backdrop : Node3D
     {
         public Camera3D Cam; float t = .6f, now; Crowd crowd; readonly List<Actor> cast = new List<Actor>(); readonly List<Node3D> sails = new List<Node3D>();
+        /// <summary>Wessen Dorf zu sehen ist.</summary>
+        public Faction Folk;
         /// <summary>Figur des Titelbilds: arbeitet, steht oder läuft ihren Weg ab.</summary>
         sealed class Actor { public ModelCache.Baked Model; public Act Act; public Vector2[] Path; public float Speed, Yaw, Beat = 1; public int Leg, Load = -1; public Vector2 Pos; }
         public override void _Ready()
@@ -21,17 +23,17 @@ namespace Grenzmark.Game
                 for (int i = 0; i < parts.Length; i++) if (model.Source.Rig == null && model.Source.Parts[i].Motion == Motion.Sails) sails.Add(parts[i]);
             }
             var g = new MeshData(); g.At(0, -.2f, 0).Cone(60, 60, .2f, 40, new Rgb(0x7F9C4E, Mat.Grass)); g.At(.3f, .012f, .2f).Cone(5.2f, 4.9f, .004f, 28, new Rgb(0xA98A60, Mat.Dirt)); AddChild(new MeshInstance3D { Mesh = Util.ToMesh(g), MaterialOverride = lit });
-            Put(Kind.Hall, 0, Faction.Boehmen, 0, 0, 1.5f, 180); Put(Kind.Hut, 0, Faction.Boehmen, 1, -3.4f, -.6f, 120); Put(Kind.Hut, 0, Faction.Boehmen, 2, -3.2f, 2.6f, 80); Put(Kind.Smithy, 0, Faction.Boehmen, 0, 3.4f, 2.4f, 230); Put(Kind.Market, 0, Faction.Boehmen, 0, 3.2f, -1.6f, 200); Put(Kind.Tower, 0, Faction.Boehmen, 0, -4.8f, -3.6f, 180); Put(Kind.Depot, 0, Faction.Boehmen, 0, -.8f, -3.6f, 180);
-            Put(Kind.Field, 0, Faction.Boehmen, 0, 5.8f, .6f, 0); Put(Kind.Wheat, 0, Faction.Boehmen, 0, 5.8f, 2.8f, 0); Put(Kind.Wheat, 0, Faction.Boehmen, 2, 5.8f, 4.9f, 0); Put(Kind.Mill, 0, Faction.Boehmen, 0, 2.6f, 5.6f, 205);
+            Put(Kind.Hall, 0, Folk, 0, 0, 1.5f, 180); Put(Kind.Hut, 0, Folk, 1, -3.4f, -.6f, 120); Put(Kind.Hut, 0, Folk, 2, -3.2f, 2.6f, 80); Put(Kind.Smithy, 0, Folk, 0, 3.4f, 2.4f, 230); Put(Kind.Market, 0, Folk, 0, 3.2f, -1.6f, 200); Put(Kind.Tower, 0, Folk, 0, -4.8f, -3.6f, 180); Put(Kind.Depot, 0, Folk, 0, -.8f, -3.6f, 180);
+            Put(Kind.Field, 0, Folk, 0, 5.8f, .6f, 0); Put(Kind.Wheat, 0, Folk, 0, 5.8f, 2.8f, 0); Put(Kind.Wheat, 0, Folk, 2, 5.8f, 4.9f, 0); Put(Kind.Mill, 0, Folk, 0, 2.6f, 5.6f, 205);
             crowd = new Crowd(); AddChild(crowd); int id = 0;
             Actor Cast(Kind k, float yaw, float speed, params float[] xy)
             {
                 var a = new Actor { Model = ModelCache.Get(k, k.Beast() ? -1 : 0, Faction.Boehmen, id), Act = new Act { Kind = k, Seed = id * 5 + 2 }, Yaw = yaw, Speed = speed, Path = new Vector2[xy.Length / 2] }; id++; for (int i = 0; i < a.Path.Length; i++) a.Path[i] = new Vector2(xy[i * 2], xy[i * 2 + 1]); a.Pos = a.Path[0]; a.Act.Moving = a.Path.Length > 1; cast.Add(a); return a;
             }
-            void Work(Models.Job j, float yaw, float x, float y, float beat = 1) { var a = Cast(Kind.Settler, yaw, 0, x, y); a.Act.Job = j; a.Act.Working = true; a.Beat = beat; }
+            var own = Showpiece.Own(Folk).troop; void Work(Models.Job j, float yaw, float x, float y, float beat = 1) { var a = Cast(Kind.Settler, yaw, 0, x, y); a.Act.Job = j; a.Act.Working = true; a.Beat = beat; }
             Work(Models.Job.Hoe, 40, 5.2f, .4f); Work(Models.Job.Scythe, 300, 6.6f, 3.9f, 1.1f); Work(Models.Job.Basket, -20, -6.1f, 4.1f); Work(Models.Job.Pick, 10, -3.3f, 4.5f); Work(Models.Job.Hammer, 60, 2.2f, 3.1f, .8f); Work(Models.Job.Axe, 210, -5.8f, -6.9f);
             var hauler = Cast(Kind.Settler, 0, 1.0f, -5.2f, -6f, -2.2f, -4.1f, -.8f, -2.6f, -2.2f, -4.2f); hauler.Load = 0; hauler.Act.Loaded = true; hauler.Act.Job = Models.Job.Axe; var miner = Cast(Kind.Settler, 0, .95f, -3f, 4f, -1.9f, -.2f, -1f, -2.5f, -1.9f, -.2f); miner.Load = 1; miner.Act.Loaded = true; miner.Act.Job = Models.Job.Pick;
-            Cast(Kind.Swordsman, 170, 0, -1.25f, -1f); Cast(Kind.Spearman, 185, 0, 1.2f, -1.05f); Cast(Kind.Archer, 160, 0, -4.1f, -4f); Cast(Kind.Healer, 200, .8f, 2.1f, .2f, .8f, -2.2f, -1.6f, -1.9f, .8f, -2.2f); Cast(Kind.Spearman, 0, .95f, 1.5f, -5f, 5f, -3.6f, 7.6f, -.6f, 7.7f, 4.2f, 3f, 5f, -1.5f, 4.6f, -5f, 1f, -5.6f, -3f, -2.4f, -5f); Cast(Kind.Spearman, 0, .95f, .6f, -5f, 5f, -3.6f, 7.6f, -.6f, 7.7f, 4.2f, 3f, 5f, -1.5f, 4.6f, -5f, 1f, -5.6f, -3f, -2.4f, -5f);
+            Cast(own, 170, 0, -1.25f, -1f); Cast(own, 185, 0, 1.2f, -1.05f); Cast(Kind.Archer, 160, 0, -4.1f, -4f); Cast(Kind.Healer, 200, .8f, 2.1f, .2f, .8f, -2.2f, -1.6f, -1.9f, .8f, -2.2f); Cast(Kind.Spearman, 0, .95f, 1.5f, -5f, 5f, -3.6f, 7.6f, -.6f, 7.7f, 4.2f, 3f, 5f, -1.5f, 4.6f, -5f, 1f, -5.6f, -3f, -2.4f, -5f); Cast(Kind.Spearman, 0, .95f, .6f, -5f, 5f, -3.6f, 7.6f, -.6f, 7.7f, 4.2f, 3f, 5f, -1.5f, 4.6f, -5f, 1f, -5.6f, -3f, -2.4f, -5f);
             Cast(Kind.Rider, 0, 1.75f, -7f, -3.5f, -3f, -6.4f, 2f, -6.4f, 7f, -4f, 8.8f, 1f, 7.4f, 6f, 1f, 7.2f, -5.5f, 6.4f, -8f, 1.5f); Cast(Kind.Scout, 0, 1.75f, -7.3f, -2.4f, -3f, -6.4f, 2f, -6.4f, 7f, -4f, 8.8f, 1f, 7.4f, 6f, 1f, 7.2f, -5.5f, 6.4f, -8f, 1.5f);
             for (int i = 0; i < 5; i++) Cast(Kind.Sheep, 40 + 70 * i, 0, -5.6f - .9f * (i % 3), .4f + .8f * (i / 2)); Cast(Kind.Deer, 130, 0, 8.6f, -6.5f); Cast(Kind.Deer, 60, 0, 9.5f, -5.6f);
             foreach (var a in cast) for (float q = 0; q < 1; q += .05f) Play(a, .05f);

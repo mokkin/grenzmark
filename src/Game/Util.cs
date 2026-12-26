@@ -129,6 +129,14 @@ namespace Grenzmark.Game
             System.Threading.Thread.CurrentThread.Priority = System.Threading.ThreadPriority.Normal;
         });
         static (Model, MeshData) Shape(Kind k, int v) { var near = Models.Build(k, Models.Dyeable, Faction.Boehmen, v); MeshData.Coarse = true; var far = Models.Build(k, Models.Dyeable, Faction.Boehmen, v).Parts[0].Mesh; MeshData.Coarse = false; return (near, far); }
+        static readonly Dictionary<int, System.Threading.Tasks.Task<Model>> drafts = new Dictionary<int, System.Threading.Tasks.Task<Model>>();
+        static int Key(Kind k, int owner, Faction f) => (int)k | (owner + 1) << 8 | (int)f << 12;
+        public static bool Has(Kind k, int owner, Faction f) => cache.ContainsKey(Key(k, owner, f));
+        /// <summary>Entwirft ein Gebäude im Hintergrund; true, sobald Get ohne langes Warten geht.</summary>
+        public static bool Ahead(Kind k, int owner, Faction f)
+        {
+            int key = Key(k, owner, f); if (cache.ContainsKey(key)) return true; if (!drafts.TryGetValue(key, out var t)) drafts[key] = t = System.Threading.Tasks.Task.Run(() => Models.Build(k, owner, f, 0)); return t.IsCompleted;
+        }
         public static Baked Get(Kind k, int owner, Faction f, int variant)
         {
             bool moves = Moves(k); int var = k.Scenery() || k.Beast() ? variant % 9 : Models.Fits(k) ? variant : k == Kind.Relic ? variant % 6 : moves || k == Kind.Hut || k == Kind.Mill || k.Structure() && Defs.Get(k).Tilled ? variant % 3 : 0; if (k == Kind.Relic || k == Kind.Wall || k == Kind.Palisade || k == Kind.Stair || k == Kind.Moat || k == Kind.Trap || k == Kind.Pitch || k == Kind.Brazier) { owner = -1; f = 0; } if (moves) { f = 0; if (k >= Kind.Sheep) owner = -1; }
@@ -139,7 +147,7 @@ namespace Grenzmark.Game
                 int shape = (int)k | var << 16 | 1 << 24; if (!cache.TryGetValue(shape, out var s)) { var (near, far) = ready.TryRemove((int)k | var << 16, out var r) ? r : Shape(k, var); s = cache[shape] = new Baked { Source = near, Meshes = new[] { Util.ToMesh(near.Parts[0].Mesh, null, true) }, Far = Util.ToMesh(far, null, true) }; near.Parts[0].Mesh = null; }
                 return cache[key] = new Baked { Source = s.Source, Meshes = s.Meshes, Far = s.Far, Kind = k, Owner = owner, Variant = var, Team = Util.Dye(owner) };
             }
-            var m = Models.Build(k, owner, f, var); b = new Baked { Source = m, Kind = k, Owner = owner, Variant = var, Team = Util.Dye(owner), Meshes = new ArrayMesh[m.Parts.Count] }; for (int i = 0; i < b.Meshes.Length; i++) b.Meshes[i] = Util.ToMesh(m.Parts[i].Mesh);
+            var m = drafts.Remove(key, out var draft) ? draft.Result : Models.Build(k, owner, f, var); b = new Baked { Source = m, Kind = k, Owner = owner, Variant = var, Team = Util.Dye(owner), Meshes = new ArrayMesh[m.Parts.Count] }; for (int i = 0; i < b.Meshes.Length; i++) b.Meshes[i] = Util.ToMesh(m.Parts[i].Mesh);
             return cache[key] = b;
         }
         public static float Height(Entity e, World w) => Get(e.Kind, e.Owner, e.Owner < 0 ? Faction.Boehmen : w.Players[e.Owner].Faction, 0).Source.Height;
@@ -154,7 +162,7 @@ namespace Grenzmark.Game
             }
             return t;
         }
-        public static void Clear() => cache.Clear();
+        public static void Clear() { cache.Clear(); drafts.Clear(); }
     }
 
     /// <summary>Symbolbilder der Befehlsleiste: jedes Modell wird einmal in eine eigene kleine Ansicht gezeichnet.</summary>
@@ -220,6 +228,8 @@ namespace Grenzmark.Game
         public static int Detail { get => Get("detail", 2); set => Set("detail", value); }
         /// <summary>Zuletzt gewählte Stärke für alle Computergegner.</summary>
         public static int AiLevel { get => Mathf.Clamp(Get("ailevel", Skill.Normal), 0, Skill.Count - 1); set => Set("ailevel", value); }
+        /// <summary>Zuletzt gewähltes Volk, −1 = noch keins.</summary>
+        public static int Folk { get => Get("folk", -1); set => Set("folk", value); }
         public static bool Daytime { get => Get("day", true); set => Set("day", value); }
         public static bool Shadows { get => Get("shadow", true); set => Set("shadow", value); }
         public static void Apply()

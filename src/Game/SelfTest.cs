@@ -42,7 +42,7 @@ namespace Grenzmark.Game
         async Task Run()
         {
             if (Part != "spaet" && Part != "seefahrt" && Part != "schau" && Part != "nacht" && Part != "burg" && Part != "kiburg" && Part != "menue" && Part != "ufer" && Part != "turm" && Part != "mineure" && Part != "siedlung" && Part != "see" && Part != "wache" && Part != "posten" && Part != "gebiet") Options.Detail = 0; if (Part == "partie") Options.Shadows = false;     // Rechner ohne Grafikkarte zeichnen das Gras sehr langsam
-            App.Bare = Part == "absturz" || Part == "voelker" || Part == "wiederholung" || Part == "formation" || Part == "kette" || Part == "hilfe" || Part == "bewegung" || Part == "seefahrt" || Part == "werft" || Part == "see" || Part == "seeschlacht" || Part == "ende" || Part == "gastgeber" || Part == "gast" || Part == "nachzuegler" || Part == "galerie" || Part == "symbole" || Part == "partie" || Part == "klang" || Part == "musik" || Part == "kampfklang" || Part == "burg" || Part == "kiburg" || Part == "sturm" || Part == "leitern" || Part == "ufer" || Part == "turm" || Part == "mineure" || Part == "siedlung" || Part == "bau" || Part == "drehen" || Part == "wache" || Part == "posten" || Part == "gebiet" || Part == "seiten" || Part == "reliquien" || Part == "handel" || Part == "wunder"; lazy = Part == "menue" || Part == "partie" || App.Bare && Part != "galerie" && Part != "symbole" && Part != "bewegung" && Part != "werft"; if (lazy) RenderingServer.RenderLoopEnabled = false;
+            App.Bare = Part == "absturz" || Part == "voelker" || Part == "voelkerwahl" || Part == "wiederholung" || Part == "formation" || Part == "kette" || Part == "hilfe" || Part == "bewegung" || Part == "seefahrt" || Part == "werft" || Part == "see" || Part == "seeschlacht" || Part == "ende" || Part == "gastgeber" || Part == "gast" || Part == "nachzuegler" || Part == "galerie" || Part == "symbole" || Part == "partie" || Part == "klang" || Part == "musik" || Part == "kampfklang" || Part == "burg" || Part == "kiburg" || Part == "sturm" || Part == "leitern" || Part == "ufer" || Part == "turm" || Part == "mineure" || Part == "siedlung" || Part == "bau" || Part == "drehen" || Part == "wache" || Part == "posten" || Part == "gebiet" || Part == "seiten" || Part == "reliquien" || Part == "handel" || Part == "wunder"; lazy = Part == "menue" || Part == "partie" || App.Bare && Part != "galerie" && Part != "symbole" && Part != "bewegung" && Part != "werft"; if (lazy) RenderingServer.RenderLoopEnabled = false;
             await Frames(10); float cx = Ui.W / 2;
             switch (Part)
             {
@@ -74,6 +74,7 @@ namespace Grenzmark.Game
                 case "formation": case "kette": await Start(cx); await Drilling(); break;
                 case "hilfe": await Allies(); await Drilling(); break;
                 case "voelker": await Folks(); break;
+                case "voelkerwahl": await Choosing(cx); break;
                 case "wiederholung": await Tapes(cx); break;
                 case "absturz": await Crash(cx); break;
                 case "reliquien": case "handel": case "wunder": await Start(cx); await GloryScene(); break;
@@ -150,8 +151,8 @@ namespace Grenzmark.Game
                 }
             }
             var l = new System.Collections.Generic.List<(Kind, int, Faction, int, float, float, float)>(); int i = 0;
-            foreach (var k in new[] { Kind.Settler, Kind.Spearman, Kind.Swordsman, Kind.Archer, Kind.Healer, Kind.Thresher, Kind.Hammerer, Kind.Harpooner, Kind.Stalker }) l.Add((k, i % 8, Faction.Boehmen, i, -3.2f + .8f * i++, 0, 165 + 8 * (i % 3)));
-            await Take("g1-fusstruppen", new Vector3(0, .42f, 0), 6.6f, .22f, l);
+            foreach (var k in new[] { Kind.Settler, Kind.Spearman, Kind.Swordsman, Kind.Archer, Kind.Healer, Kind.Thresher, Kind.Hammerer, Kind.Harpooner, Kind.Stalker, Kind.Axeman, Kind.Berserker, Kind.Janissary }) l.Add((k, i % 8, Faction.Boehmen, i, -4.4f + .8f * i++, 0, 165 + 8 * (i % 3)));
+            await Take("g1-fusstruppen", new Vector3(0, .42f, 0), 8.8f, .22f, l);
             l.Clear(); i = 0; foreach (var k in new[] { Kind.Scout, Kind.Rider, Kind.HorseArcher, Kind.Cataphract, Kind.Ram, Kind.Catapult }) l.Add((k, i, Faction.Boehmen, i, -3.6f + 1.45f * i++, 0, 140));
             await Take("g2-reiter", new Vector3(0, .6f, 0), 7.6f, .3f, l);
             l.Clear(); for (i = 0; i < 9; i++) { l.Add((Kind.Hall, i % 8, (Faction)i, 0, (i % 3 - 1) * 5f, 4.6f - 4.8f * (i / 3), 200)); }
@@ -164,8 +165,8 @@ namespace Grenzmark.Game
             }
             l.Clear(); i = 0; foreach (var k in new[] { Kind.Barracks, Kind.Range, Kind.Stable, Kind.Workshop, Kind.Market, Kind.Smithy, Kind.Hut, Kind.Depot }) { l.Add((k, 2, Faction.Boehmen, 1, (i % 4 - 1.5f) * 3.7f, i < 4 ? 2.1f : -1.9f, 200)); i++; }
             await Take("g4-gebaeude", new Vector3(0, .5f, 0), 21, .62f, l);
-            l.Clear(); for (i = 0; i < 6; i++) l.Add((Kind.Hut, i, (Faction)i, i, (i - 2.5f) * 2.3f, 1.8f, 200)); l.Add((Kind.Tower, 1, Faction.Byzantiner, 0, -5, -1, 180)); l.Add((Kind.Field, 0, Faction.Boehmen, 0, 1.6f, -1, 180)); l.Add((Kind.Marker, 4, Faction.Boehmen, 0, 4, -1, 180));
-            await Take("g5-klein", new Vector3(0, .5f, .2f), 17, .5f, l);
+            l.Clear(); for (i = 0; i < 9; i++) l.Add((Kind.Hut, i % 8, (Faction)i, i, (i - 4) * 2.15f, 1.8f, 200)); l.Add((Kind.Tower, 1, Faction.Byzantiner, 0, -5, -1, 180)); l.Add((Kind.Field, 0, Faction.Boehmen, 0, 1.6f, -1, 180)); l.Add((Kind.Marker, 4, Faction.Boehmen, 0, 4, -1, 180));
+            await Take("g5-klein", new Vector3(0, .5f, .2f), 21, .5f, l);
             l.Clear(); for (i = 0; i < 9; i++) l.Add((Kind.Tree, -1, Faction.Boehmen, i, (i - 4) * 1.15f, .8f, 0)); for (i = 0; i < 2; i++) { l.Add((Kind.Berries, -1, Faction.Boehmen, i, -3 + i * 1.1f, -1, 0)); l.Add((Kind.StoneRock, -1, Faction.Boehmen, i, -.6f + i * 1.1f, -1, 0)); l.Add((Kind.SilverRock, -1, Faction.Boehmen, i, 1.8f + i * 1.1f, -1, 0)); }
             await Take("g6-natur", new Vector3(0, .7f, 0), 11, .35f, l);
             l.Clear(); for (i = 0; i < 4; i++) l.Add((Kind.SilverRock, -1, Faction.Boehmen, i, (i - 1.5f) * 1.15f, 0, 0)); for (i = 0; i < 4; i++) l.Add((Kind.StoneRock, -1, Faction.Boehmen, i, (i - 1.5f) * 1.15f, 1.2f, 0)); await Take("g7-silber", new Vector3(0, .15f, .4f), 5.2f, .55f, l);
@@ -195,10 +196,10 @@ namespace Grenzmark.Game
         async Task Menus(float cx)
         {
             await Shot("01-hauptmenue");
-            await Gui(cx, 253 + 58 * 5); await Shot("02-hilfe"); for (int i = 1; i < 11; i++) { await Gui(cx + Hud.TabAt(i), Ui.H / 2 - 295); await Frames(4); await Shot("02-hilfe" + (i + 1)); } await Gui(cx, Ui.H / 2 + 370 - 33);
+            await Gui(cx, 253 + 58 * 5); await Shot("02-hilfe"); for (int i = 1; i < 11; i++) { await Gui(cx + Hud.TabAt(i), Ui.H / 2 - 295); await Frames(4); if (i == 9) await Until(() => Showpiece.Show(Faction.Boehmen, 0) >= 1, 15); await Shot("02-hilfe" + (i + 1)); } await Gui(cx, Ui.H / 2 + 370 - 33);
             await Gui(cx, 253 + 58 * 4); await Shot("03-optionen"); await Gui(cx, 195 + 558 - 35);
             await Gui(cx, 253 + 58); await Shot("04-mehrspieler"); await Gui(cx - 430 + 114, 195 + 500 - 40);
-            await Gui(cx, 253); await Shot("05-einzelspiel"); async Task Flip(int n) { for (int i = 0; i < n; i++) await Gui(cx - 430 + 150, 195 + 60 + 314 + 17); } await Flip(3); await Shot("05-seekarte"); await Flip(4); await Gui(cx - 430 + 150, 195 + 60 + 314 + 84 + 17); await Shot("05-ohne-wunder"); await Gui(cx - 430 + 114, 195 + 572 - 40);
+            await Gui(cx, 253); await Shot("05-einzelspiel"); await Gui(cx - 430 + 24 + 300, 195 + 60 + 18); await Frames(3); await Until(() => Showpiece.Show(Faction.Boehmen, 0) >= 1, 15); await Shot("05-voelkerwahl"); await Tap(Key.Escape); async Task Flip(int n) { for (int i = 0; i < n; i++) await Gui(cx - 430 + 150, 195 + 60 + 314 + 17); } await Flip(3); await Shot("05-seekarte"); await Flip(4); await Gui(cx - 430 + 150, 195 + 60 + 314 + 84 + 17); await Shot("05-ohne-wunder"); await Gui(cx - 430 + 114, 195 + 572 - 40);
             await Gui(cx, 253 + 58 * 2); await Shot("06-laden-leer"); await Gui(cx - 450 + 114, 195 + 646 - 40); await Gui(cx, 253 + 58 * 3); await Shot("06-wiederholungen-leer");
         }
         async Task Start(float cx)

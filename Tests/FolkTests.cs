@@ -31,6 +31,22 @@ static partial class Program
         {
             var g = new SaveGame { Setup = Setup(3, 4, MapType.Heide) }; g.Setup.Slots[0].Faction = Faction.Franken; g.Setup.Slots[1].Faction = Faction.Wikinger; g.Setup.Slots[2].Faction = Faction.Osmanen; var m = new MemoryStream(); g.Write(m); m.Position = 0; var back = SaveGame.Read(m); Check(back.Setup.Slots[2].Faction == Faction.Osmanen && back.Setup.Slots[0].Faction == Faction.Franken, "Spielstände merken sich die neuen Völker");
             var b = m.ToArray(); bool refused = false; g.Setup.Slots[2].Faction = (Faction)9; m = new MemoryStream(); g.Write(m); m.Position = 0; try { SaveGame.Read(m); } catch (InvalidDataException) { refused = true; } Check(refused, "ein zehntes gibt es nicht");
+            refused = false; g.Setup.Slots[2].Faction = GameSetup.Lot; m = new MemoryStream(); g.Write(m); m.Position = 0; try { SaveGame.Read(m); } catch (InvalidDataException) { refused = true; } Check(refused, "und keiner beginnt, bevor das Los gefallen ist");
+        }
+
+        Console.WriteLine("Auslosung");
+        {
+            bool fair = true, kept = true; var drawn = new int[9]; const int rounds = 2000;
+            for (int i = 0; i < rounds; i++)
+            {
+                // Zwei haben gewählt, sechs lassen losen; in jeder zweiten Runde bleiben zwei Plätze leer
+                var g = Setup(8, 1, MapType.Heide); for (int p = 0; p < 8; p++) g.Slots[p].Faction = GameSetup.Lot; g.Slots[0].Faction = Faction.Wikinger; g.Slots[5].Faction = Faction.Sachsen; if (i % 2 == 0) { g.Slots[6].Type = SlotType.Closed; g.Slots[7].Type = SlotType.Closed; }
+                bool open = !g.Settled; g.DrawLots(new Random(i)); var l = g.Slots.Where(s => s.Type >= SlotType.Human).Select(s => (int)s.Faction).ToArray();
+                fair &= open && g.Settled && l.All(f => f < 9) && l.Distinct().Count() == l.Length; kept &= g.Slots[0].Faction == Faction.Wikinger && g.Slots[5].Faction == Faction.Sachsen; drawn[(int)g.Slots[1].Faction]++;
+            }
+            Check(fair, "das Los gibt jedem ein anderes Volk"); Check(kept, "und lässt jedem das, was er gewählt hat");
+            Check(drawn[(int)Faction.Wikinger] == 0 && drawn[(int)Faction.Sachsen] == 0 && drawn.Where((n, f) => f != (int)Faction.Wikinger && f != (int)Faction.Sachsen).All(n => Math.Abs(n - rounds / 7) < rounds / 7 / 4), "alle übrigen kommen gleich oft dran");
+            var same = Setup(8, 1, MapType.Heide); foreach (var s in same.Slots) s.Faction = Faction.Franken; same.Slots[7].Faction = GameSetup.Lot; same.DrawLots(new Random(3)); Check(same.Settled && same.Slots[7].Faction != Faction.Franken && same.Slots.Take(7).All(s => s.Faction == Faction.Franken), "wer dasselbe Volk wählt wie andere, darf es behalten");
         }
 
         Console.WriteLine("Franken");
@@ -61,6 +77,24 @@ static partial class Program
             Check(mine > 0 && other > 0 && Math.Abs(other * 100 / mine - 115) < 5, $"das Donnerrohr steht nach {mine / 20f:0.0} statt {other / 20f:0.0} s bereit");
         }
         Fresh(Faction.Osmanen); int ball = Blow(Kind.Janissary, Kind.Lancer, 4), bolt = Blow(Kind.Crossbow, Kind.Lancer, 4), feather = Blow(Kind.Archer, Kind.Lancer, 4); Check(ball == 23 && bolt == 9 && feather == 1, $"ein Schuss gegen Panzerreiter: Janitschar {ball}, Armbrust {bolt}, Bogen {feather}");
+    }
+    /// <summary>Computergegner führen Franken, Wikinger und Osmanen: Jeder stellt seine Sondertruppe auf, und zwei gleiche Partien laufen gleich.</summary>
+    static void AiFolkTests(int pick)
+    {
+        int index = 0; const Faction F = Faction.Franken, K = Faction.Wikinger, O = Faction.Osmanen;
+        foreach (var (map, level, seed, folk) in new[] { (MapType.Heide, 3, 4u, new[] { F, K, O }), (MapType.Inseln, 3, 2u, new[] { K, O, K }), (MapType.Freiland, 4, 7u, new[] { O, F, K, F }) })
+        {
+            if (pick >= 0 && index++ != pick) continue; Console.WriteLine($"{map}, Stufe {Skill.Names[level]}: {string.Join(", ", folk.Select(f => Defs.FactionNames[(int)f]))}");
+            GameSetup Alike() { var s = Setup(folk.Length, seed, map, (byte)level); for (int i = 0; i < folk.Length; i++) s.Slots[i].Faction = folk[i]; return s; }
+            World a = new World(Alike()), b = new World(Alike()); bool same = true; var seen = folk.Select(_ => new SortedDictionary<Kind, int>()).ToArray(); var ids = new HashSet<int>(); int stray = 0;
+            while (!a.Over && a.Tick < 35 * 1200 && same)
+            {
+                a.Step(null); b.Step(null); a.Events.Clear(); b.Events.Clear(); if (a.Tick % 20 != 0) continue; same = a.Checksum() == b.Checksum();
+                foreach (var u in a.Units) { if (u.IsShip && !u.Dead && a.Sea[(u.Y >> 10) * a.Size + (u.X >> 10)] != 0) stray++; if (u.Def.Only >= 0 && ids.Add(u.Id)) { seen[u.Owner].TryGetValue(u.Kind, out int n); seen[u.Owner][u.Kind] = n + 1; } }
+            }
+            Check(same, $"zwei gleiche Partien laufen über {a.Tick / 1200.0:F1} Minuten gleich"); Check(stray == 0, "kein Schiff an Land");
+            for (int i = 0; i < folk.Length; i++) { var own = Defs.All.Where(d => d.Only == (int)folk[i] && (!d.IsShip || a.Setup.Maritime)).ToArray(); int Count(Def d) => seen[i].TryGetValue(d.Kind, out int n) ? n : 0; Check(own.All(d => Count(d) >= (d.IsShip ? 2 : 4)), $"{Defs.FactionNames[(int)folk[i]]}: " + string.Join(", ", own.Select(d => $"{Count(d)} × {d.Name}"))); }
+        }
     }
     /// <summary>Jedes Volk gegen jedes, Computergegner derselben Stufe auf vier Karten mit vertauschten Seiten (nur zum Nachsehen: "voelkerkampf RUNDEN [nur dieses Volk]").</summary>
     static void Contest(int rounds, int only)

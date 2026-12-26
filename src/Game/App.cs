@@ -26,6 +26,8 @@ namespace Grenzmark.Game
         enum Page { Main, Solo, Multi, Lobby, Load, Options, Help, Match, Tapes }
         Page page; string error = "", joinHost, joinPort = Protocol.DefaultPort.ToString(), chat = "";
         GameServer server; GameClient client; public GameClient Client => client; public Match Match => match; LanBrowser browser; Match match; Camera3D cam; Ui.Canvas canvas; Backdrop scene; bool solo, starting; float scroll;
+        /// <summary>Völkertafel: für welchen Platz sie offen ist (−1 = zu) und was darauf angeklickt wurde.</summary>
+        int choosing = -1; (int slot, Faction folk)? picked; bool greeted;
         GameSetup setup = Fresh(false);
         static readonly string[] Maps = { "Flusstal", "Hochwald", "Heide", "Freiland", "Binnenmeer", "Küste", "Inseln" }, Teams = { "Team 1", "Team 2", "Team 3", "Team 4", "Team 5", "Team 6", "Team 7", "Team 8" }, Limits = { "nur Eroberung", "600 Punkte", "1000 Punkte", "2000 Punkte" };
         static readonly string[] MapInfos =
@@ -52,7 +54,7 @@ namespace Grenzmark.Game
         }
         /// <summary>Warme Sonne und kühles Himmelslicht; gibt die Sonne zurück.</summary>
         public static DirectionalLight3D Light(Node parent) => Light(parent, out _);
-        static DirectionalLight3D Light(Node parent, out Godot.Environment env)
+        internal static DirectionalLight3D Light(Node parent, out Godot.Environment env)
         {
             var sun = new DirectionalLight3D { LightColor = new Color(1, .94f, .82f), LightEnergy = .7f, ShadowEnabled = true, ShadowOpacity = .92f, DirectionalShadowMaxDistance = 46, DirectionalShadowMode = DirectionalLight3D.ShadowMode.Orthogonal, ShadowBias = .04f, ShadowNormalBias = 1.2f, ShadowBlur = 1.3f, Rotation = new Vector3(-Mathf.DegToRad(47), -Mathf.DegToRad(80), 0) };
             parent.AddChild(sun);
@@ -67,18 +69,23 @@ namespace Grenzmark.Game
         {
             if (what == NotificationWMMouseEnter) MouseInside = true; else if (what == NotificationWMMouseExit) MouseInside = false;
         }
-        public override void _ExitTree() { Shutdown(); ModelCache.Clear(); Icons.Clear(); Crowd.Clear(); }
+        public override void _ExitTree() { Shutdown(); Showpiece.Clear(); ModelCache.Clear(); Icons.Clear(); Crowd.Clear(); }
 
         static GameSetup Fresh(bool lan)
         {
             var s = new GameSetup { Seed = (uint)System.Environment.TickCount };
-            s.Slots[0] = new Slot { Type = SlotType.Human };
-            s.Slots[1] = lan ? new Slot { Type = SlotType.Open, Team = 1, Faction = Faction.Sachsen } : new Slot { Type = SlotType.Ai, Name = "Computer 2", Team = 1, Faction = Faction.Sachsen, AiLevel = (byte)Options.AiLevel };
+            s.Slots[0] = new Slot { Type = SlotType.Human, Faction = Liked(Faction.Boehmen) };
+            s.Slots[1] = lan ? new Slot { Type = SlotType.Open, Team = 1, Faction = Faction.Sachsen } : new Slot { Type = SlotType.Ai, Name = "Computer 2", Team = 1, Faction = GameSetup.Lot, AiLevel = (byte)Options.AiLevel };
             // Vorgabe: jeder gegen jeden; im Netz bleiben alle Plätze offen
             s.Map = MapType.Freiland;
-            for (int i = 2; i < GameSetup.MaxPlayers; i++) s.Slots[i] = new Slot { Type = lan ? SlotType.Open : SlotType.Closed, Team = (byte)i, Faction = (Faction)(i % Defs.FactionNames.Length) };
+            for (int i = 2; i < GameSetup.MaxPlayers; i++) s.Slots[i] = new Slot { Type = lan ? SlotType.Open : SlotType.Closed, Team = (byte)i, Faction = lan ? (Faction)(i % Defs.FactionNames.Length) : GameSetup.Lot };
             return s;
         }
+        /// <summary>Im Hintergrund der Menüs liegt ein Dorf des eigenen Volkes; wer noch keins gewählt hat, sieht jedes Mal ein anderes.</summary>
+        static Faction Village => Options.Folk is int f && f >= 0 && f < Defs.FactionNames.Length ? (Faction)f : (Faction)(chance % (uint)Defs.FactionNames.Length);
+        static readonly uint chance = GD.Randi();
+        /// <summary>Das Volk, das zuletzt gewählt wurde.</summary>
+        static Faction Liked(Faction other) { int f = Options.Folk; return f >= 0 && f < Defs.FactionNames.Length || f == (int)GameSetup.Lot ? (Faction)f : other; }
         static GameSetup Copy(GameSetup s) { var ms = new MemoryStream(); s.Write(new BinaryWriter(ms)); ms.Position = 0; return GameSetup.Read(new BinaryReader(ms)); }
 
         void Shutdown() { StopTape(); replaced = null; client?.Dispose(); client = null; server?.Dispose(); server = null; browser?.Dispose(); browser = null; }
@@ -89,7 +96,7 @@ namespace Grenzmark.Game
         }
         void Go(Page p)
         {
-            page = p; error = "";
+            page = p; error = ""; choosing = -1; picked = null;
             if (p == Page.Multi) { if (browser == null) browser = new LanBrowser(); } else { browser?.Dispose(); browser = null; }
             if (p == Page.Load || p == Page.Tapes) { shelf = Records.List(p == Page.Load); scroll = 0; }
         }
@@ -110,7 +117,7 @@ namespace Grenzmark.Game
         void Connect(string host, int port, string token = "")
         {
             browser?.Dispose(); browser = null;
-            client = new GameClient(host, port, Options.Name, token); solo = false; page = Page.Lobby; error = "";
+            client = new GameClient(host, port, Options.Name, token); solo = false; page = Page.Lobby; error = ""; choosing = -1; picked = null; greeted = false;
         }
 
         /// <summary>Läuft die Partie auf diesem Rechner, und spielen andere mit?</summary>
@@ -137,7 +144,7 @@ namespace Grenzmark.Game
             // Eine Schattenstufe genau über dem sichtbaren Bereich: scharf und sparsam
             Sun.DirectionalShadowMaxDistance = match?.Rig == null ? 40 : match.Rig.Distance * 1.75f + 5;
             Sky.Apply(Sun, Env, match == null ? Sky.Evening : Options.Daytime && match.W != null ? .08f + match.W.Tick / (float)Sky.Day : Sky.Noon);
-            if (match == null && !Bare) { if (scene == null) { scene = new Backdrop { Cam = cam }; AddChild(scene); } scene.Turn((float)delta); } else if (match != null && scene != null) { scene.QueueFree(); scene = null; }
+            Showpiece.Rest(); if (match == null && !Bare) { if (scene != null && scene.Folk != Village) { scene.QueueFree(); scene = null; } if (scene == null) { scene = new Backdrop { Cam = cam, Folk = Village }; AddChild(scene); } scene.Turn((float)delta); } else if (match != null && scene != null) { scene.QueueFree(); scene = null; }
             Draw();
             canvas.QueueRedraw(); In.EndFrame();
         }
@@ -162,10 +169,11 @@ namespace Grenzmark.Game
         // ------------------------------------------------------------ Menüs
         void Draw()
         {
-            if (page == Page.Match) { if (match != null && match.Hud != null) match.Hud.Draw(); return; }
+            if (page == Page.Match) { choosing = -1; if (match != null && match.Hud != null) match.Hud.Draw(); return; }
             float cx = Ui.W / 2; if (page != Page.Main) Ui.Fill_(new Rect(0, 0, Ui.W, Ui.H), new Color(.04f, .04f, .05f, .45f));
             for (int i = 3; i >= 1; i--) Ui.Label(new Rect(cx - 400, 50 + i * 2, 800, 80), "GRENZMARK", Ui.Title, new Color(.12f, .07f, .03f, .75f)); Ui.Label(new Rect(cx - 400, 50, 800, 80), "GRENZMARK", Ui.Title); Ui.Shadow(new Rect(cx - 400, 130, 800, 24), "Siedeln · Aufsteigen · Marksteine halten", Ui.Center, new Color(1, .95f, .85f));
             if (error != "") Ui.Shadow(new Rect(cx - 400, 158, 800, 26), error, Ui.Center, new Color(1, .55f, .45f));
+            Ui.Live = choosing < 0;
             switch (page)
             {
                 case Page.Main: Main(cx); break;
@@ -177,6 +185,14 @@ namespace Grenzmark.Game
                 case Page.Options: { var r = Box(cx, 560, 558); DrawOptions(new Rect(r.x + 30, r.y + 20, 500, 468)); if (Ui.Btn(new Rect(cx - 100, r.yMax - 54, 200, 38), "Zurück")) Go(Page.Main); break; }
                 case Page.Help: Hud.Help(() => Go(Page.Main)); break;
             }
+            if (choosing >= 0) Choose();
+        }
+        /// <summary>Tafel zur Wahl eines Volkes über Einzelspiel und Warteraum.</summary>
+        void Choose()
+        {
+            Ui.Live = true; var s = page == Page.Solo ? setup : page == Page.Lobby ? client?.Setup : null; if (s == null || In.Pressed(Key.Escape)) { choosing = -1; return; }
+            Ui.Fill_(new Rect(0, 0, Ui.W, Ui.H), new Color(0, 0, 0, .6f)); float w = Mathf.Min(1180, Ui.W - 24); const float h = 716; var r = new Rect((Ui.W - w) / 2, (Ui.H - h) / 2, w, h); Ui.Panel(r); Ui.Label(new Rect(r.x + 26, r.y + 14, 700, 30), choosing == (solo || page == Page.Solo ? 0 : client.Slot) ? "Dein Volk" : "Volk für " + (s.Slots[choosing].Name == "" ? "Platz " + (choosing + 1) : s.Slots[choosing].Name), Ui.Head);
+            var hit = Folks.Table(new Rect(r.x + 24, r.y + 56, w - 48, h - 56 - 68), choosing, s.Slots[choosing].Faction, true); if (hit is Faction f) { picked = (choosing, f); choosing = -1; } else if (Ui.Btn(new Rect(r.x + w / 2 - 90, r.yMax - 54, 180, 40), "Zurück")) choosing = -1;
         }
         static Rect Box(float cx, float w, float h) { var r = new Rect(cx - w / 2, 195, w, h); Ui.Panel(r); return r; }
         void Main(float cx)
@@ -212,9 +228,10 @@ namespace Grenzmark.Game
                 }
                 if (p.Type == SlotType.Closed) continue;
                 bool edit = i == mine || host && !human;
-                int f = Ui.Next(new Rect(r.x + 230, y + 2, 150, 32), Defs.FactionNames, (int)p.Faction, edit); if (f != (int)p.Faction) { p.Faction = (Faction)f; changed = true; }
+                if (Folks.Button(new Rect(r.x + 230, y + 2, 150, 32), i, p.Faction, edit)) { choosing = i; Folks.Show(p.Faction); }
+                if (edit && picked is (int at, Faction folk) && at == i) { picked = null; if (i == mine) Options.Folk = (int)folk; if (p.Faction != folk) { p.Faction = folk; changed = true; } }
                 int t = Ui.Next(new Rect(r.x + 390, y + 2, 90, 32), Teams, p.Team, edit || host); if (t != p.Team) { p.Team = (byte)t; changed = true; }
-                Ui.Label(new Rect(r.x + 492, y + 2, 310, 40), Defs.FactionInfo[(int)p.Faction], Ui.Small);
+                Ui.Label(new Rect(r.x + 492, y + 2, 310, 40), Folks.Info(p.Faction), Ui.Small);
             }
             float yy = r.y + 314;
             var where = new Rect(r.x + 30, yy, 190, 34); int m = Ui.Next(where, Maps, (int)s.Map, host); if (m != (int)s.Map) { s.Map = (MapType)m; changed = true; }
@@ -230,7 +247,7 @@ namespace Grenzmark.Game
             if (Ui.Hover(where)) { string t = MapInfos[(int)s.Map]; float h = Ui.Height(t, Ui.Text, 340) + 18; var q = new Rect(where.x, where.y - h - 6, 360, h); Ui.Panel(q); Ui.Label(new Rect(q.x + 10, q.y + 8, 340, h), t, Ui.Text); }
             return changed;
         }
-        static void Computer(Slot p, int i) { p.Type = SlotType.Ai; p.AiLevel = (byte)Options.AiLevel; p.Name = "Computer " + (i + 1); }
+        static void Computer(Slot p, int i) { p.Type = SlotType.Ai; p.AiLevel = (byte)Options.AiLevel; p.Name = "Computer " + (i + 1); p.Faction = GameSetup.Lot; }
         void Solo(float cx)
         {
             var r = Box(cx, 860, 572); Ui.Label(new Rect(r.x + 24, r.y + 14, 400, 30), "Einzelspiel", Ui.Head);
@@ -274,7 +291,7 @@ namespace Grenzmark.Game
             if (client == null || client.State == ClientState.Connecting || client.Setup == null || solo) { Ui.Label(new Rect(r.x, r.y + 200, r.width, 40), solo ? "Welt wird erzeugt …" : "Verbinde …", Ui.Center); if (Ui.Btn(new Rect(cx - 90, r.yMax - 60, 180, 42), "Abbrechen")) Leave(); return; }
             Ui.Label(new Rect(r.x + 24, r.y + 14, 500, 30), "Warteraum", Ui.Head);
             if (client.IsHost) Ui.Label(new Rect(r.x + 200, r.y + 20, 636, 24), $"Deine Adresse: {Addresses()}   Port {server.Port}", Ui.Small);
-            var s = Copy(client.Setup);
+            var s = Copy(client.Setup); if (!greeted) { greeted = true; var like = Liked(s.Slots[client.Slot].Faction); if (!client.IsHost && like != s.Slots[client.Slot].Faction) client.SetSlot(like, s.Slots[client.Slot].Team); }
             if (Slots(new Rect(r.x + 24, r.y + 60, 810, 250), s, client.Slot, client.IsHost, true))
             { if (client.IsHost) client.Configure(s); else client.SetSlot(s.Slots[client.Slot].Faction, s.Slots[client.Slot].Team); }
             float y = r.y + 500;
