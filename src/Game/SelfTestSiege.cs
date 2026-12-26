@@ -33,7 +33,12 @@ namespace Grenzmark.Game
             // Feindliche Mauer quer übers Feld: Tor in der Mitte, Bastionen an den Enden, dahinter Treppen und Häuser
             B(Kind.Bastion, 3, 15, foe); B(Kind.Bastion, 25, 15, foe); B(Kind.Gate, 15, 15, foe); for (int x = 5; x < 25; x++) if (x != 15) B(Kind.Wall, x, 15, foe); foreach (int x in new[] { 12, 18 }) B(Kind.Stair, x, 16, foe); B(Kind.Barracks, 7, 20, foe); B(Kind.Fortress, 14, 20, foe); B(Kind.Hut, 21, 19, foe); B(Kind.Hut, 24, 21, foe);
             var guard = new List<Entity>(); for (int i = 0; i < 8; i++) { var u = U(i % 3 == 0 ? Kind.Spearman : Kind.Archer, 6.5f + i * 2.4f, 17.5f, foe); u.MaxHp = u.Hp = 160; guard.Add(u); w.Execute(new Command { Type = Cmd.Move, Player = (byte)foe, Ids = new[] { u.Id }, X = (int)((ox + 6.5f + i * 2.4f) * 1024), Y = (oy + 15) * 1024 + 512 }); }
-            if (mines) { App.Clean = true; await Run(() => false, 40); m.Log.Clear(); m.Selection.Clear(); await Mines(); return; }
+            // Bei den Mineuren bleiben die Wachen auf der Mauer: Ein Ausfall würde den Stollen zerstören, bevor er einstürzt
+            if (mines)
+            {
+                foreach (var q in w.Players) q.IsAi = false; foreach (var u in guard) { u.Y = u.PY = (oy + 15) * 1024 + 512; u.Up = true; } var ids = guard.ConvertAll(u => u.Id).ToArray(); foreach (var c in new[] { Cmd.Stop, Cmd.Hold }) w.Execute(new Command { Type = c, Player = (byte)foe, Ids = ids, Arg = 1 });
+                App.Clean = true; await Run(() => false, 40); m.Log.Clear(); m.Selection.Clear(); await Mines(); return;
+            }
             // Zwei Türme mit Mannschaft, dahinter Reserve
             var towers = new[] { U(Kind.SiegeTower, 9.5f, 6.5f, m.Me), U(Kind.SiegeTower, 20.5f, 7.5f, m.Me) }; var men = new List<Entity>[] { new List<Entity>(), new List<Entity>() }; foreach (var t in towers) t.Facing = 2; towers[1].MaxHp = towers[1].Hp = 3000;
             for (int q = 0; q < 2; q++) for (int i = 0; i < 8; i++) { var u = U(i < 3 ? Kind.Archer : i % 2 == 0 ? Kind.Swordsman : Kind.Spearman, towers[q].X / 1024f - ox - 1.4f + i % 4 * .9f, 4.4f - i / 4 * .9f, m.Me); u.MaxHp = u.Hp = 260; men[q].Add(u); }

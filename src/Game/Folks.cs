@@ -1,5 +1,6 @@
 using System.Linq;
 using Godot;
+using Grenzmark.Art;
 using Grenzmark.Sim;
 
 namespace Grenzmark.Game
@@ -54,6 +55,7 @@ namespace Grenzmark.Game
             string cost = string.Join(", ", Enumerable.Range(0, 4).Where(i => d.Cost[i] > 0).Select(i => d.Cost[i] + " " + Defs.ResNames[i]));
             Ui.Label(new Rect(r.x, r.yMax - 17, r.width, 18), $"Leben {d.Hp}   Angriff {d.Attack}{(d.Volley > 1 ? " × " + d.Volley : "")}   Rüstung {d.Armor}/{d.PierceArmor}" + (d.Pierce ? $"   Reichweite {d.Range / (float)Defs.One:0.#}" : "") + $"   {cost}   ab {Defs.EraNames[d.Era]}", Ui.Small);
         }
+        static readonly Style tune = new Style { Size = 12, Align = HorizontalAlignment.Right };
         static void About(Rect r, int owner)
         {
             if (shown >= Defs.FactionNames.Length)
@@ -62,7 +64,8 @@ namespace Grenzmark.Game
             }
             var f = (Faction)shown; var (troop, ship) = Showpiece.Own(f); const float B = 112; float low = 32 + 65 + B + (ship != Kind.None ? B + 8 : 0) + 6, y = r.yMax - low; var top = new Rect(r.x, r.y, r.width, r.height - low - 6); float see = Showpiece.Show(f, owner);
             void Picture(Rect q, Showpiece.View v) { Ui.Dusk(q); Ui.Image(q, Showpiece.Picture(v, new Vector2(q.width, q.height) * Ui.Scale), new Color(1, 1, 1, see)); Ui.Brass(q); }
-            Picture(top, Showpiece.View.All); Showpiece.Handle(top); if (Ui.Hover(top)) Ui.Shadow(new Rect(top.x + 10, top.yMax - 22, 400, 18), "Ziehen dreht, das Mausrad holt heran.", Ui.Small, new Color(.95f, .92f, .84f, .9f));
+            Picture(top, Showpiece.View.All); Showpiece.Handle(top); var pale = new Color(.95f, .92f, .84f, .9f); if (Ui.Hover(top)) Ui.Shadow(new Rect(top.x + 10, top.yMax - 22, 300, 18), "Ziehen dreht, das Mausrad holt heran.", Ui.Small, pale);
+            Ui.Shadow(new Rect(top.xMax - 270, top.yMax - 22, 260, 18), "Musik: " + Songs.List[Songs.Anthems[shown]].name, tune, pale);
             Ui.Label(new Rect(r.x, y, 260, 28), Defs.FactionNames[shown], Ui.Head); Ui.Label(new Rect(r.x + 200, y, r.width - 200, 28), "Wunder: " + Defs.WonderNames[shown], Ui.Right); y += 32;
             string told = Defs.FactionInfo[shown]; int cut = told.IndexOf(" Einzigartig"); float half = r.width * .46f, line = y; foreach (string s in told[..cut].TrimEnd('.').Split(", ")) { Ui.Fill_(new Rect(r.x + 3, line + 8, 5, 5), Ui.Gold); Ui.Label(new Rect(r.x + 16, line, half - 16, 20), char.ToUpper(s[0]) + s[1..], Ui.Text); line += 19; }
             Ui.Label(new Rect(r.x + half + 8, y, r.width - half - 8, 60), Ways[shown], Ui.Text); y += 65;
