@@ -6,9 +6,15 @@ namespace Grenzmark.Sim
     public sealed class Vision
     {
         public readonly byte[] State;      // 0 unbekannt, 1 erkundet, 2 sichtbar
-        readonly World w; readonly int team;
+        readonly World w; int team;
         public bool RevealAll;
+        /// <summary>Nur beim Ansehen einer Aufzeichnung: ab welchem Zeitabschnitt die Seite ein Feld kannte (0 = nie).</summary>
+        ushort[] known; public const int Span = 100;
         public Vision(World w, int team) { this.w = w; this.team = team; State = new byte[w.Size * w.Size]; }
+        /// <summary>Wechselt die Seite. since: was sie wann schon erkundet hatte.</summary>
+        public void Take(int side, ushort[] since) { team = side; known = since; Array.Clear(State, 0, State.Length); Update(); }
+        /// <summary>Hält fest, welche Felder jetzt zum ersten Mal zu sehen sind.</summary>
+        public void Note(ushort[] since) { ushort now = (ushort)Math.Min(ushort.MaxValue, w.Tick / Span + 1); for (int i = 0; i < State.Length; i++) if (State[i] == 2 && since[i] == 0) since[i] = now; }
 
         public void Update()
         {
@@ -18,6 +24,7 @@ namespace Grenzmark.Sim
             foreach (var b in w.Buildings) if (w.TeamOf(b.Owner) == team) Mark(b.X, b.Y, b.Built ? b.Def.Sight + b.Size / 2 : 2);
             foreach (var b in w.Buildings) if (b.Kind == Kind.Wonder) Mark(b.X, b.Y, 4);      // ein Wunder bleibt niemandem verborgen
             foreach (var m in w.Markers) if (w.TeamOf(m.Owner) == team) Mark(m.X, m.Y, m.Def.Sight);
+            if (known == null) return; int now = w.Tick / Span + 1; for (int i = 0; i < State.Length; i++) if (State[i] != 2) State[i] = known[i] != 0 && known[i] <= now ? (byte)1 : (byte)0;
         }
         void Mark(int fx, int fy, int r)
         {

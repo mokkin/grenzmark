@@ -47,9 +47,9 @@ namespace Grenzmark.Game
         Critters critters; public Vector2 Focus; public float Distance = 24; byte[] lamp; int lampAt = -999; Crowd crowd; ArrayMesh javelin, bolt, ball, fireArrow, fireBolt; Herd stumps; readonly List<(MeshInstance3D go, float at, float dir)> falling = new List<(MeshInstance3D, float, float)>(); int bursts;
         ImageTexture fog; Image fogImg; byte[] fogPx; float[] fogNow; float now, pingAt = -9; int lastVision = -99;
 
-        public void Init(GameClient c)
+        public void Init(GameClient c, int me)
         {
-            W = c.World; Me = c.Slot; Vision = new Vision(W, W.TeamOf(Me)); Land = new Terrain(W);
+            W = c.World; Me = me; Vision = new Vision(W, W.TeamOf(Me)); Land = new Terrain(W);
             lit = Util.Lit(); leaf = Util.Shaded("foliage"); Sow(); ringMat = Util.Overlay(new Color(1, 1, .85f, .85f)); pingMat = Util.Overlay(Colors.White);
             fogPx = new byte[W.Size * W.Size * 4]; fogNow = new float[W.Size * W.Size]; worn = new byte[W.Size * W.Size]; lamp = new byte[W.Size * W.Size];
             fogImg = Image.CreateFromData(W.Size, W.Size, false, Image.Format.Rgba8, fogPx); fog = ImageTexture.CreateFromImage(fogImg);
@@ -370,7 +370,7 @@ namespace Grenzmark.Game
             Seep(); Ruins(); critters.Tick(dt, Focus, Distance); AtSea();
             foreach (var b in batches.Values) b.Flush(); crowd.Flush();
             if (planted != Options.Detail) { planted = Options.Detail; scape.Plant(lit, leaf, planted == 0 ? 0 : planted == 1 ? 5 : 12); }
-            Shots(alpha); Rings(alpha, selection); Routes(selection); Rallies(dt, selection); Zones(selection);
+            Shots(alpha); Rings(alpha, selection); Routes(selection); Marches(selection, alpha); Rallies(dt, selection); Zones(selection); Lineup();
         }
 
         /// <summary>Wachen auf dem Wehrgang blicken ins Vorfeld: zu den Seiten ohne Anschluss, die von den eigenen Häusern wegführen.</summary>
@@ -386,7 +386,7 @@ namespace Grenzmark.Game
         void Animate(Visual v, float alpha, float dt)
         {
             var e = v.E; var a = v.Act; const float Sec = 1f / 20; float dx = e.X - e.PX, dy = e.Y - e.PY, want = v.Yaw, step = Mathf.Sqrt(dx * dx + dy * dy); bool moving = e.Moving && step > (e.IsAnimal ? 3.5f : 7.7f); var target = e.Target != 0 ? W.Get(e.Target) : null;
-            if (moving) want = Mathf.RadToDeg(Mathf.Atan2(dx, dy)); else if (target != null && (target.X != e.X || target.Y != e.Y) && !(e.IsAnimal && e.Hp <= 0)) want = Mathf.RadToDeg(Mathf.Atan2(target.X - e.X, target.Y - e.Y)); else if (e.Up && e.Order == Order.Idle) want = Gaze(v); if (moving) v.GazeAt = -9;
+            if (moving) want = Mathf.RadToDeg(Mathf.Atan2(dx, dy)); else if (target != null && (target.X != e.X || target.Y != e.Y) && !(e.IsAnimal && e.Hp <= 0)) want = Mathf.RadToDeg(Mathf.Atan2(target.X - e.X, target.Y - e.Y)); else if (e.Up && e.Order == Order.Idle) want = Gaze(v); else if (e.Front >= 0 && e.Order == Order.Idle) want = 90 - e.Front * 360f / 1024; if (moving) v.GazeAt = -9;
             bool horse = (e.Def.Tags & Tag.Mounted) != 0, siege = (e.Def.Tags & Tag.Siege) != 0, tall = e.Kind == Kind.SiegeTower; if (v.Host != 0) Emerge(v); if (e.Kind == Kind.Settler && (e.Order == Order.Work || v.Nook != Vector2.Zero)) want = AtBench(v, want, moving, dt); else v.Within = false; if (tall) want = Steer(v, want, dt); else if (e.Kind == Kind.Ram && e.Stand != 0 && e.Order == Order.Attack && Mathf.Abs(e.X - e.SpotX) + Mathf.Abs(e.Y - e.SpotY) < 1.4f * Defs.One) want = Sides[e.Facing];      // vor der Wand: zu ihr hin, notfalls rückwärts rollend
             if (siege) a.Back = moving && dx * Mathf.Sin(Mathf.DegToRad(v.Yaw)) + dy * Mathf.Cos(Mathf.DegToRad(v.Yaw)) < -.3f * step; v.Yaw = Mathf.RadToDeg(Mathf.LerpAngle(Mathf.DegToRad(v.Yaw), Mathf.DegToRad(want), 1 - Mathf.Exp(-(tall ? 2.1f : siege ? 5 : horse ? 7 : e.IsAnimal ? 8 : 12) * dt)));
             v.Rung = false; float low = v.Lift; var side = Lift(v, alpha, dt); bool ladder = v.Rung, cling = e.Climb > 0 && !e.Up;

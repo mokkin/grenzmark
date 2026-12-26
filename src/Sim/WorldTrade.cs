@@ -65,5 +65,17 @@ namespace Grenzmark.Sim
         void Strand(Entity e) { SetOrder(e, Order.Idle, 0, e.X, e.Y); e.WorkAcc = 0; Raise(Ev.Info, e.X, e.Y, e.Owner, Kind.TradeCart, "Ein Handelskarren findet keinen Weg zu einem Handelsplatz."); }
         /// <summary>Wer einen Karren überfällt, nimmt die Ladung mit.</summary>
         void Plunder(Entity e, int by) { if (e.Kind == Kind.TradeCart && e.CarryAmount > 0 && Hostile(e.Owner, by)) { Players[by].Stock[(int)Res.Silver] += e.CarryAmount; Raise(Ev.Coins, e.X, e.Y, by, Kind.TradeCart, "+" + e.CarryAmount); } }
+
+        // ------------------------------------------------------------ Hilfslieferungen
+        /// <summary>Was von einer Lieferung an Verbündete unterwegs verloren geht, in Prozent.</summary>
+        public int AidLoss(int player) => Players[player].Has(Tech.Caravan) ? 10 : 20;
+        /// <summary>Kann dieser Spieler jenem etwas schicken? Beide im selben Team, und der Absender braucht einen Handelsplatz.</summary>
+        public bool CanAid(int from, int to) => from != to && to >= 0 && to < Players.Length && Players[to].Active && !Players[to].Defeated && TeamOf(from) == TeamOf(to) && Buildings.Exists(b => b.Owner == from && Trades(b));
+        /// <summary>Schickt Rohstoffe an einen Verbündeten, höchstens so viel, wie da ist.</summary>
+        void Tribute(Player p, int to, int res, int amount)
+        {
+            if (res > (int)Res.Silver || !CanAid(p.Id, to)) return; amount = Math.Min(amount, p.Stock[res]); if (amount <= 0) return;
+            int got = Math.Max(1, amount * (100 - AidLoss(p.Id)) / 100); p.Stock[res] -= amount; Players[to].Stock[res] += got; var q = Players[to]; Raise(Ev.Aid, q.StartX * One, q.StartY * One, to, Kind.None, $"{p.Name} schickt dir {got} {Defs.ResNames[res]}.");
+        }
     }
 }

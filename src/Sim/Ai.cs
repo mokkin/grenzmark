@@ -36,6 +36,7 @@ namespace Grenzmark.Sim
             Military();
             Devotion();
             Trade();
+            Aid();
             Seafaring();
             Scout();
         }
@@ -394,11 +395,15 @@ namespace Grenzmark.Sim
             // Marksteine sind gesichert, jetzt geht es gegen die Burg: Der Belagerungszug steht noch zu Hause, also erst sammeln
             if (done && w.Tick - begun > 200 && Enclosed(goal) && (!Equipped() || army.Exists(u => u.Kind == Kind.SiegeTower && u.Crew.Count == 0 && u.Order == Order.Idle && FMath.Dist(u.X, u.Y, RallyX, RallyY) < 12 * One))) { attacking = false; nextAttack = w.Tick + 200; foreach (var u in army) if (u.Inside == 0 && u.Order != Order.Attack) Do(Cmd.AttackMove, u, 0, RallyX, RallyY); return; }
             bool hold = Holding(goal), again = done || hold != held; held = hold;
+            // Vor einem Markstein bleibt die Truppe in ihrer Aufstellung stehen, an ein Gebäude muss sie heran
+            var troop = new List<Entity>(); int loose = Drilled && goal.Kind == Kind.Marker ? 7 : 3;
             foreach (var u in army)
             {
                 if (u.Inside != 0 || u.Order == Order.Dock || u.Order == Order.Unload || u.Order == Order.Mine || u.Order == Order.Board || Train(u) && goal.Kind == Kind.Marker || Recruiting(u)) continue; bool wait = hold && u.Kind != Kind.SiegeTower; int gx = wait ? stageX : goal.X, gy = wait ? stageY : goal.Y;
-                if (u.Order == Order.Idle && FMath.Dist(u.X, u.Y, gx, gy) > (wait ? 7 : 3) * One || again && u.Order != Order.Attack) Do(Cmd.AttackMove, u, 0, gx, gy);
+                if (u.Order == Order.Idle && FMath.Dist(u.X, u.Y, gx, gy) > (wait ? 7 : loose) * One || again && u.Order != Order.Attack) { if (Drilled && World.Ranked(u)) troop.Add(u); else Do(Cmd.AttackMove, u, 0, gx, gy); }
             }
+            // Vor einer Burg stürmt jeder vom Sammelpunkt aus für sich: Wer erst antritt, kommt nach den Türmen an und lässt sie allein
+            March(troop, hold ? stageX : goal.X, hold ? stageY : goal.Y, Drilled && Enclosed(goal) ? 24 : 14);
         }
         /// <summary>Zuletzt stand ein Feind vor der Siedlung. Solange das so ist und noch etwas länger, bleiben die Türme besetzt.</summary>
         int alarm;
@@ -466,7 +471,7 @@ namespace Grenzmark.Sim
         void Gather()
         {
             int gx = RallyX, gy = RallyY; Withdraw(gx, gy);
-            foreach (var u in army) if (u.Order == Order.Idle && u.Inside == 0 && FMath.Dist(u.X, u.Y, gx, gy) > 7 * One && !Guarding(u)) Do(Cmd.AttackMove, u, 0, gx, gy);
+            var troop = new List<Entity>(); foreach (var u in army) if (u.Order == Order.Idle && u.Inside == 0 && FMath.Dist(u.X, u.Y, gx, gy) > 7 * One && !Guarding(u)) { if (Drilled) troop.Add(u); else Do(Cmd.AttackMove, u, 0, gx, gy); } March(troop, gx, gy);
         }
         bool Guarding(Entity u)
         {

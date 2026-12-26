@@ -192,9 +192,9 @@ namespace Grenzmark.Sim
             if (Seaways.Passable(nx >> 10, a.Y >> 10, -1)) a.X = nx; if (Seaways.Passable(a.X >> 10, ny >> 10, -1)) a.Y = ny;
         }
         /// <summary>Schickt Schiffe zu einem Punkt, jedes in seinem Gewässer und mit Platz dazwischen. Beladene Kähne, die an Land sollen, setzen dort ihre Leute ab.</summary>
-        void Voyage(List<Entity> ships, int x, int y, bool attack)
+        void Voyage(List<Entity> ships, int x, int y, bool attack, List<(int, int)> used = null)
         {
-            int tx = x >> 10, ty = y >> 10; var used = new List<(int, int)>();
+            int tx = x >> 10, ty = y >> 10; used ??= new List<(int, int)>();
             foreach (var e in ships)
             {
                 if (IsleAt(tx, ty) != 0 && e.Crew != null && e.Crew.Count > 0 && Land(e, x, y, attack, used)) continue;

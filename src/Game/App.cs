@@ -23,11 +23,10 @@ namespace Grenzmark.Game
         public static float Now { get; private set; }
         public static Vector2 Size { get; private set; } = new Vector2(1280, 720);
         public static bool MouseInside { get; private set; }
-        enum Page { Main, Solo, Multi, Lobby, Load, Options, Help, Match }
+        enum Page { Main, Solo, Multi, Lobby, Load, Options, Help, Match, Tapes }
         Page page; string error = "", joinHost, joinPort = Protocol.DefaultPort.ToString(), chat = "";
         GameServer server; GameClient client; public GameClient Client => client; public Match Match => match; LanBrowser browser; Match match; Camera3D cam; Ui.Canvas canvas; Backdrop scene; bool solo, starting; float scroll;
         GameSetup setup = Fresh(false);
-        string[] saves = Array.Empty<string>();
         static readonly string[] Maps = { "Flusstal", "Hochwald", "Heide", "Freiland", "Binnenmeer", "Küste", "Inseln" }, Teams = { "Team 1", "Team 2", "Team 3", "Team 4", "Team 5", "Team 6", "Team 7", "Team 8" }, Limits = { "nur Eroberung", "600 Punkte", "1000 Punkte", "2000 Punkte" };
         static readonly string[] MapInfos =
         {
@@ -82,7 +81,7 @@ namespace Grenzmark.Game
         }
         static GameSetup Copy(GameSetup s) { var ms = new MemoryStream(); s.Write(new BinaryWriter(ms)); ms.Position = 0; return GameSetup.Read(new BinaryReader(ms)); }
 
-        void Shutdown() { client?.Dispose(); client = null; server?.Dispose(); server = null; browser?.Dispose(); browser = null; }
+        void Shutdown() { StopTape(); replaced = null; client?.Dispose(); client = null; server?.Dispose(); server = null; browser?.Dispose(); browser = null; }
         public void Leave()
         {
             match?.QueueFree(); match = null;
@@ -92,14 +91,13 @@ namespace Grenzmark.Game
         {
             page = p; error = "";
             if (p == Page.Multi) { if (browser == null) browser = new LanBrowser(); } else { browser?.Dispose(); browser = null; }
-            if (p == Page.Load) saves = Directory.Exists(SaveDir) ? Directory.GetFiles(SaveDir, "*.gmsave") : Array.Empty<string>();
-            if (p == Page.Load) Array.Sort(saves, (a, b) => File.GetLastWriteTime(b).CompareTo(File.GetLastWriteTime(a)));
+            if (p == Page.Load || p == Page.Tapes) { shelf = Records.List(p == Page.Load); scroll = 0; }
         }
 
         // ------------------------------------------------------------ Spielstart
         internal void StartSolo(GameSetup s, SaveGame save = null)
         {
-            try { server = new GameServer(Copy(s), "", false, 0, save == null ? 0 : save.Turns.Count); }
+            try { server = new GameServer(Copy(s), "", false, 0, save == null ? 0 : save.Turns.Count, save == null ? -1 : save.Slot); }
             catch (SocketException e) { error = "Lokaler Server startet nicht: " + e.Message; return; }
             client = new GameClient("127.0.0.1", server.Port, Options.Name, server.HostToken, save); solo = true; starting = false; page = Page.Lobby;
         }
@@ -115,25 +113,19 @@ namespace Grenzmark.Game
             client = new GameClient(host, port, Options.Name, token); solo = false; page = Page.Lobby; error = "";
         }
 
-        static string SaveDir => ProjectSettings.GlobalizePath("user://saves");
         /// <summary>Läuft die Partie auf diesem Rechner, und spielen andere mit?</summary>
         public bool Hosting => server != null && !solo;
         /// <summary>Sichert die laufende Partie. false, wenn das nicht geklappt hat.</summary>
         public bool SaveGame()
         {
-            if (match == null || !solo) return false;
+            if (match == null || !solo || match.Watching) return false;
             try
             {
-                Directory.CreateDirectory(SaveDir);
-                using (var f = File.Create(Path.Combine(SaveDir, DateTime.Now.ToString("yyyy-MM-dd HH-mm-ss") + ".gmsave"))) client.Save().Write(f);
+                // Erst ganz schreiben, dann umbenennen: Ein halber Spielstand kommt so nie in die Liste
+                string file = Records.Fresh(Records.Saves, ".gmsave"), draft = file + ".neu"; using (var f = File.Create(draft)) client.Save().Write(f); File.Move(draft, file); tape?.Saved();
                 match.Note("Spiel gespeichert.", Colors.White); return true;
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { match.Denied("Speichern fehlgeschlagen: " + e.Message); return false; }
-        }
-        void LoadGame(string file)
-        {
-            try { SaveGame s; using (var f = File.OpenRead(file)) s = Net.SaveGame.Read(f); StartSolo(s.Setup, s); }
-            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException) { error = "Spielstand nicht lesbar: " + e.Message; }
         }
 
         public override void _Process(double delta)
@@ -161,8 +153,10 @@ namespace Grenzmark.Game
             if (solo && !starting && client.State == ClientState.Lobby) { starting = true; client.StartGame(); }
             if (client.State == ClientState.Running && match == null)
             {
-                match = new Match(); AddChild(match); match.Init(client, solo, cam); page = Page.Match;
+                match = new Match(); AddChild(match); match.Init(client, solo, cam); page = Page.Match; if (client.Tape == null) Tape();
             }
+            else if (match != null && client.Leaps != leaps) { leaps = client.Leaps; var old = match; match = new Match(); AddChild(match); match.Init(client, solo, cam, old); old.Retire(); }
+            Follow();
         }
 
         // ------------------------------------------------------------ Menüs
@@ -179,6 +173,7 @@ namespace Grenzmark.Game
                 case Page.Multi: Multi(cx); break;
                 case Page.Lobby: Lobby(cx); break;
                 case Page.Load: Load(cx); break;
+                case Page.Tapes: Tapes(cx); break;
                 case Page.Options: { var r = Box(cx, 560, 558); DrawOptions(new Rect(r.x + 30, r.y + 20, 500, 468)); if (Ui.Btn(new Rect(cx - 100, r.yMax - 54, 200, 38), "Zurück")) Go(Page.Main); break; }
                 case Page.Help: Hud.Help(() => Go(Page.Main)); break;
             }
@@ -186,10 +181,11 @@ namespace Grenzmark.Game
         static Rect Box(float cx, float w, float h) { var r = new Rect(cx - w / 2, 195, w, h); Ui.Panel(r); return r; }
         void Main(float cx)
         {
-            float y = 230; Ui.Panel(new Rect(cx - 180, 205, 360, 382)); bool B(string s) { bool h = Ui.Btn(new Rect(cx - 150, y, 300, 46), s); y += 58; return h; }
+            float y = 230; Ui.Panel(new Rect(cx - 180, 205, 360, 440)); bool B(string s) { bool h = Ui.Btn(new Rect(cx - 150, y, 300, 46), s); y += 58; return h; }
             if (B("Einzelspiel")) { setup = Fresh(false); Go(Page.Solo); }
             if (B("Mehrspieler")) Go(Page.Multi);
             if (B("Spiel laden")) Go(Page.Load);
+            if (B("Wiederholungen")) Go(Page.Tapes);
             if (B("Optionen")) Go(Page.Options);
             if (B("Steuerung und Regeln")) Go(Page.Help);
             if (B("Beenden")) GetTree().Quit();
@@ -294,20 +290,6 @@ namespace Grenzmark.Game
             }
             if (client.IsHost) { if (Ui.Btn(new Rect(r.xMax - 234, r.yMax - 60, 210, 42), "Spiel starten")) client.StartGame(); }
             else { bool rd = client.Ready[client.Slot]; if (Ui.Btn(new Rect(r.xMax - 234, r.yMax - 60, 210, 42), rd ? "Bereit – zurücknehmen" : "Bereit melden")) client.SetReady(!rd); }
-        }
-        void Load(float cx)
-        {
-            var r = Box(cx, 620, 480); Ui.Label(new Rect(r.x + 24, r.y + 14, 400, 30), "Spiel laden", Ui.Head);
-            if (saves.Length == 0) Ui.Label(new Rect(r.x + 24, r.y + 64, 500, 30), "Noch keine Spielstände vorhanden.", Ui.Text);
-            // Acht Zeilen sichtbar, Mausrad blättert
-            scroll = Mathf.Clamp(scroll - In.Wheel, 0, Mathf.Max(0, saves.Length - 8)); int first = (int)scroll;
-            for (int i = first; i < saves.Length && i < first + 8; i++)
-            {
-                float y = r.y + 58 + (i - first) * 42;
-                if (Ui.Btn(new Rect(r.x + 24, y, 430, 36), Path.GetFileNameWithoutExtension(saves[i]))) { LoadGame(saves[i]); break; }
-                if (Ui.Btn(new Rect(r.x + 464, y, 130, 36), "Löschen")) { try { File.Delete(saves[i]); } catch (IOException x) { error = x.Message; } Go(Page.Load); break; }
-            }
-            if (Ui.Btn(new Rect(r.x + 24, r.yMax - 60, 180, 42), "Zurück")) Go(Page.Main);
         }
         public static void DrawOptions(Rect r)
         {

@@ -13,7 +13,7 @@ namespace Grenzmark.Game
         ImageTexture map; Image mapImg; byte[] px; float mapAt = -9;
         const float BottomH = 178, MapR = 118;
         static readonly Key[] Slots = { Key.Q, Key.E, Key.R, Key.T, Key.Z, Key.F, Key.G, Key.J, Key.K, Key.U, Key.Y, Key.X, Key.C, Key.V, Key.B };
-        sealed class Card { public string Label, Info; public Kind Icon; public Tech Tech; public Cost Cost; public bool HasCost, Enabled = true, On; public Watch Sign; public Action Do; }
+        sealed class Card { public string Label, Info; public Kind Icon; public Tech Tech; public Cost Cost; public bool HasCost, Enabled = true, On; public Watch Sign; public Action<Rect, Color> Art; public Action Do; }
         readonly List<Card> cards = new List<Card>();
         /// <summary>Taste des Befehlsfelds mit dieser Aufschrift.</summary>
         public Key KeyOf(string label) { int i = cards.FindIndex(c => c != null && c.Label == label); return i < 0 ? Key.None : Slots[i]; }
@@ -28,7 +28,7 @@ namespace Grenzmark.Game
             get
             {
                 var p = Ui.Mouse;
-                return p.Y < 36 || Bottom.Contains(p) || ShowMood && MoodBox.Contains(p) || (p - MapCenter).Length() < MapR + 6 || new Rect(Ui.W - 150, 40, 150, 34).Contains(p) || wide > 0 && VacantBox.Contains(p) || OverTerms;
+                return p.Y < 36 || Bottom.Contains(p) || ShowMood && MoodBox.Contains(p) || ShowAid && AidBox.Contains(p) || (p - MapCenter).Length() < MapR + 6 || !m.Watching && new Rect(Ui.W - 150, 40, 150, 34).Contains(p) || wide > 0 && VacantBox.Contains(p) || OverTerms || m.Watching && ReelBox.Contains(p);
             }
         }
         public void ToggleMenu()
@@ -65,7 +65,7 @@ namespace Grenzmark.Game
             else if (sel[0].IsUnit)
             {
                 if (sel.Exists(e => e.Kind == Kind.FishingBoat)) foreach (var k in Defs.Afloat) Build(k);
-                if (sel.Exists(e => e.Def.Attack > 0 || e.Crew != null)) cards.Add(new Card { Label = "Angriffs-\nmarsch", Info = "Zum Ziel ziehen und unterwegs jeden Feind bekämpfen." + (sel.Exists(e => e.IsShip && e.Crew != null) ? " Schiffe mit Kriegern an Bord landen an der Küste, und die Mannschaft greift an." : ""), Do = () => m.AttackMode = true });
+                if (sel.Exists(e => e.Def.Attack > 0 || e.Crew != null)) cards.Add(new Card { Label = "Angriffs-\nmarsch", Info = "Zum Ziel ziehen und unterwegs jeden Feind bekämpfen." + (sel.Exists(e => e.IsShip && e.Crew != null) ? " Schiffe mit Kriegern an Bord landen an der Küste, und die Mannschaft greift an." : ""), Do = m.BeginAttack });
                 cards.Add(new Card { Label = "Halt", Info = "Stehen bleiben.", Do = () => m.Issue(Cmd.Stop) }); Keeping(sel);
                 if (sel.Exists(e => e.IsShip && e.Crew != null))
                 {
@@ -81,9 +81,10 @@ namespace Grenzmark.Game
                 {
                     // Zweite Reihe, für alle Truppen an derselben Stelle
                     while (cards.Count < 5) cards.Add(null); bool all = sel.TrueForAll(e => !World.Watches(e) || e.Watch == Watch.Hold);
-                    cards.Add(new Card { Label = "Stellung\nhalten", Sign = Watch.Hold, On = all, Info = "Stehen bleiben und nur bekämpfen, was in Reichweite kommt; niemand setzt einem Feind nach. Ein Marschbefehl verlegt die Stellung." + (all ? " Noch einmal drücken hebt den Befehl auf." : ""), Do = () => { m.Issue(Cmd.Hold, arg: (byte)(all ? 0 : 1), who: World.Watches); Sound.I.Play(Sfx.Order, .5f); } });
+                    cards.Add(new Card { Label = "Stellung\nhalten", Sign = Watch.Hold, On = all, Info = "Stehen bleiben und nur bekämpfen, was in Reichweite kommt; niemand setzt einem Feind nach. Ein Marschbefehl verlegt die Stellung." + (all ? " Noch einmal drücken hebt den Befehl auf." : ""), Do = () => { m.Issue(Cmd.Hold, arg: (byte)(all ? 0 : 1), append: !all && In.Shift, who: World.Watches); Sound.I.Play(Sfx.Order, .5f); } });
                     cards.Add(new Card { Label = "Gebiets-\nwache", Sign = Watch.Guard, On = sel.TrueForAll(e => !World.Watches(e) || e.Watch == Watch.Guard), Info = $"Ein Gebiet zuweisen: Klick setzt die Mitte, Ziehen bestimmt den Umkreis ({World.GuardMin} bis {World.GuardMax} Felder). Die Truppe verteilt sich darin, bekämpft jeden Feind, der es betritt, und kehrt danach auf ihre Plätze zurück.", Do = m.BeginGuard });
                 }
+                Drill(sel);
             }
             else if (sel[0].Kind == Kind.Tunnel) cards.Add(new Card { Label = "Auf-\ngeben", Info = "Den Stollen aufgeben. Die Mineure kommen wieder heraus.", Do = () => m.Issue(Cmd.Delete) });
             else if (sel[0].Built)
@@ -110,7 +111,7 @@ namespace Grenzmark.Game
                     if (d.Requires != Tech.None && !p.Has(d.Requires)) continue;
                     cards.Add(new Card { Label = d.Name, Tech = t, Cost = d.Cost, HasCost = true, Enabled = W.TechAvailable(m.Me, t), Info = d.Info + (p.Era < d.Era ? "\nBenötigt Epoche: " + Defs.EraNames[d.Era] : ""), Do = () => m.Research(tt) });
                 }
-                Keeping(sel); if (World.Manned(b.Kind) && b.Crew != null)
+                if (b.Kind == Kind.Market) Aid(b); Keeping(sel); if (World.Manned(b.Kind) && b.Crew != null)
                 {
                     bool Post(Entity e) => World.Manned(e.Kind) && e.Crew != null; while (cards.Count < 5) cards.Add(null);
                     cards.Add(new Card { Label = "Be-\nsetzen", Info = "Freie Schützen aus der Nähe hineinrufen. Sie schießen von oben mit und sind geschützt, solange das Bauwerk steht. Andere schickst du mit Rechtsklick hinein: Siedler und Nahkämpfer reichen Pfeile zu, Verletzte erholen sich.", Enabled = sel.Exists(e => Post(e) && World.Room(e) > 0), Do = m.ManPosts });
@@ -136,6 +137,7 @@ namespace Grenzmark.Game
         // ------------------------------------------------------------ Zeichnen
         public void Draw()
         {
+            if (m.Watching) { if (!App.Clean) Viewing(); return; }
             if (m.Client.CatchingUp)
             {
                 Ui.Fill_(new Rect(0, 0, Ui.W, Ui.H), new Color(.05f, .06f, .07f)); int t = W.Tick / 20;
@@ -146,7 +148,7 @@ namespace Grenzmark.Game
             }
             if (App.Clean) return;
             Ui.Live = !Modal;
-            Vacancies(); HealthBars(); DragBox(); TopBar(); Terms(); Floats(); LogLines(); MoodPanel();
+            Vacancies(); HealthBars(); Steps(); DragBox(); TopBar(); Terms(); Floats(); LogLines(); MoodPanel(); AidPanel();
             Ui.Panel(Bottom);
             BuildCards(); string tip = CardGrid(); Info(); Minimap(); Points();
             if (tip != null) { float h = Ui.Height(tip, Ui.Text, 340) + 18; var r = new Rect(8, Bottom.y - h - 6, 360, h); Ui.Panel(r); Ui.Label(new Rect(r.x + 10, r.y + 8, 340, h), tip, Ui.Text); }
@@ -154,13 +156,13 @@ namespace Grenzmark.Game
             Chat();
             if (!m.Solo && m.Client.WaitingFor != "") Banner("Warte auf " + m.Client.WaitingFor + " …");
             else if (m.Client.Paused && !held) Banner("Pause (P)");
-            else if (m.AttackMode) Banner("Ziel für den Angriffsmarsch wählen"); else if (m.GuardMode) Banner(m.Warding ? $"Umkreis {m.WardSize} Felder – loslassen zum Bestätigen" : "Gebiet wählen: Klick setzt die Mitte, Ziehen den Umkreis");
+            else if (m.Aligning) Banner("Loslassen: So tritt die Truppe an"); else if (m.AttackMode) Banner("Ziel für den Angriffsmarsch wählen"); else if (m.PatrolMode) Banner("Wohin soll die Patrouille gehen? Mit Umschalt mehrere Punkte"); else if (m.GuardMode) Banner(m.Warding ? $"Umkreis {m.WardSize} Felder – loslassen zum Bestätigen" : "Gebiet wählen: Klick setzt die Mitte, Ziehen den Umkreis");
             else if (m.Lining && m.Planning > 0) { var c = W.CostOf(m.Me, m.Placing); string k = ""; for (int j = 0; j < 4; j++) if (c[j] > 0) k += (k == "" ? ": " : ", ") + c[j] * m.Planning + " " + Defs.ResNames[j]; Banner(m.Planning + " × " + Defs.Get(m.Placing).Name + k); }
             else if (m.Placing != Kind.None && Defs.Get(m.Placing).Line) Banner(Defs.Get(m.Placing).Name + ": mit gedrückter Maustaste eine Linie ziehen"); else if (m.TurnHint is string turn) Banner(turn);
             Ui.Live = true;
             if (ask != Question.None) Ask(); else if (ShowHelp) Help(() => ShowHelp = false); else if (menu) Menu(); else if (ShowEnd) End(); Halt();
         }
-        void Banner(string s) => Ui.Shadow(new Rect(Ui.W / 2 - 300, Mathf.Max(120, 50 + terms * (TermH + 4)), 600, 40), s, Ui.Center, Ui.Gold);
+        void Banner(string s, float drop = 0) => Ui.Shadow(new Rect(Ui.W / 2 - 300, Mathf.Max(120, 50 + Below + terms * (TermH + 4)) + drop, 600, 40), s, Ui.Center, Ui.Gold);
 
         void TopBar()
         {
@@ -180,7 +182,7 @@ namespace Grenzmark.Game
             int s = W.Tick / 20; string sp = m.Client.Speed != 1 ? $"  x{m.Client.Speed:0.#}" : "";
             Ui.Label(new Rect(Ui.W - 240, 5, 130, 24), $"{s / 60:00}:{s % 60:00}{sp}", Ui.Right);
             if (Ui.Btn(new Rect(Ui.W - 98, 4, 92, 26), "Menü")) ToggleMenu();
-            int idle = m.IdleCount;
+            if (m.Watching) { wide = 0; return; } int idle = m.IdleCount;
             if (idle > 0 && Ui.Btn(new Rect(Ui.W - 146, 42, 140, 28), $"Untätig: {idle} (Tab)")) m.SelectIdle(); VacantButton();
         }
         /// <summary>Merkt sich die Erklärung zu dem Eintrag der Kopfleiste, auf dem die Maus steht; gezeichnet wird sie zuletzt.</summary>
@@ -189,7 +191,7 @@ namespace Grenzmark.Game
         void Points()
         {
             if (W.Setup.PointLimit <= 0) return;
-            float y = 44; var done = new bool[GameSetup.MaxPlayers];
+            float y = 44 + (ReelBox.x < 250 ? Below : 0); var done = new bool[GameSetup.MaxPlayers];
             foreach (var p in W.Players)
             {
                 if (!p.Active || done[p.Team]) continue; done[p.Team] = true;
@@ -210,7 +212,7 @@ namespace Grenzmark.Game
         }
         void HealthBars()
         {
-            foreach (var e in m.Selection) if (e.Owner >= 0 && e.Kind != Kind.Marker) { Bar(e); if (e.Watch != Watch.None && e.Owner == m.Me && Screen_(e, out var at)) Sign(e.Watch, at + new Vector2(0, -9), 6); }
+            foreach (var e in m.Selection) if (e.Owner >= 0 && e.Kind != Kind.Marker) { Bar(e); if (e.Owner != m.Me) continue; bool round = World.Patrols(e); if ((e.Watch != Watch.None || round) && Screen_(e, out var at)) { at += new Vector2(0, -9); if (round) Ui.Swirl(at, 6, true, new Color(.96f, .93f, .82f)); else Sign(e.Watch, at, 6); } }
             Wards();
             foreach (var u in W.Units) if (u.Hp < u.MaxHp && !m.Selection.Contains(u) && m.View.Shown(u)) Bar(u);
             foreach (var a in W.Animals) if (a.Hp > 0 && a.Hp < a.MaxHp && m.View.Shown(a)) Bar(a);
@@ -252,7 +254,7 @@ namespace Grenzmark.Game
                 bool pay = !c.HasCost || W.CanPay(m.Me, c.Cost);
                 if (Ui.SlotBtn(r, c.Enabled, c.On)) c.Do();
                 var tint = !c.Enabled ? new Color(1, 1, 1, .3f) : pay ? Colors.White : new Color(1, .55f, .5f);
-                if (c.Icon != Kind.None || c.Tech != Tech.None) Ui.Image(new Rect(r.x + 3, r.y + 3, S - 6, S - 6), c.Tech != Tech.None ? Icons.Of(c.Tech, m.Me) : Icons.Get(c.Icon, m.Me, m.P.Faction), tint); else Ui.Label(new Rect(r.x + 2, r.y + (c.Sign != Watch.None ? 13 : 8), S - 4, S - 10), c.Label, Ui.Tiny, tint);
+                if (c.Art != null) { c.Art(r, tint); int rows = c.Label.Contains('\n') ? 2 : 1; Ui.Label(new Rect(r.x + 1, r.y + S - 4 - 14 * rows, S - 2, 14 * rows + 2), c.Label, Ui.Tiny, tint); } else if (c.Icon != Kind.None || c.Tech != Tech.None) Ui.Image(new Rect(r.x + 3, r.y + 3, S - 6, S - 6), c.Tech != Tech.None ? Icons.Of(c.Tech, m.Me) : Icons.Get(c.Icon, m.Me, m.P.Faction), tint); else Ui.Label(new Rect(r.x + 2, r.y + (c.Sign != Watch.None ? 13 : 8), S - 4, S - 10), c.Label, Ui.Tiny, tint);
                 Ui.Shadow(new Rect(r.x + 4, r.y + 2, 20, 14), Slots[i].ToString(), Ui.Small, Ui.Gold); if (c.Sign != Watch.None) Sign(c.Sign, new Vector2(r.x + S - 13, r.y + 12), 7);
                 if (Ui.Hover(r))
                 {
@@ -266,7 +268,7 @@ namespace Grenzmark.Game
 
         void Info()
         {
-            var sel = m.Selection; float x = 312, y = Bottom.y + 10; if (sel.Count == 0) { Ui.Label(new Rect(x, y, 420, 60), "Nichts ausgewählt.\nLinksklick wählt aus, Rechtsklick erteilt Befehle. F1: Hilfe", Ui.Small); return; }
+            var sel = m.Selection; float x = 312, y = Bottom.y + 10; if (sel.Count == 0) { Ui.Label(new Rect(x, y, 420, 60), m.Watching ? "Nichts ausgewählt.\nEin Klick auf Leute oder Gebäude zeigt, was sie gerade tun. F1: Hilfe" : "Nichts ausgewählt.\nLinksklick wählt aus, Rechtsklick erteilt Befehle. F1: Hilfe", Ui.Small); return; }
             if (sel.Count > 1)
             {
                 var kinds = new SortedDictionary<Kind, List<Entity>>(); foreach (var e in sel) { if (!kinds.TryGetValue(e.Kind, out var l)) kinds[e.Kind] = l = new List<Entity>(); l.Add(e); }
@@ -291,19 +293,19 @@ namespace Grenzmark.Game
                 t += $"\nLeben {s.Hp}/{s.MaxHp}";
                 if (s.Def.Attack > 0) t += $"   Angriff {W.AttackOf(s)}   Rüstung {W.ArmorOf(s, false)}/{W.ArmorOf(s, true)}" + (s.Def.Pierce || s.Def.Lob ? $"   Reichweite {W.RangeOf(s) / 1024f:0.#}" : "");
                 if (s.CarryAmount > 0) t += $"\nTrägt {s.CarryAmount} {Defs.ResNames[(int)s.Carry]}";
-                t += Tale(s); if (s.Up) t += "\nSteht auf dem Wehrgang."; if (s.Watch != Watch.None && s.Owner == m.Me) t += s.Watch == Watch.Hold ? "\nHält die Stellung und setzt niemandem nach." : $"\nBewacht ein Gebiet, Umkreis {s.WardR / Defs.One} Felder.";
+                t += Tale(s); if (s.Up) t += "\nSteht auf dem Wehrgang."; if (s.Watch != Watch.None && s.Owner == m.Me) t += s.Watch == Watch.Hold ? "\nHält die Stellung und setzt niemandem nach." : $"\nBewacht ein Gebiet, Umkreis {s.WardR / Defs.One} Felder."; if (s.Owner == m.Me && s.Plan != null) t += World.Patrols(s) ? "\nGeht Patrouille." : s.Plan.Count == 1 ? "\nDanach steht noch ein Befehl an." : $"\nDanach stehen noch {s.Plan.Count} Befehle an.";
                 if (s.Crew != null && s.Owner == m.Me)
                 {
                     t += $"\n{(s.Kind == Kind.Tunnel ? "Mineure" : s.IsShip ? "An Bord" : "Besatzung")} {s.Crew.Count}/{s.Def.Crew}"; if (s.Kind == Kind.SiegeTower && s.RampAt >= 0) t += "   Liegt an: eigenes Fußvolk kann hier hinauf.";
                     if (s.Kind == Kind.Tunnel) { var wall = W.Get(s.Target); t += $"   Stollen zu {Math.Min(100, 100L * s.WorkAcc / Math.Max(1, s.Amount))} % unter: {wall?.Def.Name}\nEinsturz in etwa {World.Remaining(s) / 20 + 1} Sekunden"; }
                 }
-                if (World.Manned(s.Kind) && s.Crew != null && s.Owner == m.Me) t += s.Crew.Count == 0 ? "   Rechtsklick mit Schützen auf das Bauwerk besetzt es." : "   Klick auf ein Bild holt ihn heraus.";
-                if (s.Kind == Kind.Ferry && s.Owner == m.Me) t += s.Crew.Count == 0 ? "   Rechtsklick mit Einheiten auf den Kahn bringt sie an Bord." : "   Rechtsklick auf Land setzt sie dort ab.";
+                if (World.Manned(s.Kind) && s.Crew != null && s.Owner == m.Me) t += Tip(s.Crew.Count == 0 ? "   Rechtsklick mit Schützen auf das Bauwerk besetzt es." : "   Klick auf ein Bild holt ihn heraus.");
+                if (s.Kind == Kind.Ferry && s.Owner == m.Me) t += Tip(s.Crew.Count == 0 ? "   Rechtsklick mit Einheiten auf den Kahn bringt sie an Bord." : "   Rechtsklick auf Land setzt sie dort ab.");
                 if (s.IsShip && s.Owner == m.Me && s.Hp < s.MaxHp) t += "\nWird am Hafen für Holz ausgebessert.";
                 if (W.Lit(s)) t += World.Manned(s.Kind) && s.Crew != null ? "   Verschießt Brandpfeile." : "\nVerschießt Brandpfeile (Feuerkorb in der Nähe).";
                 if (s.Kind == Kind.Pitch && s.Burn > 0) t += "\nBrennt!";
                 if (!s.Built) t += $"\nIm Bau: {100 * s.Progress / s.Def.BuildTicks} %"; else if (s.IsBuilding && s.Owner == m.Me) t += Trade(s);
-                if (s.IsBuilding && s.Owner == m.Me && m.W.TrainsOf(s.Kind).Length > 0) t += "\n" + Rally(s);
+                if (s.IsBuilding && s.Owner == m.Me && m.W.TrainsOf(s.Kind).Length > 0 && !m.Watching) t += "\n" + Rally(s);
                 if (s.Order == Order.Leave) t += "\nVerlässt die Siedlung."; else if (s.Order == Order.Work && s.Owner == m.Me) t += "\nArbeitet: " + W.Get(s.Target)?.Def.Name;
             }
             Ui.Label(new Rect(x + 102, y + 30, s.Kind == Kind.Relic ? 430 : 640, 80), t, Ui.Text);
@@ -333,6 +335,8 @@ namespace Grenzmark.Game
             }
             if (called != null) { m.Issue(Cmd.Unload, called.Id); Sound.I.Play(Sfx.Order, .45f); }
         }
+        /// <summary>Hinweis zur Bedienung; beim Zusehen gibt es nichts zu bedienen.</summary>
+        string Tip(string s) => m.Watching ? "" : s;
         /// <summary>Wohin gehen die Neuen dieses Gebäudes?</summary>
         string Rally(Entity b)
         {
@@ -367,6 +371,7 @@ namespace Grenzmark.Game
             // Sammelpunkte der ausgewählten Gebäude
             foreach (var b in m.Selection) if (b.IsBuilding && b.Owner == m.Me && b.HasRally && m.W.TrainsOf(b.Kind).Length > 0) Ui.Pennon(Spin(new Vector2(b.RallyX * Util.F / W.Size - .5f, .5f - b.RallyY * Util.F / W.Size) * side, -m.Rig.Yaw) + c, 13, Util.Team(m.Me).Lerp(Colors.White, .15f));
 
+            Tracks(p => Spin(new Vector2(p.X / W.Size - .5f, .5f - p.Y / W.Size) * side, -m.Rig.Yaw) + c);
             // Gebiete, die die Auswahl bewacht
             seenWards.Clear(); foreach (var e in m.Selection) if (e.Watch == Watch.Guard && e.Owner == m.Me && seenWards.Add((e.WardX, e.WardY))) Ui.Circle(Spin(new Vector2(e.WardX * Util.F / W.Size - .5f, .5f - e.WardY * Util.F / W.Size) * side, -m.Rig.Yaw) + c, e.WardR * Util.F / W.Size * side, 1.6f, Util.Team(m.Me).Lerp(Colors.White, .5f));
 
@@ -377,7 +382,7 @@ namespace Grenzmark.Game
             var q = Spin(Ui.Mouse - c, m.Rig.Yaw) / side; if (Mathf.Abs(q.X) > .5f || Mathf.Abs(q.Y) > .5f) return;
             var spot = new Vector2((q.X + .5f) * W.Size, (.5f - q.Y) * W.Size);
             if (left && m.GuardMode) { m.Assign(spot, World.GuardUsual); return; } if (right && m.GuardMode) { m.GuardMode = false; return; }
-            if (right) m.Context(spot, null); else { mapDrag = true; m.Rig.JumpTo(spot.X, spot.Y); }
+            if (left && (m.AttackMode || m.PatrolMode)) { m.Strike(spot, null); return; } if (right && (m.AttackMode || m.PatrolMode)) { m.AttackMode = m.PatrolMode = false; return; } if (right) m.Context(spot, null); else { mapDrag = true; m.Rig.JumpTo(spot.X, spot.Y); }
         }
         bool mapDrag;
         static Vector2 Spin(Vector2 v, float deg) { float a = Mathf.DegToRad(deg), c = Mathf.Cos(a), s = Mathf.Sin(a); return new Vector2(v.X * c - v.Y * s, v.X * s + v.Y * c); }
@@ -421,6 +426,11 @@ namespace Grenzmark.Game
         static Rect Window(float w, float h) { Ui.Fill_(new Rect(0, 0, Ui.W, Ui.H), new Color(0, 0, 0, .5f)); var r = new Rect((Ui.W - w) / 2, (Ui.H - h) / 2, w, h); Ui.Panel(r); return r; }
         void Menu()
         {
+            if (m.Watching && !options)
+            {
+                var q = Window(340, 280); Ui.Label(new Rect(q.x, q.y + 14, q.width, 34), "Wiederholung", Ui.CenterHead); float at = q.y + 62; bool P(string s) { bool h = Ui.Btn(new Rect(q.x + 40, at, 260, 40), s); at += 50; return h; }
+                if (P("Weiter ansehen")) Resume(); if (P("Optionen")) options = true; if (P("Steuerung")) ShowHelp = true; if (P("Zurück zur Liste")) App.I.LeaveTape(); return;
+            }
             if (options) { var o = Window(560, 558); App.DrawOptions(new Rect(o.x + 30, o.y + 20, 500, 468)); if (Ui.Btn(new Rect(o.x + 180, o.yMax - 54, 200, 38), "Zurück")) options = false; return; }
             var r = Window(340, 380); Ui.Label(new Rect(r.x, r.y + 14, r.width, 34), "Pause", Ui.CenterHead); float y = r.y + 62;
             bool B(string s, bool on = true) { bool h = Ui.Btn(new Rect(r.x + 40, y, 260, 40), s, on); y += 50; return h; }
@@ -438,31 +448,34 @@ namespace Grenzmark.Game
             void Row(string a, string b, string c, string d, string e, Color col) { Ui.Shadow(new Rect(r.x + 30, y, 230, 24), a, Ui.Text, col); Ui.Label(new Rect(r.x + 270, y, 130, 24), b, Ui.Text); Ui.Label(new Rect(r.x + 400, y, 100, 24), c, Ui.Text); Ui.Label(new Rect(r.x + 500, y, 100, 24), d, Ui.Text); Ui.Label(new Rect(r.x + 600, y, 130, 24), e, Ui.Text); y += 32; }
             Row("Spieler", "Epoche", "Besiegt", "Verluste", "Siegpunkte", Ui.Gold);
             foreach (var p in W.Players) if (p.Active) Row(p.Name + (p.Defeated ? " (besiegt)" : ""), Defs.EraNames[p.Era], p.Kills.ToString(), p.Losses.ToString(), W.TeamPoints[p.Team].ToString(), Util.Team(p.Id));
-            if (Ui.Btn(new Rect(r.x + 130, r.yMax - 60, 230, 40), m.P.Defeated ? "Weiter zusehen" : "Weiterspielen")) ShowEnd = false; if (Ui.Btn(new Rect(r.x + 400, r.yMax - 60, 230, 40), "Zum Hauptmenü")) { if (W.Over || m.Solo) App.I.Leave(); else AskToQuit(); }
+            if (Ui.Btn(new Rect(r.x + 30, r.yMax - 60, 220, 40), m.P.Defeated ? "Weiter zusehen" : "Weiterspielen")) ShowEnd = false; if (Ui.Btn(new Rect(r.x + 510, r.yMax - 60, 220, 40), "Zum Hauptmenü")) { if (W.Over || m.Solo) App.I.Leave(); else AskToQuit(); return; }
+            if (Ui.Btn(new Rect(r.x + 270, r.yMax - 60, 220, 40), "Wiederholung ansehen", App.I.Worth && (W.Over || m.Solo))) App.I.Rewatch();
         }
-        static readonly string[] helpTabs = { "Steuerung", "Regeln", "Versorgung", "Burgbau", "Wachen", "Belagerung", "Seefahrt", "Wunder", "Völker" }; static int helpPage;
+        static readonly string[] helpTabs = { "Steuerung", "Regeln", "Versorgung", "Burgbau", "Wachen", "Truppen", "Belagerung", "Seefahrt", "Wunder", "Völker", "Wiederholung" }; static int helpPage;
+        const float HelpW = 1060;
         static readonly Kind[] folk = { Kind.Thresher, Kind.Hammerer, Kind.HorseArcher, Kind.Harpooner, Kind.Cataphract, Kind.Stalker };
+        public const int ReelTab = 10;
         public static void ShowTab(int page) => helpPage = page;
-        /// <summary>Reiter so breit wie ihre Aufschrift, zusammen 840.</summary>
-        static float TabWidth(int i) { float all = 0; foreach (string s in helpTabs) all += Ui.Width(s, Ui.Text); return Ui.Width(helpTabs[i], Ui.Text) + (840 - 5 * (helpTabs.Length - 1) - all) / helpTabs.Length; }
+        /// <summary>Reiter so breit wie ihre Aufschrift, zusammen über die ganze Breite.</summary>
+        static float TabWidth(int i) { float all = 0; foreach (string s in helpTabs) all += Ui.Width(s, Ui.Text); return Ui.Width(helpTabs[i], Ui.Text) + (HelpW - 60 - 5 * (helpTabs.Length - 1) - all) / helpTabs.Length; }
         /// <summary>Mitte eines Reiters, von der Mitte des Fensters aus.</summary>
-        public static float TabAt(int page) { float x = -420; for (int i = 0; i < page; i++) x += TabWidth(i) + 5; return x + TabWidth(page) / 2; }
+        public static float TabAt(int page) { float x = 30 - HelpW / 2; for (int i = 0; i < page; i++) x += TabWidth(i) + 5; return x + TabWidth(page) / 2; }
         public static void Help(Action close)
         {
-            var r = Window(900, 740); Ui.Label(new Rect(r.x + 30, r.y + 16, 700, 34), "Hilfe", Ui.Head);
+            var r = Window(HelpW, 740); Ui.Label(new Rect(r.x + 30, r.y + 16, 700, 34), "Hilfe", Ui.Head); const float wide = 485;
             float tx = r.x + 30; for (int i = 0; i < helpTabs.Length; i++) { var q = new Rect(tx, r.y + 58, TabWidth(i), 34); tx += q.width + 5; if (Ui.Btn(q, helpTabs[i], i != helpPage)) helpPage = i; }
             // Absätze, die mit # beginnen, haben eine Überschrift
             void Column(float x, string text)
             {
                 float y = r.y + 110; foreach (var part in text.Split("\n\n"))
                 {
-                    string t = part; if (t[0] == '#') { int n = t.IndexOf('\n'); Ui.Label(new Rect(x, y, 405, 22), t[1..n], Ui.Text, Ui.Gold); y += 21; t = t[(n + 1)..]; }
-                    float h = Ui.Height(t, Ui.Text, 405); Ui.Label(new Rect(x, y, 405, h + 4), t, Ui.Text); y += h + 13;
+                    string t = part; if (t[0] == '#') { int n = t.IndexOf('\n'); Ui.Label(new Rect(x, y, wide, 22), t[1..n], Ui.Text, Ui.Gold); y += 21; t = t[(n + 1)..]; }
+                    float h = Ui.Height(t, Ui.Text, wide); Ui.Label(new Rect(x, y, wide, h + 4), t, Ui.Text); y += h + 13;
                 }
             }
-            void Columns(string a, string b) { Column(r.x + 30, a); Column(r.x + 465, b); }
+            void Columns(string a, string b) { Column(r.x + 30, a); Column(r.x + 545, b); }
             if (helpPage == 0) Columns(
-                "#Maus und Befehle\nLinksklick / Rahmen – auswählen\nDoppelklick – alle dieser Art im Bild\nUmschalt – Auswahl erweitern\nRechtsklick – gehen, sammeln, bauen, angreifen\nQ E R T Z / F G J K U / Y X C V B – Befehlsfelder\nEntf – ausgewähltes abreißen / entlassen\nStrg+Zahl, Zahl – Gruppe setzen, wählen\n\n#Kamera und Tasten\nW A S D oder Pfeiltasten – Karte bewegen\nBildrand, mittlere Maustaste – ebenso\nMausrad – Abstand\nTab – Untätige (Siedler, Kähne, Karren),  H – Markthalle\nUmschalt+Tab – Felder und Werkstätten ohne Arbeiter\nL – Stimmung, Steuern und Rationen\nLeertaste – letzter Angriff\nEnter – Nachricht,  F1 – diese Hilfe\nEsc – abbrechen / Menü\n\n#Karte drehen\nStrg halten und mit gedrückter linker Maustaste ziehen. Oder Komma und Punkt, Strg + Mausrad, die runden Pfeile an der Übersichtskarte. Das N dort zeigt nach Norden; ein Klick darauf oder Pos1 rückt die Ansicht wieder gerade.",
+                "#Maus und Befehle\nLinksklick / Rahmen – auswählen\nDoppelklick – alle dieser Art im Bild\nUmschalt – Auswahl erweitern\nRechtsklick – gehen, sammeln, bauen, angreifen\nUmschalt + Rechtsklick – Befehl hinten anstellen\nQ E R T Z / F G J K U / Y X C V B – Befehlsfelder\nEntf – ausgewähltes abreißen / entlassen\nStrg+Zahl, Zahl – Gruppe setzen, wählen\n\n#Kamera und Tasten\nW A S D oder Pfeiltasten – Karte bewegen\nBildrand, mittlere Maustaste – ebenso\nMausrad – Abstand\nTab – Untätige (Siedler, Kähne, Karren),  H – Markthalle\nUmschalt+Tab – Felder und Werkstätten ohne Arbeiter\nL – Stimmung, Steuern und Rationen\nLeertaste – letzter Angriff\nEnter – Nachricht,  F1 – diese Hilfe\nEsc – abbrechen / Menü\n\n#Karte drehen\nStrg halten und mit gedrückter linker Maustaste ziehen. Oder Komma und Punkt, Strg + Mausrad, die runden Pfeile an der Übersichtskarte. Das N dort zeigt nach Norden; ein Klick darauf oder Pos1 rückt die Ansicht wieder gerade.",
                 "#Bauen\nSiedler auswählen, Gebäude anklicken, Platz wählen. Das letzte Feld (B) schaltet weiter: Siedlung, Versorgung, Burg. Der Hafen rastet am Ufer ein.\n\n#Drehen\nR dreht das Gebäude am Zeiger, Umschalt+R zurück. Oder du hältst die linke Maustaste und ziehst: Die Vorderseite folgt dem Zeiger, Loslassen baut. Mauern, Tore und Treppen passen sich an.\n\n#Mehrere auf einmal\nMauer, Palisade, Graben und Pechfeld ziehst du mit gedrückter linker Maustaste als Linie. Mit gehaltener Umschalttaste baust du mehrere Gebäude nacheinander.\n\n#Auf die Mauer\nSchützen auswählen und mit rechts auf ein Mauerstück klicken: Sie nehmen die nächste Treppe.\n\n#Kopfleiste\nDer kleine Siedler hinter jedem Vorrat zeigt, wie viele Leute ihn gerade sammeln. Fährst du mit der Maus darüber, erscheint eine Erklärung.\n\n#Nur im Einzelspiel\nP – Pause,  + / − – Tempo,  F5 – speichern");
             else if (helpPage == 1) Columns(
                 "#Ziel\nJeder gegen jeden oder in Teams: Besiege alle Gegner oder erreiche mit Marksteinen die nötigen Siegpunkte. Einen Markstein nimmst du ein, indem nur deine Krieger in seiner Nähe stehen. Auch ein Wunder oder alle Reliquien bringen den Sieg.\n\n#Wirtschaft\nSiedler sammeln Nahrung, Holz, Stein und Silber und bringen alles zur Markthalle oder zum Lagerhaus. Kurze Wege lohnen sich. Schafe, Rotwild und Wildschweine liefern viel Nahrung – Schweine wehren sich. Beeren sind schnell, aber endlich; Äcker bleiben. Hütten schaffen Wohnraum.\n\n#Handel\nDer Handelsplatz tauscht Rohstoffe gegen Silber und zurück und kauft Brot und Bier.\n\n#Epochen\nIn der Markthalle steigst du auf: Siedlung, Mark, Reich, Großreich.",
@@ -477,21 +490,27 @@ namespace Grenzmark.Game
                 "#Wachturm und Feste besetzen\nEinheiten auswählen und mit rechts auf den eigenen Turm klicken, oder den Turm auswählen und „Besetzen“ drücken. Der Wachturm fasst fünf zu Fuß, die Feste zwölf, auch Reiter. Ist er voll, gehen die Übrigen in den nächsten.\n\nSchützen schießen von oben mit und reichen weiter als am Boden. Siedler und Nahkämpfer reichen Pfeile zu: Der Turm schießt schneller. Verletzte erholen sich, mit Heilkundigen rascher.\n\nDrinnen kann niemandem etwas geschehen. Fällt der Turm, stehen alle verletzt im Freien.\n\n#Wieder heraus\n„Alle heraus“ leert das Bauwerk, ein Klick auf ein einzelnes Bild holt nur diesen. Ein Sammelpunkt auf dem Turm schickt Neue gleich hinein.",
                 "#Stellung halten (F)\nDie Truppe bleibt stehen und bekämpft nur, was in Reichweite kommt. Niemand setzt einem Feind nach. Ein Marschbefehl verlegt die Stellung; Angriffsmarsch oder ein zweiter Druck heben sie auf.\n\n#Gebiet bewachen (G)\nKlick setzt die Mitte, Ziehen mit gedrückter Maustaste den Umkreis. Die Truppe verteilt sich darin: Schützen innen, Nahkämpfer außen. Sie bekämpft jeden, der das Gebiet betritt, verlässt es nicht und kehrt danach auf ihre Plätze zurück. Geht auch auf der Übersichtskarte.\n\nEin Angriffsbefehl geht vor; danach kehrt jeder zurück. Ein Marschbefehl beendet die Wache.\n\n#Siedler wehren sich\nAngegriffene Siedler schlagen zurück und arbeiten danach weiter. Gegen Truppen richten sie wenig aus, Belagerungsgerät aber zerlegen sie aus der Nähe: Fährt ein Geschütz ohne Geleit neben ihnen auf, gehen sie von selbst darauf los.");
             else if (helpPage == 5) Columns(
+                "#Formationen (Y X C V B)\nTruppe auswählen und eine Aufstellung drücken: Von da an zieht sie geschlossen im Tempo des Langsamsten und tritt am Ziel in Reih und Glied an. „Frei“ hebt die Ordnung wieder auf.\n\n#Welche wofür?\nLinie – breite Front, Schützen hinter den Nahkämpfern\nKarree – Schützen und Heilkundige geschützt in der Mitte\nKeil – schmal, Reiter voran, stößt tief in den Gegner\nLocker – weite Abstände gegen Steine und Bolzen\n\n#Front ausrichten\nRechte Maustaste am Ziel halten und ziehen: Die Plätze erscheinen am Boden, und die Truppe schaut dorthin, wohin du ziehst. Im Angriffsmarsch (Q) geht das mit der linken Taste.",
+                "#Befehle anstellen\nUmschalt halten und mehrere Ziele nacheinander mit rechts anklicken: Wege, Angriffe, Baustellen, Rohstoffe. Zahlen zeigen die Reihenfolge. Ein Befehl ohne Umschalt oder „Halt“ (E) verwirft, was noch ansteht.\n\nSo setzen Siedler mehrere Gebäude nacheinander und gehen danach gleich ans Sammeln.\n\n#Patrouille (J)\nPunkt anklicken: Die Truppe pendelt zwischen hier und dort und bekämpft jeden Feind, der sich zeigt. Mit gehaltener Umschalttaste nimmt die Runde weitere Punkte auf.\n\n#Rohstoffe für Verbündete\nHandelsplatz auswählen und „Hilfe schicken“ drücken. Ein Klick sendet 100, mit Umschalt 500. Ein Teil geht unterwegs verloren.");
+            else if (helpPage == 6) Columns(
                 "#Belagerungsturm\nFasst acht Fußsoldaten: mit rechts auf den Turm klicken oder „Bemannen“. Dann mit dem Turm rechts auf die Mauer: Er legt an, die Brücke fällt, und die Besatzung stürmt den Wehrgang. Drei Schützen feuern währenddessen von der Plattform.\n\nEin angelegter Turm bleibt Aufgang für dein ganzes Fußvolk und das deiner Verbündeten. Pfeile richten kaum etwas aus, Gräben halten ihn auf.\n\n#Mineure\nRechtsklick auf Mauer, Tor, Turm oder Feste: Sie heben drei bis acht Felder davor einen Eingang aus und graben sich darunter. Am Ende bricht der Stollen ein und reißt das Mauerstück samt Nachbarn mit. Fünf graben knapp dreimal so schnell wie einer. Schütze den Eingang, bis sie fertig sind.",
                 "#Sturmleitern\nForschung im Werkhof. Nahkämpfer zu Fuß steigen damit von außen auf jede Mauer. Das dauert, und unterwegs können sie sich nicht wehren.\n\n#Mauern brechen\nDer Rammbock muss heran, Steinwerfer und Donnerrohr treffen aus der Ferne.\n\n#Gräben zuschütten\nFußvolk mit rechts auf ein Grabenstück schicken. Erst dann kommen Türme und Rammböcke hinüber.\n\n#Gegenwehr\nEin Wassergraben hält Türme fern und flutet Stollen. Brandpfeile, Pech und Ausfälle setzen Türmen zu. Bebt der Boden, suche den Eingang des Stollens und zerstöre ihn: Dann ist die ganze Arbeit verloren.");
-            else if (helpPage == 6) Columns(
+            else if (helpPage == 7) Columns(
                 "#Hafen\nKommt ans Ufer eines größeren Gewässers und dreht sich von selbst zum Wasser. Er baut Schiffe, nimmt Fang und Rohstoffe an und bessert eigene Schiffe aus, die in der Nähe liegen; das kostet etwas Holz.\n\n#Fischerei\nFischerkähne holen Schwärme auf offener See ein. Fische am Ufer fangen auch Siedler. Sind die Gründe leer, setzt der Kahn Fischreusen: Jede ernährt einen Kahn, und sie versiegt nie.\n\n#Übersetzen\nEinheiten mit rechts auf den Lastkahn schicken: Er kommt ihnen ans Ufer entgegen und fasst zehn, auch Reiter und Belagerungsgerät. Dann mit dem Kahn rechts auf Land klicken: Er legt dort an, und alle ziehen zum Ziel weiter. Mit dem Angriffsmarsch greifen sie nach der Landung an.\n\nSinkt ein Kahn fern vom Ufer, ertrinken alle an Bord.",
                 "#Kriegsschiffe\nAb der Epoche Mark. Die Kriegskogge schießt aus den Kastellen und hält Abstand. Der Brander legt sich längsseits und geht in Flammen auf: verheerend, wenn er durchkommt, also am besten vorher beschießen. Die Donnerkogge zerschlägt ab der Epoche Reich mit Schießpulver Häfen, Türme und Mauern von See aus.\n\nNormannen fahren Langschiffe, die auch Krieger tragen, Byzantiner Dromonen mit Griechischem Feuer.\n\n#Schiffe und Land\nVom Ufer aus treffen nur Schützen, Türme und Geschütze ein Schiff, Nahkämpfer nicht.\n\n#Forschung im Hafen\nSchleppnetze, Geteerter Rumpf, Neue Takelage und Kriegsflotte.\n\n#Karten\nBinnenmeer: ein Meer in der Mitte. Küste: ein Festland, ringsum die See. Inseln: Jeder hat seine eigene, ohne Schiffe erreicht man niemanden.");
-            else if (helpPage == 7) Columns(
+            else if (helpPage == 8) Columns(
                 "#Reliquien\nAuf der Karte stehen goldene Schreine. Baue ein Kloster, bilde Heilkundige aus und schicke sie mit Rechtsklick hin: Einer nimmt die Reliquie auf und trägt sie von selbst ins nächste Kloster.\n\nJede Reliquie dort bringt 30 Silber in der Minute und hebt die Stimmung um 3, höchstens um 9. Die Forschung Pilgerwege steigert die Spenden um die Hälfte.\n\nStirbt der Träger, liegt die Reliquie am Boden und gehört dem, der sie zuerst holt. Fällt ein Kloster, liegen alle frei, die es barg.\n\n#Sieg durch Reliquien\nRuhen alle Reliquien der Karte in den Klöstern einer Seite, beginnt eine Frist von acht Minuten. Alle sehen sie oben in der Mitte. Geht eine Reliquie verloren, ist die Frist gebrochen.\n\n#Kloster\nAb der Epoche Mark. Hier erforschst du auch die Kräuterkunde: Mit ihr erholen sich alle Leute außerhalb von Kämpfen.",
                 "#Wunder\nIm Großreich errichten deine Siedler das größte Bauwerk deines Volkes: je 1000 Holz, Stein und Silber und viel Arbeit, also schicke viele hin. Jeder baut höchstens eins zur gleichen Zeit.\n\nSteht es, läuft eine Frist von sechs Minuten. Hält es so lange stand, hat deine Seite gewonnen. Alle erfahren davon und sehen den Ort; ein Klick auf die Frist springt hin.\n\n#Handelskarren\nDer Handelsplatz baut sie ab der Epoche Mark. Sie pendeln von selbst zum Handelsplatz eines Verbündeten und bringen Silber heim: je weiter der Weg, desto mehr. Ohne Verbündete fahren sie zwischen zwei eigenen Handelsplätzen, für den halben Ertrag.\n\nMit Rechtsklick auf einen Handelsplatz legst du die Strecke fest. Karren sind wehrlos, und wer einen überfällt, bekommt die Ladung. Die Forschung Karawanen macht sie um 40 % schneller.\n\n#Abschalten\nVor der Partie lässt sich der Sieg durch Wunder und Reliquien ausschalten.");
+            else if (helpPage == ReelTab) Columns(
+                "#Noch einmal ansehen\nJede Partie wird von selbst aufgezeichnet. Im Hauptmenü unter „Wiederholungen“ oder gleich nach dem Ende siehst du sie noch einmal, mit freier Kamera. Die letzten zwanzig bleiben erhalten, mit „Behalten“ auch länger.\n\n#Zeitleiste\nEin Klick springt an die Stelle, vor wie zurück. Die Säulen zeigen Verluste, die Schwerter ein Gefecht, Fähnchen eine neue Epoche oder ein Wunder, ein Kreuz einen besiegten Spieler. Ein Klick auf ein Zeichen springt kurz davor und rückt die Karte an den Ort.\n\n#Wessen Sicht?\nZu Anfang ist alles aufgedeckt. „Sicht“ zeigt nur, was ein Spieler sah und kannte. Die Tabelle unten links vergleicht alle: Ein Klick wechselt den Spieler, ein zweiter springt zu seiner Markthalle.",
+                "#Tasten beim Ansehen\nLeertaste – anhalten und weiter\n+ / − – Tempo\nBild auf, Bild ab – 30 Sekunden zurück, vor\nN – nächstes Gefecht, mit Umschalt das vorige\n1 bis 8, Tab – Spieler,  H – seine Markthalle\nV – alles aufdecken oder nur seine Sicht\nL – Stimmung in seiner Siedlung\n\n#Ab hier spielen\nÜbernimm die Partie an jeder Stelle selbst, auch auf dem Platz eines anderen. Alle Übrigen führt der Computer.\n\n#Automatisch gesichert\nNach einem Absturz, oder wenn du ohne zu speichern gehst, ist nichts verloren: Die Einzelpartie steht unter „Spiel laden“ und geht dort weiter, wo sie aufhörte.");
             else
                 for (int i = 0; i < folk.Length; i++)
                 {
-                    var c = new Rect(r.x + 30 + i % 2 * 426, r.y + 112 + i / 2 * 180, 414, 170); Ui.Fill_(c, new Color(0, 0, 0, .22f)); Ui.Image(new Rect(c.x + 6, c.y + 20, 118, 118), Icons.Get(folk[i], i, (Faction)i));
-                    var d = Defs.Get(folk[i]); Ui.Label(new Rect(c.x + 130, c.y + 8, 276, 26), Defs.FactionNames[i], Ui.Head); Ui.Label(new Rect(c.x + 130, c.y + 40, 276, 126), Defs.FactionInfo[i] + "\n" + d.Info, Ui.Small);
+                    var c = new Rect(r.x + 30 + i % 2 * 506, r.y + 112 + i / 2 * 180, 494, 170); Ui.Fill_(c, new Color(0, 0, 0, .22f)); Ui.Image(new Rect(c.x + 6, c.y + 20, 118, 118), Icons.Get(folk[i], i, (Faction)i));
+                    var d = Defs.Get(folk[i]); Ui.Label(new Rect(c.x + 130, c.y + 8, 356, 26), Defs.FactionNames[i], Ui.Head); Ui.Label(new Rect(c.x + 130, c.y + 40, 356, 126), Defs.FactionInfo[i] + "\n" + d.Info, Ui.Small);
                 }
-            if (Ui.Btn(new Rect(r.x + 350, r.yMax - 52, 200, 38), "Schließen")) close();
+            if (Ui.Btn(new Rect(r.x + HelpW / 2 - 100, r.yMax - 52, 200, 38), "Schließen")) close();
         }
     }
 }

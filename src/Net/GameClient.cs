@@ -11,7 +11,7 @@ namespace Grenzmark.Net
     public enum ClientState { Connecting, Lobby, Running, Failed }
 
     /// <summary>Verbindung zum Server plus lokale Simulation. Wird jeden Frame über Update angetrieben.</summary>
-    public sealed class GameClient : IDisposable
+    public sealed partial class GameClient : IDisposable
     {
         public ClientState State { get; private set; } = ClientState.Connecting;
         public string Error { get; private set; } = "";
@@ -32,6 +32,8 @@ namespace Grenzmark.Net
         public readonly List<(int slot, string text)> Chat = new List<(int, string)>();
         /// <summary>Wird nach jedem Simulationstick aufgerufen.</summary>
         public event Action Ticked;
+        /// <summary>Wird mit den Befehlen jeder Runde aufgerufen, die gerade beginnt; Named, wenn ein Platz einen anderen Namen bekommt. Davon lebt die Aufzeichnung.</summary>
+        public event Action<List<Command>> Turned; public event Action<int, string> Named;
 
         readonly string name, token;
         readonly SaveGame resume;
@@ -67,7 +69,7 @@ namespace Grenzmark.Net
 
         public void Update(double dt)
         {
-            if (State == ClientState.Failed || disposed) return;
+            if (State == ClientState.Failed || disposed) return; if (Tape != null) { Play(dt); return; }
             if (link == null)
             {
                 if (!connecting.IsCompleted) return;
@@ -94,7 +96,7 @@ namespace Grenzmark.Net
                 case Msg.Reject: Fail(r.ReadString()); break;
                 case Msg.Lobby: Setup = GameSetup.Read(r); for (int i = 0; i < Ready.Length; i++) Ready[i] = r.ReadBoolean(); break;
                 case Msg.Start:
-                    Setup = GameSetup.Read(r); int start = r.ReadInt32(); delay = r.ReadByte(); CatchingUp = r.ReadBoolean(); if (resume != null) Setup.Rules = resume.Setup.Rules;
+                    Setup = GameSetup.Read(r); int start = r.ReadInt32(); delay = r.ReadByte(); CatchingUp = r.ReadBoolean(); if (resume != null) Setup = resume.Setup;
                     World = new World(Setup);
                     if (start > 0)
                     {
@@ -113,7 +115,7 @@ namespace Grenzmark.Net
                     firstTurn = r.ReadInt32(); CatchingUp = false;
                     for (int t = firstTurn; t < NextLocalTurn + delay; t++) SendTurn(t, false, 0);
                     break;
-                case Msg.PlayerName: { int s = r.ReadByte(); string nm = r.ReadString(); if (World != null && s < World.Players.Length) World.Players[s].Name = nm; break; }
+                case Msg.PlayerName: { int s = r.ReadByte(); string nm = r.ReadString(); if (World != null && s < World.Players.Length) World.Players[s].Name = nm; Named?.Invoke(s, nm); break; }
                 case Msg.Desync: Desync = true; break;
                 case Msg.Waiting: WaitingFor = r.ReadString(); break;
             }
@@ -139,7 +141,7 @@ namespace Grenzmark.Net
             }
             const double step = 1.0 / Defs.TicksPerSecond;
             // Liegen mehr Runden als geplant bereit, sanft aufholen
-            double rate = Speed * (bundles.Count > delay + 2 ? 1.5 : bundles.Count > delay ? 1.05 : 1.0);
+            double rate = Tape != null ? Speed : Speed * (bundles.Count > delay + 2 ? 1.5 : bundles.Count > delay ? 1.05 : 1.0);
             acc += Math.Min(dt, 0.25) * rate;
             int guard = 0;
             while (acc >= step && guard++ < 12)
@@ -151,20 +153,22 @@ namespace Grenzmark.Net
             Alpha = (float)Math.Min(1.0, acc / step);
         }
 
+        /// <summary>Nur beim Ansehen einer Aufzeichnung: So weit ist der Verlauf schon bekannt, 0 bis 1.</summary>
+        public float Known => Tape == null || Length == 0 ? 1 : (float)Past.Tick / Length;
+        /// <summary>Eine Runde beginnt: merken, weitersagen und die eigenen Befehle für eine der nächsten abschicken.</summary>
+        void Begin(int turn, List<Command> cmds)
+        {
+            bundles.Remove(turn); history.Add(cmds); Turned?.Invoke(cmds); if (turn + delay < firstTurn) return;
+            bool check = turn % 10 == 0; SendTurn(turn + delay, check, check ? World.Checksum() : 0);
+        }
         bool Advance()
         {
             List<Command> cmds = null;
             if (World.Tick % Protocol.TicksPerTurn == 0)
             {
                 int turn = World.Tick / Protocol.TicksPerTurn;
-                if (!bundles.TryGetValue(turn, out cmds)) return false;
-                bundles.Remove(turn);
-                history.Add(cmds);
-                if (turn + delay >= firstTurn)
-                {
-                    bool check = turn % 10 == 0;
-                    SendTurn(turn + delay, check, check ? World.Checksum() : 0);
-                }
+                if (Tape != null ? turn >= Tape.Turns.Count : !bundles.TryGetValue(turn, out cmds)) return false;
+                if (Tape != null) cmds = Tape.Turns[turn]; else Begin(turn, cmds);
             }
             World.Step(cmds);
             if (IsHost && World.Tick % 20 == 0)
@@ -176,7 +180,7 @@ namespace Grenzmark.Net
 
         public void Issue(Command c)
         {
-            if (State != ClientState.Running || CatchingUp) return;
+            if (State != ClientState.Running || CatchingUp || Tape != null) return;
             c.Player = (byte)Slot;
             if (c.Ids.Length > 400) Array.Resize(ref c.Ids, 400);
             if (pending.Count < 200) pending.Add(c);
@@ -195,8 +199,48 @@ namespace Grenzmark.Net
 
         public void Dispose()
         {
-            disposed = true; link?.Dispose();
-            if (link == null) connecting.ContinueWith(t => { if (t.Status == TaskStatus.RanToCompletion) t.Result.Close(); else { var _ = t.Exception; } });
+            disposed = true; link?.Dispose(); Past?.Dispose();
+            if (link == null && connecting != null) connecting.ContinueWith(t => { if (t.Status == TaskStatus.RanToCompletion) t.Result.Close(); else { var _ = t.Exception; } });
+        }
+    }
+
+    /// <summary>Wiedergabe: Statt vom Server kommen die Befehle aus einer Aufzeichnung.</summary>
+    public sealed partial class GameClient
+    {
+        /// <summary>Die Aufzeichnung, die gerade läuft; null in einer echten Partie.</summary>
+        public SaveGame Tape { get; } public Chronicle Past { get; }
+        public int Length => Tape.Turns.Count * Protocol.TicksPerTurn;
+        /// <summary>Zeitpunkt, zu dem gerade gesprungen wird; −1 = keiner.</summary>
+        public int Goal { get; private set; } = -1;
+        /// <summary>Zählt die Sprünge: Danach ist nichts mehr, wo es war, und die Darstellung muss neu beginnen.</summary>
+        public int Leaps { get; private set; }
+        public bool Ended => Tape != null && Goal < 0 && World.Tick >= Length;
+        int line;
+
+        public GameClient(SaveGame tape) { name = token = ""; Tape = tape; Slot = tape.Slot; Setup = tape.Setup; World = new World(Setup); Past = new Chronicle(tape, World.Size); State = ClientState.Running; }
+
+        void Play(double dt)
+        {
+            if (Goal < 0) { if (!Paused) Simulate(dt); while (line < Tape.Lines.Count && Tape.Lines[line].Tick <= World.Tick) { var l = Tape.Lines[line++]; Chat.Add((l.Slot, l.Text)); } return; }
+            var clock = System.Diagnostics.Stopwatch.StartNew(); while (World.Tick < Goal && clock.ElapsedMilliseconds < 60 && Advance()) { }
+            if (World.Tick < Goal && World.Tick < Length) return; Goal = -1; CatchingUp = false; acc = 0; Alpha = 1; Leaps++; Chat.Clear(); line = 0; while (line < Tape.Lines.Count && Tape.Lines[line].Tick <= World.Tick) line++;
+        }
+        /// <summary>Springt zu einem Zeitpunkt, vor oder zurück.</summary>
+        public void Seek(int tick)
+        {
+            if (Tape == null) return; tick = Math.Clamp(tick, 0, Length); tick -= tick % Protocol.TicksPerTurn; if (tick == World.Tick) return;
+            World = Past.Enter(tick, World); Goal = tick; CatchingUp = true;
+        }
+        /// <summary>
+        /// Ein Spielstand, mit dem es von hier an weitergeht, auf Wunsch auf einem anderen Platz als damals. Plätze, die Menschen führten, übernimmt der Computer.
+        /// </summary>
+        public SaveGame Branch(int slot)
+        {
+            int turns = Math.Min(Tape.Turns.Count, NextLocalTurn); var g = new SaveGame { Setup = Setup, Slot = slot, Turns = Tape.Turns.GetRange(0, turns) }; var hand = new List<Command>();
+            foreach (var p in World.Players) if (p.Active && !p.Defeated) { if (p.Id == slot && p.IsAi) hand.Add(new Command { Type = Cmd.ToHuman, Player = (byte)p.Id, Arg = 1 }); else if (p.Id != slot && !p.IsAi) hand.Add(new Command { Type = Cmd.ToAi, Player = (byte)p.Id, Arg = 1 }); }
+            // Der eigene Name zieht mit um; auf den Verlauf hat er keinen Einfluss
+            if (slot != Slot) (Setup.Slots[slot].Name, Setup.Slots[Slot].Name) = (Setup.Slots[Slot].Name, Setup.Slots[slot].Name);
+            if (hand.Count > 0) g.Turns.Add(hand); return g;
         }
     }
 
@@ -205,6 +249,10 @@ namespace Grenzmark.Net
     {
         const int Magic = 0x56535A47;
         public GameSetup Setup; public int Slot; public List<List<Command>> Turns = new List<List<Command>>();
+        /// <summary>Nur in Aufzeichnungen: wann es losging, allein gespielt, Nachrichten (Takt, Absender, Text), Ausgang (−1 = offen) und bis zu welcher Runde der Spieler selbst gespeichert hat.</summary>
+        public bool Recorded, Solo; public DateTime Began; public readonly List<(int Tick, int Slot, string Text)> Lines = new List<(int, int, string)>(); public int Winner = -1, Kept; public Triumph How;
+        /// <summary>Spielzeit in Sekunden.</summary>
+        public int Seconds => Turns.Count * Protocol.TicksPerTurn / Defs.TicksPerSecond;
         public void Write(Stream s)
         {
             var w = new BinaryWriter(s);
@@ -214,10 +262,9 @@ namespace Grenzmark.Net
         }
         public static SaveGame Read(Stream s)
         {
-            var r = new BinaryReader(s);
-            if (r.ReadInt32() != Magic) throw new InvalidDataException("Kein passender Spielstand."); int version = r.ReadInt32();
-            if (version > Protocol.Version || version < Protocol.Oldest) throw new InvalidDataException("Er stammt aus einer anderen Fassung des Spiels.");
-            var g = new SaveGame { Slot = r.ReadByte(), Setup = GameSetup.Read(r, version - Protocol.Oldest + 1 > 3) }; g.Setup.Rules = version - Protocol.Oldest + 1;
+            var r = new BinaryReader(s); int magic = r.ReadInt32(); if (magic == Recorder.Magic) return Recorder.Read(r);
+            if (magic != Magic) throw new InvalidDataException("Kein passender Spielstand."); int rules = Protocol.RulesOf(r.ReadInt32());
+            var g = new SaveGame { Slot = r.ReadByte(), Setup = GameSetup.Read(r, rules > 3) }; g.Setup.Rules = rules;
             int n = r.ReadInt32();
             for (int i = 0; i < n; i++) g.Turns.Add(Command.ReadList(r));
             return g;

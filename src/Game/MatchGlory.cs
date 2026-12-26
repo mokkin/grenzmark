@@ -19,13 +19,13 @@ namespace Grenzmark.Game
                 if (!Selection.Exists(e => e.Kind == Kind.Healer && e.Relic == 0)) { Note("Mehr als eine Reliquie trägt niemand. Bringe die erste ins Kloster.", Hint); return false; }
                 if (!W.Buildings.Exists(b => b.Kind == Kind.Abbey && b.Built && W.TeamOf(b.Owner) == P.Team)) Note("Baue ein Kloster, damit die Reliquie einen Platz hat.", Hint);
                 // Einer trägt, der Rest der Truppe geleitet ihn
-                Issue(Cmd.Assist, t.Id, who: e => e.Kind == Kind.Healer); rest = e => e.IsUnit && e.Kind != Kind.Healer; return true;
+                Bid(Cmd.Assist, t.Id, who: e => e.Kind == Kind.Healer); rest = e => e.IsUnit && e.Kind != Kind.Healer; return true;
             }
-            if (ours && t.Kind == Kind.Abbey && Selection.Exists(e => e.Relic != 0)) { Issue(Cmd.Assist, t.Id, who: e => e.Relic != 0); rest = e => e.IsUnit && e.Relic == 0; return true; }
+            if (ours && t.Kind == Kind.Abbey && Selection.Exists(e => e.Relic != 0)) { Bid(Cmd.Assist, t.Id, who: e => e.Relic != 0); rest = e => e.IsUnit && e.Relic == 0; return true; }
             if (ours && t.Kind == Kind.Market && Selection.Exists(e => e.Kind == Kind.TradeCart))
             {
                 if (!W.Buildings.Exists(b => b != t && b.Kind == Kind.Market && b.Built && W.TeamOf(b.Owner) == P.Team)) Note("Zum Handeln braucht es zwei Handelsplätze: deinen und den eines Verbündeten, notfalls einen zweiten eigenen.", Hint);
-                Issue(Cmd.Assist, t.Id, who: e => e.Kind == Kind.TradeCart); rest = e => e.IsUnit && e.Kind != Kind.TradeCart; return true;
+                Bid(Cmd.Assist, t.Id, who: e => e.Kind == Kind.TradeCart); rest = e => e.IsUnit && e.Kind != Kind.TradeCart; return true;
             }
             return false;
         }
@@ -52,6 +52,7 @@ namespace Grenzmark.Game
                 case Ev.WonderBegun: Note(e.Text + " (Leertaste)", Golden); Point(x, z); Sound.I.Play(Sfx.Capture, .7f); break;
                 case Ev.WonderDone: Note(e.Text + " (Leertaste)", Golden); Point(x, z); Sound.I.Play(Sfx.Peal, .9f); View.Glory(x, z, 4.5f, 60); View.Glory(x, z, 2.5f, 40); break;
                 case Ev.WonderLost: Note(e.Text + " (Leertaste)", Golden); Point(x, z); Sound.I.Play(ally ? Sfx.Gloom : Sfx.Capture, .9f); if (vol > 0) { Hear(Sfx.Collapse, vol); Hear(Sfx.CaveIn, vol); Rig.Shake(vol); } View.Billow(x, z, 3.2f); View.Billow(x + 1.4f, z - .9f, 2.4f); View.Billow(x - 1.3f, z + .8f, 2.4f); break;
+                case Ev.Aid: if (!mine) break; Note(e.Text, Golden); Sound.I.Play(Sfx.Coins, .8f); break;
                 case Ev.Coins: if (!mine) break; Hud.Float(View.Over(x, z, 1.5f), e.Text, new Color(.93f, .95f, 1)); if (vol > 0) Hear(Sfx.Coins, vol * .8f); break;
             }
         }

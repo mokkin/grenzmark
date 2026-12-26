@@ -69,6 +69,13 @@ namespace Grenzmark.Sim
         /// <summary>Siedler, der sich gerade wehrt: die Arbeit, zu der er danach zurückkehrt.</summary>
         public Order Duty; public int DutyAt;
 
+        /// <summary>Formation, die diese Einheit einnimmt, und die Richtung, in die sie nach dem Antreten schaut (-1 = beliebig).</summary>
+        public Ranks Ranks; public int Front = -1;
+        /// <summary>Truppe auf dem Marsch und der Platz darin, von der Mitte nach rechts und nach vorn. Squeeze: wie weit er in der Enge zur Mitte rückt; Late: wie lange er zurückhängt; Stray: hat den Anschluss verloren; Adrift: noch nicht auf seinem Platz.</summary>
+        public Squad Squad; public int SlotX, SlotY, Squeeze = -1, Late; public bool Stray, Adrift;
+        /// <summary>Was nach dem jetzigen Auftrag an der Reihe ist, und der Befehl, aus dem der jetzige hervorging. Waited: wie lange er an einer Station schon auf die anderen wartet.</summary>
+        public List<Errand> Plan; public Errand Stage; public int Waited;
+
         /// <summary>Heilkundige: Nummer der Reliquie, die sie gerade tragen. Bei der Reliquie selbst steht in Inside, wer oder welches Kloster sie hat.</summary>
         public int Relic;
         /// <summary>Handelskarren: eigener Handelsplatz und der, mit dem er Handel treibt. Die Ladung steht in CarryAmount.</summary>
@@ -151,7 +158,9 @@ namespace Grenzmark.Sim
         /// <summary>Netz oder Angel eingeholt; Leute gehen an Bord oder an Land; ein Schiff geht unter; Griechisches Feuer; ein Brander fliegt auf.</summary>
         Catch, Embark, Sink, Flame, Blast,
         /// <summary>Eine Reliquie wechselt den Platz (Player: wessen Leute); eine Frist beginnt, läuft ab oder reißt ab (für alle); ein Wunder wird begonnen, vollendet oder fällt (für alle); Handelssilber kommt an.</summary>
-        Relic, Glory, WonderBegun, WonderDone, WonderLost, Coins }
+        Relic, Glory, WonderBegun, WonderDone, WonderLost, Coins,
+        /// <summary>Eine Hilfslieferung ist angekommen (Player: der Empfänger; Kind: keins).</summary>
+        Aid }
     /// <summary>Wodurch die Partie entschieden wurde.</summary>
     public enum Triumph : byte { None, Conquest, Points, Wonder, Relics }
     public struct SimEvent { public Ev Type; public int X, Y, Player; public Kind Kind; public string Text; }

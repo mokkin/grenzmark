@@ -33,10 +33,10 @@ namespace Grenzmark.Sim
         public MapType Map;
         public int PointLimit = 1000;      // 0 = nur Eroberung
         /// <summary>
-        /// Stand der Spielregeln: 1 = Fassung 0.9, 2 = 0.9.1 (Gebäude lassen sich drehen, Wachen bleiben oben), 3 = 0.9.2 (Besatzung in Türmen und Festen, wehrhafte Siedler, Stellung halten, Gebiet bewachen), 4 = Reliquien, Handelskarren und Wunder. Geht nicht übers Netz, dort spielen alle nach dem neuesten;
+        /// Stand der Spielregeln: 1 = Fassung 0.9, 2 = 0.9.1 (Gebäude lassen sich drehen, Wachen bleiben oben), 3 = 0.9.2 (Besatzung in Türmen und Festen, wehrhafte Siedler, Stellung halten, Gebiet bewachen), 4 = 0.10 (Reliquien, Handelskarren, Wunder), 5 = Formationen, angestellte Befehle, Patrouille und Hilfslieferungen. Geht nicht übers Netz, dort spielen alle nach dem neuesten;
         /// nur ein älterer Spielstand setzt ihn herab, damit er sich beim Laden genauso wiederholt, wie er gespielt wurde.
         /// </summary>
-        public const int Latest = 4; public int Rules = Latest;
+        public const int Latest = 5; public int Rules = Latest;
         /// <summary>Wunder und der Besitz aller Reliquien entscheiden die Partie, wenn sie lange genug währen.</summary>
         public bool Glory = true;
         /// <summary>Karte mit offenem Meer.</summary>
@@ -68,7 +68,9 @@ namespace Grenzmark.Sim
         /// <summary>Steuern und Rationen: Arg = Stufe 0 bis 3, ohne Ids.</summary>
         Tax, Ration,
         /// <summary>Stellung halten: Arg 1 = ein, 0 = aus. Gebiet bewachen: X, Y = Mitte, Arg = Umkreis in Feldern.</summary>
-        Hold, Guard
+        Hold, Guard,
+        /// <summary>Formation einnehmen: Arg = Ranks. Patrouille zwischen hier und X, Y. Rohstoffe an Verbündete: Arg = Rohstoff, Target = Spieler, X = Menge, ohne Ids.</summary>
+        Form, Patrol, Tribute
     }
 
     public sealed class Command
@@ -77,9 +79,9 @@ namespace Grenzmark.Sim
         public byte Player;
         public int[] Ids = System.Array.Empty<int>();
         public int X, Y;           // Festkomma; bei Build: Felder
-        public int Target;         // Nummer des Ziels; bei Build: gewünschte Schauseite + 1, 0 = wie es sich ergibt
+        public int Target;         // Nummer des Ziels; bei Build: gewünschte Schauseite + 1, 0 = wie es sich ergibt; bei Move und AttackMove: Blickrichtung der Truppe am Ziel + 1, 0 = wie sie marschiert
         public byte Arg;           // Kind, Tech oder Index
-        public bool Append;        // Bauauftrag hinten anstellen
+        public bool Append;        // hinten anstellen, siehe World.Links
 
         public void Write(BinaryWriter w)
         {
@@ -91,7 +93,7 @@ namespace Grenzmark.Sim
         {
             var c = new Command { Type = (Cmd)r.ReadByte(), Player = r.ReadByte() };
             int n = r.ReadUInt16();
-            if (c.Type > Cmd.Guard || n > 400) throw new InvalidDataException("Ungültiger Befehl");
+            if (c.Type > Cmd.Tribute || n > 400) throw new InvalidDataException("Ungültiger Befehl");
             c.Ids = new int[n];
             for (int i = 0; i < n; i++) c.Ids[i] = r.ReadInt32();
             c.X = r.ReadInt32(); c.Y = r.ReadInt32(); c.Target = r.ReadInt32(); c.Arg = r.ReadByte(); c.Append = r.ReadBoolean();

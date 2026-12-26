@@ -84,6 +84,6 @@ static partial class Program
                 }
         Check(odd == "", $"{maps} Karten: überall genug Reliquien, frei zugänglich und gleich weit entfernt{odd}");
         Fresh(true, 3); Check(w.Relics.Count == 0 && !w.CanPlace(0, Kind.Abbey, ox + 5, oy + 5) && w.TrainsOf(Kind.Hall).Contains(Kind.Healer) && B(Kind.Market, 5, 5).Queue == null && !w.TechsOf(Kind.Smithy).Contains(Tech.Blades3) && !w.TechAvailable(0, Tech.Era4), "ältere Spielstände laufen ohne all das weiter");
-        var save = new SaveGame { Slot = 0, Setup = Setup(2, 3, MapType.Heide) }; save.Setup.Glory = false; var ms = new MemoryStream(); save.Write(ms); ms.Position = 0; var back = SaveGame.Read(ms); save.Setup.Rules = 3; ms = new MemoryStream(); save.Write(ms); ms.Position = 0; var older = SaveGame.Read(ms); Check(!back.Setup.Glory && back.Setup.Rules == 4 && older.Setup.Rules == 3 && older.Setup.Slots[1].Name == "KI 2", "der Spielstand merkt sich die Einstellung, alte lassen sich lesen");
+        var save = new SaveGame { Slot = 0, Setup = Setup(2, 3, MapType.Heide) }; save.Setup.Glory = false; var ms = new MemoryStream(); save.Write(ms); ms.Position = 0; var back = SaveGame.Read(ms); save.Setup.Rules = 3; ms = new MemoryStream(); save.Write(ms); ms.Position = 0; var older = SaveGame.Read(ms); Check(!back.Setup.Glory && back.Setup.Rules == GameSetup.Latest && older.Setup.Rules == 3 && older.Setup.Slots[1].Name == "KI 2", "der Spielstand merkt sich die Einstellung, alte lassen sich lesen");
     }
 }

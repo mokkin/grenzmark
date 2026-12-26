@@ -9,7 +9,7 @@ Fertige Programme liegen nach dem Export in `Build/Linux/Grenzmark.x86_64` und `
 Beim ersten Start packt eine neue Fassung .NET in den Zwischenspeicher des Benutzers aus. Bis das Titelbild erscheint, darf dabei weder eine ältere Fassung noch ein zweites Fenster offen sein; sonst bricht der Start ab (`Failed to load hostfxr`). Danach laufen auf einem Rechner auch mehrere Fenster zugleich.
 Unter Linux trägt `Grenzmark-einrichten.sh` aus dem Spielordner das Spiel samt Symbol ins Anwendungsmenü ein (`--entfernen` macht das rückgängig); unter Windows trägt die Programmdatei das Symbol selbst.
 Voraussetzung ist eine Grafikkarte mit OpenGL 3.3. Läuft es zu langsam: *Optionen → Grafik* auf mittel oder niedrig, Schatten aus. `-- --probelauf=ORDNER --abschnitt=tempo` misst die Zeit je Bild mit verschiedenen Einstellungen.
-Spielstände und Einstellungen: Linux `~/.local/share/godot/app_userdata/Grenzmark`, Windows `%APPDATA%\Godot\app_userdata\Grenzmark`.
+Spielstände, Aufzeichnungen und Einstellungen: Linux `~/.local/share/godot/app_userdata/Grenzmark`, Windows `%APPDATA%\Godot\app_userdata\Grenzmark`.
 
 ## Bearbeiten und bauen
 
@@ -54,6 +54,10 @@ Spielstände und Einstellungen: Linux `~/.local/share/godot/app_userdata/Grenzma
 - **Wachen:** Wer auf der eigenen Mauer steht, bleibt oben. Liegt ein befohlenes Ziel außer Reichweite, rücken Schützen auf dem Wehrgang nach. Nahkämpfer verlassen die Mauer nur auf Befehl und kehren danach auf ihren Posten zurück.
 - **Besatzung:** Der Wachturm fasst fünf Leute zu Fuß, die Feste zwölf, auch Reiter. Rechtsklick auf das Bauwerk oder *Besetzen* schickt sie hinein. Schützen schießen sichtbar von oben mit und reichen weiter, Siedler und Nahkämpfer reichen Pfeile zu, Verletzte erholen sich. *Alle heraus* leert es, ein Klick auf ein Bild holt einen Einzelnen. Fällt das Bauwerk, stehen alle verletzt im Freien.
 - **Stellung halten** (F): Die Truppe bekämpft nur, was in Reichweite kommt, und setzt niemandem nach. **Gebiet bewachen** (G): Klick setzt die Mitte, Ziehen den Umkreis. Die Truppe verteilt sich darin, bekämpft jeden Eindringling, verlässt das Gebiet nicht und kehrt danach auf ihre Plätze zurück.
+- **Formationen** (Y X C V B): *Linie*, *Karree*, *Keil* oder *Locker*. Die Truppe zieht geschlossen im Tempo des Langsamsten und tritt am Ziel in Reih und Glied an: Nahkämpfer vorn, Schützen gedeckt. Wer die rechte Maustaste am Ziel hält und zieht, legt fest, wohin die Front schaut; die Plätze erscheinen dabei am Boden.
+- **Befehle anstellen:** Mit gehaltener Umschalttaste reiht ein Rechtsklick Wege, Angriffe, Baustellen und Rohstoffe aneinander; Zahlen am Boden zeigen die Folge. Der Angriffsmarsch lässt sich ebenso anstellen.
+- **Patrouille** (J): Die Truppe pendelt zwischen zwei Punkten, mit Umschalt über beliebig viele, und bekämpft jeden Feind, der sich zeigt.
+- **Hilfe für Verbündete:** Vom Handelsplatz aus gehen Nahrung, Holz, Stein und Silber an Mitspieler im selben Team. Ein Fünftel geht unterwegs verloren, mit Karawanen ein Zehntel.
 - **Siedler** schlagen zurück, wenn sie angegriffen werden, und arbeiten danach weiter. Gegen Truppen richten sie wenig aus, Belagerungsgerät ohne Geleit zerlegen sie aus der Nähe.
 - **Rammböcke** stellen sich gerade vor die Wand, bis zu drei Schulter an Schulter an derselben Bresche. Steht eine Mauer zwischen ihnen und dem befohlenen Ziel, brechen sie erst diese und ziehen dann weiter.
 - **Belagerungstürme** fassen acht Fußsoldaten. An der Mauer fällt die Brücke, die Besatzung stürmt den Wehrgang, drei Schützen geben von der Plattform Deckung. Ein angelegter Turm bleibt Aufgang für alle eigenen Fußtruppen. Gräben halten ihn auf.
@@ -68,6 +72,8 @@ Spielstände und Einstellungen: Linux `~/.local/share/godot/app_userdata/Grenzma
 - Tag und Nacht wechseln etwa alle 14 Minuten, nur fürs Auge; abschaltbar unter *Optionen*.
 - Sieben Kartentypen: *Flusstal*, *Hochwald*, *Heide* und *Freiland* (große offene Karte mit reichen Vorkommen in der Mitte), dazu drei Seekarten: *Binnenmeer* (ein Meer in der Mitte), *Küste* (ein Festland, ringsum die See) und *Inseln* (jeder auf seiner eigenen).
 - Sieg durch Eroberung, durch Wunder oder Reliquien oder durch **Marksteine**: fünf Steine auf der Karte bringen dem Halter laufend Silber und Siegpunkte.
+- **Wiederholungen:** Jede Partie wird von selbst aufgezeichnet und lässt sich aus dem Hauptmenü noch einmal ansehen, mit freier Kamera, bis zu achtfachem Tempo und aus der Sicht jedes Spielers. Die Zeitleiste zeigt Gefechte, Verluste und Wendepunkte, ein Klick springt vor oder zurück. *Ab hier spielen* übernimmt die Partie an jeder Stelle selbst. Die letzten zwanzig bleiben erhalten, mit *Behalten* auch länger. Eine Aufzeichnung ist nur einige hundert Kilobyte groß und lässt sich weitergeben: in den Ordner `wiederholungen` neben den Spielständen legen.
+- **Automatisch gesichert:** Nach einem Absturz oder wenn man ohne zu speichern geht, steht die Einzelpartie unter *Spiel laden* und geht dort weiter, wo sie aufhörte.
 - Zwölf Musikstücke für Menü, Tag, Nacht, See und Kampf, dazu je eines für Sieg und Niederlage; eigener Regler unter *Optionen*.
 - Steuerung: F1 im Spiel.
 
@@ -75,8 +81,8 @@ Spielstände und Einstellungen: Linux `~/.local/share/godot/app_userdata/Grenzma
 
 | Ordner | Inhalt |
 |---|---|
-| `src/Sim` | Deterministische Simulation (nur Ganzzahlen, ohne Engine): Regeln, Wegsuche, Karten, KI. Werte in `Defs.cs`, Stimmung in `WorldMood.cs`, Werkstätten in `WorldCraft.cs`, Seefahrt in `WorldSea.cs`, Reliquien und Wunder in `WorldGlory.cs`, Handelskarren in `WorldTrade.cs`. |
-| `src/Net` | TCP-Lockstep, Warteraum, LAN-Suche, Spielstände (ohne Engine) |
+| `src/Sim` | Deterministische Simulation (nur Ganzzahlen, ohne Engine): Regeln, Wegsuche, Karten, KI. Werte in `Defs.cs`, Stimmung in `WorldMood.cs`, Werkstätten in `WorldCraft.cs`, Seefahrt in `WorldSea.cs`, Reliquien und Wunder in `WorldGlory.cs`, Handelskarren und Hilfslieferungen in `WorldTrade.cs`, Formationen in `WorldSquad.cs`, Befehlsketten und Patrouille in `WorldErrands.cs`. |
+| `src/Net` | TCP-Lockstep, Warteraum, LAN-Suche, Spielstände, Aufzeichnung (`Tape.cs`), Zwischenstände (`Snapshot.cs`) und Verlauf (`Chronicle.cs`) für die Wiedergabe (ohne Engine) |
 | `src/Art` | Modelle (`Models.cs`, `Figures.cs`, `Machines.cs`, `Siege.cs`, `Ruins.cs`, `Animals.cs`), Felder und Werkstätten (`Supply.cs`), Wunder und Kloster (`Wonders.cs`, `WondersWest.cs`, `Abbey.cs`), Schiffe und Häfen (`Ships.cs`, `Warships.cs`, `Harbor.cs`), Skelett und Bewegungen (`Rig.cs`, `Motion*.cs`), Geräusche (`Tones.cs`), Verzeichnis der Musik (`Songs.cs`), bewegte Gebäudeteile (`Moving.cs`), Bauteile und Bauweise der Völker (`Kit.cs`), Oberflächentexturen (`Textures.cs`), Gelände (ohne Engine) |
 | `src/Game` | Godot: Darstellung, Landschaft, Tageslauf, Kleingetier, Eingabe (`Match.cs`, Bauplatz in `MatchBuild.cs`), Oberfläche (`Hud*.cs`), Ton |
 | `musik` | Die fertig eingespielten Stücke, in `signale` die kurzen Signale für Meldungen |
@@ -94,11 +100,11 @@ In `Sim` niemals Gleitkommazahlen, Uhrzeit, Zufall der Engine oder die Reihenfol
     dotnet run -c Release -- net     # nur Netzwerk und Spielstände
     dotnet run -c Release -- toene ORDNER   # alle Geräusche als WAV ablegen
 
-Einzelne Gruppen: `net`, `netzsee` (Netzpartie auf einer Seekarte), `regeln`, `richtung` (Ausrichtung der Gebäude, Sammelpunkte), `versorgung`, `karten` (Seekarten), `schiffe`, `landung` (zufällige Befehle auf See, nachgerechnet), `burg`, `wache` (Wachen auf der Mauer, Rammböcke davor), `posten` (Besatzung, Siedler, Stellung und Gebiet), `kiposten` (Computergegner und ihre Türme), `glanz` (Reliquien, Handelskarren, Wunder, vierte Epoche), `kiglanz` (zehn lange Partien unter Computergegnern), `belagerung`, `kisturm` (Computergegner erobern eine Burg), `tiere`, `figuren`, `bauten`, `toene`, `musik`, `kiburg1` bis `kiburg8` (Computergegner baut eine Burg), `kisee1` bis `kisee8` (Computergegner auf See), `stufen1` bis `stufen4` (Zweikämpfe der Schwierigkeitsgrade), `sim1` bis `sim11`. `duell 2 3 5` zeigt einen Zweikampf Minute für Minute (niedrigere Stufe, höhere Stufe, Partie).
+Einzelne Gruppen: `net`, `netzsee` (Netzpartie auf einer Seekarte), `regeln`, `richtung` (Ausrichtung der Gebäude, Sammelpunkte), `versorgung`, `karten` (Seekarten), `schiffe`, `landung` (zufällige Befehle auf See, nachgerechnet), `burg`, `wache` (Wachen auf der Mauer, Rammböcke davor), `posten` (Besatzung, Siedler, Stellung und Gebiet), `kiposten` (Computergegner und ihre Türme), `glanz` (Reliquien, Handelskarren, Wunder, vierte Epoche), `kiglanz` (zehn lange Partien unter Computergegnern), `formation`, `kette` (angestellte Befehle, Patrouille, Hilfslieferungen), `band` (Zwischenstände der Simulation), `wiedergabe` (Aufzeichnung, Sprünge, Verlauf, ab hier spielen), `belagerung`, `kisturm` (Computergegner erobern eine Burg), `tiere`, `figuren`, `bauten`, `toene`, `musik`, `kiburg1` bis `kiburg8` (Computergegner baut eine Burg), `kisee1` bis `kisee8` (Computergegner auf See), `stufen1` bis `stufen4` (Zweikämpfe der Schwierigkeitsgrade), `sim1` bis `sim11`. `duell 2 3 5` zeigt einen Zweikampf Minute für Minute (niedrigere Stufe, höhere Stufe, Partie).
 
 Probelauf des echten Programms mit Maus- und Tastatureingaben, legt Bildschirmfotos ab:
 
     Grenzmark.x86_64 -- --probelauf=ORDNER --abschnitt=partie
 
-Abschnitte: `menue`, `symbole`, `partie`, `spaet`, `schau`, `nacht`, `burg`, `kiburg`, `sturm`, `leitern`, `turm`, `mineure`, `ufer`, `siedlung`, `bau`, `drehen`, `seiten`, `wache`, `posten`, `gebiet`, `reliquien`, `handel`, `wunder`, `seefahrt`, `see`, `seeschlacht`, `werft`, `ende`, `galerie`, `bewegung`, `klang`, `kampfklang`, `musik`, `tempo`; zusammen gestartet: `gastgeber`, `gast`, `nachzuegler`. In `galerie`, `bewegung`, `werft`, `see` und `seeschlacht` beschränkt die Umgebungsvariable `NUR=g18` den Lauf auf Blätter, deren Name das enthält; `NAH=x,y,z,Abstand` rückt in der Galerie näher heran.
+Abschnitte: `menue`, `symbole`, `partie`, `spaet`, `schau`, `nacht`, `burg`, `kiburg`, `sturm`, `leitern`, `turm`, `mineure`, `ufer`, `siedlung`, `bau`, `drehen`, `seiten`, `wache`, `posten`, `gebiet`, `formation`, `kette`, `hilfe`, `wiederholung`, `absturz` (zweimal starten: bricht ab, setzt fort), `reliquien`, `handel`, `wunder`, `seefahrt`, `see`, `seeschlacht`, `werft`, `ende`, `galerie`, `bewegung`, `klang`, `kampfklang`, `musik`, `tempo`; zusammen gestartet: `gastgeber`, `gast`, `nachzuegler`. In `galerie`, `bewegung`, `werft`, `see` und `seeschlacht` beschränkt die Umgebungsvariable `NUR=g18` den Lauf auf Blätter, deren Name das enthält; `NAH=x,y,z,Abstand` rückt in der Galerie näher heran.
 

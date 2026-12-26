@@ -10,7 +10,7 @@ namespace Grenzmark.Game
     {
         public const float MoodW = 416;
         public bool ShowMood; float moodH = 470; int stuck;
-        Rect MoodBox => new Rect(Ui.W - MoodW - 8, 76, MoodW, moodH);
+        Rect MoodBox => new Rect(Ui.W - MoodW - 8, 76 + (m.Watching ? Below - 26 : 0), MoodW, moodH);
         static readonly Color Good = new Color(.56f, .86f, .45f), Bad = new Color(1, .52f, .42f), Warn = new Color(1, .84f, .5f);
         public static Color Temper(float mood) => mood < 50 ? Mix(new Color(.86f, .27f, .2f), new Color(.93f, .76f, .32f), mood / 50) : Mix(new Color(.93f, .76f, .32f), new Color(.45f, .8f, .36f), (mood - 50) / 50);
         static string Name(Res r) => Defs.ResNames[(int)r];

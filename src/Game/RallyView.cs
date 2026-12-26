@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Godot;
 using Grenzmark.Art;
+using Grenzmark.Net;
 using Grenzmark.Sim;
 using GArray = Godot.Collections.Array;
 
@@ -21,12 +22,24 @@ namespace Grenzmark.Game
         /// <summary>Netze und Farben für Fahnen und Wege; einmal beim Start, damit später nichts stockt.</summary>
         void Muster()
         {
-            var team = Models.SignalColor(Me); lance = Util.ToMesh(Models.RallyMark(team, false)); buoy = Util.ToMesh(Models.RallyMark(team, true)); var c = Util.Team(Me).Lerp(Colors.White, .3f); target = Util.Overlay(c with { A = .85f });
+            var c = Util.Team(Me).Lerp(Colors.White, .3f); target = Util.Overlay(c with { A = .85f }); Dye();
             // Was hinter Häusern liegt, schimmert schwach durch
             var shade = GD.Load<Shader>("res://shaders/trail.gdshader"); trailNear = new ShaderMaterial { Shader = shade }; trailBehind = new ShaderMaterial { Shader = new Shader { Code = shade.Code.Replace("render_mode unshaded,", "render_mode unshaded, depth_test_disabled,") } };
             trailNear.SetShaderParameter("paint", c with { A = .95f }); trailBehind.SetShaderParameter("paint", c with { A = .2f }); trailBehind.RenderPriority = -1;
             var home = W.Players[Me]; var a = new Vector2(home.StartX, home.StartY); var early = new Node3D { Position = Vector3.Down * 3 }; AddChild(early); var strip = Strip(a, a + Vector2.One * 3); foreach (var m in new[] { trailNear, trailBehind }) early.AddChild(new MeshInstance3D { Mesh = strip, MaterialOverride = m, ExtraCullMargin = 50 });
             GetTree().CreateTimer(3).Timeout += () => { if (IsInstanceValid(early)) early.QueueFree(); };
+        }
+
+        /// <summary>Fahnen und Wege in der Farbe des Spielers, dessen Befehle zu sehen sind.</summary>
+        void Dye()
+        {
+            var team = Models.SignalColor(Me); lance = Util.ToMesh(Models.RallyMark(team, false)); buoy = Util.ToMesh(Models.RallyMark(team, true)); var c = Util.Team(Me).Lerp(Colors.White, .3f); target.AlbedoColor = c with { A = .85f };
+            trailNear?.SetShaderParameter("paint", c with { A = .95f }); trailBehind?.SetShaderParameter("paint", c with { A = .2f }); foreach (var p in pennons.Values) { p.Go.QueueFree(); p.Ring.QueueFree(); } pennons.Clear();
+        }
+        /// <summary>Wiedergabe: zeigt die Partie aus der Sicht dieses Spielers. all: Nichts bleibt verborgen; sonst nur, was seine Seite in diesem Augenblick sah und kannte.</summary>
+        public void Regard(int player, bool all, Chronicle past)
+        {
+            if (player != Me) { Me = player; Dye(); } int team = W.TeamOf(Me); Vision.RevealAll = all; Vision.Take(team, past.Known(team)); lastVision = W.Tick; foreach (var v in visuals.Values) if (v.E.IsBuilding) v.Seen = all || W.TeamOf(v.E.Owner) == team || past.Spotted(team, v.E.Id, W.Tick);
         }
 
         /// <summary>Steht hier etwas, durch das niemand gehen kann? Felder, Wehrgänge, Tore und Brücken zählen nicht.</summary>
@@ -77,7 +90,7 @@ namespace Grenzmark.Game
         void Lead(int key, Vector2 from, Vector2 to)
         {
             MeshInstance3D New(Material m) { var g = new MeshInstance3D { MaterialOverride = m, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off }; AddChild(g); return g; }
-            if (!trails.TryGetValue(key, out var t)) trails[key] = t = new Trail { Near = New(trailNear), Behind = New(trailBehind), A = new Vector2(-9, -9) }; t.Seen = frame; if (t.A == from && t.B == to) return;
+            if (!trails.TryGetValue(key, out var t)) trails[key] = t = new Trail { Near = New(trailNear), Behind = New(trailBehind), A = new Vector2(-9, -9) }; t.Seen = frame; if (t.B == to && (t.A - from).LengthSquared() < (key < 0 ? .03f : 1e-6f)) return;
             t.A = from; t.B = to; t.Near.Mesh = t.Behind.Mesh = Strip(from, to);
         }
         /// <summary>Schmales Band über Berg und Tal von a nach b.</summary>

@@ -35,7 +35,7 @@ namespace Grenzmark.Sim
 
         void Enter(Entity e, Entity b)
         {
-            e.Inside = b.Id; e.Up = !b.IsShip; e.Climb = 0; e.Working = true; e.Order = Order.Idle; e.Target = 0; e.Path = null; e.ResumeAttackMove = false; e.X = b.X; e.Y = b.Y; b.Crew.Add(e); boarded = true;
+            e.Inside = b.Id; Forget(e); e.Squad = null; e.Up = !b.IsShip; e.Climb = 0; e.Working = true; e.Order = Order.Idle; e.Target = 0; e.Path = null; e.ResumeAttackMove = false; e.X = b.X; e.Y = b.Y; b.Crew.Add(e); boarded = true;
         }
         void Leave(Entity u, int x, int y, bool up)
         {

@@ -42,7 +42,7 @@ namespace Grenzmark.Game
         async Task Run()
         {
             if (Part != "spaet" && Part != "seefahrt" && Part != "schau" && Part != "nacht" && Part != "burg" && Part != "kiburg" && Part != "menue" && Part != "ufer" && Part != "turm" && Part != "mineure" && Part != "siedlung" && Part != "see" && Part != "wache" && Part != "posten" && Part != "gebiet") Options.Detail = 0; if (Part == "partie") Options.Shadows = false;     // Rechner ohne Grafikkarte zeichnen das Gras sehr langsam
-            App.Bare = Part == "bewegung" || Part == "seefahrt" || Part == "werft" || Part == "see" || Part == "seeschlacht" || Part == "ende" || Part == "gastgeber" || Part == "gast" || Part == "nachzuegler" || Part == "galerie" || Part == "symbole" || Part == "partie" || Part == "klang" || Part == "musik" || Part == "kampfklang" || Part == "burg" || Part == "kiburg" || Part == "sturm" || Part == "leitern" || Part == "ufer" || Part == "turm" || Part == "mineure" || Part == "siedlung" || Part == "bau" || Part == "drehen" || Part == "wache" || Part == "posten" || Part == "gebiet" || Part == "seiten" || Part == "reliquien" || Part == "handel" || Part == "wunder"; lazy = Part == "menue" || Part == "partie" || App.Bare && Part != "galerie" && Part != "symbole" && Part != "bewegung" && Part != "werft"; if (lazy) RenderingServer.RenderLoopEnabled = false;
+            App.Bare = Part == "absturz" || Part == "wiederholung" || Part == "formation" || Part == "kette" || Part == "hilfe" || Part == "bewegung" || Part == "seefahrt" || Part == "werft" || Part == "see" || Part == "seeschlacht" || Part == "ende" || Part == "gastgeber" || Part == "gast" || Part == "nachzuegler" || Part == "galerie" || Part == "symbole" || Part == "partie" || Part == "klang" || Part == "musik" || Part == "kampfklang" || Part == "burg" || Part == "kiburg" || Part == "sturm" || Part == "leitern" || Part == "ufer" || Part == "turm" || Part == "mineure" || Part == "siedlung" || Part == "bau" || Part == "drehen" || Part == "wache" || Part == "posten" || Part == "gebiet" || Part == "seiten" || Part == "reliquien" || Part == "handel" || Part == "wunder"; lazy = Part == "menue" || Part == "partie" || App.Bare && Part != "galerie" && Part != "symbole" && Part != "bewegung" && Part != "werft"; if (lazy) RenderingServer.RenderLoopEnabled = false;
             await Frames(10); float cx = Ui.W / 2;
             switch (Part)
             {
@@ -71,6 +71,10 @@ namespace Grenzmark.Game
                 case "drehen": await Start(cx); await Turning(); break;
                 case "wache": await Start(cx); await Watchmen(); break;
                 case "posten": case "gebiet": await Start(cx); await Posts(Part == "gebiet"); break;
+                case "formation": case "kette": await Start(cx); await Drilling(); break;
+                case "hilfe": await Allies(); await Drilling(); break;
+                case "wiederholung": await Tapes(cx); break;
+                case "absturz": await Crash(cx); break;
                 case "reliquien": case "handel": case "wunder": await Start(cx); await GloryScene(); break;
                 case "seiten": await Start(cx); await Sides(); break;
                 case "kiburg": await AiCastle(); break;
@@ -177,11 +181,11 @@ namespace Grenzmark.Game
         async Task Menus(float cx)
         {
             await Shot("01-hauptmenue");
-            await Gui(cx, 253 + 58 * 4); await Shot("02-hilfe"); for (int i = 1; i < 9; i++) { await Gui(cx + Hud.TabAt(i), Ui.H / 2 - 295); await Frames(4); await Shot("02-hilfe" + (i + 1)); } await Gui(cx, Ui.H / 2 + 370 - 33);
-            await Gui(cx, 253 + 58 * 3); await Shot("03-optionen"); await Gui(cx, 195 + 558 - 35);
+            await Gui(cx, 253 + 58 * 5); await Shot("02-hilfe"); for (int i = 1; i < 11; i++) { await Gui(cx + Hud.TabAt(i), Ui.H / 2 - 295); await Frames(4); await Shot("02-hilfe" + (i + 1)); } await Gui(cx, Ui.H / 2 + 370 - 33);
+            await Gui(cx, 253 + 58 * 4); await Shot("03-optionen"); await Gui(cx, 195 + 558 - 35);
             await Gui(cx, 253 + 58); await Shot("04-mehrspieler"); await Gui(cx - 430 + 114, 195 + 500 - 40);
             await Gui(cx, 253); await Shot("05-einzelspiel"); async Task Flip(int n) { for (int i = 0; i < n; i++) await Gui(cx - 430 + 150, 195 + 60 + 314 + 17); } await Flip(3); await Shot("05-seekarte"); await Flip(4); await Gui(cx - 430 + 150, 195 + 60 + 314 + 84 + 17); await Shot("05-ohne-wunder"); await Gui(cx - 430 + 114, 195 + 572 - 40);
-            await Gui(cx, 253 + 58 * 2); await Shot("06-laden-leer");
+            await Gui(cx, 253 + 58 * 2); await Shot("06-laden-leer"); await Gui(cx - 450 + 114, 195 + 646 - 40); await Gui(cx, 253 + 58 * 3); await Shot("06-wiederholungen-leer");
         }
         async Task Start(float cx)
         {
@@ -223,7 +227,7 @@ namespace Grenzmark.Game
             }
             var other = new Vector2(w.Size * .5f, w.Size * .5f); await Gui(Ui.W - 131, Ui.H - 126); Check((m.Rig.Focus - other).Length() < w.Size * .12f, "Klick auf die Übersichtskarte springt zur Mitte");
             await Tap(Key.F5); int saved = w.Tick; await Tap(Key.Escape); Check(m.Hud.Modal, "Esc öffnet das Menü"); await Shot("09-menue"); App.I.Leave(); await Frames(10); Check(App.I.Match == null, "zurück im Hauptmenü");
-            await Gui(cx, 253 + 58 * 2); await Shot("10-laden"); await Gui(cx - 60, 195 + 76);
+            await Gui(cx, 253 + 58 * 2); await Frames(20); await Shot("10-laden"); await Gui(cx + 426 - 8 - 88 - 6 - 100 - 6 - 70, 195 + 56 + 30);
             Check(await Until(() => App.I.Match != null && App.I.Match.W.Tick > saved, 30), "Spielstand geladen und läuft weiter");
         }
         /// <summary>Partie im Schnelldurchlauf ohne Bildausgabe, danach entwickelte Siedlungen ansehen.</summary>

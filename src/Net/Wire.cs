@@ -15,9 +15,11 @@ namespace Grenzmark.Net
 
     public static class Protocol
     {
-        public const int Version = 11;
+        public const int Version = 12;
         /// <summary>Älteste Fassung, deren Spielstände sich noch laden lassen (0.9). Sie laufen nach den Regeln von damals weiter: Zu jeder Nummer gehört genau ein Stand der Regeln, siehe GameSetup.Rules.</summary>
         public const int Oldest = 8;
+        /// <summary>Regelstand zu der Nummer am Anfang eines Spielstands.</summary>
+        internal static int RulesOf(int version) => version >= Oldest && version <= Version ? version - Oldest + 1 : throw new InvalidDataException("Er stammt aus einer anderen Fassung des Spiels.");
         public const int Magic = 0x475A4D4B;
         public const int DefaultPort = 47811;
         public const int DiscoveryPort = 47810;

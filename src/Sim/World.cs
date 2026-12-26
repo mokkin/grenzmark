@@ -294,6 +294,7 @@ namespace Grenzmark.Sim
             foreach (var c in cells) c.Clear();
             foreach (var u in Units) { u.PX = u.X; u.PY = u.Y; u.Moving = false; u.Working = false; cells[(u.Y >> 12) * cellN + (u.X >> 12)].Add(u); }
             foreach (var a in ais) if (a.P.IsAi && !a.P.Defeated) a.Think();
+            if (Setup.Rules > 4) StepSquads();
             // Reihum beginnen, damit bei vielen Wegsuchen niemand dauerhaft leer ausgeht
             searches = 0;
             int count = Units.Count, first = count == 0 ? 0 : Tick * 7 % count;
@@ -422,6 +423,11 @@ namespace Grenzmark.Sim
             foreach (var e in Markers) { M(e.Owner); M(e.Capture); }
             foreach (int t in TeamPoints) M(t);
             if (Setup.Rules > 3) { foreach (var r in Relics) { M(r.X); M(r.Y); M(r.Inside); } M(RelicTeam); M(RelicTerm); }
+            if (Setup.Rules > 4)
+            {
+                foreach (var e in Units) { if (e.Ranks != Ranks.None) M((int)e.Ranks * 10000 + e.Front); if (e.Plan != null) { M(e.Plan.Count * 1000 + e.Waited); foreach (var n in e.Plan) { M((int)n.Type); M(n.X); M(n.Y); M(n.Target); } } }
+                foreach (var s in Squads) { M(s.X); M(s.Y); M(s.Face); M(s.Men.Count); }
+            }
             M(Projectiles.Count);
             return h;
         }

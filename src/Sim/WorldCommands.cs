@@ -17,45 +17,47 @@ namespace Grenzmark.Sim
                 case Cmd.Resign: Defeat(p); return;
                 case Cmd.ToAi:
                     p.IsAi = true;
-                    Raise(Ev.Info, 0, 0, p.Id, Kind.None, p.Name + " hat die Verbindung verloren. Der Computer übernimmt.");
+                    Raise(Ev.Info, 0, 0, p.Id, Kind.None, c.Arg == 1 ? "Ab hier führt der Computer die Leute von " + p.Name + "." : p.Name + " hat die Verbindung verloren. Der Computer übernimmt.");
                     return;
                 case Cmd.ToHuman:
                     p.IsAi = false;
-                    Raise(Ev.Info, 0, 0, p.Id, Kind.None, p.Name + " steigt in die Partie ein.");
+                    Raise(Ev.Info, 0, 0, p.Id, Kind.None, c.Arg == 1 ? p.Name + " spielt ab hier selbst." : p.Name + " steigt in die Partie ein.");
                     return;
                 case Cmd.Build: DoBuild(c, p); return;
                 case Cmd.Tax: if (c.Arg < TaxHalves.Length) p.Tax = c.Arg; return;
                 case Cmd.Ration: if (c.Arg < RationHalves.Length) p.Ration = c.Arg; return;
+                case Cmd.Tribute: if (Setup.Rules > 4) Tribute(p, c.Target, c.Arg, c.X); return;
             }
             if (c.Type != Cmd.Build) { c.X = FMath.Clamp(c.X, 0, max); c.Y = FMath.Clamp(c.Y, 0, max); }
-            var target = Get(c.Target);
             var group = new List<Entity>();
             foreach (int id in c.Ids) { var e = Get(id); if (e != null && !e.Dead && e.Inside == 0 && e.Order != Order.Leave && e.Owner == p.Id && !group.Contains(e)) group.Add(e); }
             if (group.Count == 0) return;
+            if (Setup.Rules > 4)
+            {
+                if (c.Append && Links(c.Type) && group.Exists(e => e.IsUnit)) { Link(c, group); return; }
+                if (Links(c.Type) && !(c.Type == Cmd.Hold && c.Arg == 0) || c.Type == Cmd.Stop) { var now = new Errand { Type = c.Type, X = c.X, Y = c.Y, Target = c.Target, Arg = c.Arg }; foreach (var e in group) if (e.IsUnit) { Forget(e); e.Stage = now; } }
+            }
             // Dauerbefehle: Marsch und Halt nimmt „Stellung halten“ mit, ein Angriffsbefehl ruht nur; alles andere hebt sie auf
-            if (c.Type != Cmd.Attack && c.Type != Cmd.Hold && c.Type != Cmd.Guard) foreach (var e in group) if (e.Watch == Watch.Guard || c.Type != Cmd.Move && c.Type != Cmd.Stop) e.Watch = Watch.None;
-
+            if (c.Type != Cmd.Attack && c.Type != Cmd.Hold && c.Type != Cmd.Guard && c.Type != Cmd.Form) foreach (var e in group) if (e.Watch == Watch.Guard || c.Type != Cmd.Move && c.Type != Cmd.Stop) e.Watch = Watch.None;
+            Obey(c, group);
+        }
+        /// <summary>Führt einen Befehl für diese Gruppe aus, sofort oder wenn er in der Kette an der Reihe ist.</summary>
+        void Obey(Command c, List<Entity> group)
+        {
+            var p = Players[c.Player]; var target = Get(c.Target);
             switch (c.Type)
             {
                 case Cmd.Move:
                 case Cmd.AttackMove:
-                    var units = group.FindAll(e => e.IsUnit);
-                    if (units.Exists(e => e.IsShip)) { Voyage(units.FindAll(e => e.IsShip), c.X, c.Y, c.Type == Cmd.AttackMove); units.RemoveAll(e => e.IsShip); }
-                    // Auf die Mauer: Schützen und Fußvolk verteilen sich auf dem Wehrgang, alle anderen bleiben davor
-                    if (units.Exists(e => WantUp(e, c.X, c.Y) == 1))
-                    {
-                        var climbers = units.FindAll(e => ClimbOf(e) != Climb.None); units.RemoveAll(e => ClimbOf(e) != Climb.None); var deck = DeckSpots(c.X >> 10, c.Y >> 10, climbers.Count);
-                        for (int i = 0; i < climbers.Count; i++) { var (x, y) = deck[i % deck.Count]; SetOrder(climbers[i], c.Type == Cmd.Move || !climbers[i].IsMilitary ? Order.Move : Order.AttackMove, 0, x * One + 512, y * One + 512); }
-                    }
-                    int mx = 0, my = 0; foreach (var e in units) { mx += e.X >> 10; my += e.Y >> 10; }
-                    var spots = Formation(c.X >> 10, c.Y >> 10, units.Count, p.Team, units.Count == 0 ? -1 : mx / units.Count, units.Count == 0 ? -1 : my / units.Count); var yard = new List<(int, int)>();
-                    for (int i = 0; i < units.Count; i++)
-                    {
-                        int x = units.Count == 1 ? c.X : spots[i].Item1 * One + 512, y = units.Count == 1 ? c.Y : spots[i].Item2 * One + 512;
-                        // Ein Marsch auf ein Gebäude behält sein Ziel, sonst zieht das Gerät um die halbe Burg herum
-                        if (Setup.Rules > 1 && Engine(units[i]) && (c.Type == Cmd.Move || Paths.Passable(x >> 10, y >> 10, p.Team))) { var (a, b) = Park(x >> 10, y >> 10, p.Team, yard, units[i].X >> 10, units[i].Y >> 10); if (a != x >> 10 || b != y >> 10) { x = a * One + 512; y = b * One + 512; } }
-                        SetOrder(units[i], c.Type == Cmd.Move || !units[i].IsMilitary ? Order.Move : Order.AttackMove, 0, x, y);
-                    }
+                    var units = group.FindAll(e => e.IsUnit); bool attack = c.Type == Cmd.AttackMove;
+                    if (units.Exists(e => e.IsShip)) { Voyage(units.FindAll(e => e.IsShip), c.X, c.Y, attack); units.RemoveAll(e => e.IsShip); }
+                    Deploy(units, c.X, c.Y, attack, Setup.Rules > 4 && c.Target > 0 ? (c.Target - 1) & 1023 : -1, null);
+                    break;
+                case Cmd.Form:
+                    if (Setup.Rules < 5 || c.Arg > (byte)Ranks.Loose) return; FallIn(group, (Ranks)c.Arg);
+                    break;
+                case Cmd.Patrol:
+                    if (Setup.Rules < 5) return; Rounds(group, c.X, c.Y);
                     break;
                 case Cmd.Hold:
                     if (Setup.Rules < 3) return;
@@ -179,6 +181,30 @@ namespace Grenzmark.Sim
             }
         }
 
+        /// <summary>
+        /// Verteilt eine Gruppe an Land auf Plätze rund um ein Ziel und schickt sie los. give: Statt loszugehen, erfährt der Aufrufer nur, wohin jeder soll; so bekommt eine Kette von Befehlen ihre Plätze im Voraus.
+        /// </summary>
+        void Deploy(List<Entity> units, int gx, int gy, bool attack, int face, Action<Entity, Order, int, int> give)
+        {
+            int team = units.Count == 0 ? 0 : TeamOf(units[0].Owner); void Go(Entity e, int x, int y) { var o = !attack || !e.IsMilitary ? Order.Move : Order.AttackMove; if (give != null) give(e, o, x, y); else SetOrder(e, o, 0, x, y); }
+            // Auf die Mauer: Schützen und Fußvolk verteilen sich auf dem Wehrgang, alle anderen bleiben davor
+            if (units.Exists(e => WantUp(e, gx, gy) == 1))
+            {
+                var climbers = units.FindAll(e => ClimbOf(e) != Climb.None); units.RemoveAll(e => ClimbOf(e) != Climb.None); var deck = DeckSpots(gx >> 10, gy >> 10, climbers.Count);
+                for (int i = 0; i < climbers.Count; i++) { var (x, y) = deck[i % deck.Count]; Go(climbers[i], x * One + 512, y * One + 512); }
+            }
+            if (Setup.Rules > 4 && give == null && MarchOff(units, gx, gy, attack, face, out int rear, out int front) && units.Count > 0) { gx = FMath.Clamp(gx - (int)((long)rear * FMath.Cos(front) >> 10), 0, Size * One - 1); gy = FMath.Clamp(gy - (int)((long)rear * FMath.Sin(front) >> 10), 0, Size * One - 1); }
+            int mx = 0, my = 0; foreach (var e in units) { mx += e.X >> 10; my += e.Y >> 10; }
+            var spots = Formation(gx >> 10, gy >> 10, units.Count, team, units.Count == 0 ? -1 : mx / units.Count, units.Count == 0 ? -1 : my / units.Count); var yard = new List<(int, int)>();
+            for (int i = 0; i < units.Count; i++)
+            {
+                int x = units.Count == 1 ? gx : spots[i].Item1 * One + 512, y = units.Count == 1 ? gy : spots[i].Item2 * One + 512;
+                // Ein Marsch auf ein Gebäude behält sein Ziel, sonst zieht das Gerät um die halbe Burg herum
+                if (Setup.Rules > 1 && Engine(units[i]) && (!attack || Paths.Passable(x >> 10, y >> 10, team))) { var (a, b) = Park(x >> 10, y >> 10, team, yard, units[i].X >> 10, units[i].Y >> 10); if (a != x >> 10 || b != y >> 10) { x = a * One + 512; y = b * One + 512; } }
+                Go(units[i], x, y);
+            }
+        }
+
         void DoBuild(Command c, Player p)
         {
             var k = (Kind)c.Arg; bool afloat = Array.IndexOf(Defs.Afloat, k) >= 0;
@@ -192,6 +218,12 @@ namespace Grenzmark.Sim
             Pay(p.Id, cost);
             if (k == Kind.Drawbridge) { var moat = Get(Occ[c.Y * Size + c.X]); moat.Dead = true; Occ[c.Y * Size + c.X] = 0; }
             var b = AddBuilding(k, p.Id, c.X, c.Y, false, c.Target >= 1 && c.Target <= 4 ? c.Target - 1 : -1); if (k == Kind.Wonder) Raise(Ev.WonderBegun, b.X, b.Y, p.Id, Kind.Wonder, $"{p.Name} beginnt mit dem Bau eines Wunders: {Defs.WonderNames[(int)p.Faction]}.");
+            if (Setup.Rules > 4)
+            {
+                // Bezahlt und abgesteckt wird sofort, gebaut der Reihe nach
+                var site = new Errand { Type = Cmd.Assist, Target = b.Id, X = b.X, Y = b.Y, Linked = c.Append, Site = true, Men = builders };
+                foreach (var e in builders) if (c.Append && Occupied(e)) Append(e, site); else { Forget(e); e.Watch = Watch.None; e.Stage = site; SetOrder(e, Order.Build, b.Id, b.X, b.Y); } return;
+            }
             foreach (var e in builders)
             {
                 var cur = Get(e.Target);
@@ -214,6 +246,7 @@ namespace Grenzmark.Sim
         void SetOrder(Entity e, Order o, int target, int x, int y, bool auto = false)
         {
             if (!auto) { e.ResumeAttackMove = false; e.HomeX = o == Order.Attack ? e.X : x; e.HomeY = o == Order.Attack ? e.Y : y; }
+            if (!auto) { e.Squad = null; e.Stray = false; e.Front = -1; }
             if (!auto) { e.Duty = Order.Idle; if (e.Watch == Watch.Hold && (o == Order.Move || o == Order.Idle)) { e.PostX = x; e.PostY = y; } }
             e.Order = o; e.Target = target; e.DestX = x; e.DestY = y; e.Auto = auto; if (o != Order.Move) e.Fresh = false;
             e.Path = null; e.PathGoal = -1; e.RepathAt = 0; e.Fails = 0; e.Empty = false; e.Stand = 0; e.Aim = 0;

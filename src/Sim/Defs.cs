@@ -329,7 +329,7 @@ namespace Grenzmark.Sim
             Add(new TechDef { Tech = Tech.SiegeCraft, Requires = Tech.Frames, Era = 4, Name = "Büchsenmeister", Info = "Belagerungsgerät: Angriff +25 %, Geschütze reichen 1 Feld weiter", Cost = new Cost(0, 400, 0, 300), Ticks = Sec(65) });
             Add(new TechDef { Tech = Tech.Fleet, Requires = Tech.Hull, Era = 4, Name = "Kriegsflotte", Info = "Kriegsschiffe: Leben +20 %, Angriff +2", Cost = new Cost(0, 400, 0, 250), Ticks = Sec(65) });
             Add(new TechDef { Tech = Tech.Keeps, Era = 4, Name = "Wehrtürme", Info = "Türme, Bastionen, Festen und Hallen: Angriff +3, Reichweite +1", Cost = new Cost(0, 300, 300), Ticks = Sec(60) });
-            Add(new TechDef { Tech = Tech.Caravan, Era = 2, Name = "Karawanen", Info = "Handelskarren fahren 40 % schneller.", Cost = new Cost(150, 0, 0, 150), Ticks = Sec(45) });
+            Add(new TechDef { Tech = Tech.Caravan, Era = 2, Name = "Karawanen", Info = "Handelskarren fahren 40 % schneller, und von Hilfslieferungen an Verbündete geht nur halb so viel verloren.", Cost = new Cost(150, 0, 0, 150), Ticks = Sec(45) });
             Add(new TechDef { Tech = Tech.Pilgrims, Era = 3, Name = "Pilgerwege", Info = "Reliquien bringen anderthalbmal so viel Silber.", Cost = new Cost(200, 0, 0, 120), Ticks = Sec(45) });
             Add(new TechDef { Tech = Tech.Masonry, Era = 2, Name = "Behauener Stein", Info = "Gebäude +25 % Leben", Cost = new Cost(0, 150, 100), Ticks = Sec(45) });
         }

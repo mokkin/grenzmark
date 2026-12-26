@@ -29,7 +29,7 @@ namespace Grenzmark.Net
         readonly GameSetup setup;
         readonly string gameName;
         readonly bool lan;
-        readonly int startTurn;
+        readonly int startTurn, seat;
         readonly Dictionary<int, uint> sums = new Dictionary<int, uint>();
         readonly List<Command> injected = new List<Command>();
         // Für Nachzügler: Startdaten und alle bisherigen Runden
@@ -45,9 +45,10 @@ namespace Grenzmark.Net
         public int Port { get; }
 
         /// <param name="lan">true: im Netzwerk erreichbar; false: nur dieser Rechner (Einzelspieler).</param>
-        public GameServer(GameSetup setup, string gameName, bool lan, int port, int startTurn = 0)
+        /// <param name="seat">Platz des Gastgebers; −1 = der erste, der einem Menschen gehört.</param>
+        public GameServer(GameSetup setup, string gameName, bool lan, int port, int startTurn = 0, int seat = -1)
         {
-            this.setup = setup; this.gameName = gameName; this.lan = lan; this.startTurn = startTurn;
+            this.setup = setup; this.gameName = gameName; this.lan = lan; this.startTurn = startTurn; this.seat = seat;
             listener = new TcpListener(lan ? IPAddress.Any : IPAddress.Loopback, port);
             listener.Start();
             Port = ((IPEndPoint)listener.LocalEndpoint).Port;
@@ -120,7 +121,7 @@ namespace Grenzmark.Net
                 string name = Protocol.Clean(r.ReadString(), 20), token = r.ReadString();
                 p.Host = token == HostToken;
                 if (running) { JoinRunning(p, name); return; }
-                int slot = p.Host ? Array.FindIndex(setup.Slots, s => s.Type == SlotType.Human) : Array.FindIndex(setup.Slots, s => s.Type == SlotType.Open);
+                int slot = p.Host ? seat >= 0 ? seat : Array.FindIndex(setup.Slots, s => s.Type == SlotType.Human) : Array.FindIndex(setup.Slots, s => s.Type == SlotType.Open);
                 if (slot < 0) { p.Link.Send(Msg.Reject, w => w.Write("Kein freier Platz.")); p.Link.Dispose(); return; }
                 p.Slot = slot;
                 setup.Slots[slot].Type = SlotType.Human;

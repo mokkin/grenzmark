@@ -10,7 +10,7 @@ namespace Grenzmark.Game
     {
         // ------------------------------------------------------------ Fristen
         const float TermW = 452, TermH = 34; int terms;
-        Rect TermBox(int i) => new Rect((Ui.W - TermW) / 2, 42 + i * (TermH + 4), TermW, TermH);
+        Rect TermBox(int i) => new Rect((Ui.W - TermW) / 2, 42 + Below + i * (TermH + 4), TermW, TermH);
         bool OverTerms { get { for (int i = 0; i < terms; i++) if (TermBox(i).Contains(Ui.Mouse)) return true; return false; } }
         static string Clock(int ticks) { int s = Math.Max(0, (ticks + 19) / 20); return $"{s / 60}:{s % 60:00}"; }
         /// <summary>Oben in der Mitte: welche Entscheidung gerade läuft und wie lange noch. Ein Klick springt hin.</summary>

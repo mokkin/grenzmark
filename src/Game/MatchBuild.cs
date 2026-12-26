@@ -164,7 +164,7 @@ namespace Grenzmark.Game
             pointer.Position = Util.At(x, View.Lay(x, y, .45f) + .08f, y); pointer.Rotation = Util.Yaw(veer); pointer.MaterialOverride = Allowed(Placing, spot) ? pointOk : pointBad;
         }
         /// <summary>Flacher Pfeil, zeigt nach Norden; rim &gt; 0 lässt ihn ringsum so viel überstehen.</summary>
-        static ArrayMesh Pointer(float rim)
+        internal static ArrayMesh Pointer(float rim)
         {
             var v = new List<Vector3>(); void T(float ax, float ay, float bx, float by, float cx, float cy) { v.Add(Util.At(ax, 0, ay)); v.Add(Util.At(bx, 0, by)); v.Add(Util.At(cx, 0, cy)); }
             float tip = .5f + rim * 1.55f, wing = .46f + rim * 2.1f, neck = -.02f - rim, shaft = .17f + rim, end = -.42f - rim; T(0, tip, wing, neck, -wing, neck); T(shaft, neck, shaft, end, -shaft, end); T(shaft, neck, -shaft, end, -shaft, neck);

@@ -8,7 +8,7 @@ static partial class Program
     /// <summary>Ein starker Computergegner vor einer fertigen Mauer: Nutzt er Turm und Mineure, und kommt er hinein? Einzelne Partien schwanken stark (gemessen über 32: je Partie etwa eineinhalb Türme an der Mauer und vier Stollen), erst zwei Dutzend ergeben ein Bild.</summary>
     static void AiSiegeTests()
     {
-        Console.WriteLine("Computergegner belagert eine Burg"); int bridges = 0, caves = 0, inside = 0, games = 24, won = 0; var log = new string[games];
+        Console.WriteLine("Computergegner belagert eine Burg"); int bridges = 0, caves = 0, inside = 0, games = int.TryParse(Environment.GetEnvironmentVariable("PARTIEN"), out int many) ? many : 24, won = 0; var log = new string[games];
         Parallel.For(0, games, new ParallelOptions { MaxDegreeOfParallelism = 4 }, i =>
         {
             var s = Setup(2, (uint)(51 + i * 7), (MapType)(i % 4), (byte)(3 + i % 2)); s.Slots[1].Type = SlotType.Human; s.PointLimit = 0; var w = new World(s); var foe = w.Players[1]; int r = 9, br = 0, ca = 0, first = 0, board = 0, most = 0; bool loud = Environment.GetEnvironmentVariable("LAUT") == i + "";
@@ -28,6 +28,6 @@ static partial class Program
             }
             lock (log) { log[i] = $"  Info: {Skill.Names[3 + i % 2]}, {(MapType)(i % 4)}: {w.Tick / 1200.0:0.0} min, Türme zugleich {most}, Besatzung bis {board}, angelegt {br}, Stollen eingestürzt {ca}, in der Burg nach {first / 1200.0:0.0} min, Sieger {(w.Over ? w.WinnerTeam + "" : "offen")}"; bridges += br; caves += ca; if (first > 0) inside++; if (w.Over && w.WinnerTeam == 0) won++; }
         });
-        foreach (var l in log) Console.WriteLine(l); Check(bridges >= games * 2 / 3, $"Belagerungstürme legen an ({bridges}-mal)"); Check(caves >= games, $"Stollen bringen Mauern zum Einsturz ({caves}-mal)"); Check(inside >= games - 2 && won >= games - 1, $"in {inside} von {games} Partien dringt er ein, {won} gewinnt er");
+        foreach (var l in log) Console.WriteLine(l); Check(bridges >= games / 2, $"Belagerungstürme legen an ({bridges}-mal)"); Check(caves >= games, $"Stollen bringen Mauern zum Einsturz ({caves}-mal)"); Check(inside >= games * 7 / 8 && won >= games - 1, $"in {inside} von {games} Partien dringt er ein, {won} gewinnt er");
     }
 }

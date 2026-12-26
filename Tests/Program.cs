@@ -9,7 +9,7 @@ static partial class Program
 
     public static GameSetup Setup(int players, uint seed, MapType map, byte level = 3)
     {
-        var s = new GameSetup { Seed = seed, Map = map };
+        var s = new GameSetup { Seed = seed, Map = map }; if (int.TryParse(Environment.GetEnvironmentVariable("REGELN"), out int rules)) s.Rules = rules; // zum Vergleich mit früheren Fassungen
         for (int i = 0; i < players; i++) s.Slots[i] = new Slot { Type = SlotType.Ai, Name = "KI " + (i + 1), Faction = (Faction)((i + seed) % 6), Team = (byte)i, AiLevel = level };
         return s;
     }
@@ -36,6 +36,10 @@ static partial class Program
         if (only == "" || only == "posten") PostTests();
         if (only == "" || only == "kiposten") PostAiTests();
         if (only == "" || only == "glanz") GloryTests();
+        if (only == "" || only == "formation") SquadTests();
+        if (only == "" || only == "kette") ErrandTests();
+        if (only == "" || only == "band") SnapshotTests();
+        if (only == "" || only == "wiedergabe") TapeTests();
         if (only == "" || only.StartsWith("kiglanz")) AiGloryTests(only.Length > 7 ? int.Parse(only[7..]) - 1 : -1);
         if (only == "" || only == "kisturm") AiSiegeTests();
         if (only == "" || only.StartsWith("kiburg")) AiCastleTests(only.Length > 6 ? only[6] - '1' : -1);

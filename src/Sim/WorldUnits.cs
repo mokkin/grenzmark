@@ -57,10 +57,10 @@ namespace Grenzmark.Sim
             if (MoveTo(e, wx * One + 512, wy * One + 512) || high && e.PathPos + 1 < e.Path.Count && FMath.Dist(e.X, e.Y, wx * One + 512, wy * One + 512) < 240) e.PathPos++;
             return false;
         }
-        bool MoveTo(Entity e, int x, int y)
+        bool MoveTo(Entity e, int x, int y, int speed = 0)
         {
             if (e.IsShip) return Sail(e, x, y);
-            int dx = x - e.X, dy = y - e.Y, d = FMath.Dist(0, 0, dx, dy), s = SpeedOf(e);
+            int dx = x - e.X, dy = y - e.Y, d = FMath.Dist(0, 0, dx, dy), s = speed > 0 ? speed : SpeedOf(e);
             if (d <= s) { e.X = x; e.Y = y; return true; }
             int nx = e.X + (int)((long)dx * s / d), ny = e.Y + (int)((long)dy * s / d);
             if (!Free(e, nx >> 10, ny >> 10) && Free(e, e.X >> 10, e.Y >> 10))
@@ -104,6 +104,7 @@ namespace Grenzmark.Sim
                         {
                             if (b == a || b.Dead || b.Working || b.Up != a.Up || b.Climb > 0 || b.IsShip) continue;
                             int dx = a.X - b.X, dy = a.Y - b.Y, min = bulky && Engine(b) && Rests(a) && Rests(b) || a.Kind == Kind.TradeCart && b.Kind == Kind.TradeCart && a.Way == b.Way ? 1000 : 600;
+                            if (a.Front >= 0 && b.Front >= 0 && a.Owner == b.Owner && min == 600 && (Seeks(a) || Seeks(b))) min = 340;      // Beim Antreten tritt man zwischen die anderen
                             if (dx > min || dx < -min || dy > min || dy < -min) continue;
                             // Gleichgerichtete Marschkolonnen nicht ausbremsen
                             if (a.Kind == Kind.Settler && b.Kind == Kind.Settler && (a.Moving || b.Moving)) continue;
@@ -185,14 +186,18 @@ namespace Grenzmark.Sim
             switch (e.Order)
             {
                 case Order.Idle:
+                    if (e.Plan != null && Proceed(e)) break;
                     if (e.IsMilitary && e.Kind != Kind.Scout && (Tick + e.Id) % 8 == 0 && !Engage(e, false) && e.Watch != Watch.None && FMath.Dist(e.X, e.Y, e.PostX, e.PostY) > One) ToPost(e);
+                    if (e.Order == Order.Idle && e.Front >= 0) StepBack(e);
                     break;
                 case Order.Move:
                     if (e.Watch != Watch.None && (e.Auto || e.Watch == Watch.Guard && InWard(e)) && (Tick + e.Id) % 8 == 0) { bool auto = e.Auto; e.Auto = true; if (Engage(e, false)) break; e.Auto = auto; }
+                    if (InStep(e)) break;
                     if (Walk(e, e.DestX >> 10, e.DestY >> 10, e.DestX >> 10, e.DestY >> 10, 0, e.DestX, e.DestY, WantUp(e, e.DestX, e.DestY))) { e.Order = Order.Idle; e.HomeX = e.X; e.HomeY = e.Y; if (e.Watch != Watch.None && !e.PathComplete) { e.PostX = e.X; e.PostY = e.Y; } }
                     break;
                 case Order.AttackMove:
-                    if ((Tick + e.Id) % 8 == 0 && Engage(e, true)) break;
+                    if ((Tick + e.Id) % 8 == 0 && (Engage(e, true) || Join(e))) break;
+                    if (InStep(e)) break;
                     if (Walk(e, e.DestX >> 10, e.DestY >> 10, e.DestX >> 10, e.DestY >> 10, 0, e.DestX, e.DestY, WantUp(e, e.DestX, e.DestY)))
                     {
                         if (e.Kind == Kind.SiegeTower) { Arrive(e); break; }
@@ -334,6 +339,7 @@ namespace Grenzmark.Sim
             if (onward && aim != null && !aim.Dead && aim.Inside == 0) { int hx = e.HomeX, hy = e.HomeY; SetOrder(e, Order.Attack, aim.Id, aim.X, aim.Y); e.HomeX = hx; e.HomeY = hy; return; }
             e.Target = 0; e.Path = null; e.PathGoal = -1;
             if (e.ResumeAttackMove) { e.Order = Order.AttackMove; e.ResumeAttackMove = false; }
+            else if (e.Plan != null) { e.Order = Order.Idle; e.HomeX = e.X; e.HomeY = e.Y; return; }
             else if (e.Watch != Watch.None) { ToPost(e); return; }
             else if (Relieve(e)) return;
             else if (e.Auto && FMath.Dist(e.X, e.Y, e.HomeX, e.HomeY) > 2 * One) { e.Order = Order.Move; e.DestX = e.HomeX; e.DestY = e.HomeY; }
@@ -493,6 +499,8 @@ namespace Grenzmark.Sim
         }
         void NextNode(Entity e)
         {
+            // In einer Kette ist hier Schluss; was er noch trägt, bringt er vorher weg, wenn er danach etwas anderes holt
+            if (Pending(e)) { if (e.CarryAmount > 0 && !(e.Plan[0].Type == Cmd.Gather && Get(e.Plan[0].Target) is Entity next && next.Yields == e.Carry)) { e.LastNode = 0; GoReturn(e); } else Onward(e); return; }
             if (e.IsShip) { NextShoal(e); return; }
             var n = FindNode(e.Owner, e.LastNodeKind, e.NodeX, e.NodeY, 11 * One, e.X, e.Y, e.Target);
             if (n == null && Defs.Get(e.LastNodeKind == Kind.None ? Kind.Tree : e.LastNodeKind).IsAnimal)
@@ -558,7 +566,7 @@ namespace Grenzmark.Sim
                 return;
             }
             Store(e);
-            if (e.LastNode == 0) { e.Order = Order.Idle; e.Target = 0; return; }
+            if (e.LastNode == 0 || e.Plan != null && e.Stage != null && e.Stage.Type == Cmd.Assist && Onward(e)) { e.Order = Order.Idle; e.Target = 0; return; }
             var n = Get(e.LastNode);
             if (n != null && !n.Dead) { int f = e.Fails; StartGather(e, n); e.Fails = f; } else { e.Target = 0; NextNode(e); }
         }
@@ -593,11 +601,12 @@ namespace Grenzmark.Sim
         void AfterBuild(Entity e, Entity b)
         {
             // Wer ein Feld oder eine Werkstatt baut, fängt dort gleich an
-            var w = WorkerOf(b); if (w != null && w != e || !Employ(e, b)) NextSite(e, b);
+            var w = WorkerOf(b); if (Pending(e)) { if (w == null && Backed(e) && Employ(e, b)) e.Plan = null; else Onward(e); return; }
+            if (w != null && w != e || !Employ(e, b)) NextSite(e, b);
         }
         void NextSite(Entity e, Entity done = null)
         {
-            Entity best = null; int bd = 9 * One;
+            if (Onward(e)) return; Entity best = null; int bd = 9 * One;
             foreach (var b in Buildings)
                 if (b.Owner == e.Owner && !b.Built && !b.Dead && b.Kind == Kind.Weir == e.IsShip && (e.IsShip || !Nautical || b.Isle == IsleOf(e))) { int d = DistTo(e.X, e.Y, b); if (d < bd) { bd = d; best = b; } }
             if (best != null) { SetOrder(e, Order.Build, best.Id, best.X, best.Y); return; }

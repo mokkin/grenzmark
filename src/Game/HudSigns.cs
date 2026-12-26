@@ -44,7 +44,7 @@ namespace Grenzmark.Game
         }
 
         // ------------------------------------------------------------ Rückfrage
-        enum Question { None, Quit, Resign }
+        enum Question { None, Quit, Resign, Fork }
         Question ask;
         /// <summary>Fragt nach, bevor es zurück ins Hauptmenü geht.</summary>
         void AskToQuit() { ask = Question.Quit; Halt(); }
@@ -60,9 +60,9 @@ namespace Grenzmark.Game
         }
         void Ask()
         {
-            bool quit = ask == Question.Quit, save = quit && m.Solo && !m.P.Defeated && !W.Over; var r = Window(save ? 640 : 500, 214);
+            if (ask == Question.Fork) { AskToFork(); return; } bool quit = ask == Question.Quit, save = quit && m.Solo && !m.P.Defeated && !W.Over; var r = Window(save ? 640 : 500, 214);
             Ui.Label(new Rect(r.x, r.y + 18, r.width, 34), quit ? "Spiel wirklich beenden?" : "Wirklich aufgeben?", Ui.CenterHead);
-            string why = !quit ? "Deine Siedlung ist dann verloren." : m.Solo ? save ? "Ohne zu speichern geht der Fortschritt verloren." : "Diese Partie ist dann vorbei." : App.I.Hosting ? "Du bist der Gastgeber: Ohne dich endet die Partie für alle." : "Deine Siedlung führt dann der Computer weiter.";
+            string why = !quit ? "Deine Siedlung ist dann verloren." : m.Solo ? save ? App.I.Taping ? "Der Stand wird von selbst gesichert und bleibt unter „Spiel laden“, bis zwanzig weitere Partien gespielt sind. Von Hand gespeichert bleibt er auf Dauer." : "Ohne zu speichern geht der Fortschritt verloren." : "Diese Partie ist dann vorbei." : App.I.Hosting ? "Du bist der Gastgeber: Ohne dich endet die Partie für alle." : "Deine Siedlung führt dann der Computer weiter.";
             Ui.Label(new Rect(r.x + 24, r.y + 66, r.width - 48, 60), why, Ui.Center); float w = save ? 190 : 210, gap = (r.width - (save ? 3 : 2) * w) / (save ? 4 : 3), x = r.x + gap;
             bool B(string s) { bool hit = Ui.Btn(new Rect(x, r.yMax - 64, w, 42), s); x += w + gap; return hit; }
             if (B(quit ? "Nein, weiterspielen" : "Nein")) { Resume(); return; }
