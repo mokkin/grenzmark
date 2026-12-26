@@ -33,7 +33,7 @@ Spielstände, Aufzeichnungen und Einstellungen: Linux `~/.local/share/godot/app_
 
 ### Wie die Partie durchs Internet kommt
 
-1. Gastgeber und Gast fragen STUN-Server (Cloudflare, Google, sipgate, Nextcloud), unter welcher Adresse sie von außen zu sehen sind. Die Server erfahren dabei nur die IP-Adresse. Das geschieht erst, wenn der Gastgeber die Tafel öffnet oder der Gast eine Einladung einfügt.
+1. Gastgeber und Gast fragen STUN-Server (Cloudflare, Google, sipgate, Nextcloud), unter welcher Adresse sie von außen zu sehen sind. Die Server erfahren dabei nur die IP-Adresse. Das geschieht erst, wenn der Gastgeber die Tafel öffnet oder der Gast eine Einladung einfügt. Die Umgebungsvariable `GRENZMARK_STUN=server:port,server:port` ersetzt die Liste, `GRENZMARK_STUN=keine` schaltet die Abfrage ab.
 2. Der Gastgeber bittet seinen Router um eine Freigabe für einen UDP-Anschluss (NAT-PMP oder UPnP), bevorzugt **47811**. Klappt das, genügt die Einladung. Kommt der Gast trotzdem nicht herein, versucht sein Spiel dasselbe an seinem Router. Am Ende nimmt das Spiel die Freigabe zurück.
 3. Sonst klopfen beide Seiten gleichzeitig beieinander an, dann halten beide Router die Pakete für erwartet. Dafür schickt der Gast dem Gastgeber eine kurze Antwort zurück, die ihm sein Spiel anzeigt.
 4. Wechseln beide Router ständig den Anschluss oder sperrt ein Netz UDP, bleibt der Vermittler: ein kleines eigenes Programm im Ordner [`Vermittler`](Vermittler/README.md), das der Gastgeber mit seiner Adresse einträgt.

@@ -15,7 +15,7 @@ static class Program
           --pfad    geheimer Teil der Adresse; ohne ihn darf jeder den Dienst benutzen
           --still   keine Meldungen über Räume
 
-        Im Spiel unter „Optionen“ eintragen: RECHNER:PORT/GEHEIM, etwa beispiel.de:47812/geheim
+        Im Spiel auf der Tafel „Übers Internet einladen“ eintragen: RECHNER:PORT/GEHEIM, etwa beispiel.de:47812/geheim
         """;
 
     static int Main(string[] args)

@@ -74,6 +74,12 @@ namespace Grenzmark.Net
         /// <summary>Adressen im eigenen Netz, die wichtigste zuerst; so finden sich auch zwei Rechner im selben Haus oder in einem VPN.</summary>
         internal static List<IPAddress> Homes()
         {
+            // Unter Windows dauert das Aufzählen spürbar, und die Tafel fragt jede Sekunde nach
+            lock (known) { long now = Environment.TickCount64; if (known.Count == 0 || now - knownAt > 15000) { knownAt = now; known.Clear(); known.AddRange(Look()); } return new List<IPAddress>(known); }
+        }
+        static readonly List<IPAddress> known = new List<IPAddress>(); static long knownAt;
+        static List<IPAddress> Look()
+        {
             var l = new List<IPAddress>(); var main = Facing(IPAddress.Parse("9.9.9.9")); if (main != null && !IPAddress.IsLoopback(main)) l.Add(main);
             try
             {
