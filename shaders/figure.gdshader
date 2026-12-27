@@ -7,6 +7,7 @@ varying float foot;
 // Lage in der Faltenkarte: ganzer Teil von x = Stofflage, 0 = keine
 varying vec2 crease;
 #define FOLDS
+#define FIGURE
 // Knochenlagen: je Figur eine Zeile, je Knochen drei Bildpunkte (Zeilen einer 3x4-Matrix)
 uniform sampler2D bones : filter_nearest, repeat_disable;
 

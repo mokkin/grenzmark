@@ -44,8 +44,8 @@ namespace Grenzmark.Art
         public int Skirt = -1, MateSkirt = -1; public float Hem, MateHem; public static readonly V3[] Hinge = { new V3(.055f, .345f, .060f), new V3(.055f, .345f, -.040f), new V3(-.055f, .345f, -.040f), new V3(-.055f, .345f, .060f) };
         /// <summary>Schrittlänge der Vierbeiner, Fußabstand des Reiters, Radhalbmesser der Geräte.</summary>
         public float Stride = .5f, FootX = .2f, WheelRadius = .2f;
-        /// <summary>Sitzpunkt des Reiters auf dem Pferd in Ruhelage; ManeSide: Seite, auf die die Mähne fällt (1 = rechts).</summary>
-        public V3 Seat; public float ManeSide = 1;
+        /// <summary>Sitzpunkt des Reiters auf dem Pferd in Ruhelage; ManeSide: Seite, auf die die Mähne fällt (1 = rechts); Belly: tiefster Punkt von Brust und Bauch eines Tieres.</summary>
+        public V3 Seat; public float ManeSide = 1, Belly;
         /// <summary>Vierbeiner: je Bein Zehe und Ferse am Boden; um sie rollt der Huf ab.</summary>
         public readonly V3[] Tread = new V3[8];
         /// <summary>Erste der vier Bahnen eines Rosskleids (vorn links, vorn rechts, hinten links, hinten rechts) oder -1; DressHem = Höhe des Saums, DressStiff = Steife des Harnischs. Drop: Aufhängepunkte.</summary>

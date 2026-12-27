@@ -6,13 +6,15 @@ namespace Grenzmark.Art
     /// <summary>Haarkleid eines Tieres. Dark: wie stark Beine, Maul und Ohren dunkel werden; Blaze: Blesse; Socks: weiße Beine (ein Bit je Bein); Shade: Anteil der natürlichen Helligkeitsflecken.</summary>
     public sealed class Coat
     {
-        public Rgb Body, Points, Mane, Tail, Hoof = new Rgb(.115f, .085f, .065f, Mat.Plain), Bare = new Rgb(.055f, .042f, .040f, Mat.Plain), Horn = new Rgb(.30f, .22f, .13f, Mat.Bark), White = new Rgb(.72f, .69f, .62f, Mat.Plain); public float Dark = 1, Blaze, Shade = .42f; public int Socks;
+        public Rgb Body, Points, Mane, Tail, Hoof = new Rgb(.115f, .085f, .065f, Mat.Plain), Bare = new Rgb(.055f, .042f, .040f, Mat.Plain), Horn = new Rgb(.30f, .22f, .13f, Mat.Bark), White = new Rgb(.72f, .69f, .62f, Mat.Plain);
+        /// <summary>Tine: blanke Enden eines Geweihs. Wild: Die helle Zeichnung gilt am ganzen Tier, nicht nur als Blesse und an den Beinen.</summary>
+        public Rgb? Tine; public bool Wild; public float Dark = 1, Blaze, Shade = .42f; public int Socks;
         public Coat(Rgb body, Rgb points, Rgb mane) { Body = body.As(Mat.Plain); Points = points.As(Mat.Plain); Mane = mane.As(Mat.Hair); Tail = Mane; }
         /// <summary>Farbe einer Ecke; die vier Werte erklärt Werkstatt/tiere.py.</summary>
         public Rgb At(int bone, (byte r, byte g, byte b, byte a) q)
         {
-            float light = q.a / 255f; if (q.r > 240) return Horn * light; if (q.r > 220) return Rgb.Mix(Bare, White, Blaze * .35f * q.g / 255f) * light; if (q.r > 205) return Hoof * light;
-            var c = Rgb.Mix(Body * (1 + (q.b / 128f - 1) * Shade), Points, Dark * MathF.Min(1, q.r / 200f)); float w = q.g / 255f; if (w > 0) { int leg = (bone - Bones.Legs) / Bones.Leg; w *= bone >= Bones.Legs ? (Socks >> leg & 1) : Blaze; c = Rgb.Mix(c, White, w); }
+            float light = q.a / 255f; if (q.r > 240) return (Tine is Rgb t ? Rgb.Mix(Horn, t, q.b / 255f) : Horn) * light; if (q.r > 220) return Rgb.Mix(Bare, White, (Wild ? 1 : Blaze) * .35f * q.g / 255f) * light; if (q.r > 205) return Hoof * light;
+            var c = Rgb.Mix(Body * (1 + (q.b / 128f - 1) * Shade), Points, Dark * MathF.Min(1, q.r / 200f)); float w = q.g / 255f; if (w > 0) { if (!Wild) { int leg = (bone - Bones.Legs) / Bones.Leg; w *= bone >= Bones.Legs ? (Socks >> leg & 1) : Blaze; } c = Rgb.Mix(c, White, w); }
             return c * light;
         }
         static Coat Of(float r, float g, float b, float pr, float pg, float pb, float mr, float mg, float mb) => new Coat(new Rgb(r, g, b), new Rgb(pr, pg, pb), new Rgb(mr, mg, mb));
@@ -73,10 +75,10 @@ namespace Grenzmark.Art
             }
             b.Bone = 0; b.At(0, 0, 0); return o;
         }
-        /// <summary>Teil der Flanke; rechts gespiegelt (Rumpf und Kruppe bleiben dieselben Knochen).</summary>
+        /// <summary>Teil der linken Seite; rechts gespiegelt (Rumpf und Kruppe bleiben dieselben Knochen, die Beine tauschen).</summary>
         static void Flank(MeshData b, Piece p, int o, Func<int, Rgb?> dye, bool right)
         {
-            if (!right) { b.Wear(p, o, dye); return; } int from = b.Pos.Count; b.Wear(p, o, dye); V3 T(V3 q) => P(-q.X, q.Y, q.Z); for (int i = from; i < b.Pos.Count; i++) { b.Pos[i] = T(b.Pos[i]); b.Nor[i] = T(b.Nor[i]); } for (int i = from; i + 2 < b.Pos.Count; i += 3) b.Swap(i + 1, i + 2);
+            if (!right) { b.Wear(p, o, dye); return; } int from = b.Pos.Count; b.Wear(p, o, dye); V3 T(V3 q) => P(-q.X, q.Y, q.Z); for (int i = from; i < b.Pos.Count; i++) { b.Pos[i] = T(b.Pos[i]); b.Nor[i] = T(b.Nor[i]); var k = b.Skin[i]; b.Skin[i] = (Other(k.a), Other(k.b), k.w); } byte Other(byte x) { int l = x - o - Bones.Legs; return l < 0 || l >= 4 * Bones.Leg ? x : (byte)(o + Bones.Legs + (l / Bones.Leg ^ 1) * Bones.Leg + l % Bones.Leg); } for (int i = from; i + 2 < b.Pos.Count; i += 3) b.Swap(i + 1, i + 2);
         }
         /// <summary>Zugpferd mit Kumt, Sielen und Scheuklappen; liefert den ersten Knochen. ring und eye: Gebissring und Zügelauge links.</summary>
         static int DraughtHorse(Model m, Coat coat, Rgb team, out V3 ring, out V3 eye, out V3 hook)

@@ -1,4 +1,4 @@
-"""Holt die gemeinfreien Vorlagen (CC0) von ambientCG und Poly Haven und legt sie in ein Lager außerhalb des Projekts."""
+"""Holt die gemeinfreien Vorlagen (CC0) von ambientCG, Poly Haven und OpenGameArt und legt sie in ein Lager außerhalb des Projekts."""
 import io, json, os, time, urllib.request, zipfile
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image
@@ -75,3 +75,12 @@ def blattwerk(name, teil='', stufe='2k'):
                 e = d[k].get(stufe) or d[k]['1k']; f = e.get('png' if n == 'deckung' else 'jpg') or e.get('jpg') or e.get('png'); u = f['url']
                 r[n] = _datei(f'{LAGER}/polyhaven/{name}-{teil}{stufe}/{n}{os.path.splitext(u)[1]}', lambda: hole(u))
     return r
+
+TIERE = {'hirsch': ('deer1.blend', ''), 'hindin': ('doe.blend', ''), 'pferd': ('horse.zip', 'horse_aus/horse')}
+
+def tier(name):
+    """Tiervorlage von OpenGameArt: Pfad der Datei, bei einem Archiv der des entpackten Ordners."""
+    datei, innen = TIERE[name]; ort = f'{LAGER}/tiere/{name}'; pfad = _datei(f'{ort}/{datei}', lambda: hole('https://opengameart.org/sites/default/files/' + datei, 300))
+    if not innen: return pfad
+    if not os.path.exists(f'{ort}/{innen}'): zipfile.ZipFile(pfad).extractall(f'{ort}/{innen.split("/")[0]}')
+    return f'{ort}/{innen}'

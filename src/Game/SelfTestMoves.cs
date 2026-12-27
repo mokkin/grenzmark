@@ -22,11 +22,11 @@ namespace Grenzmark.Game
         static Action<Act, float> Fall() => (a, t) => a.Dead = t < 0 ? -1 : t;
         async Task Moves()
         {
-            var vp = new SubViewport { Size = new Vector2I(1800, 1000), OwnWorld3D = true, Msaa3D = Viewport.Msaa.Msaa4X, RenderTargetUpdateMode = SubViewport.UpdateMode.Always }; AddChild(vp); var cam = new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal }; vp.AddChild(cam); cam.Current = true; App.Light(vp); var crowd = new Crowd(); vp.AddChild(crowd); int broken = 0;
+            var vp = new SubViewport { Size = new Vector2I(1800, 1000), OwnWorld3D = true, Msaa3D = Viewport.Msaa.Msaa4X, RenderTargetUpdateMode = SubViewport.UpdateMode.Always }; AddChild(vp); var cam = new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal }; vp.AddChild(cam); cam.Current = true; Daylight(vp); var crowd = new Crowd(); vp.AddChild(crowd); int broken = 0;
             string only = OS.GetEnvironment("NUR");
             async Task Sheet(string name, float gap, float yaw, params (Kind k, int seed, float from, float to, Action<Act, float> set)[] rows)
             {
-                if (only != "" && !name.Contains(only)) return; int cols = OS.GetEnvironment("SPALTEN") is string wantCols && wantCols != "" ? wantCols.ToInt() : 10; bool spin = name.EndsWith("rundum"); float high = MathF.Max(gap * 1.12f, spin ? 1.32f : 1.08f); var ground = new List<Node>();
+                if (only != "" && !Array.Exists(only.Split('|'), name.Contains)) return; int cols = OS.GetEnvironment("SPALTEN") is string wantCols && wantCols != "" ? wantCols.ToInt() : 10; bool spin = name.EndsWith("rundum"); float high = MathF.Max(gap * 1.12f, spin ? 1.32f : 1.08f); var ground = new List<Node>();
                 for (int r = 0; r < rows.Length; r++)
                 {
                     var g = new MeshData(); g.At(0, -.02f, 0).Box(cols * gap + .6f, .02f, gap * .9f, new Rgb(0x86A552, Mat.Grass)); var n = new MeshInstance3D { Mesh = Util.ToMesh(g), MaterialOverride = Util.Lit(), Position = new Vector3((cols - 1) * gap / 2, -r * high, 0) }; vp.AddChild(n); ground.Add(n);

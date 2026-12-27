@@ -13,7 +13,7 @@ from scipy.spatial import cKDTree
 import quellen, netz, relief
 from relief import norm
 
-LAGER = f'{quellen.LAGER}/tierkammer'; VORLAGE = f'{quellen.LAGER}/tiere'
+LAGER = f'{quellen.LAGER}/tierkammer'
 KN = {n: i for i, n in enumerate(('Rumpf', 'Kruppe', 'Hals', 'Hals2', 'Kopf', 'OhrL', 'OhrR', 'Schweif', 'Schweif2', 'Schweif3', 'Maehne', 'Maehne2'))}
 for i, s in enumerate(('VL', 'VR', 'HL', 'HR')):
     for j, t in enumerate(('Ober', 'Unter', 'Roehre', 'Huf')): KN[t + s] = 12 + i * 4 + j
@@ -31,8 +31,9 @@ def drin(p, ecken):
 
 # ---- Netze ------------------------------------------------------------------------------------------------------------------------------------
 def lade(pfad, namen, rund=0):
-    """Ecken, Flächen und Bildlagen (je Flächenecke) der genannten Netze einer Vorlage; rund = so oft geglättet unterteilt. Skripte der Datei bleiben aus."""
+    """Ecken, Flächen und Bildlagen (je Flächenecke) der genannten Netze einer Vorlage (Name oder Pfad); rund = so oft geglättet unterteilt. Skripte der Datei bleiben aus."""
     import bpy
+    if pfad in quellen.TIERE: pfad = quellen.tier(pfad)
     if pfad.endswith('.blend'): bpy.ops.wm.open_mainfile(filepath=pfad, load_ui=False, use_scripts=False)
     else: bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.wm.obj_import(filepath=pfad)
     aus = {}
@@ -157,7 +158,7 @@ def augen(name, mitten, r, blick):
     P, T_ = np.array(P), np.array(T_); g = np.linalg.norm(np.cross(P[T_[:, 1]] - P[T_[:, 0]], P[T_[:, 2]] - P[T_[:, 0]]), axis=1) > 1e-12; s = relief.Frei(name, P, T_[g], KN['Kopf'], zone=np.array(Z)[g], weite=.004, stark=.3).fertig(); s.schaufarbe = {0: '1c120c', 1: 'f4f0ea'}; return s
 class Haar:
     """Strähnen als flache, spitz zulaufende Bänder mit rundem Querschnitt; die Haarfasern laufen der Länge nach. genau und grob: Listen aus (Weg, halbe Breiten, Dicke, Querrichtung, Helligkeit, Knochen a, b, Gewichte)."""
-    bild = None; schaufarbe = {0: '2a1c14'}
+    bild = None; schaufarbe = {0: '2a1c14'}; seiten = 4
     def __init__(s, name, genau, grob): s.name, s.genau, s.grob = name, genau, grob
     def bau(s, liste, seiten):
         P, N_, U, C, A, B, G, T_ = [], [], [], [], [], [], [], []; k0 = 0
@@ -172,7 +173,7 @@ class Haar:
         P, N_, U, C, A, B, G = [np.concatenate(x) for x in (P, N_, U, C, A, B, G)]; T_ = np.array(T_); return P, N_, U, C, (A, B, G), T_
     def teile(s, platz=None):
         aus = []; sicht = lambda v: np.stack([-v[:, 0], v[:, 2], -v[:, 1]], 1)
-        for i, (l, n) in enumerate(((s.genau, 4), (s.grob, 3))): P, N_, U, C, K, t = s.bau(l, n); aus.append(netz.teil(s.name + ('~' if i else ''), sicht(P), sicht(N_), t[:, [0, 2, 1]], U, np.stack([np.zeros(len(P)), np.zeros(len(P)), np.zeros(len(P)), np.clip(C, 0, 1)], 1), K))
+        for i, (l, n) in enumerate(((s.genau, s.seiten), (s.grob, 3))): P, N_, U, C, K, t = s.bau(l, n); aus.append(netz.teil(s.name + ('~' if i else ''), sicht(P), sicht(N_), t[:, [0, 2, 1]], U, np.stack([np.zeros(len(P)), np.zeros(len(P)), np.zeros(len(P)), np.clip(C, 0, 1)], 1), K))
         return aus
 def fall(baum, start, los, laenge, schritte, zug, luft, rnd, wirr=.0, ziel=(0, 0, -1)):
     """Weg einer Strähne: startet in Richtung los, sinkt mit der Schwere und bleibt über der Haut."""
@@ -227,7 +228,7 @@ def behaarung(name, haut, G, maehne=.155, seite=-1, schweif=.47, koeten=0.0, sch
     return aus
 
 # ---- Pferd ------------------------------------------------------------------------------------------------------------------------------------
-PFERD = f'{VORLAGE}/pferd/horse_aus/horse'; AUGEN = [(.435, -7.17, 3.12), (-.435, -7.17, 3.12)]
+AUGEN = [(.435, -7.17, 3.12), (-.435, -7.17, 3.12)]
 # Gelenke der Vorlage in ihren eigenen Maßen (Hufe der linken Seite; die rechte ist gespiegelt)
 PFERDGELENKE = dict(Rumpf=(0, -1.5, 1.3), Kruppe=(0, 1.7, 1.7), Hals=(0, -3.05, 2.05), Hals2=(0, -4.75, 2.95), Kopf=(0, -6.35, 3.45), OhrL=(.50, -6.72, 3.98), Schweif=(0, 4.55, 2.15), Schweif2=(0, 5.0, 1.2), Schweif3=(0, 5.2, -.6), Maehne=(0, -3.6, 3.55), Maehne2=(0, -5.4, 4.0),
     OberV=(.95, -2.6, 1.7), UnterV=(1.15, -2.42, -.55), RoehreV=(1.29, -2.08, -2.45), HufV=(1.34, -1.77, -3.92), OberH=(.85, 2.75, 1.5), UnterH=(1.05, 2.55, -.40), RoehreH=(1.0, 3.15, -2.02), HufH=(1.0, 2.80, -3.85))
@@ -263,7 +264,7 @@ def farbtrennung(bild, p, t, nr, g, da, weite, weiss=None, satt=.35, tiefe=1.0):
     return np.clip(ton, .35, 2.4), mitte / np.maximum(summe, 1)[:, None], ablesen(w[..., None].astype(float), t, nr, g, da, n)[0][:, 0]
 def pferd(name, breit, tief, bein, glied, kopf, hals, hoehe, anteile, leiht=None, **haare):
     from PIL import Image
-    d = lade(f'{PFERD}/LD_HorseRtime02.obj', ['Plane'], 1); p, f, uv = d['Plane']; t, uv = dreiecke(f, uv); p = np.r_[p, np.array(AUGEN + [(0, -.55, 3.1)])]   # zuletzt Augen und Sitzpunkt, die alles mitmachen
+    d = lade(f'{quellen.tier("pferd")}/LD_HorseRtime02.obj', ['Plane'], 1); p, f, uv = d['Plane']; t, uv = dreiecke(f, uv); p = np.r_[p, np.array(AUGEN + [(0, -.55, 3.1)])]   # zuletzt Augen und Sitzpunkt, die alles mitmachen
     m, r = pferdmarken(p); W = gewichte(p, t, m, r); G = gelenke(PFERDGELENKE); p0 = p.copy()
     # Bau: schmaler, weniger Bauch, längere und feinere Beine
     hoch = lambda z: np.where(z > 1.0, z, np.where(z > -1.0, 1 + (z - 1) * tief, 1 - 2 * tief + (z + 1) * bein)); quer = lambda q: np.where(q[..., 2] > -.6, breit, breit + (1 - breit) * .35)
@@ -280,9 +281,9 @@ def pferd(name, breit, tief, bein, glied, kopf, hals, hoehe, anteile, leiht=None
     for s, z0 in tiefst.items(): a = W[:, [KN[n + s] for n in ('Unter', 'Roehre', 'Huf')]].sum(1); o = G[KN['Unter' + s]][2]; k = (o - boden) / (o - z0); g_ = np.clip((o - p[:, 2]), 0, None) * (k - 1) * a; p[:, 2] -= g_; [G.__setitem__((KN[n + s], 2), o - (o - G[KN[n + s]][2]) * k) for n in ('Roehre', 'Huf')]
     rist = p[(abs(p0[:, 0]) < .2) & (abs(p0[:, 1] + 2.0) < .25) & (p0[:, 2] > 3)][:, 2].max(); s = hoehe / (rist - boden); null = np.array([0, .25, boden]); p = (p - null) * s; G = (G - null) * s
     # Karte: Zeichnung und Relief der Vorlage
-    w = relief.N - 2 * relief.RAND; nr, g, da = abdruck(uv, w, w); bild = groesse(np.asarray(Image.open(f'{PFERD}/HorseMain2k00.png').convert('RGB'), 'float32') / 255, w, w); bild = np.clip(bild, 0, 1) ** 2.2; ort = auftragen(p0, t, nr, g); hell = bild @ np.array([.3, .55, .15]); bunt = (bild.max(-1) - bild.min(-1)) / np.maximum(bild.max(-1), 1e-3)
-    weiss = (hell > .30) & (bunt < .42) & ((ort[..., 2] < -2.6) | (abs(ort[..., 0]) < .62) & (ort[..., 1] < -6.2)); weiss = nd.binary_opening(weiss, iterations=2) & da; ton, mittel, zeichnung = farbtrennung(bild, p, t, nr, g, da, .055, weiss, tiefe=.68); ao = groesse(np.asarray(Image.open(f'{PFERD}/HorseMain2k00AO00.png').convert('RGB'), 'float32') / 255, w, w)[..., 0]; ton *= np.where(da, np.clip(ao / np.median(ao[da]), .55, 1.08) ** .45, 1)[..., None]
-    n = groesse(np.asarray(Image.open(f'{PFERD}/HorseMain2k00Norm00.png').convert('RGB'), 'float32') / 127.5 - 1, w, w); gut = n[..., 2] > .2; tx, ty = [nd.gaussian_filter(np.where(gut, np.clip(n[..., k] / np.maximum(np.linalg.norm(n, axis=-1), .2), -.85, .85), 0), .6) for k in (0, 1)]; feld = np.log(np.maximum(ton.mean(-1), .2)); feld = nd.gaussian_filter(feld, .7) - nd.gaussian_filter(feld, 5); neig = np.stack([tx - np.gradient(feld, axis=1) * .9, ty + np.gradient(feld, axis=0) * .9], -1)
+    w = relief.N - 2 * relief.RAND; nr, g, da = abdruck(uv, w, w); bild = groesse(np.asarray(Image.open(f'{quellen.tier("pferd")}/HorseMain2k00.png').convert('RGB'), 'float32') / 255, w, w); bild = np.clip(bild, 0, 1) ** 2.2; ort = auftragen(p0, t, nr, g); hell = bild @ np.array([.3, .55, .15]); bunt = (bild.max(-1) - bild.min(-1)) / np.maximum(bild.max(-1), 1e-3)
+    weiss = (hell > .30) & (bunt < .42) & ((ort[..., 2] < -2.6) | (abs(ort[..., 0]) < .62) & (ort[..., 1] < -6.2)); weiss = nd.binary_opening(weiss, iterations=2) & da; ton, mittel, zeichnung = farbtrennung(bild, p, t, nr, g, da, .055, weiss, tiefe=.68); ao = groesse(np.asarray(Image.open(f'{quellen.tier("pferd")}/HorseMain2k00AO00.png').convert('RGB'), 'float32') / 255, w, w)[..., 0]; ton *= np.where(da, np.clip(ao / np.median(ao[da]), .55, 1.08) ** .45, 1)[..., None]
+    n = groesse(np.asarray(Image.open(f'{quellen.tier("pferd")}/HorseMain2k00Norm00.png').convert('RGB'), 'float32') / 127.5 - 1, w, w); gut = n[..., 2] > .2; tx, ty = [nd.gaussian_filter(np.where(gut, np.clip(n[..., k] / np.maximum(np.linalg.norm(n, axis=-1), .2), -.85, .85), 0), .6) for k in (0, 1)]; feld = np.log(np.maximum(ton.mean(-1), .2)); feld = nd.gaussian_filter(feld, .7) - nd.gaussian_filter(feld, 5); neig = np.stack([tx - np.gradient(feld, axis=1) * .9, ty + np.gradient(feld, axis=0) * .9], -1)
     glanz = np.clip(.62 + .5 * (ton.mean(-1) - 1), .3, .9)
     # Farbbereiche je Ecke
     x, y, z = abs(p0[:, 0]), p0[:, 1], p0[:, 2]; dunkel = np.maximum(stufe(-1.7, -2.7, z), .9 * stufe(-7.35, -7.9, y) * stufe(2.4, 1.7, z)); dunkel = np.maximum(dunkel, .75 * W[:, [KN['OhrL'], KN['OhrR']]].sum(1) * stufe(4.05, 4.5, z)); l = mittel @ np.array([.3, .55, .15]); braun = np.median(l[(z > 0) & (z < 2) & (abs(y) < 2)]); nat = np.clip(l / braun, .45, 1.6); nat = np.where(zeichnung > .3, 1, nat); r = dunkel * 200
@@ -307,4 +308,4 @@ def haupt():
         time.sleep(.2)
     alle = [s for n in TEILE if os.path.exists(f'{LAGER}/{n}.stueck') for s in pickle.load(open(f'{LAGER}/{n}.stueck', 'rb'))]
     import geschirr; geschirr.unterkleid(alle); relief.schreiben('tiere', alle, erste=3)
-if __name__ == '__main__': import tiere, geschirr; tiere.haupt()   # über das Modul, damit abgelegte Stücke ihre Klasse wiederfinden
+if __name__ == '__main__': import tiere, geschirr, wild; tiere.haupt()   # über das Modul, damit abgelegte Stücke ihre Klasse wiederfinden

@@ -86,7 +86,9 @@ void fragment() {
 	ALBEDO = c * seen;
 	EMISSION = lamplight(c, f.b, world, TIME) * seen;
 	vec3 up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
-	NORMAL = normalize((VIEW_MATRIX * vec4(up + vec3(n.x, 0.0, -n.y) * 0.95, 0.0)).xyz);
+	up = normalize(up + vec3(n.x, 0.0, -n.y) * 0.95);
+	NORMAL = normalize((VIEW_MATRIX * vec4(up, 0.0)).xyz);
+	IRRADIANCE = dome(up);
 	ROUGHNESS = mix(0.96, 0.52, wet);
 	SPECULAR = 0.2 * seen;
 }

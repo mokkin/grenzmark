@@ -27,6 +27,9 @@ namespace Grenzmark.Game
             Key a = keys[i], b = keys[i + 1]; float k = Mathf.Clamp((t - a.T) / (b.T - a.T), 0, 1); float L(float x, float y) => Mathf.Lerp(x, y, k);
             sun.LightColor = a.SunC.Lerp(b.SunC, k); sun.LightEnergy = L(a.Sun, b.Sun); sun.Rotation = new Vector3(-Mathf.DegToRad(L(a.Height, b.Height)), -Mathf.DegToRad(L(a.Side, b.Side)), 0);
             env.AmbientLightColor = a.AmbC.Lerp(b.AmbC, k); env.AmbientLightEnergy = L(a.Amb, b.Amb); env.AdjustmentSaturation = L(a.Sat, b.Sat); Night = L(a.Night, b.Night);
+            // Himmel von oben, Widerschein der besonnten Wiese von unten
+            Color sky = env.AmbientLightColor.SrgbToLinear() * env.AmbientLightEnergy, day = sun.LightColor.SrgbToLinear() * (sun.LightEnergy * Mathf.Sin(-sun.Rotation.X)); float open = Mathf.Lerp(1.45f, 1.15f, Night); static Vector3 V(Color c) => new Vector3(c.R, c.G, c.B); float az = sun.Rotation.Y, far = Mathf.Min(1, sun.LightEnergy) * (1 - .5f * Night);
+            RenderingServer.GlobalShaderParameterSet("sky_above", V(sky) * open); RenderingServer.GlobalShaderParameterSet("sky_below", V(sky) * .55f + V(day) * new Vector3(.150f, .135f, .085f)); RenderingServer.GlobalShaderParameterSet("sunward", new Vector3(Mathf.Sin(az), 0, Mathf.Cos(az)) * far);
             RenderingServer.GlobalShaderParameterSet("night", Night);
         }
         /// <summary>Wind für alles, was weht: Böe (etwa -1,5 bis 1,5), Kompassrichtung, in die er bläst, und Stärke von 0 bis 1.</summary>

@@ -61,6 +61,7 @@ void fragment() {
 	vec3 c = COLOR.rgb * tint * grain * clouds(world, TIME);
 	if (leaf) c *= mix(vec3(0.84, 0.90, 0.80), vec3(1.14, 1.06, 1.05), own);
 	NORMAL = n;
+	IRRADIANCE = dome((INV_VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	ALBEDO = c * seen;
 	EMISSION = lamplight(c, f.b, world, TIME) * seen;
 	if (leaf) BACKLIGHT = c * seen * vec3(0.62, 0.66, 0.22);

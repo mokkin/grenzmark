@@ -32,6 +32,18 @@ wind={
 "type": "vec3",
 "value": Vector3(0.717, 0.697, 0.5)
 }
+sky_above={
+"type": "vec3",
+"value": Vector3(0.26, 0.31, 0.38)
+}
+sky_below={
+"type": "vec3",
+"value": Vector3(0.16, 0.145, 0.105)
+}
+sunward={
+"type": "vec3",
+"value": Vector3(0.5, 0.0, 0.5)
+}
 
 [rendering]
 

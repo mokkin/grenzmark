@@ -43,6 +43,7 @@ void fragment() {
 	c = mix(own, soil * mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 0.35) * 1.18, green);
 	c *= look.w * mix(0.70, 1.14, smoothstep(0.0, 0.55, look.z));
 	if (!FRONT_FACING) NORMAL = -NORMAL;               // Halme von beiden Seiten gleich hell
+	IRRADIANCE = dome((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	ALBEDO = c;
 	EMISSION = lamplight(c, lamp, vec3(0.0), TIME);
 	BACKLIGHT = c * vec3(0.45, 0.5, 0.2);

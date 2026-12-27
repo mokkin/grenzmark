@@ -190,7 +190,7 @@ namespace Grenzmark.Game
             return Shoot(key, root, parts, ship ? 16 : 28, unit ? 20 : 35, ship ? .62f : .45f);
         }
         /// <summary>Im Symbol stehen Fahnen still und breit, sonst sähe jedes Bild je nach Wetter anders aus.</summary>
-        static ShaderMaterial Calm() { var m = Util.Lit(); m.SetShaderParameter("calm", 1f); return m; }
+        static ShaderMaterial Calm() { var m = Util.Lit(); m.SetShaderParameter("calm", 1f); m.SetShaderParameter("studio", 1f); return m; }
         /// <summary>Bauten im Wasser: Pfähle enden an der Oberfläche, darunter liegt ein Stück See.</summary>
         static MeshData Afloat(Model src, Kind k)
         {

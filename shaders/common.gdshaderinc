@@ -8,6 +8,11 @@ uniform vec3 tint = vec3(1.0);
 global uniform float night;
 global uniform vec3 wind;   // xy = wohin er weht (Welt x, z), z = Stärke von 0 bis 1
 
+global uniform vec3 sky_above;   // Himmelslicht auf Flächen, die nach oben schauen
+global uniform vec3 sky_below;   // Widerschein des Bodens auf Flächen, die nach unten schauen
+global uniform vec3 sunward;     // waagerecht zur Sonne hin; dort ist der Himmel heller
+uniform float studio = 0.0;      // 1 = Symbolbild: gleichmäßiges Licht statt der Tageszeit
+
 // Ebenen in „detail“
 const float NOISE = 0.0; const float WAVES = 1.0;
 // Böden in „hue“ und „form“
@@ -22,6 +27,10 @@ const float BUMP[43] = float[43](0.0, 1.00, 1.00, 1.00, 1.00, 1.00, 0.80, 0.9, 0
 const float VIVID[43] = float[43](0.0, 0.70, 0.80, 0.90, 0.80, 0.90, 0.60, 0.1, 0.2, 0.5, 0.5, 0.9, 0.80, 0.8, 0.0, 0.0, 0.0, 0.2, 0.1, 0.8, 0.9, 0.0, 0.35, 0.90, 0.6, 0.1, 0.2, 0.2, 0.8, 0.1, 0.9, 0.8, 0.3, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.8);
 const vec3 LAMP = vec3(1.0, 0.60, 0.27);
 
+// Umgebungslicht einer Fläche mit der Richtung n (Welt): oben kühler Himmel, unten der warme Widerschein des Bodens
+vec4 dome(vec3 n) {
+	return vec4(mix(sky_below, sky_above, 0.5 + 0.5 * n.y) * (1.0 + 0.35 * dot(n, sunward)), 1.0 - studio);
+}
 vec3 fog_at(vec3 w) {
 	return fog_scale > 0.0 ? texture(fog_map, vec2(w.x, -w.z) * fog_scale).rgb : vec3(1.0, 0.0, 0.0);
 }

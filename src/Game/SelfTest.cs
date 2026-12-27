@@ -166,10 +166,12 @@ namespace Grenzmark.Game
             var l = new System.Collections.Generic.List<(string, Func<Texture2D>)>(); foreach (Tech t in Enum.GetValues(typeof(Tech))) if (t != Tech.None) l.Add((t.ToString(), () => Icons.Of(t, (int)t % 8))); await Sheet("y1-forschungen", 8, l);
             l.Clear(); foreach (Kind k in Enum.GetValues(typeof(Kind))) if (k != Kind.None && k != Kind.Marker && !k.Scenery()) l.Add((k.ToString(), () => Icons.Get(k, k.Beast() ? -1 : (int)k % 8, Faction.Boehmen))); await Sheet("y2-arten", 12, l);
         }
+        /// <summary>Licht einer Prüftafel: wie im Spiel zur Stunde STUNDE (sonst Mittag), davor heller Dunst als Hintergrund.</summary>
+        static void Daylight(Node vp) { var sun = App.Light(vp, out var env); Sky.Apply(sun, env, OS.GetEnvironment("STUNDE") is string h && h != "" ? h.ToFloat() : Sky.Noon); env.BackgroundColor = new Color(.42f, .47f, .52f); }
         async Task Gallery()
         {
             var vp = new SubViewport { Size = new Vector2I(1600, 900), OwnWorld3D = true, Msaa3D = Viewport.Msaa.Msaa4X, RenderTargetUpdateMode = SubViewport.UpdateMode.Always }; AddChild(vp);
-            var cam = new Camera3D { Fov = 30 }; vp.AddChild(cam); cam.Current = true; App.Light(vp);
+            var cam = new Camera3D { Fov = 30 }; vp.AddChild(cam); cam.Current = true; Daylight(vp);
             var crowd = new Crowd(); vp.AddChild(crowd); var root = new Node3D(); vp.AddChild(root); var lit = Util.Lit(); var leaf = Util.Shaded("foliage");
             async Task Take(string name, Vector3 look, float dist, float pitch, System.Collections.Generic.List<(Kind k, int owner, Faction f, int v, float x, float z, float yaw)> set)
             {

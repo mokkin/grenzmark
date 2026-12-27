@@ -226,13 +226,7 @@ namespace Grenzmark.Art
         }
 
         // ------------------------------------------------------------ Pferd
-        static int AddQuad(Rig r, V3 body, V3 rump, V3 neck, V3 skull, V3 tail, V3 tail2, params V3[] legs)
-        {
-            int o = r.Count; void A(V3 p) => r.Add(p.X, p.Y, p.Z); A(body); A(rump); A(neck); A(V3.Mix(neck, skull, .55f)); A(skull); A(skull); A(skull); A(tail); A(tail2); A(tail2); A(neck); A(neck);
-            for (int i = 0; i < 4; i++) { V3 a = legs[i * 3], k = legs[i * 3 + 1], f = legs[i * 3 + 2]; A(a + P(0, (a.Y - f.Y) * .45f, i < 2 ? -.01f : .03f)); A(a); A(k); A(f); r.Tread[i * 2] = P(f.X, 0, f.Z + .45f * f.Y); r.Tread[i * 2 + 1] = P(f.X, 0, f.Z - .3f * f.Y); } return o;
-        }
         static V3 Flip(V3 p) => P(-p.X, p.Y, p.Z);
-        static void Barreled(MeshData b, int o, float z0, float z1) => b.Weigh = p => (o + Bones.Rump, o + Bones.Body, Step(z0, z1, p.Z));
 
 
         // ------------------------------------------------------------ Einheiten
