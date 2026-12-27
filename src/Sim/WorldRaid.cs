@@ -75,7 +75,9 @@ namespace Grenzmark.Sim
         }
         int Defenders { get { int n = 0; foreach (var p in Players) if (p.Active && !p.Raider && !p.Defeated) n++; return n; } }
         /// <summary>Stärke der Welle in Rohstoffen, die das Heer gekostet hätte.</summary>
-        public int Strength(int wave) { int k = wave - 1, n = Math.Max(1, Defenders); return (int)((390L + 210 * k + 26 * k * k) * (55 + 45 * n) / 100 * Might[Setup.Fury] / 100); }
+        public int Strength(int wave) { int k = wave - 1; return (int)((390L + 210 * k + 26 * k * k) * Throng[FMath.Clamp(Defenders, 1, GameSetup.MaxDefenders)] / 100 * Might[Setup.Fury] / 100); }
+        /// <summary>Wellen gegen so viele Verteidiger, in Prozent der Wellen gegen einen. Im Hof wird es mit jedem enger, deshalb kommt für jeden weiteren weniger dazu; gemessen mit gleich starken Computern.</summary>
+        static readonly int[] Throng = { 100, 100, 165, 210, 235, 250 };
         /// <summary>Kampfwert einer Einheit: was sie kostet.</summary>
         public static int Worth(Kind k) { if (k == Kind.Lord) return 500; var c = Defs.Get(k).Cost; return Math.Max(1, c.Food + c.Wood + c.Silver); }
 
