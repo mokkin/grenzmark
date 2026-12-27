@@ -336,6 +336,15 @@ namespace Grenzmark.Art
             }
             return this;
         }
+        /// <summary>Vertauscht zwei Ecken, etwa um gespiegelte Dreiecke zu wenden.</summary>
+        public void Swap(int i, int j) { (Pos[i], Pos[j]) = (Pos[j], Pos[i]); (Nor[i], Nor[j]) = (Nor[j], Nor[i]); (Col[i], Col[j]) = (Col[j], Col[i]); (Uv[i], Uv[j]) = (Uv[j], Uv[i]); (Skin[i], Skin[j]) = (Skin[j], Skin[i]); }
+        /// <summary>Haut eines Tieres: wie <see cref="Wear"/>, aber die Farbe gilt je Ecke; dye erhält Knochen und die vier Werte der Ecke.</summary>
+        public MeshData Hide(Piece p, int o, Func<int, (byte r, byte g, byte b, byte a), Rgb> dye)
+        {
+            if (Coarse && Shapes.Rough(p) is Piece far) p = far;
+            for (int k = 0; k < p.Tri.Length; k++) { int i = p.Tri[k]; var (a, b, w) = p.Skin[i]; var f = p.Fold.Length > 0 ? p.Fold[i] : (0, 0); Set(p.Pos[i], p.Nor[i], dye(a, p.At(i)), new Lay(p.Uv[i].u, p.Uv[i].v, f.f, f.g, true), o + a, o + b, w); }
+            return this;
+        }
         /// <summary>Futter: verdoppelt alles ab from nach innen gewendet, damit ein offenes Kleid oder ein Umhang auch von der anderen Seite zu sehen ist.</summary>
         public MeshData Lining(int from, float dark, Func<V3, bool> keep = null)
         {

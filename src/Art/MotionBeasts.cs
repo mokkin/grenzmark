@@ -7,51 +7,91 @@ namespace Grenzmark.Art
     public sealed partial class Act
     {
         // ------------------------------------------------------------ Vierbeiner
+        /// <summary>Nachschwingendes Haar: je Glied Winkel und Geschwindigkeit (Schweif hoch und seitlich, zweimal; Mähne).</summary>
+        readonly float[] sway = new float[12]; bool swung; float lastY;
+        float Swing(int i, float to, float stiff, float damp, bool fresh) { if (fresh) { sway[i] = to; sway[i + 1] = 0; } float h = MathF.Min(Dt, .05f) / 3; for (int k = 0; k < 3; k++) { sway[i + 1] += (stiff * (to - sway[i]) - damp * sway[i + 1]) * h; sway[i] += sway[i + 1] * h; } return sway[i]; }
+        /// <summary>Stellt einen Vierbeiner: Rumpf, Hals und Schweif nach q, die Hufe an ihre Orte, die Beine dazwischen nach der Anatomie.</summary>
         void Limbs(Rig r, int o, in Xf root, in Quad q)
         {
-            var J = r.Joint; var body = Xf.Move(q.Body) * Xf.Rot(q.Pitch, q.Yaw, q.Roll).Around(J[o]); var rump = body * Xf.Rot(q.Flex).Around((J[o] + J[o + 1]) * .5f); var neck = body * Xf.Rot(q.NeckP, q.NeckY).Around(J[o + Bones.Neck]); var tail = rump * Xf.Rot(q.TailP, q.TailY).Around(J[o + Bones.Tail]);
-            Skin[o] = body; Skin[o + 1] = rump; Skin[o + Bones.Neck] = neck; Skin[o + Bones.Skull] = neck * Xf.Rot(q.HeadP, q.HeadY, q.HeadR).Around(J[o + Bones.Skull]); Skin[o + Bones.Tail] = tail; Skin[o + Bones.Tail2] = tail * Xf.Rot(q.TailP * .4f + 4 * Sin(Time * .8f + Rnd(20)), q.TailY * .7f).Around(J[o + Bones.Tail2]);
-            for (int i = 0; i < 4; i++)
+            var J = r.Joint; var body = Xf.Move(q.Body) * Xf.Rot(q.Pitch, q.Yaw, q.Roll).Around(J[o]); var rump = body * Xf.Rot(q.Flex).Around((J[o] + J[o + 1]) * .5f); var bow = Xf.Rot(q.NeckP * .5f, q.NeckY * .5f); var neck = body * bow.Around(J[o + Bones.Neck]); var neck2 = neck * bow.Around(J[o + Bones.Neck2]); var skull = neck2 * Xf.Rot(q.HeadP, q.HeadY, q.HeadR).Around(J[o + Bones.Skull]);
+            Skin[o] = body; Skin[o + 1] = rump; Skin[o + Bones.Neck] = neck; Skin[o + Bones.Neck2] = neck2; Skin[o + Bones.Skull] = skull; foreach (int e in stackalloc[] { 0, 1 }) { float s = e == 0 ? -1 : 1, twitch = 22 * MathF.Pow(MathF.Max(0, Sin(Time * (.41f + .07f * e) + Rnd(43 + e))), 14) * Sin(Time * 5); Skin[o + Bones.EarL + e] = skull * Xf.Rot(q.EarP, s * q.EarY + twitch).Around(J[o + Bones.EarL + e]); }
+            // Schweif: jedes Glied folgt dem vorigen verzögert und hängt schwer nach unten; fällt der Rumpf, fliegt das Haar auf
+            bool fresh = !swung; swung = true; float kick = fresh || Dt <= 0 ? 0 : Math.Clamp((lastY - q.Body.Y) / Dt * 34, -16, 26), level = q.Pitch + q.Flex; lastY = q.Body.Y; float p1 = q.TailP, p2 = Swing(0, .60f * p1 - .5f * level + kick, 85, 7.5f, fresh), p3 = Swing(2, .55f * p2 - .3f * level + .6f * kick, 60, 6, fresh), y2 = Swing(4, q.TailY * .8f, 70, 6.5f, fresh), y3 = Swing(6, y2 * .9f, 50, 5, fresh);
+            var tail = rump * Xf.Rot(p1, 0, q.TailY).Around(J[o + Bones.Tail]); var tail2 = tail * Xf.Rot(p2 - p1, 0, y2 - q.TailY + 2 * Sin(Time * .8f + Rnd(20))).Around(J[o + Bones.Tail2]); Skin[o + Bones.Tail] = tail; Skin[o + Bones.Tail2] = tail2; Skin[o + Bones.Tail3] = tail2 * Xf.Rot(p3 - p2, 0, y3 - y2 + 3 * Sin(Time * .8f + Rnd(20) - .12f)).Around(J[o + Bones.Tail3]);
+            float lift = r.ManeSide * Swing(8, MathF.Max(0, kick) * 1.3f + 5 * go * MathF.Min(1, Speed), 110, 8, fresh), back = Swing(10, -.35f * kick, 90, 8, fresh); Skin[o + Bones.Mane] = neck * Xf.Rot(back, 0, lift).Around(J[o + Bones.Mane]); Skin[o + Bones.Mane2] = neck2 * Xf.Rot(back, 0, lift * 1.1f).Around(J[o + Bones.Mane2]);
+            V3 X = P(1, 0, 0); for (int i = 0; i < 4; i++)
             {
-                int l = o + Bones.Legs + i * 3; V3 off = i == 0 ? q.A : i == 1 ? q.B : i == 2 ? q.C : q.D; float toe = i == 0 ? q.Ta : i == 1 ? q.Tb : i == 2 ? q.Tc : q.Td; V3 a = (i < 2 ? body : rump).At(J[l]); bool front = i < 2; float side = i % 2 == 0 ? -1 : 1, fold = front ? q.FoldF : q.FoldH; var pole = body.Dir(front ? P(side * .35f * fold, 0, 1) : V3.Mix(P(0, 0, -1), P(side * .5f, .05f, 1), fold)); if (fold > 0) off = V3.Mix(off, P(side * .02f, J[l + 2].Y * -.4f, J[l].Z - J[l + 2].Z + .02f), fold);
-                Bend(a, J[l + 2] + off, (J[l + 1] - J[l]).Length(), (J[l + 2] - J[l + 1]).Length(), pole, out var k, out var f, out var ax); if (V3.Dot(ax, P(1, 0, 0)) < 0) ax *= -1; Skin[l] = Bone(a, k, ax, J[l], J[l + 1], P(1, 0, 0)); Skin[l + 1] = Bone(k, f, ax, J[l + 1], J[l + 2], P(1, 0, 0)); var h = Xf.Rot(toe); h.O = f; Skin[l + 2] = h * Xf.Move(J[l + 2] * -1);
+                int l = o + Bones.Legs + i * Bones.Leg; V3 U = J[l], E = J[l + 1], K = J[l + 2], F = J[l + 3], off = i == 0 ? q.A : i == 1 ? q.B : i == 2 ? q.C : q.D; float toe = i == 0 ? q.Ta : i == 1 ? q.Tb : i == 2 ? q.Tc : q.Td, air = i == 0 ? q.Fa : i == 1 ? q.Fb : i == 2 ? q.Fc : q.Fd; bool front = i < 2; float side = i % 2 == 0 ? -1 : 1, fold = front ? q.FoldF : q.FoldH; var trunk = front ? body : rump; V3 a = trunk.At(U), f;
+                if (fold > 0) off = V3.Mix(off, front ? P(side * .02f, F.Y * -.55f, E.Z - F.Z + .01f) : P(side * .05f, F.Y * -.6f, .13f), fold); V3 to = F + off; float l2 = (K - E).Length(); if (toe != 0) { var arm = F - r.Tread[i * 2 + (toe > 0 ? 0 : 1)]; to += Xf.Rot(toe).Dir(arm) - arm; }
+                if (front)
+                {
+                    // Die Schulter schwingt mit, das Schulterblatt gleitet am Rumpf; unter Last steht das Bein gestreckt
+                    float l3 = (F - K).Length(), full = (l2 + l3) * .9985f; V3 e = trunk.At(E), d = to - e, rest = F - E; float reach = (MathF.Atan2(d.Z, -d.Y) - MathF.Atan2(rest.Z, -rest.Y)) * 57.3f, bent = 1 - Math.Clamp(d.Length() / full, .5f, 1); e = a + trunk.Dir(Xf.Rot(-Math.Clamp(reach * .42f, -15, 20) - 34 * bent * (1 - fold)).Dir(E - U));
+                    d = e - to; float len = d.Length(), slip = Math.Clamp(full - len, -.035f, .022f * (1 - air) * (1 - fold)); if (len > 1e-4f) { d *= slip / len; e += d; a += d * .55f; } Bend(e, to, l2, l3, trunk.Dir(P(side * .12f * (1 + 2 * fold), 0, 1)), out var k, out f, out var ax); if (V3.Dot(ax, X) < 0) ax *= -1; Skin[l] = Bone(a, e, ax, U, E, X); Skin[l + 1] = Bone(e, k, ax, E, K, X); Skin[l + 2] = Bone(k, f, ax, K, F, X);
+                }
+                else
+                {
+                    // Knie und Sprunggelenk beugen sich gemeinsam: Oberschenkel und Röhre bleiben zueinander, wie sie sind
+                    V3 v1 = E - U, w = v1 + (F - K), d = to - a; float l1 = w.Length(), miss = d.Length() - (l1 + l2) * .998f; if (miss > 0) { a += d.Normalized() * MathF.Min(miss, .055f); d = to - a; } float len = Math.Clamp(d.Length(), MathF.Abs(l1 - l2) + .01f, (l1 + l2) * .9985f); var dir = d.Normalized(); var pole = trunk.Dir(P(side * (.22f + .5f * fold), 0, 1)); pole = (pole - dir * V3.Dot(pole, dir)).Normalized(); float c = Math.Clamp((l1 * l1 + len * len - l2 * l2) / (2 * l1 * len), -1, 1), s = MathF.Sqrt(1 - c * c); var ax = V3.Cross(dir, pole); if (V3.Dot(ax, X) < 0) ax *= -1; var up = dir * c + pole * s;
+                    var turn = Frame(default, up, ax) * Frame(default, w, X).Inv(); V3 e = a + turn.Dir(v1), k = e + (dir * len - up * l1); f = k + turn.Dir(F - K); Skin[l] = Xf.Move(a) * turn * Xf.Move(U * -1); Skin[l + 1] = Bone(e, k, ax, E, K, X); Skin[l + 2] = Xf.Move(k) * turn * Xf.Move(K * -1);
+                }
+                var h = Xf.Rot(toe); h.O = f; Skin[l + 3] = h * Xf.Move(F * -1);
             }
+            if (r.Dress >= 0 && o == r.Horse) Billow(r, o, root);
             for (int i = o; i < o + Bones.Quad; i++) Skin[i] = root * Skin[i];
         }
-        static void Hoof(float p, float duty, float a, float lift, float h, out V3 off, out float toe)
+        /// <summary>Rosskleid: Jede Bahn hängt an Brust oder Flanke lotrecht herab, wird vom ausgreifenden Bein mitgenommen und schwingt träge nach. Ein Harnisch aus Lamellen gibt weniger nach.</summary>
+        void Billow(Rig r, int o, in Xf root)
         {
-            p = Frac(p); if (p < duty) { float t = p / duty, u = Ramp(.72f, 1, t); off = P(0, h * .35f * u * u, a * (1 - 2 * t)); toe = 30 * u * u - 10 * (1 - Ramp(0, .15f, t)); }
-            else { float t = (p - duty) / (1 - duty), q = t * t * (3 - 2 * t), back = (1 - t) * (1 - t); off = P(0, h * .35f * back + lift * MathF.Sin(MathF.PI * MathF.Pow(t, .8f)), -a + 2 * a * q + a * .22f * MathF.Sin(MathF.PI * t) * t); toe = 30 * back + 55 * MathF.Sin(MathF.PI * MathF.Min(1, t * 1.35f)) * (1 - t) - 10 * t * t; }
+            bool fresh = (draped & 4) == 0; draped |= 4; var J = r.Joint; float h = MathF.Min(Dt, .05f) / 3, give = 1 - .55f * r.DressStiff, wind = go * MathF.Min(1.5f, Speed) * give, up = S01(.35f, .85f, root.Y.Y); var down0 = root.Inv().Dir(P(0, -1, 0));
+            for (int i = 0; i < 4; i++)
+            {
+                bool front = i < 2; float side = i % 2 == 0 ? -1 : 1; int l = o + Bones.Legs + i * Bones.Leg; var trunk = Skin[front ? o : o + 1]; var inv = trunk.Inv(); V3 at = Rig.Drop[i], down = inv.Dir(down0).Normalized();
+                float Fore(V3 p) => MathF.Atan2(p.Z - at.Z, at.Y - p.Y) * 57.3f; V3 k = inv.At(Skin[l + 2].At(J[l + 2])), f = inv.At(Skin[l + 3].At(J[l + 3])); float knee = Fore(k) - Fore(J[l + 2]), foot = Fore(f) - Fore(J[l + 3]), lead = Math.Clamp(.6f * knee + .4f * foot, -40, 40), wide = MathF.Max(0, side * (k.X - J[l + 2].X)) * 57.3f / .22f;
+                // Lot, Fahrtwind und das Bein: nach vorn stößt es die geschlossene Brust, nach hinten den Behang der Kruppe
+                float pitch = up * Math.Clamp(MathF.Atan2(-down.Z, -down.Y) * 57.3f, -35, 35) + 6 * wind + 2.6f * wind * Sin(Time * 1.3f + Rnd(46) + 1.7f * i) - .34f * give * lead, roll = up * Math.Clamp(MathF.Atan2(down.X, -down.Y) * 57.3f, -30, 30) + side * (1.5f + 4.5f * wind + 2.2f * wind * Sin(Time * 1.9f + Rnd(47) + 2.1f * i)); float hold = Lerp(58, 120, r.DressStiff), damp = Lerp(5.4f, 13, r.DressStiff); int s = 16 + i * 4;
+                if (fresh) { hang[s] = pitch; hang[s + 2] = roll; hang[s + 1] = hang[s + 3] = 0; } for (int n = 0; n < 3; n++) { hang[s + 1] += (hold * (pitch - hang[s]) - damp * hang[s + 1]) * h; hang[s] += hang[s + 1] * h; hang[s + 3] += (hold * (roll - hang[s + 2]) - damp * hang[s + 3]) * h; hang[s + 2] += hang[s + 3] * h; }
+                float push = -.66f * lead; if (front ? lead > 0 && hang[s] > push : lead < 0 && hang[s] < push) { float old = hang[s]; hang[s] = Lerp(old, push, fresh ? 1 : 1 - MathF.Exp(-45 * Dt)); if (Dt > 0) hang[s + 1] = Lerp(hang[s + 1], (hang[s] - old) / Dt, .35f); }
+                if (wide > 0 && side * hang[s + 2] < wide) { hang[s + 2] = Lerp(hang[s + 2], side * MathF.Min(wide, 34), fresh ? 1 : 1 - MathF.Exp(-45 * Dt)); hang[s + 3] *= .6f; }
+                Skin[r.Dress + i] = root * trunk * Xf.Rot(hang[s], 0, hang[s + 2]).Around(at);
+            }
+        }
+        static void Hoof(float p, float duty, float a, float lift, out V3 off, out float toe, out float air)
+        {
+            p = Frac(p); if (p < duty) { float t = p / duty, u = Ramp(.72f, 1, t); off = P(0, 0, a * (1 - 2 * t)); toe = 30 * u * u - 10 * (1 - Ramp(0, .15f, t)); air = 0; }
+            else { float t = (p - duty) / (1 - duty), q = t * t * (3 - 2 * t), back = (1 - t) * (1 - t); off = P(0, lift * MathF.Sin(MathF.PI * MathF.Pow(t, .8f)), -a + 2 * a * q + a * .22f * MathF.Sin(MathF.PI * t) * t); toe = 30 * back + 55 * MathF.Sin(MathF.PI * MathF.Min(1, t * 1.35f)) * (1 - t) - 10 * t * t; air = MathF.Min(1, MathF.Sin(MathF.PI * t) * 2.5f); }
         }
         static readonly float[] WalkAt = { .25f, .75f, 0, .5f }, TrotAt = { 0, .5f, .5f, 0 }, GallopAt = { .52f, .36f, .1f, 0 }, BoundAt = { .5f, .44f, .04f, 0 };
         /// <summary>Beinfolge aus Schritt (g = 0), Trab (1) und Galopp (2).</summary>
-        static void Hooves(ref Quad q, float ph, float g, float w, float stride, float lift, float fet, bool bound)
+        static void Hooves(ref Quad q, float ph, float g, float w, float stride, float lift, bool bound)
         {
             float duty = g < 1 ? Lerp(.64f, .46f, g) : Lerp(.46f, .30f, g - 1), a = stride * duty / 2; for (int i = 0; i < 4; i++)
             {
-                float fast = bound ? BoundAt[i] : GallopAt[i], at = g < 1 ? Lerp(WalkAt[i], TrotAt[i] + (i == 1 && g > .5f ? 0 : 0), g) : Lerp(TrotAt[i] + (i == 0 && !bound ? .5f : 0) * 0, fast, g - 1); Hoof(ph - at, duty, a, lift * (g < 1 ? Lerp(.45f, .75f, g) : Lerp(.75f, i < 2 ? 1.15f : .9f, g - 1)), fet, out var off, out float toe); off *= w; toe *= w;
-                if (i == 0) { q.A += off; q.Ta += toe; } else if (i == 1) { q.B += off; q.Tb += toe; } else if (i == 2) { q.C += off; q.Tc += toe; } else { q.D += off; q.Td += toe; }
+                float fast = bound ? BoundAt[i] : GallopAt[i], at = g < 1 ? Lerp(WalkAt[i], TrotAt[i] + (i == 1 && g > .5f ? 0 : 0), g) : Lerp(TrotAt[i] + (i == 0 && !bound ? .5f : 0) * 0, fast, g - 1); Hoof(ph - at, duty, a, lift * (g < 1 ? Lerp(.45f, .75f, g) : Lerp(.75f, i < 2 ? 1.15f : .9f, g - 1)), out var off, out float toe, out float air); off *= w; toe *= w; air *= w;
+                if (i == 0) { q.A += off; q.Ta += toe; q.Fa = air; } else if (i == 1) { q.B += off; q.Tb += toe; q.Fb = air; } else if (i == 2) { q.C += off; q.Tc += toe; q.Fc = air; } else { q.D += off; q.Td += toe; q.Fd = air; }
             }
         }
 
         // ------------------------------------------------------------ Reiterei
+        /// <summary>So hoch liegen die Hüftgelenke eines Menschen in Ruhelage über dem Sattel.</summary>
+        const float Saddle = .318f;
         void Mounted(Rig r)
         {
             int h = r.Horse, o = r.Man;
             if (Dead >= 0)
             {
-                Limbs(r, h, Topple(Dead, .19f, out var d, r, h), d); float u = S01(.08f, .55f, Dead); var off = Xf.Move(P(.72f * u, Lerp(.405f, 0, u) + .14f * MathF.Sin(MathF.PI * u), .18f * u)) * Xf.Rot(0, 70 * u + 20 * (Seed % 3)); FallOver(r, o, off, MathF.Max(0, Dead - .12f), Seed % 2, StyleOf(Kind)); return;
+                Limbs(r, h, Topple(Dead, .19f, out var d, r, h), d); float u = S01(.08f, .55f, Dead); var off = Xf.Move(P(.72f * u, Lerp(r.Seat.Y - Saddle, 0, u) + .14f * MathF.Sin(MathF.PI * u), .18f * u)) * Xf.Rot(0, 70 * u + 20 * (Seed % 3)); FallOver(r, o, off, MathF.Max(0, Dead - .12f), Seed % 2, StyleOf(Kind)); return;
             }
             var q = Paces(r, 2, out float gal, out float trot, out float idle); Limbs(r, h, Xf.Id, q);
             // Reiter: sitzt im Sattel, geht federnd mit
             var e = new Extra(); Breathe(ref e, idle); e.HipR = 0; e.Hip = P(0, .008f * trot * Cos(phase * 2 - .1f) + .012f * gal * (1 + Cos(phase - .8f)), 0); var s = Armed(r, true, ref e, out float two, out _); s.Hip = P(0, 0, 0); s.HipP = 7 * gal; s.HipY = s.HipR = 0; s.ChestP += 9 * gal + 3 * trot + 4 * gal * Cos(phase - .9f) - q.Pitch * .5f; s.HeadP -= 5 * gal;
             if (V3.Dot(s.LU, s.LU) < .01f && ready < .4f) { s.L = P(-.045f, .54f, .24f); s.LD = P(.2f, .9f, .3f); }
-            s.FootR = P(r.FootX, .095f, .1f); s.FootL = P(-r.FootX, .095f, .1f); s.ToeR = s.ToeL = -8 + 6 * gal * Cos(phase); s.TurnR = 9; s.TurnL = -9; var seat = Skin[h] * Xf.Move(0, .405f, -.03f); var arm = StyleOf(Kind); flag = arm == Style.Lance || arm == Style.Banner ? P(0, -.5f, -1) : default; Man(r, o, seat, s, e, two, 24, 1); Finish(r, seat);
+            s.FootR = P(r.FootX, .095f, .1f); s.FootL = P(-r.FootX, .095f, .1f); s.ToeR = s.ToeL = -8 + 6 * gal * Cos(phase); s.TurnR = 9; s.TurnL = -9; var seat = Skin[h] * Xf.Move(0, r.Seat.Y - Saddle, r.Seat.Z); var arm = StyleOf(Kind); flag = arm == Style.Lance || arm == Style.Banner ? P(0, -.5f, -1) : default; Man(r, o, seat, s, e, two, 24, 1); Finish(r, seat);
         }
         /// <summary>Gangart eines Pferdes vom Schritt bis zum Galopp, dazu Kopf, Schweif und Ruhe; top 0 = nur Schritt, 1 = bis Trab, 2 = bis Galopp.</summary>
         Quad Paces(Rig r, float top, out float gal, out float trot, out float idle)
         {
-            float g = MathF.Min(top, Lerp(S01(.35f, .9f, Speed), 2, S01(1.0f, 1.45f, Speed))), stride = g > 1 ? Lerp(.85f, r.Stride, g - 1) : Lerp(.62f, .85f, g); phase += Moved / stride; gal = MathF.Max(0, g - 1) * go; trot = (g < 1 ? g : 2 - g) * go; idle = 1 - go; var q = new Quad(); Hooves(ref q, phase, g, go, stride, .15f, .066f, false);
+            float g = MathF.Min(top, Lerp(S01(.35f, .9f, Speed), 2, S01(1.0f, 1.45f, Speed))), stride = g > 1 ? Lerp(.85f, r.Stride, g - 1) : Lerp(.62f, .85f, g); phase += Moved / stride; gal = MathF.Max(0, g - 1) * go; trot = (g < 1 ? g : 2 - g) * go; idle = 1 - go; var q = new Quad(); Hooves(ref q, phase, g, go, stride, .15f, false);
             q.Body = P(0, -.012f * go - .028f * gal + .034f * gal * Cos(phase - .87f) + .016f * trot * Cos(phase * 2 - .25f), 0); q.Pitch = -5.5f * gal * Cos(phase - .2f); q.Flex = -8 * gal * Cos(phase - .87f); q.Roll = 1.6f * (go - gal) * Sin(phase); q.NeckP = 10 * gal + 7 * gal * Cos(phase - .62f) + 3.5f * (go - gal) * Cos(phase * 2) - 2 * idle; q.HeadP = -5 * gal - 5 * gal * Cos(phase - .7f) - 2 * (go - gal) * Cos(phase * 2);
             q.TailP = 6 + 34 * gal + 12 * trot + 6 * gal * Cos(phase); q.TailY = (3 + 9 * idle) * Sin(Time * .37f + Rnd(21)) + 22 * idle * MathF.Pow(MathF.Max(0, Sin(Time * .13f + Rnd(22))), 6) * Sin(Time * 1.6f);
             // Ruhe: schnauben, nicken, umsehen, ein Hinterbein entlasten, scharren
@@ -83,15 +123,15 @@ namespace Grenzmark.Art
         /// <summary>Tier bricht vorn ein und rollt auf die Seite; thick = halbe Körperbreite.</summary>
         static Xf Topple(float t, float thick, out Quad q, Rig r, int o)
         {
-            float knees = S01(0, .28f, t) * (1 - S01(.35f, .8f, t)), roll = Ramp(.18f, .85f, t); roll *= roll; float wob = t > .85f ? MathF.Exp(-(t - .85f) * 6) * MathF.Sin((t - .85f) * 17) : 0, leg = r.Joint[o + Bones.Legs].Y, lie = S01(.4f, 1, t); q = new Quad { Pitch = 15 * knees, Body = P(0, -.24f * leg * knees, 0), NeckP = 24 * knees + 30 * lie, NeckY = -9 * lie, HeadP = -14 * lie, TailP = 6, TailY = -14 * lie };
+            float knees = S01(0, .28f, t) * (1 - S01(.35f, .8f, t)), roll = Ramp(.18f, .85f, t); roll *= roll; float wob = t > .85f ? MathF.Exp(-(t - .85f) * 6) * MathF.Sin((t - .85f) * 17) : 0, leg = r.Joint[o + Bones.Legs + 1].Y, lie = S01(.4f, 1, t); q = new Quad { Pitch = 15 * knees, Body = P(0, -.24f * leg * knees, 0), NeckP = 24 * knees + 30 * lie, NeckY = -9 * lie, HeadP = -14 * lie, TailP = 6, TailY = -14 * lie };
             q.A = P(-.05f, .10f * leg, .20f * leg) * lie; q.B = P(-.09f, .02f * leg, .38f * leg) * lie; q.C = P(-.04f, .06f * leg, -.16f * leg) * lie; q.D = P(-.09f, .12f * leg, .02f) * lie; q.Ta = 34 * lie; q.Tb = 20 * lie; q.Tc = 40 * lie; q.Td = 28 * lie; return Xf.Move(P(0, thick * roll, 0)) * Xf.Rot(0, 0, 87 * roll - 4 * wob);
         }
 
         // ------------------------------------------------------------ Wild und Vieh
         void Beast(Rig r)
         {
-            int o = r.Beast; bool deer = Kind == Kind.Deer, boar = Kind == Kind.Boar; float leg = r.Joint[o + Bones.Legs].Y; if (Dead >= 0) { Limbs(r, o, Topple(Dead, deer ? .1f : boar ? .13f : .15f, out var d, r, o), d); return; }
-            Ease(ref pull, Fleeing || boar && Combat ? go : 0, 6); float g = 2 * pull, stride = Lerp(r.Stride * (deer ? .55f : .52f), r.Stride, pull); phase += Moved / stride; float idle = 1 - go; var q = new Quad(); Hooves(ref q, phase, g, go, stride, leg * Lerp(.2f, .36f, pull), r.Joint[o + Bones.Legs + 2].Y, deer);
+            int o = r.Beast; bool deer = Kind == Kind.Deer, boar = Kind == Kind.Boar; float leg = r.Joint[o + Bones.Legs + 1].Y; if (Dead >= 0) { Limbs(r, o, Topple(Dead, deer ? .1f : boar ? .13f : .15f, out var d, r, o), d); return; }
+            Ease(ref pull, Fleeing || boar && Combat ? go : 0, 6); float g = 2 * pull, stride = Lerp(r.Stride * (deer ? .55f : .52f), r.Stride, pull); phase += Moved / stride; float idle = 1 - go; var q = new Quad(); Hooves(ref q, phase, g, go, stride, leg * Lerp(.2f, .36f, pull), deer);
             float hop = deer ? .12f : boar ? .03f : .035f, tilt = deer ? 10 : 6; q.Body = P(0, -.03f * leg * go - .07f * leg * pull + (hop * MathF.Max(-.25f, Cos(phase - .87f))) * pull * go + .006f * (1 - pull) * go * Cos(phase * 2), 0); q.Pitch = -tilt * pull * go * Cos(phase - .2f); q.Flex = -9 * pull * go * Cos(phase - .87f); q.Roll = 2.2f * go * (1 - pull) * Sin(phase); q.NeckP = go * (4 * Cos(phase * 2) * (1 - pull) + pull * (deer ? 16 + 9 * Cos(phase - .6f) : 6 * Cos(phase - .6f))); q.HeadP = -.7f * q.NeckP;
             if (deer && pull > .1f) { float air = MathF.Max(0, Cos(phase - .87f)) * pull * go; q.A += P(0, .1f, .02f) * air; q.B += P(0, .1f, .0f) * air; q.C += P(0, .06f, -.09f) * air; q.D += P(0, .06f, -.11f) * air; q.Ta += 40 * air; q.Tb += 45 * air; }
             // Ruhe: äsen, sichern, sich hinlegen

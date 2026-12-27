@@ -20,7 +20,7 @@ namespace Grenzmark.Art
         /// <summary>Bein mit Muskeln oben, Knie und Fessel; r0/d0 Breite und Tiefe am Rumpf, r1 am Lauf. Gespaltene Klauen.</summary>
         static void Leg(Model m, int i, float r0, float d0, float r1, Rgb upper, Rgb lower, Rgb hoof)
         {
-            var b = m.Parts[0].Mesh; int l = Bones.Legs + i * 3; V3 a = m.Rig.Joint[l], k = m.Rig.Joint[l + 1], f = m.Rig.Joint[l + 2]; float e = (a.Y - f.Y) * .08f; b.Group(); b.Weigh = p => p.Y > (k.Y + f.Y) / 2 ? (l, l + 1, Step(k.Y + e, k.Y - e, p.Y)) : (l + 1, l + 2, Step(f.Y + e * .6f, f.Y - e * .3f, p.Y));
+            var b = m.Parts[0].Mesh; int l = Bones.Legs + i * Bones.Leg + 1; V3 a = m.Rig.Joint[l], k = m.Rig.Joint[l + 1], f = m.Rig.Joint[l + 2]; float e = (a.Y - f.Y) * .08f; b.Group(); b.Weigh = p => p.Y > (k.Y + f.Y) / 2 ? (l, l + 1, Step(k.Y + e, k.Y - e, p.Y)) : (l + 1, l + 2, Step(f.Y + e * .6f, f.Y - e * .3f, p.Y));
             b.At(0, 0, 0).Tube(upper, 10, (a + P(0, r0 * 1.1f, 0), r0 * .8f, d0 * .85f), (a, r0, d0), (V3.Mix(a, k, .4f), r0 * .78f, d0 * .7f), (V3.Mix(a, k, .8f), r1 * 1.35f, r1 * 1.6f), (k, r1 * 1.25f, r1 * 1.4f), (V3.Mix(k, f, .25f), r1, r1 * 1.1f)); b.Tube(lower, 8, (V3.Mix(k, f, .12f), r1 * 1.08f, r1 * 1.22f), (V3.Mix(k, f, .5f), r1 * .92f, r1 * 1.02f), (V3.Mix(k, f, .85f), r1 * .95f, r1 * 1.05f), (f, r1 * 1.2f, r1 * 1.3f), (f + P(0, -f.Y * .5f, r1 * .3f), r1 * 1.05f, r1 * 1.2f));
             On(b, l + 2); foreach (int s in new[] { -1, 1 }) b.At(f.X + s * r1 * .55f, 0, f.Z + r1 * .55f).Lathe(7, hoof, .62f, 1.35f, (0, 0), (r1 * 1.05f, 0), (r1 * .9f, f.Y * .4f), (0, f.Y * .62f));
         }

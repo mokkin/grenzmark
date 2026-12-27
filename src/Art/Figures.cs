@@ -8,8 +8,8 @@ namespace Grenzmark.Art
     public static class Bones
     {
         public const int Hips = 0, Chest = 1, Head = 2, ArmR = 3, ForeR = 4, HandR = 5, ArmL = 6, ForeL = 7, HandL = 8, LegR = 9, ShinR = 10, FootR = 11, LegL = 12, ShinL = 13, FootL = 14, Cape = 15, Cape2 = 16, Extra = 17, Man = 18;
-        /// <summary>Vierbeiner: danach je Bein drei Knochen (vorn links, vorn rechts, hinten links, hinten rechts).</summary>
-        public const int Body = 0, Rump = 1, Neck = 2, Skull = 3, Tail = 4, Tail2 = 5, Legs = 6, Quad = 18;
+        /// <summary>Vierbeiner: danach je Bein vier Knochen (vorn links, vorn rechts, hinten links, hinten rechts): Schulter oder Oberschenkel, Unterarm oder Unterschenkel, Röhre, Huf. Seat ist kein Knochen, sondern der Sitzpunkt des Reiters.</summary>
+        public const int Body = 0, Rump = 1, Neck = 2, Neck2 = 3, Skull = 4, EarL = 5, EarR = 6, Tail = 7, Tail2 = 8, Tail3 = 9, Mane = 10, Mane2 = 11, Legs = 12, Leg = 4, Quad = 28;
         public const int Frame = 0, Mover = 1, Winch = 2, Wheel = 3;
         /// <summary>Griffmitte der rechten Hand in Ruhelage; links gespiegelt.</summary>
         public static readonly V3 Grip = Models.NewGrip();
@@ -226,59 +226,14 @@ namespace Grenzmark.Art
         }
 
         // ------------------------------------------------------------ Pferd
-        static int AddQuad(Rig r, V3 body, V3 rump, V3 neck, V3 skull, V3 tail, V3 tail2, params V3[] legs) { int o = r.Add(body.X, body.Y, body.Z); foreach (var p in new[] { rump, neck, skull, tail, tail2 }) r.Add(p.X, p.Y, p.Z); foreach (var p in legs) r.Add(p.X, p.Y, p.Z); return o; }
+        static int AddQuad(Rig r, V3 body, V3 rump, V3 neck, V3 skull, V3 tail, V3 tail2, params V3[] legs)
+        {
+            int o = r.Count; void A(V3 p) => r.Add(p.X, p.Y, p.Z); A(body); A(rump); A(neck); A(V3.Mix(neck, skull, .55f)); A(skull); A(skull); A(skull); A(tail); A(tail2); A(tail2); A(neck); A(neck);
+            for (int i = 0; i < 4; i++) { V3 a = legs[i * 3], k = legs[i * 3 + 1], f = legs[i * 3 + 2]; A(a + P(0, (a.Y - f.Y) * .45f, i < 2 ? -.01f : .03f)); A(a); A(k); A(f); r.Tread[i * 2] = P(f.X, 0, f.Z + .45f * f.Y); r.Tread[i * 2 + 1] = P(f.X, 0, f.Z - .3f * f.Y); } return o;
+        }
         static V3 Flip(V3 p) => P(-p.X, p.Y, p.Z);
         static void Barreled(MeshData b, int o, float z0, float z1) => b.Weigh = p => (o + Bones.Rump, o + Bones.Body, Step(z0, z1, p.Z));
 
-        static int Steed(Model m, Rgb c, Rgb mane, Rgb team, int armor, int v, bool draught = false)
-        {
-            m.Rig ??= new Rig(); V3 s0 = P(-.078f, .47f, .25f), k0 = P(-.078f, .262f, .262f), f0 = P(-.078f, .066f, .252f), s1 = P(-.088f, .5f, -.25f), k1 = P(-.088f, .27f, -.325f), f1 = P(-.088f, .066f, -.3f);
-            int o = AddQuad(m.Rig, P(0, .6f, .12f), P(0, .6f, -.12f), P(0, .66f, .3f), P(0, .935f, .475f), P(0, .655f, -.4f), P(0, .47f, -.5f), s0, k0, f0, Flip(s0), Flip(k0), Flip(f0), s1, k1, f1, Flip(s1), Flip(k1), Flip(f1)); m.Rig.Horse = o; m.Rig.Stride = 1.25f;
-            var b = m.Parts[0].Mesh; bool blaze = v % 3 != 1; b.Group(); Barreled(b, o, -.16f, .14f);
-            b.At(0, 0, 0).Tube(c, 16, (P(0, .635f, -.415f), .03f, .04f), (P(0, .62f, -.385f), .09f, .095f), (P(0, .6f, -.31f), .142f, .152f), (P(0, .59f, -.22f), .15f, .158f), (P(0, .565f, -.1f), .143f, .145f), (P(0, .55f, .02f), .149f, .15f), (P(0, .56f, .14f), .143f, .158f), (P(0, .575f, .24f), .13f, .165f), (P(0, .6f, .32f), .105f, .135f), (P(0, .62f, .37f), .055f, .08f));
-            foreach (int s in new[] { -1, 1 }) { b.At(s * .075f, .57f, -.27f).Blob(.085f, .13f, .12f, c, 0, 0, 11); b.At(s * .075f, .545f, .25f).Blob(.07f, .13f, .095f, c, 0, 0, 11); }
-            b.Weigh = p => p.Z < .3f && p.Y < .72f ? (o + Bones.Body, o + Bones.Neck, Step(.6f, .74f, p.Y + (p.Z - .25f) * .6f)) : (o + Bones.Neck, o + Bones.Skull, Step(.89f, .95f, p.Y));
-            b.At(0, 0, 0).Tube(c, 13, (P(0, .6f, .24f), .1f, .15f), (P(0, .68f, .315f), .088f, .13f), (P(0, .77f, .385f), .072f, .1f), (P(0, .86f, .435f), .062f, .08f), (P(0, .925f, .465f), .058f, .07f), (P(0, .965f, .49f), .045f, .045f));
-            // Mähne: überlappende Strähnen, fällt auf eine Seite
-            for (int i = 0; i < 15; i++) { float t = i / 14f, z = .2f + .245f * t, y = .755f + .23f * t; b.At(0, 0, 0).Limb(P(0, y, z), P(.052f + .018f * MeshData.Hash(i, v), y - .075f, z + .012f), .02f, .011f, mane * (.92f + .16f * MeshData.Hash(i, 3)), 5); b.Limb(P(.055f + .015f * MeshData.Hash(i, v), y - .07f, z + .012f), P(.075f, y - .145f - .03f * MeshData.Hash(i, 4), z + .005f), .013f, .003f, mane * (.88f + .16f * MeshData.Hash(i, 5)), 5); }
-            On(b, o + Bones.Skull); b.At(0, 0, 0).Tube(c, 11, (P(0, .97f, .455f), .03f, .035f), (P(0, .945f, .5f), .056f, .064f), (P(0, .905f, .55f), .055f, .068f), (P(0, .855f, .61f), .043f, .05f), (P(0, .815f, .665f), .036f, .038f), (P(0, .79f, .7f), .037f, .036f), (P(0, .775f, .72f), .024f, .024f));
-            if (blaze) b.At(0, 0, 0).Beam(P(0, .975f, .535f), P(0, .845f, .69f), .024f, .012f, new Rgb(0xF2ECE0, Mat.Fur)); b.At(0, .782f, .712f).Blob(.036f, .028f, .026f, Rgb.Mix(c, Dark, .45f).As(Mat.Skin), 0, 0, 9);
-            foreach (int s in new[] { -1, 1 }) { b.At(s * .036f, .985f, .468f, s * 18, -8).Lathe(7, c, 1, .55f, (.014f, 0), (.024f, .03f), (.016f, .065f), (0, .1f)); b.At(s * .037f, .99f, .478f, s * 18, -4).Lathe(6, new Rgb(0xB08878, Mat.Skin), 1, .3f, (.008f, 0), (.015f, .03f), (0, .075f)); b.At(s * .05f, .928f, .55f).Blob(.013f, .0165f, .0175f, Dark, 0, 0, 8); b.At(s * .058f, .935f, .556f).Blob(.004f, .004f, .004f, new Rgb(0xFFFFFF), 0, 0, 5); b.At(s * .05f, .944f, .548f).Blob(.015f, .006f, .02f, c * .85f, 0, 0, 7); b.At(s * .023f, .796f, .727f).Blob(.008f, .011f, .008f, Dark, 0, 0, 6); }
-            for (int i = 0; i < 5; i++) b.At(0, 0, 0).Limb(P((i - 2) * .008f, .99f, .475f), P((i - 2) * .014f, .925f - .01f * (i % 2), .555f), .013f, .004f, mane * (.92f + .06f * (i % 3)), 5);
-            // Schweif
-            b.Weigh = p => (o + Bones.Tail, o + Bones.Tail2, Step(.56f, .4f, p.Y)); b.At(0, 0, 0).Tube(mane, 8, (P(0, .665f, -.385f), .022f, .022f), (P(0, .65f, -.43f), .032f, .034f), (P(0, .57f, -.475f), .042f, .044f), (P(0, .46f, -.505f), .046f, .046f), (P(0, .34f, -.52f), .036f, .036f), (P(0, .22f, -.52f), .012f, .012f)); for (int i = 0; i < 7; i++) { float a = i * .9f; b.At(0, 0, 0).Limb(P(MathF.Cos(a) * .03f, .55f, -.48f + MathF.Sin(a) * .03f), P(MathF.Cos(a) * .042f, .27f - .03f * (i % 3), -.515f + MathF.Sin(a) * .036f), .014f, .004f, mane * (.88f + .05f * (i % 4)), 5); }
-            // Zaumzeug und Zügel
-            On(b, o + Bones.Skull); var strap = Leather * .65f; foreach (int s in new[] { -1, 1 }) { b.At(0, 0, 0).Beam(P(s * .054f, .965f, .478f), P(s * .042f, .835f, .645f), .013f, .008f, strap); b.At(s * .044f, .825f, .65f).Blob(.007f, .016f, .016f, Brass, 0, 0, 7); b.At(0, 0, 0).Beam(P(s * .056f, .955f, .53f), P(s * .004f, .986f, .535f), .012f, .008f, strap); } b.Limb(P(0, .846f, .613f), P(0, .838f, .626f), .055f, .053f, strap, 11); b.At(0, .978f, .54f).Blob(.013f, .013f, .008f, team.As(Mat.Metal), 0, 0, 7);
-            if (draught) Harness(b, o, team);
-            else
-            {
-            b.Weigh = p => (o + Bones.Body, o + Bones.Skull, Step(.18f, .62f, p.Z)); foreach (int s in new[] { -1, 1 }) for (int i = 0; i < 6; i++) { float t = i / 6f, t2 = (i + 1) / 6f; V3 Q(float q) => V3.Mix(P(s * .03f, .84f, .14f), P(s * .045f, .82f, .645f), q) + P(s * .035f * MathF.Sin(q * 3.14f), -.05f * MathF.Sin(q * 3.14f), 0); b.At(0, 0, 0).Limb(Q(t), Q(t2), .0055f, .0055f, strap, 4); }
-            // Decke, Sattel, Gurt, Steigbügel
-            Barreled(b, o, -.16f, .14f); b.At(0, .545f, -.03f).Lathe(20, team, 1, 1.42f, (.183f, -.13f), (.176f, -.05f), (.168f, .06f), (.135f, .15f), (.07f, .195f), (0, .205f)); b.At(0, .545f, -.03f).Lathe(20, Rgb.Mix(team, Linen, .7f), 1, 1.42f, (.176f, -.137f), (.191f, -.134f), (.189f, -.102f), (.174f, -.1f)); for (int i = 0; i < 16; i++) { float a = i * .3927f; b.At(MathF.Cos(a) * .188f, .383f, -.03f + MathF.Sin(a) * .267f, 90 - a * 57.3f).Box(.03f, .03f, .006f, Brass * .95f, .5f); }
-            On(b, o + Bones.Body); b.Weigh = p => (o + Bones.Rump, o + Bones.Body, .5f); b.At(0, .735f, -.02f).Blob(.088f, .034f, .135f, Leather, 0, 0, 13); b.At(0, .765f, .095f, 0, -15).Blob(.05f, .05f, .022f, Leather * .85f, 0, 0, 10); b.At(0, .765f, -.135f, 0, 18).Blob(.078f, .056f, .024f, Leather * .85f, 0, 0, 11); b.At(0, .545f, .045f).Lathe(18, strap, 1, 1, (.0f, 0), (.0f, 0)); foreach (int s in new[] { -1, 1 }) { b.At(s * .125f, .52f, .0f, 0, 0).Box(.02f, .2f, .16f, Leather * .9f, .8f); float fx = m.Rig.FootX; b.At(0, 0, 0).Beam(P(s * .15f, .66f, .03f), P(s * fx, .515f, .07f), .014f, .006f, strap); b.At(0, 0, 0).Limb(P(s * (fx - .038f), .442f, .07f), P(s * (fx + .038f), .442f, .07f), .0075f, .0075f, Iron * .8f, 5); foreach (float x in new[] { -.038f, .038f }) b.Limb(P(s * (fx + x), .442f, .07f), P(s * fx, .515f, .07f), .0055f, .0055f, Iron * .8f, 5); }
-            b.At(0, 0, 0); foreach (int s in new[] { -1, 1 }) b.At(s * .13f, .63f, -.2f).Blob(.045f, .06f, .055f, Leather * 1.05f, 2, .03f, 9);            // Satteltaschen
-            // Brust- und Hinterzeug mit Schellen
-            Barreled(b, o, -.16f, .14f); for (int i = 0; i < 9; i++) { float a = -1.5f + i * .333f, d = a + .333f; V3 Q(float q) => P(MathF.Sin(q) * .14f, .59f - .035f * MathF.Cos(q), .21f + MathF.Cos(q) * .18f); b.At(0, 0, 0).Beam(Q(a), Q(d), .02f, .009f, team * .9f); var h = Q(a); b.At(h.X, h.Y - .018f, h.Z).Blob(.009f, .012f, .009f, Brass, 0, 0, 6); }
-            }
-            // Beine: vier Mal Schulter, Knie, Fessel, Huf
-            for (int i = 0; i < 4; i++)
-            {
-                int l = o + Bones.Legs + i * 3; bool front = i < 2; V3 a = m.Rig.Joint[l], k = m.Rig.Joint[l + 1], f = m.Rig.Joint[l + 2]; b.Weigh = p => p.Y > .16f ? (l, l + 1, Step(k.Y + .035f, k.Y - .035f, p.Y)) : (l + 1, l + 2, Step(.09f, .055f, p.Y)); var low = i == (v % 4) ? new Rgb(0xF0EADC, Mat.Fur) : Rgb.Mix(c, mane, .45f);
-                if (front) b.At(0, 0, 0).Tube(c, 10, (a + P(0, .08f, .0f), .05f, .075f), (a, .056f, .072f), (V3.Mix(a, k, .4f), .044f, .054f), (V3.Mix(a, k, .8f), .031f, .036f), (k, .032f, .036f), (V3.Mix(k, f, .25f), .024f, .027f), (V3.Mix(k, f, .7f), .021f, .024f), (f, .027f, .03f));
-                else b.At(0, 0, 0).Tube(c, 10, (a + P(0, .08f, .02f), .06f, .1f), (a + P(0, 0, .015f), .066f, .1f), (V3.Mix(a, k, .4f) + P(0, 0, .012f), .05f, .068f), (V3.Mix(a, k, .8f), .031f, .04f), (k, .029f, .038f), (V3.Mix(k, f, .25f), .024f, .03f), (V3.Mix(k, f, .7f), .021f, .025f), (f, .027f, .031f));
-                b.At(0, 0, 0).Tube(low, 9, (V3.Mix(k, f, .55f), .0245f, .0275f), (V3.Mix(k, f, .85f), .025f, .028f), (f, .031f, .034f), (f + P(0, -.018f, .006f), .03f, .034f)); On(b, l + 2); b.At(f.X, 0, f.Z + .014f).Lathe(11, Rgb.Mix(Dark, new Rgb(0x6A5A4A), .4f), 1, 1.15f, (0, 0), (.045f, 0), (.043f, .012f), (.032f, .052f), (0, .056f)); b.At(f.X, 0, f.Z + .014f).Lathe(11, Iron * .6f, 1, 1.15f, (.04f, 0), (.0465f, .001f), (.046f, .008f), (.04f, .008f)); for (int q = 0; q < 5; q++) { float w = 2.2f + q * .47f; b.At(0, 0, 0).Limb(P(f.X + MathF.Cos(w) * .026f, .07f, f.Z - .004f + MathF.Sin(w) * -.028f), P(f.X + MathF.Cos(w) * .036f, .03f, f.Z - .008f + MathF.Sin(w) * -.036f), .011f, .003f, low * .9f, 4); }
-            }
-            if (armor == 1) { On(b, o + Bones.Skull); b.At(0, .955f, .563f, 0, 42).Box(.066f, .016f, .11f, Iron * .95f, .85f); b.At(0, .895f, .63f, 0, 42).Box(.05f, .014f, .07f, Iron * .9f, .8f); b.At(0, .965f, .572f).Blob(.014f, .014f, .012f, Brass, 0, 0, 7); }
-            return o;
-        }
-        /// <summary>Rossharnisch: Schabracke mit Zacken, Hals- und Kopfpanzer.</summary>
-        static void Barding(MeshData b, int o, Rgb team, Rgb steel)
-        {
-            Barreled(b, o, -.16f, .14f); b.At(0, .36f, -.01f).Lathe(24, team, 1, 1.86f, (.222f, 0), (.214f, .1f), (.195f, .2f), (.158f, .315f), (.08f, .37f)); b.At(0, .355f, -.01f).Lathe(24, Linen, 1, 1.86f, (.216f, 0), (.23f, .004f), (.227f, .032f), (.21f, .034f)); for (int i = 0; i < 24; i++) { float a = i * .2618f, c = MathF.Cos(a), q = MathF.Sin(a); b.At(0, 0, 0).Triangle(P(c * .225f - q * .028f, .36f, -.01f + q * .418f + c * .052f), P(c * .225f + q * .028f, .36f, -.01f + q * .418f - c * .052f), P(c * .224f, .305f, -.01f + q * .416f), P(0, .36f, 0), team * .9f); b.At(c * .224f, .3f, -.01f + q * .416f).Blob(.008f, .011f, .008f, Brass, 0, 0, 5); }
-            foreach (int s in new[] { -1, 1 }) for (int k = 0; k < 2; k++) { float z = k == 0 ? .19f : -.23f; b.At(0, 0, 0).Beam(P(s * .212f, .53f, z), P(s * .216f, .41f, z), .022f, .008f, Linen); b.Beam(P(s * .211f, .475f, z - .05f), P(s * .211f, .475f, z + .05f), .022f, .01f, Linen); }
-            b.Weigh = p => (o + Bones.Body, o + Bones.Neck, Step(.62f, .76f, p.Y)); for (int i = 0; i < 6; i++) { float t = i / 5f; b.At(0, .69f + .215f * t, .305f + .145f * t, 0, 38).Lathe(13, steel * (1 - .07f * (i % 2)), 1, 1.32f, (.102f - .036f * t, -.036f), (.109f - .036f * t, -.031f), (.1f - .036f * t, .026f)); }
-            On(b, o + Bones.Skull); b.At(0, 0, 0).Tube(steel, 10, (P(0, .985f, .505f), .05f, .04f), (P(0, .945f, .57f), .056f, .05f), (P(0, .87f, .63f), .046f, .042f), (P(0, .825f, .685f), .038f, .034f)); b.Limb(P(0, .985f, .555f), P(0, 1.05f, .635f), .013f, .002f, Brass, 7); foreach (int q in new[] { -1, 1 }) { b.At(q * .053f, .925f, .562f).Blob(.012f, .013f, .018f, Dark, 0, 0, 7); b.At(q * .05f, .925f, .562f).Blob(.01f, .02f, .026f, steel * .8f, 0, 0, 8); } b.At(0, 0, 0);
-        }
 
         // ------------------------------------------------------------ Einheiten
         static void Unit(Model m, Kind k, Rgb team, int v)

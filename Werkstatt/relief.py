@@ -34,6 +34,10 @@ class Stueck:
             f = lambda x: x[:, ::-1]; s.p, s.da, s.farbe, s.zone, s.glanz = f(s.p), f(s.da), f(s.farbe), f(s.zone), f(s.glanz); s.spalten = np.asarray(sorted(set(C - c for c in s.spalten) | {0, C})) if rund else np.asarray(sorted(C - 1 - c for c in s.spalten))
             if not callable(knochen): s.knochen = f(knochen)
 
+    fest = False   # True: Kanten bleiben beim Glätten genau, wo sie sind (Nähte, an denen zwei Seiten zusammenstoßen)
+    def glaetten(s, ab):
+        if not s.fest: return weich(s.p, ab, s.rund)
+        r = [int(4 * a) + 1 for a in ab]; r = [min(r[0], s.p.shape[0] - 1), min(r[1], s.p.shape[1] - 1)]; q = np.pad(s.p, ((r[0], r[0]), (r[1], r[1]), (0, 0)), mode='reflect', reflect_type='odd'); return nd.gaussian_filter(q, (ab[0], ab[1], 0))[r[0]:-r[0], r[1]:-r[1]]
     def verdeckung(s, n):
         """Anteil des freien Himmels je Rasterpunkt; Strahlen gegen das Stück selbst und den Verdecker."""
         from mathutils.bvhtree import BVHTree
@@ -53,7 +57,7 @@ class Stueck:
 
     def fertig(s):
         """Rechnet Netz und Karte aus."""
-        R, C, _ = s.p.shape; rund = s.rund; p = s.p; n = richtungen(p, rund); ab = (np.median(np.diff(s.reihen)) * s.glatt, np.median(np.diff(s.spalten)) * s.glatt); ps = weich(p, ab, rund); ns = richtungen(ps, rund, 0)
+        R, C, _ = s.p.shape; rund = s.rund; p = s.p; n = richtungen(p, rund); ab = (np.median(np.diff(s.reihen)) * s.glatt, np.median(np.diff(s.spalten)) * s.glatt); ps = s.glaetten(ab); ns = richtungen(ps, rund, 0)
         ao = s.verdeckung(n); hoehe = np.einsum('ijk,ijk->ij', p - weich(p, 5, rund), n); kehle = np.tanh(hoehe / s.fein); licht = np.clip(1 - s.schatten * .85 * (1 - ao) ** 1.15, .22, 1) * (1 + .16 * s.schatten * kehle); farbe = s.farbe * licht[..., None]
         # grobes Netz
         ri, ci = s.reihen, s.spalten; cm = ci % C; P = ps[np.ix_(ri, cm)]; NN = norm(ns[np.ix_(ri, cm)]); s.P, s.NN = P, NN
@@ -104,10 +108,11 @@ def packen(stuecke):
 def schreiben(datei, stuecke, erste=0):
     """Karten in Stofflagen, Netze in formen/<datei>.netz."""
     from PIL import Image
-    frei = [s for s in stuecke if s.bild is None]; stuecke = [s for s in stuecke if s.bild is not None]; ort, zahl = packen(stuecke); lagen = [(np.full((N, N, 3), .5), np.full((3, N, N), .5)) for _ in range(zahl)]; teile = []
+    frei = [s for s in stuecke if s.bild is None]; leihen = [s for s in stuecke if getattr(s, 'leiht', None)]; stuecke = [s for s in stuecke if s.bild is not None and not getattr(s, 'leiht', None)]; ort, zahl = packen(stuecke); lagen = [(np.full((N, N, 3), .5), np.full((3, N, N), .5)) for _ in range(zahl)]; teile = []
     for s in stuecke:
         l, x, y = ort[s.name]; w, h = s.bild; q = lambda b: np.pad(np.pad(b, ((RAND, RAND), (0, 0)) + ((0, 0),) * (b.ndim - 2), mode='edge'), ((0, 0), (RAND, RAND)) + ((0, 0),) * (b.ndim - 2), mode='wrap' if s.rund else 'edge'); sl = (slice(y - RAND, y + h + RAND), slice(x - RAND, x + w + RAND)); f, g = lagen[l]
         f[sl] = np.sqrt(np.clip(q(s.bf), 0, 4) / 4); g[0][sl] = q(s.tx) * .5 + .5; g[1][sl] = q(s.ty) * .5 + .5; g[2][sl] = q(s.bg); teile += s.teile((l + erste, x, y))
+    for s in leihen: l, x, y = ort[s.leiht]; teile += s.teile((l + erste, x, y))
     for s in frei: teile += s.teile()
     b8 = lambda v: (np.clip(v, 0, 1) * 255 + .5).astype('uint8')
     for i, (f, g) in enumerate(lagen):

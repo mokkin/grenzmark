@@ -54,7 +54,7 @@ namespace Grenzmark.Art
             V3 tip = P(0, 0, .56f), notch = P(0, 0, .09f), core = P(0, 0, .22f); foreach (int s in new[] { -1, 1 }) foreach (int f in new[] { -1, 1 }) { V3 barb = P(0, s * .19f, -.03f), belly = P(0, s * .15f, .16f), ridge = P(f * .04f, 0, .16f); a.At(0, 0, 0).Triangle(tip, belly, ridge, core - P(f * .1f, 0, 0), Steel * 1.05f); a.Triangle(belly, barb, ridge, core - P(f * .1f, 0, 0), Steel * .95f); a.Triangle(barb, notch, ridge, core - P(f * .1f, 0, 0), Steel * .8f); }
             for (int i = 0; i < 6; i++) a.At(0, 0, -.32f + i * .02f, 0, 90).Lathe(9, Rope, 1, 1, (.03f, 0), (.039f, .003f), (.039f, .014f), (.03f, .018f));
         });
-        static MeshData Beast(Rgb coat, Rgb mane, Rgb team, int v) { var m = new Model(); m.Parts.Add(new Part()); Steed(m, coat, mane, team, 0, v); return m.Parts[0].Mesh; }
+        static MeshData Beast(Coat coat, Rgb team, int v) { var m = new Model(); m.Parts.Add(new Part()); Steed(m, coat, new Tack { Team = team, Leather = Leather * .6f, Metal = Brass, Saddle = Leather * .8f, Pommel = Paint(team), Blanket = team, BlanketHem = Linen, War = true }, v); return m.Parts[0].Mesh; }
         static void Sprig(MeshData b, V3 p, V3 q, int n, float size, Rgb c)
         {
             b.At(0, 0, 0).Limb(p, q, .011f, .006f, c * .7f, 5); var d = (q - p).Normalized(); var side = P(-d.Y, d.X, 0);
@@ -145,7 +145,7 @@ namespace Grenzmark.Art
                         for (int i = 0; i < 3; i++) { float x = -.12f + i * .12f; b.At(0, 0, 0).Limb(P(x, -.1f + .03f * (i % 2), -.05f), P(x + .02f * (i - 1), .16f, -.05f), .004f, .017f, Steel, 6); b.At(x + .02f * (i - 1), .165f, -.05f).Box(.055f, .035f, .055f, Steel * .9f, .8f); } break;
                     }
                 case Tech.Breeding: // Stute mit Fohlen
-                    Lay(b, Beast(new Rgb(0x8E5A36, Mat.Fur), new Rgb(0x33241C, Mat.Fur), team, 0), .06f, .08f, .12f, 0, .92f, false, yaw: -72); Lay(b, Beast(new Rgb(0xC9A071, Mat.Fur), new Rgb(0xEFE3C8, Mat.Fur), Goose, 1), -.2f, -.17f, -.34f, 0, .5f, false, yaw: -62); b.At(0, -.46f, 0).Lathe(26, new Rgb(0x7FA04C, Mat.Grass), 1, .6f, (0, -.05f), (.56f, -.05f), (.6f, -.01f), (0, .01f)); break;
+                    Lay(b, Beast(Coat.Bay(0), team, 0), .06f, .08f, .12f, 0, .92f, false, yaw: -72); Lay(b, Beast(Coat.Palomino(1), Goose, 1), -.2f, -.17f, -.34f, 0, .5f, false, yaw: -62); b.At(0, -.46f, 0).Lathe(26, new Rgb(0x7FA04C, Mat.Grass), 1, .6f, (0, -.05f), (.56f, -.05f), (.6f, -.01f), (0, .01f)); break;
                 case Tech.Ladders: // Leiter an der Zinnenmauer
                     b.At(.16f, -.58f, .16f).Box(.72f, .78f, .26f, Stone); b.At(.16f, .2f, .16f).Box(.8f, .07f, .34f, Stone * 1.08f); for (int i = 0; i < 3; i++) b.At(-.11f + i * .27f, .27f, .16f).Box(.16f, .2f, .3f, Stone * 1.04f); foreach (int s in new[] { -1, 1 }) b.At(0, 0, 0).Limb(P(-.3f + s * .135f, -.62f, -.32f), P(.02f + s * .115f, .66f, -.06f), .031f, .027f, Wood * 1.1f, 8);
                     for (int i = 0; i < 9; i++) { float k = .07f + i * .105f; V3 o = V3.Mix(P(-.3f, -.62f, -.32f), P(.02f, .66f, -.06f), k); b.At(0, 0, 0).Limb(o - P(.165f - .02f * k, 0, 0), o + P(.165f - .02f * k, 0, 0), .023f, .023f, Wood * 1.3f, 7); foreach (int s in new[] { -1, 1 }) b.At(o.X + s * (.135f - .02f * k), o.Y, o.Z - .012f).Blob(.036f, .028f, .03f, Rope, 1, .08f, 7); } b.At(0, 0, 0); foreach (int s in new[] { -1, 1 }) b.Limb(P(.02f + s * .115f, .66f, -.06f), P(.02f + s * .115f, .64f, .12f), .02f, .012f, Iron * .7f, 7); break;

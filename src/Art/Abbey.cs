@@ -77,13 +77,6 @@ namespace Grenzmark.Art
         // ------------------------------------------------------------ Handelskarren
         /// <summary>Knochen des Karrens; davor liegt das Pferd, auf dem Bock der Fuhrmann.</summary>
         public const float CartHorse = .5f, CartSeat = .33f, CartBench = -.24f, CartAxle = -.66f;
-        /// <summary>Kummet, Sielen und Bauchgurt eines Zugpferds.</summary>
-        static void Harness(MeshData b, int o, Rgb team)
-        {
-            var strap = Leather * .65f; On(b, o + Bones.Body); b.At(0, .665f, .262f, 0, 24).Lathe(18, Leather * .9f, 1, 1.28f, (.088f, -.05f), (.118f, -.03f), (.126f, 0), (.112f, .03f), (.086f, .038f)); b.At(0, .66f, .27f, 0, 24).Lathe(18, team, 1, 1.28f, (.112f, -.012f), (.131f, -.008f), (.131f, .01f), (.112f, .014f)); foreach (int s in new[] { -1, 1 }) { b.At(0, 0, 0).Limb(P(s * .1f, .7f, .28f), P(s * .115f, .84f, .235f), .012f, .008f, Brass, 6); b.At(s * .115f, .85f, .232f).Blob(.015f, .015f, .015f, Brass, 0, 0, 7); }
-            Barreled(b, o, -.16f, .14f); foreach (int s in new[] { -1, 1 }) for (int i = 0; i < 6; i++) { float t = i / 6f, u = (i + 1) / 6f; V3 T(float q) => P(s * (.135f + .025f * MathF.Sin(q * 3.1f)), .6f - .03f * q, .24f - .62f * q); b.At(0, 0, 0).Beam(T(t), T(u), .026f, .01f, strap); }
-            foreach (float z in new[] { .02f, -.26f }) for (int i = 0; i < 16; i++) { float a = i * .3927f, e = a + .3927f; b.At(0, 0, 0).Beam(P(MathF.Cos(a) * .158f, .558f + MathF.Sin(a) * .158f, z), P(MathF.Cos(e) * .158f, .558f + MathF.Sin(e) * .158f, z), .03f, .01f, strap); } b.At(0, .728f, .02f).Blob(.06f, .02f, .04f, Leather, 0, 0, 9); foreach (int s in new[] { -1, 1 }) for (int i = 0; i < 4; i++) b.At(s * .172f, .59f - .01f * i, .14f - .1f * i).Blob(.01f, .013f, .013f, Brass, 0, 0, 6);
-        }
         static void TradeCart(Model m, MeshData b, Rgb team, int v)
         {
             var g = m.Rig = new Rig(); g.WheelRadius = .31f; g.Cart = g.Add(0, 0, 0); int axle = g.Add(0, .31f, CartAxle); var paint = team.As(Mat.Planks); var canvas = new Rgb(0xE2D8BE, Mat.Cloth); b.Weigh = null; b.Bone = g.Cart; b.Group(); const float z0 = -1.12f, z1 = -.32f, zc = (z0 + z1) / 2, L = z1 - z0; 
@@ -103,9 +96,13 @@ namespace Grenzmark.Art
             Pair(b, axle, .345f, .31f, CartAxle, .31f, .06f); b.Bone = g.Cart;
             // Fuhrmann mit Hut und Umhang
             int o = Carter(m, team, v).O;
-            int h = Steed(m, v % 3 == 0 ? new Rgb(0x7E5236, Mat.Fur) : v % 3 == 1 ? new Rgb(0xA79C8C, Mat.Fur) : new Rgb(0x5A4436, Mat.Fur), v % 3 == 1 ? new Rgb(0xE6DFD0, Mat.Fur) : new Rgb(0x2C221C, Mat.Fur), team, 0, v, true);
-            // Zügel: von der linken und rechten Hand gerade zur Trense
-            foreach (int s in new[] { -1, 1 }) { int hand = o + (s > 0 ? Bones.HandR : Bones.HandL); b.Weigh = p => (hand, h + Bones.Skull, p.Z > .3f ? 1 : 0); b.At(0, 0, 0).Limb(P(s * .165f, .25f, .02f), P(s * .045f, .82f, .645f), .006f, .006f, Leather * .6f, 4); }
+            int h = DraughtHorse(m, v % 3 == 0 ? Coat.Chestnut(0) : v % 3 == 1 ? Coat.Grey(0) : Coat.DarkBay(0), team, out var ring, out var eye, out var hook);
+            foreach (int s in new[] { -1, 1 })
+            {
+                // Leinen: vom Gebiss durch das Auge am Kumt zur Hand; Zugstrang vom Kumt zur Deichsel
+                int hand = o + (s > 0 ? Bones.HandR : Bones.HandL); var rein = Leather * .55f; Cord(b, h + Bones.Skull, Side(ring, s), h + Bones.Body, Side(eye, s), .0045f, rein); Cord(b, h + Bones.Body, Side(eye, s), hand, P(s * Bones.Grip.X, Bones.Grip.Y, Bones.Grip.Z), .0045f, rein);
+                Cord(b, h + Bones.Body, Side(hook, s), h + Bones.Body, P(s * .175f, .58f, .02f), .0085f, rein); Cord(b, h + Bones.Body, P(s * .175f, .58f, .02f), g.Cart, P(s * .195f, .50f, .06f), .0085f, rein); Cord(b, h + Bones.Body, P(s * .158f, .60f, -.02f), g.Cart, P(s * .185f, .54f, .46f), .010f, rein);
+            }
             b.Weigh = null; b.Bone = 0; b.At(0, 0, 0); m.Height = 1.15f;
         }
     }

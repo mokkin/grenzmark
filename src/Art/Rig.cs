@@ -44,6 +44,12 @@ namespace Grenzmark.Art
         public int Skirt = -1, MateSkirt = -1; public float Hem, MateHem; public static readonly V3[] Hinge = { new V3(.055f, .345f, .060f), new V3(.055f, .345f, -.040f), new V3(-.055f, .345f, -.040f), new V3(-.055f, .345f, .060f) };
         /// <summary>Schrittlänge der Vierbeiner, Fußabstand des Reiters, Radhalbmesser der Geräte.</summary>
         public float Stride = .5f, FootX = .2f, WheelRadius = .2f;
+        /// <summary>Sitzpunkt des Reiters auf dem Pferd in Ruhelage; ManeSide: Seite, auf die die Mähne fällt (1 = rechts).</summary>
+        public V3 Seat; public float ManeSide = 1;
+        /// <summary>Vierbeiner: je Bein Zehe und Ferse am Boden; um sie rollt der Huf ab.</summary>
+        public readonly V3[] Tread = new V3[8];
+        /// <summary>Erste der vier Bahnen eines Rosskleids (vorn links, vorn rechts, hinten links, hinten rechts) oder -1; DressHem = Höhe des Saums, DressStiff = Steife des Harnischs. Drop: Aufhängepunkte.</summary>
+        public int Dress = -1; public float DressHem = .24f, DressStiff; public static readonly V3[] Drop = { new V3(-.10f, .50f, .35f), new V3(.10f, .50f, .35f), new V3(-.10f, .50f, -.34f), new V3(.10f, .50f, -.34f) };
         /// <summary>Schiffe: Standplätze der Mannschaft an Deck und ihre Größe dort.</summary>
         public bool Ship; public readonly Xf[] Berth = { Xf.Id, Xf.Id }; public float Crew = 1;
         /// <summary>Segel: Richtung, in der das Tuch von der Rah hängt, und die, in die es sich bläht. Tiller: Griff des Ruders; Lever: Übersetzung vom Riemen auf den Ruderer.</summary>

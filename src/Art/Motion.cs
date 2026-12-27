@@ -34,7 +34,7 @@ namespace Grenzmark.Art
     public struct Extra { public V3 Hip, R, L; public float HipP, HipY, HipR, ChestP, ChestY, ChestR, HeadP, HeadY; }
 
     /// <summary>Gangart und Haltung eines Vierbeiners.</summary>
-    public struct Quad { public V3 Body; public float Pitch, Yaw, Roll, Flex, NeckP, NeckY, HeadP, HeadY, HeadR, TailP, TailY; public V3 A, B, C, D; public float Ta, Tb, Tc, Td, FoldF, FoldH; }
+    public struct Quad { public V3 Body; public float Pitch, Yaw, Roll, Flex, NeckP, NeckY, HeadP, HeadY, HeadR, TailP, TailY, EarP, EarY; public V3 A, B, C, D; public float Ta, Tb, Tc, Td, FoldF, FoldH; /* Beine in der Luft: 1 = schwingt */ public float Fa, Fb, Fc, Fd; }
 
     /// <summary>
     /// Bewegung einer Figur: die Darstellung trägt je Bild ein, was sie tut, <see cref="Step"/> rechnet daraus die Lage aller Knochen.
