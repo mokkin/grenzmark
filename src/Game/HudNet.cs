@@ -98,7 +98,7 @@ namespace Grenzmark.Game
         void Gallery()
         {
             var b = ReelBox; Ui.Panel(b); const float H = 28; float y = b.y + (b.height - H) / 2; bool later = m.Client.Eyes == Eyes.Later && !Raid; Ui.Eye(new Vector2(b.x + 27, y + 14), 9, Ui.Gold); Ui.Label(new Rect(b.x + 48, y, 300, H), later ? "Du siehst zu, zwei Minuten später" : "Du siehst zu", Ui.Entry, Ui.Gold);
-            Hint(new Rect(b.x + 8, y, 330, H), later ? "So wünscht es der Gastgeber: Was du siehst, liegt zwei Minuten zurück.\nDie Mitspieler lesen erst nach der Partie, was du schreibst." : Raid ? "Bei Überfällen sieht jeder Zuschauer alles sofort und darf mitreden." : "Du siehst alles sofort. Die Mitspieler lesen erst nach der Partie, was du schreibst.");
+            Hint(new Rect(b.x + 8, y, 330, H), later ? "So wünscht es der Gastgeber: Was du siehst, liegt zwei Minuten zurück.\nWas du schreibst, lesen bis zum Ende nur Zuschauer und Ausgeschiedene." : Raid ? "Bei Überfällen sieht jeder Zuschauer alles sofort und darf mitreden." : "Du siehst alles sofort.\nWas du schreibst, lesen bis zum Ende nur Zuschauer und Ausgeschiedene.");
             var play = new Rect(b.xMax - 10 - 124, y, 124, H); if (Ui.Btn(play, "Mitspielen", Vacancy && m.Client.GoesIn < 0)) m.Client.Switch(false); Hint(play, Vacancy ? "Einen Platz übernehmen, den gerade der Computer führt" : "Der Computer führt zurzeit keinen Platz, den du übernehmen könntest."); Sight(new Rect(play.x - 6 - 184, y, 184, H), "sieht und kennt");
         }
         /// <summary>Umschalter zwischen der ganzen Karte und dem, was ein Spieler sieht.</summary>

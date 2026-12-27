@@ -37,10 +37,11 @@ Spielstände, Aufzeichnungen und Einstellungen: Linux `~/.local/share/godot/app_
 - **Zuschauer:** Mit *Nur zusehen* unter *Mehrspieler* kommt man ohne eigene Siedlung in eine Partie. In freien Partien legt der Gastgeber fest, ob Zuschauer alles sofort, zwei Minuten später oder gar nicht sehen. Bei Überfällen sind sie immer willkommen. *Mitspielen* übernimmt einen Platz, den der Computer führt.
 - Der Verkehr ist unverschlüsselt und es gibt kein Passwort. Lockstep heißt auch: jeder Rechner kennt den ganzen Spielstand,
   ein veränderter Client könnte den Kriegsnebel umgehen. Für Partien unter Bekannten gedacht.
+- Damit die Partie auch ohne den Gastgeber weitergeht, erfahren alle Mitspieler voneinander, unter welchen Adressen ihre Rechner zu erreichen sind.
 
 ### Wie die Partie durchs Internet kommt
 
-1. Gastgeber und Gast fragen STUN-Server (Cloudflare, Google, sipgate, Nextcloud), unter welcher Adresse sie von außen zu sehen sind. Die Server erfahren dabei nur die IP-Adresse. Das geschieht erst, wenn der Gastgeber die Tafel öffnet oder der Gast eine Einladung einfügt. Die Umgebungsvariable `GRENZMARK_STUN=server:port,server:port` ersetzt die Liste, `GRENZMARK_STUN=keine` schaltet die Abfrage ab.
+1. Gastgeber und Gast fragen STUN-Server (Cloudflare, Google, sipgate, Nextcloud), unter welcher Adresse sie von außen zu sehen sind. Die Server erfahren dabei nur die IP-Adresse. Das geschieht erst, wenn der Gastgeber die Tafel öffnet oder der Gast eine Einladung einfügt. Danach fragen auch die übrigen Mitspieler dieser Partie, denn jeder von ihnen könnte sie später weiterführen. Die Umgebungsvariable `GRENZMARK_STUN=server:port,server:port` ersetzt die Liste, `GRENZMARK_STUN=keine` schaltet die Abfrage ab.
 2. Der Gastgeber bittet seinen Router um eine Freigabe für einen UDP-Anschluss (NAT-PMP oder UPnP), bevorzugt **47811**. Klappt das, genügt die Einladung. Kommt der Gast trotzdem nicht herein, versucht sein Spiel dasselbe an seinem Router. Am Ende nimmt das Spiel die Freigabe zurück.
 3. Sonst klopfen beide Seiten gleichzeitig beieinander an, dann halten beide Router die Pakete für erwartet. Dafür schickt der Gast dem Gastgeber eine kurze Antwort zurück, die ihm sein Spiel anzeigt.
 4. Wechseln beide Router ständig den Anschluss oder sperrt ein Netz UDP, bleibt der Vermittler: ein kleines eigenes Programm im Ordner [`Vermittler`](Vermittler/README.md), das der Gastgeber mit seiner Adresse einträgt.
@@ -113,7 +114,7 @@ Die Einladung enthält einen Schlüssel; ohne ihn antwortet das Spiel nicht. Dar
 | `src/Game` | Godot: Darstellung, Landschaft, Tageslauf, Kleingetier, Eingabe (`Match.cs`, Bauplatz in `MatchBuild.cs`), Oberfläche (`Hud*.cs`), Völkertafel (`Folks.cs`, `Showpiece.cs`), Ton |
 | `musik` | Die fertig eingespielten Stücke, in `signale` die kurzen Signale für Meldungen |
 | `Kapelle` | Werkzeug, das die Musik einspielt: Noten, Musiker, Raumklang. Das Spiel braucht es nicht. |
-| `shaders` | Oberflächen, Laub, Boden, Gras, Wasser |
+| `shaders` | Oberflächen, Laub, Boden, Gras, Wasser, Lichtsäule der Zeichen |
 | `Vermittler` | Eigenes kleines Programm für Anschlüsse, die sich nicht direkt erreichen |
 | `Starter` | Symbol und Einrichtungsskript für Linux |
 | `Tests` | Tests ohne Engine (.NET 8) |

@@ -53,7 +53,7 @@ namespace Grenzmark.Net
         }
         readonly List<Call> calls = new List<Call>(); Place home = new Place(); readonly List<Place> heirs = new List<Place>(); int me = -1, hostSlot = -1, era; long since; bool parted;
         // Was der Gastgeber über Partien mit Einladung verrät, damit ein anderer sie weiterführen kann
-        ulong key; string title = "", broker = "", room = "", secret = ""; Gate spare; Router spareRouter; TcpListener door; long doorAt, gateAt, drained, toldAt; Task<byte[]> telling; byte[] toldDoors = Array.Empty<byte>();
+        ulong key; string title = "", broker = "", room = "", secret = ""; Gate spare; TcpListener door; long doorAt, gateAt, drained, toldAt; Task<byte[]> telling; byte[] toldDoors = Array.Empty<byte>();
 
         /// <summary>Führt dieser Rechner die Partie, läuft sie hier. Der Client übernimmt den Server, mit dem er beginnt, und gründet notfalls selbst einen.</summary>
         public GameServer Server { get; set; }
@@ -72,7 +72,7 @@ namespace Grenzmark.Net
             catch { c.Close(); throw; }
         }
         static async Task<Pipe> Board(string broker, string room) => await Ferry.Guest(broker, room, CancellationToken.None);
-        Gate Gate => spare ?? Visit?.Gate; Router Router => spare != null ? spareRouter : Visit?.Router;
+        Gate Gate => spare ?? Visit?.Gate; Router Router => spare != null ? null : Visit?.Router;
 
         /// <summary>Versucht es auf allen Wegen zu jemandem.</summary>
         void Try(Place p, bool ask = false)
@@ -151,7 +151,7 @@ namespace Grenzmark.Net
         {
             var save = Save(); save.Turns = log.First(log.Count); int rank = 0; for (int i = 0; i < me; i++) if (heirs[i].Heir) rank++;
             var e = new Estate { Save = save, Door = door, Name = title, Eyes = Eyes, Old = hostSlot, Parted = parted, Rank = rank, Held = Halted == Halt.Asked ? HaltedBy : -1, Broker = broker, Room = room, Secret = secret }; foreach (var p in World.Players) if (p.Id < e.Dead.Length) e.Dead[p.Id] = p.Defeated; door = null;
-            if (key != 0 && Gate is Gate g) { e.Gate = g; e.Router = Router; for (int i = 0; i < heirs.Count; i++) if (i != me) e.Ways.AddRange(heirs[i].Udp); if (spare == null) Visit.Cede(); else { spare = null; spareRouter = null; } }
+            if (key != 0 && Gate is Gate g) { e.Gate = g; e.Router = Router; for (int i = 0; i < heirs.Count; i++) if (i != me) e.Ways.AddRange(heirs[i].Udp); if (spare == null) Visit.Cede(); else spare = null; }
             var s = Server = new GameServer(e); calls.Add(new Call { Token = s.HostToken, Dial = () => Dial("127.0.0.1", s.Port, 2000) });
         }
 

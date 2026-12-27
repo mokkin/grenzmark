@@ -157,7 +157,11 @@ namespace Grenzmark.Game
             Ui.Live = true;
             if (App.I.Inviting) App.I.InviteBoard(); else if (ask != Question.None) Ask(); else if (ShowHelp) Help(() => ShowHelp = false); else if (menu) Menu(); else if (Gathering) Gather(); else if (ShowEnd) End(); Halt();
         }
-        void Banner(string s, float drop = 0) => Ui.Shadow(new Rect(Ui.W / 2 - 300, Mathf.Max(120, 50 + Below + Crest + (haltBox.height > 0 ? haltBox.height + 4 : 0)) + drop, 600, 40), s, Ui.Center, Ui.Gold);
+        void Banner(string s, float drop = 0)
+        {
+            var r = new Rect(Ui.W / 2 - 300, Mathf.Max(120, 50 + Below + Crest + (haltBox.height > 0 ? haltBox.height + 4 : 0)) + drop, 600, 40); float w = Mathf.Min(600, Ui.Width(s, Ui.Center)) + 28, h = Mathf.Max(26, Ui.Height(s, Ui.Center, 600) + 6);
+            Ui.Fill_(new Rect(Ui.W / 2 - w / 2, r.y + 20 - h / 2, w, h), new Color(.04f, .03f, .02f, .42f)); Ui.Shadow(r, s, Ui.Center, Ui.Gold);
+        }
 
         void TopBar()
         {
