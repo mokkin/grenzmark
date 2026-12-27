@@ -74,10 +74,10 @@ namespace Grenzmark.Game
 
         static GameSetup Fresh(bool lan)
         {
-            var s = new GameSetup { Seed = (uint)System.Environment.TickCount };
+            var s = new GameSetup { Seed = (uint)System.Environment.TickCount, PointLimit = 0 };
             s.Slots[0] = new Slot { Type = SlotType.Human, Faction = Liked(Faction.Boehmen) };
             s.Slots[1] = lan ? new Slot { Type = SlotType.Open, Team = 1, Faction = Faction.Sachsen } : new Slot { Type = SlotType.Ai, Name = "Computer 2", Team = 1, Faction = GameSetup.Lot, AiLevel = (byte)Options.AiLevel };
-            // Vorgabe: jeder gegen jeden; im Netz bleiben alle Plätze offen
+            // Vorgabe: jeder gegen jeden, nur Eroberung; im Netz bleiben alle Plätze offen
             s.Map = MapType.Freiland;
             for (int i = 2; i < GameSetup.MaxPlayers; i++) s.Slots[i] = new Slot { Type = lan ? SlotType.Open : SlotType.Closed, Team = (byte)i, Faction = lan ? (Faction)(i % Defs.FactionNames.Length) : GameSetup.Lot };
             return s;

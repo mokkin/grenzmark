@@ -38,14 +38,14 @@ namespace Grenzmark.Game
                 var c = client.Chat[told]; if (c.slot > GameServer.Watcher) continue; string s = c.slot == GameServer.Watcher ? c.name + " (Zuschauer): " + c.text : (c.to == 1 ? "(Team) " : "") + c.text; spoken.Add((client.World.Tick, c.slot, s)); tape.Chat(client.World.Tick, c.slot, s);
             }
             if (replaced != null && !tape.Broken && tape.Turns >= loaded + Scrap) { Scrap_(replaced); replaced = null; }
-            var w = client.World; if (outcome || client.CatchingUp) return; if (!arrived) { arrived = true; stale = w.Over; } if (w.Over) { outcome = true; tape.End(w.WinnerTeam, w.WonBy); } else if (client.Slot >= 0 && w.Players[client.Slot].Defeated && !fallen) { fallen = true; tape.End(Records.Fallen, default); }
+            var w = client.World; if (outcome || client.CatchingUp) return; if (!arrived) { arrived = true; stale = w.Over; sunk = client.Slot >= 0 && w.Players[client.Slot].Defeated; } if (w.Over) { outcome = true; tape.End(w.WinnerTeam, w.WonBy); } else if (client.Slot >= 0 && w.Players[client.Slot].Defeated && !fallen) { fallen = true; tape.End(Records.Fallen, default); }
         }
-        /// <summary>Nachgerechnet ist alles; und da war die Partie schon entschieden.</summary>
-        bool fallen, arrived, stale;
+        /// <summary>Nachgerechnet ist alles; und da war die Partie schon entschieden oder man selbst besiegt. wanted: Gleich will jemand die Aufzeichnung sehen.</summary>
+        bool fallen, arrived, stale, sunk, wanted;
         void StopTape()
         {
             // Nur kurz hineingeschaut: Das soll keine richtige Partie aus der Liste drängen, und ein geladener Stand bleibt, wie er war
-            if (tape != null) { string file = tape.Path; bool scrap = tape.Turns < loaded + Scrap && !(outcome && !stale); Untape(); if (scrap) Scrap_(file); else if (replaced != null) Scrap_(replaced); } fallen = outcome = arrived = stale = false; replaced = null;
+            if (tape != null) { string file = tape.Path; bool scrap = !wanted && tape.Turns < loaded + Scrap && !(outcome && !stale) && !(fallen && !sunk); Untape(); if (scrap) Scrap_(file); else if (replaced != null) Scrap_(replaced); } fallen = outcome = arrived = stale = sunk = wanted = false; replaced = null;
         }
 
         /// <summary>Spielt eine Aufzeichnung oder einen Spielstand vor.</summary>
@@ -55,7 +55,7 @@ namespace Grenzmark.Game
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException) { error = "Aufzeichnung nicht lesbar: " + e.Message; }
         }
         /// <summary>Die eben gespielte Partie gleich ansehen.</summary>
-        public void Rewatch() { string file = tape?.Path; Leave(); if (file != null && File.Exists(file)) { Go(Page.Tapes); Watch(file, Page.Tapes); } }
+        public void Rewatch() { string file = tape?.Path; wanted = true; Leave(); if (file != null && File.Exists(file)) { Go(Page.Tapes); Watch(file, Page.Tapes); } }
         /// <summary>Zurück zur Liste, aus der die Aufzeichnung kam.</summary>
         public void LeaveTape() { Leave(); Hud.ShowTab(0); Go(back); }
         /// <summary>Übernimmt die Partie an der Stelle, die gerade zu sehen ist.</summary>

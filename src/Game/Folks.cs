@@ -53,7 +53,8 @@ namespace Grenzmark.Game
         {
             Ui.Label(r, d.Info, Ui.Text); if (Ui.Height(d.Info, Ui.Text, r.width) > r.height - 18) return;
             string cost = string.Join(", ", Enumerable.Range(0, 4).Where(i => d.Cost[i] > 0).Select(i => d.Cost[i] + " " + Defs.ResNames[i]));
-            Ui.Label(new Rect(r.x, r.yMax - 17, r.width, 18), $"Leben {d.Hp}   Angriff {d.Attack}{(d.Volley > 1 ? " × " + d.Volley : "")}   Rüstung {d.Armor}/{d.PierceArmor}" + (d.Pierce ? $"   Reichweite {d.Range / (float)Defs.One:0.#}" : "") + $"   {cost}   ab {Defs.EraNames[d.Era]}", Ui.Small);
+            string line = $"Leben {d.Hp}   Angriff {d.Attack}{(d.Volley > 1 ? " × " + d.Volley : "")}   Rüstung {d.Armor}/{d.PierceArmor}" + (d.Pierce ? $"   Reichweite {d.Range / (float)Defs.One:0.#}" : "") + $"   {cost}   ab {Defs.EraNames[d.Era]}";
+            Ui.Label(new Rect(r.x, r.yMax - 17, r.width + 8, 18), Ui.Width(line, Ui.Small) > r.width ? line.Replace("   ", "  ") : line, Ui.Small);
         }
         static readonly Style tune = new Style { Size = 12, Align = HorizontalAlignment.Right };
         static void About(Rect r, int owner)

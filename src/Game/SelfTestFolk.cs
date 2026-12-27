@@ -18,7 +18,7 @@ namespace Grenzmark.Game
         async Task Choosing(float cx)
         {
             bool Only(string n) => OS.GetEnvironment("NUR") is not string only || only == "" || only.Split(',').Any(n.Contains);
-            await Gui(cx, 253); await Frames(4); await Shot("05-einzelspiel"); Vector2 Button(int slot) => new Vector2(cx - 430 + 24 + 230 + 70, 195 + 60 + 38 * slot + 18); await Gui(Button(0).X, Button(0).Y); await Frames(3);
+            await Gui(cx, 253); await Frames(4); await Shot("05-einzelspiel"); Check(await Offers("nur Eroberung"), "„nur Eroberung“ ist voreingestellt"); await Press("nur Eroberung"); Check(await Offers("600 Punkte"), "und lässt sich ändern"); await Press("Zurück"); await Press("Einzelspiel"); Check(await Offers("nur Eroberung"), "beim nächsten Mal steht sie wieder da"); Vector2 Button(int slot) => new Vector2(cx - 430 + 24 + 230 + 70, 195 + 60 + 38 * slot + 18); await Gui(Button(0).X, Button(0).Y); await Frames(3);
             string Named(int i) => "050-wahl-" + (i + 1) + "-" + Defs.FactionNames[i].ToLowerInvariant().Replace('ö', 'o'); for (int i = 0; i < 9; i++) if (Only(Named(i))) { await Hover(Tile(i)); int at = i; float t = App.Now; Check(await Until(() => Showpiece.Show((Faction)at, 0) >= 1, 20), $"Schaustück der {Defs.FactionNames[i]} nach {App.Now - t:0.0} s"); await Shot(Named(i)); }
             if (Only("zufall")) { await Hover(Tile(7) + new Vector2(0, 118)); await Until(() => false, .3f); await Shot("051-zufall"); }
             await Click(Tile(7) * Ui.Scale); await Frames(3); await Shot("052-gewaehlt"); Check(Options.Folk == 7, "die Wahl bleibt gemerkt"); for (int i = 2; i < 6; i++) await Gui(cx - 430 + 24 + 30 + 60, 195 + 60 + 38 * i + 18); await Frames(3); await Shot("053-gegner");

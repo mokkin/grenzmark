@@ -29,9 +29,11 @@ namespace Grenzmark.Game
                 App.I.StartSolo(Cast(9, (Faction.Sachsen, 0, true), (Faction.Mongolen, 1, false), (Faction.Schotten, 2, false))); Check(await Until(() => App.I.Match != null, 20), "Partie läuft"); RenderingServer.RenderLoopEnabled = false; await Until(() => { App.I.Match.Client.Speed = 40; return App.I.Match.W.Tick > 2400; }, 60);
                 File.WriteAllText(note, App.I.Match.W.Tick.ToString()); GD.Print("  Info: harter Abbruch"); System.Diagnostics.Process.GetCurrentProcess().Kill(); return;
             }
-            int before = int.Parse(File.ReadAllText(note)); await Gui(cx, 253 + 58 * 2); await Frames(20); await Shot("330-nach-dem-absturz"); await Press("Weiterspielen"); Check(await Until(() => App.I.Match != null, 20), "nach dem Absturz steht die Partie unter „Spiel laden“ und geht weiter");
+            int before = int.Parse(File.ReadAllText(note)); await Gui(cx, 253 + 58 * 2); await Frames(20); await Shot("330-nach-dem-absturz"); await Press("Weiterspielen"); Check(await Opens(), "nach dem Absturz steht die Partie unter „Spiel laden“ und geht weiter");
             int now = App.I.Match.W.Tick; Check(now > before - 60 && now < before + 60, $"verloren sind höchstens die letzten Augenblicke (Takt {before}, weiter bei {now})");
         }
+        /// <summary>„Weiterspielen“ in der obersten Zeile von „Spiel laden“.</summary>
+        static Vector2 Newest(float cx) => new Vector2(cx + 61, 195 + 56 + 30) * Ui.Scale;
         async Task Tapes(float cx)
         {
             string[] Files() => Directory.Exists(Records.Tapes) ? Directory.GetFiles(Records.Tapes) : Array.Empty<string>(); Vector2 Row(int i, float right) => new Vector2(cx + 426 - 8 - right, 195 + 56 + i * 66 + 30);
@@ -41,8 +43,8 @@ namespace Grenzmark.Game
             App.I.StartSolo(Cast(5, (Faction.Boehmen, 0, true), (Faction.Sachsen, 1, false))); Check(await Until(() => App.I.Match != null, 20), "Partie läuft"); var m = App.I.Match; Check(App.I.Taping && Files().Length == 1, "und wird von Anfang an aufgezeichnet"); RenderingServer.RenderLoopEnabled = false; long start = new FileInfo(Files()[0]).Length;
             var s = m.W.Units.Find(u => u.Owner == m.Me && u.Kind == Kind.Settler); m.Client.Issue(new Command { Type = Cmd.Move, Ids = new[] { s.Id }, X = s.X + 6000, Y = s.Y + 6000 }); await Until(() => { m.Client.Speed = 40; return m.W.Tick > 900; }, 30); RenderingServer.RenderLoopEnabled = true; m.Client.Speed = 1; long size = new FileInfo(Files()[0]).Length; Check(size > start + 400, $"die Datei wächst mit ({start} auf {size} Bytes)");
             await Tap(Key.Escape); await Gui(cx, Ui.H / 2 - 190 + 62 + 5 * 50 + 20); await Shot("301-beenden"); int tick = m.W.Tick; uint sum = m.W.Checksum(); int x = s.X; await Gui(cx + 320 - 17.5f - 95, Ui.H / 2 + 107 - 43); await Frames(5); Check(App.I.Match == null, "ohne zu speichern beendet");
-            await Gui(cx, 253 + 58 * 2); await Frames(20); await Shot("302-spiel-laden"); string before = Files()[0]; await Click(Row(0, 88 + 6 + 100 + 6 + 70) * Ui.Scale); Check(await Until(() => App.I.Match != null, 20), "„Weiterspielen“ setzt die Partie fort"); m = App.I.Match; s = m.W.Get(s.Id);
-            Check(m.W.Tick >= tick && m.W.Tick < tick + 60 && s != null && s.Owner == m.Me, $"genau dort, wo sie stand (Takt {tick}, jetzt {m.W.Tick})"); Check(Files().Length == 1 && Files()[0] != before, "die alte Aufzeichnung geht in der neuen auf"); await Tap(Key.F5); await Frames(5); App.I.Leave(); await Frames(5);
+            await Gui(cx, 253 + 58 * 2); await Frames(20); await Shot("302-spiel-laden"); string before = Files()[0]; await Click(Newest(cx)); Check(await Opens(), "„Weiterspielen“ setzt die Partie fort"); m = App.I.Match; s = m.W.Get(s.Id);
+            Check(m.W.Tick >= tick && m.W.Tick < tick + 60 && s != null && s.Owner == m.Me, $"genau dort, wo sie stand (Takt {tick}, jetzt {m.W.Tick})"); Check(m.Solo && await Until(() => m.W.Tick > tick + 60, 10), "allein, und sie läuft"); Check(await Until(() => { m.Client.Speed = 40; return Files().Length == 1; }, 30) && Files()[0] != before, "reicht die neue Aufzeichnung weiter, geht die alte darin auf"); m.Client.Speed = 1; await Tap(Key.F5); await Frames(5); App.I.Leave(); await Frames(5);
             await Gui(cx, 253 + 58 * 2); await Frames(20); await Shot("303-von-hand-gespeichert"); await Gui(cx - 450 + 114, 195 + 646 - 40);
 
             // Eine lange Partie zum Ansehen
@@ -50,6 +52,8 @@ namespace Grenzmark.Game
             await Gui(cx, 253 + 58 * 3); await Frames(30); await Shot("304-wiederholungen"); int row = 0; for (int i = 0; i < 3; i++) { await Click(Row(row, 88 + 6 + 58) * Ui.Scale); if (Files().Any(f => f.EndsWith("05+.gmrec"))) break; row++; } Check(Files().Any(f => f.EndsWith("05+.gmrec")), "„Behalten“ schützt eine Aufzeichnung"); await Click(Row(row, 88 + 6 + 116 + 6 + 50) * Ui.Scale); t0 = App.Now; Check(await Until(() => App.I.Match != null, 20) && App.I.Match.Watching, "„Ansehen“ spielt sie vor"); await Replay(cx);
         }
         Match M => App.I.Match;
+        /// <summary>Wartet, bis eine Partie da und der bisherige Verlauf nachgerechnet ist.</summary>
+        Task<bool> Opens(float sec = 60) => Until(() => App.I.Match != null && App.I.Match.Arrived, sec);
         async Task<bool> Leap(int before, float sec = 30) { var c = M.Client; bool ok = await Until(() => c.Leaps > before && c.Goal < 0 && M.W == c.World, sec); await Frames(2); return ok; }
         async Task Replay(float cx)
         {
@@ -73,9 +77,9 @@ namespace Grenzmark.Game
             n = c.Leaps; await Click(Bar(.9995f) * Ui.Scale); await Leap(n); c.Paused = false; await Until(() => c.Ended, 10); await Frames(4); Check(c.Ended, "am Ende hält sie an"); await Shot("313-ende"); n = c.Leaps; await Tap(Key.Space); await Leap(n); Check(M.W.Tick < 100, "Leertaste beginnt von vorn");
 
             // Übernehmen
-            n = c.Leaps; await Click(Bar(.4f) * Ui.Scale); await Leap(n); await Gui(left + 880 - 12 - 69, 42 + 24); await Frames(3); await Shot("314-uebernehmen"); int from = M.W.Tick; await Gui(cx - 280 + 345, Ui.H / 2 - 126 + 137); await Gui(cx + 280 - 160, Ui.H / 2 + 126 - 43); Check(await Until(() => App.I.Match != null && !App.I.Match.Watching, 30), "„Ab hier spielen“ beginnt eine eigene Partie");
+            n = c.Leaps; await Click(Bar(.4f) * Ui.Scale); await Leap(n); await Gui(left + 880 - 12 - 69, 42 + 24); await Frames(3); await Shot("314-uebernehmen"); int from = M.W.Tick; await Gui(cx - 280 + 345, Ui.H / 2 - 126 + 137); await Gui(cx + 280 - 160, Ui.H / 2 + 126 - 43); Check(await Until(() => App.I.Match != null && !M.Watching && M.Arrived, 60), "„Ab hier spielen“ beginnt eine eigene Partie");
             var m = M; var w = m.W; Check(m.Me == 2 && !w.Players[2].IsAi && w.Players[0].IsAi && w.Tick >= from && w.Tick < from + 80, $"an derselben Stelle, als {m.P.Name} (Takt {from}, jetzt {w.Tick})"); await Frames(10); await Shot("315-eigene-partie"); var man = w.Units.Find(q => q.Owner == 2 && q.Kind == Kind.Settler); int mx = man.X, my = man.Y; m.Client.Issue(new Command { Type = Cmd.Hold }); m.Client.Issue(new Command { Type = Cmd.Move, Ids = new[] { man.Id }, X = mx + 8000, Y = my }); Check(await Until(() => man.Order == Order.Move, 5), "die Leute hören auf mich"); await Tap(Key.F5); await Frames(5); int saved = w.Tick; App.I.Leave(); await Frames(5);
-            await Gui(cx, 253 + 58 * 2); await Frames(30); await Press("Weiterspielen"); Check(await Until(() => App.I.Match != null, 30) && M.Me == 2 && M.W.Tick >= saved && !M.W.Players[2].IsAi, "auch gespeichert und geladen bleibt es mein Platz");
+            await Gui(cx, 253 + 58 * 2); await Frames(30); await Click(Newest(cx)); Check(await Opens() && M.Me == 2 && M.W.Tick >= saved && !M.W.Players[2].IsAi, "auch gespeichert und geladen bleibt es mein Platz");
             // Niederlage: gleich noch einmal ansehen
             M.Client.Issue(new Command { Type = Cmd.Resign }); Check(await Until(() => M.Hud.ShowEnd, 10), "aufgegeben"); await Frames(5); await Shot("316-niederlage"); await Gui(cx - 380 + 380, Ui.H / 2 + 270 - 40); Check(await Until(() => App.I.Match != null && App.I.Match.Watching, 30), "„Wiederholung ansehen“ nach der Partie"); await Tap(Key.Escape); await Frames(3); await Shot("317-menue"); await Gui(cx, Ui.H / 2 - 140 + 62 + 3 * 50 + 20); await Frames(20); Check(App.I.Match == null, "zurück zur Liste"); await Shot("318-liste");
             int all = Directory.GetFiles(Records.Tapes).Length; var drop = new Vector2(cx + 426 - 8 - 44, 195 + 56 + 66 + 30) * Ui.Scale; await Click(drop); await Frames(3); Check(Directory.GetFiles(Records.Tapes).Length == all, "„Löschen“ fragt erst nach"); await Shot("319-loeschen"); await Click(drop); Check(Directory.GetFiles(Records.Tapes).Length == all - 1, "der zweite Klick löscht");

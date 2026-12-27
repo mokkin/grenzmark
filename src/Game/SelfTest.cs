@@ -15,7 +15,15 @@ namespace Grenzmark.Game
         public override void _Ready() => _ = Guard();
         async Task Guard()
         {
+            // Godot schreibt eine Ausnahme nur ins Protokoll und macht mit dem nächsten Bild weiter. Welche nie vorkommen dürfen, zählen hier als Fehler
+            var slips = new System.Collections.Concurrent.ConcurrentDictionary<string, int>(); AppDomain.CurrentDomain.FirstChanceException += (_, e) =>
+            {
+                if (e.Exception is not (NullReferenceException or IndexOutOfRangeException or ArgumentOutOfRangeException or InvalidCastException or DivideByZeroException or System.Collections.Generic.KeyNotFoundException)) return;
+                string at = "?"; foreach (var f in new System.Diagnostics.StackTrace(1).GetFrames()) if (f.GetMethod() is { DeclaringType: { FullName: string type } } q && type.StartsWith("Grenzmark")) { at = type + "." + q.Name; break; }
+                slips.AddOrUpdate(e.Exception.GetType().Name + " in " + at, 1, (_, n) => n + 1);
+            };
             try { await Run(); } catch (Exception e) { bad++; GD.PrintErr("FEHLER " + e); }
+            foreach (var s in slips) { bad++; GD.Print($"  FEHLER  Ausnahme, {s.Value}-mal: {s.Key}"); }
             GD.Print(bad == 0 ? "PROBELAUF BESTANDEN" : "PROBELAUF: " + bad + " FEHLER"); GetTree().Quit(bad == 0 ? 0 : 1);
         }
         void Check(bool ok, string what) { GD.Print((ok ? "  ok      " : "  FEHLER  ") + what + $"  [{Time.GetTicksMsec() / 1000.0:0.0} s]"); if (!ok) bad++; }
@@ -216,8 +224,9 @@ namespace Grenzmark.Game
         }
         async Task Start(float cx)
         {
-            await Gui(cx, 253); await Gui(cx - 430 + 355, 195 + 572 - 40); await Gui(cx + 430 - 130, 195 + 572 - 40);
-            Check(await Until(() => App.I.Match != null, 20), "Einzelspiel mit sieben Computergegnern gestartet");
+            // Eine Partie mit Siegpunkten; sonst gilt die Vorgabe
+            await Gui(cx, 253); await Gui(cx - 430 + 355, 195 + 572 - 40); if (Part == "partie") { await Press("nur Eroberung"); await Press("600 Punkte"); } await Gui(cx + 430 - 130, 195 + 572 - 40);
+            Check(await Until(() => App.I.Match != null, 20) && App.I.Match.W.Setup.PointLimit == (Part == "partie" ? 1000 : 0), "Einzelspiel mit sieben Computergegnern gestartet");
         }
         async Task Play(float cx)
         {
