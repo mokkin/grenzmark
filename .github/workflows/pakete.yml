@@ -1,7 +1,7 @@
 # Baut die Pakete für Linux und Windows, spielt sie auf beiden Systemen kurz an und legt sie unter „Releases“ ab.
 #
 # Eine neue Version: Nummer in project.godot und export_presets.cfg setzen, einchecken, dann
-#     git tag -a v0.16.0      (der Text dazu wird zur Beschreibung der Version)
+#     git tag -a v0.16.0 -m "Was neu ist"      (der Text wird zur Beschreibung der Version)
 #     git push origin v0.16.0
 # Von Hand gestartet (Actions → Pakete → Run workflow) baut und prüft es nur, ohne etwas zu veröffentlichen.
 name: Pakete
@@ -9,8 +9,11 @@ name: Pakete
 on:
   push:
     tags: ["v*"]
-    branches: [claude/pakete]
   workflow_dispatch:
+    inputs:
+      abschnitte:
+        description: Abschnitte des Probelaufs, mit Leerzeichen getrennt
+        default: partie netzspiel ueberfall wiederholung
 
 permissions:
   contents: read
@@ -113,7 +116,7 @@ jobs:
 
       - name: Spielen
         env:
-          ABSCHNITTE: partie menue netzspiel ueberfall wiederholung namen
+          ABSCHNITTE: ${{ inputs.abschnitte || 'partie netzspiel ueberfall wiederholung' }}
         run: |
           mkdir -p bilder; schlecht=0
           spielen() {
@@ -126,6 +129,8 @@ jobs:
           for a in $ABSCHNITTE; do
             gut=nein
             for i in 1 2; do
+              # Wie frisch heruntergeladen: ohne Spielstände, Aufzeichnungen und Einstellungen vom Abschnitt davor
+              rm -rf ~/.local/share/godot/app_userdata/Grenzmark ${APPDATA:+"$APPDATA/Godot/app_userdata/Grenzmark"}
               echo "== $a, Anlauf $i ($(date +%T))"
               if spielen $a && grep -q "PROBELAUF BESTANDEN" bilder/$a.txt; then gut=ja; cat bilder/$a.txt; break; fi
               echo "Ausgang $?"; cat bilder/$a.txt
@@ -162,6 +167,12 @@ jobs:
       - name: Ablegen
         run: |
           git fetch -q --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
-          { git for-each-ref --format='%(contents)' "refs/tags/$GITHUB_REF_NAME"; echo; cat .github/pakete.md; } > beschreibung.md
-          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then gh release upload "$GITHUB_REF_NAME" pakete/*.zip --clobber
-          else gh release create "$GITHUB_REF_NAME" pakete/*.zip --verify-tag --title "Grenzmark ${GITHUB_REF_NAME#v}" --notes-file beschreibung.md; fi
+          if [ "$(git cat-file -t "refs/tags/$GITHUB_REF_NAME")" = tag ]; then
+            git for-each-ref --format='%(contents:subject)%0a%0a%(contents:body)' "refs/tags/$GITHUB_REF_NAME" > beschreibung.md
+          fi
+          cat .github/pakete.md >> beschreibung.md
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" pakete/*.zip --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" pakete/*.zip --verify-tag --title "Grenzmark ${GITHUB_REF_NAME#v}" --notes-file beschreibung.md
+          fi

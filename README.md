@@ -5,7 +5,7 @@ Name, Völker, Einheiten, Karten, Modelle, Regeln, Geräusche und Musik sind eig
 
 ## Spielen
 
-Fertige Programme liegen nach dem Export in `Build/Linux/Grenzmark.x86_64` und `Build/Windows/Grenzmark.exe`. Eine Installation ist nicht nötig, .NET ist enthalten: Es liegt im Ordner `data_Grenzmark_…` neben dem Programm, beide gehören zusammen. Auf einem Rechner laufen auch mehrere Fenster zugleich.
+Die fertigen Pakete stehen unter [Releases](https://github.com/mokkin/grenzmark/releases/latest): `Grenzmark-…-Linux.zip` oder `Grenzmark-…-Windows.zip` ganz entpacken, im Ordner `Grenzmark` das Programm `Grenzmark.x86_64` oder `Grenzmark.exe` starten. Eine Installation ist nicht nötig, .NET ist enthalten: Es liegt im Ordner `data_Grenzmark_…` neben dem Programm, beide gehören zusammen. Auf einem Rechner laufen auch mehrere Fenster zugleich.
 Fassungen bis 0.10 haben .NET beim ersten Start ausgepackt, unter Linux nach `~/.cache/data_Grenzmark_linuxbsd_x86_64`, unter Windows nach `%LOCALAPPDATA%\data_Grenzmark_windows_x86_64`. Wer sie nicht mehr spielt, kann diesen Ordner löschen.
 Unter Linux trägt `Grenzmark-einrichten.sh` aus dem Spielordner das Spiel samt Symbol ins Anwendungsmenü ein (`--entfernen` macht das rückgängig); unter Windows trägt die Programmdatei das Symbol selbst.
 Voraussetzung ist eine Grafikkarte mit OpenGL 3.3. Läuft es zu langsam: *Optionen → Grafik* auf mittel oder niedrig, Schatten aus. `-- --probelauf=ORDNER --abschnitt=tempo` misst die Zeit je Bild mit verschiedenen Einstellungen.
@@ -19,6 +19,17 @@ Spielstände, Aufzeichnungen und Einstellungen: Linux `~/.local/share/godot/app_
 
        godot --headless --path . --export-release Linux Build/Linux/Grenzmark.x86_64
        godot --headless --path . --export-release Windows Build/Windows/Grenzmark.exe
+
+   `python3 Starter/packen.py` macht daraus die ZIP-Dateien in `Build`.
+
+### Neue Version
+
+GitHub baut die Pakete bei jeder neuen Version selbst ([`pakete.yml`](.github/workflows/pakete.yml)). Dazu die Nummer in `project.godot` (`config/version`) und zweimal in `export_presets.cfg` setzen, einchecken und ein Schild mit derselben Nummer hochladen:
+
+    git tag -a v0.16.0 -m "Was neu ist"
+    git push origin v0.16.0
+
+Danach entstehen beide Pakete und der Vermittler, das Spiel wird unter Linux und Windows kurz angespielt, und alles steht mit dem Text des Schilds unter *Releases*. Scheitert ein Schritt, wird nichts veröffentlicht. Von Hand gestartet (*Actions → Pakete → Run workflow*) baut und prüft der Ablauf nur; die Pakete hängen dann zwei Wochen lang am Lauf.
 
 ## Mehrspieler
 
@@ -63,7 +74,7 @@ Die Einladung enthält einen Schlüssel; ohne ihn antwortet das Spiel nicht. Dar
   | Schotten | Gebäude kosten 15 % weniger Holz | Dickichtjäger | Wasserburg Caerlaverock |
   | Franken | Berittene +15 % Leben, Festen 25 % günstiger | Axtwerfer | Pfalzkapelle zu Aachen |
   | Wikinger | Fußtruppen 10 % schneller, Schiffe 20 % günstiger | Berserker, Drachenschiff | Stabkirche zu Borgund |
-  | Osmanen | Schießpulver ohne Forschung, Pulverwaffen 20 % günstiger, Truppen 15 % schneller bereit | Janitschar | Üç-Şerefeli-Moschee zu Edirne |
+  | Osmanen | Ausbildung 15 % schneller, Pulverwaffen 20 % günstiger und ohne Forschung | Janitschar | Üç-Şerefeli-Moschee zu Edirne |
 
 - **Überfälle:** eine zweite Spielart, allein oder zu mehreren. Eine fertige Burg steht in der Mitte der Karte, der Computer greift in immer stärkeren Wellen aus vier Himmelsrichtungen an: 10, 15, 20 oder ohne Ende, in vier Stärken. Fällt der **Burgherr**, ist die Burg verloren; in der Feste ist er am sichersten, und jeder Verteidiger darf ihn führen. Eine Tafel oben nennt die nächste Welle samt Richtung, Mittel und Truppen, Pfeile auf der Übersichtskarte zeigen dasselbe. Jeder Haufen tritt erst vor der Burg an, dann stürmt er mit Rammböcken, Leitern, Türmen, Mineuren oder Geschützen. Jede fünfte Welle ist ein Großangriff unter einem Heerführer: Fällt er, fliehen seine Leute. Abgewehrte Wellen bringen allen Silber und Stein, und danach lässt sich die nächste früher rufen; jede gesparte Sekunde bringt Silber. Zahlen und Zeiten in `src/Sim/WorldRaid.cs`.
 - **Bekehren:** Heilkundige ziehen feindliche Leute auf die eigene Seite: auswählen, Rechtsklick auf den Gegner. Ein Herz über ihm füllt sich, bis er überläuft; teure Krieger brauchen länger, mehrere Heilkundige sind schneller. Danach sind alle Beteiligten 40 Sekunden in Andacht, bei den Byzantinern 25. Geschütze, Schiffe, Heilkundige, Burgherr und Heerführer hören nicht zu. Im Kloster gibt es dazu *Inbrunst* (schneller und weiter) und *Standhaftigkeit* (die eigenen Leute sind schwerer zu bekehren).
@@ -116,7 +127,8 @@ Die Einladung enthält einen Schlüssel; ohne ihn antwortet das Spiel nicht. Dar
 | `Kapelle` | Werkzeug, das die Musik einspielt: Noten, Musiker, Raumklang. Das Spiel braucht es nicht. |
 | `shaders` | Oberflächen, Laub, Boden, Gras, Wasser, Lichtsäule der Zeichen |
 | `Vermittler` | Eigenes kleines Programm für Anschlüsse, die sich nicht direkt erreichen |
-| `Starter` | Symbol und Einrichtungsskript für Linux |
+| `Starter` | Symbol und Einrichtungsskript für Linux, `packen.py` für die ZIP-Dateien |
+| `.github` | Ablauf, mit dem GitHub bei jeder neuen Version die Pakete baut |
 | `Tests` | Tests ohne Engine (.NET 8) |
 
 In `Sim` niemals Gleitkommazahlen, Uhrzeit, Zufall der Engine oder die Reihenfolge von Dictionaries verwenden, sonst laufen die Rechner auseinander.

@@ -28,7 +28,7 @@ namespace Grenzmark.Game
         GameClient client; public GameClient Client => client; public Match Match => match; LanBrowser browser; Match match; Camera3D cam; Ui.Canvas canvas; Backdrop scene; bool solo, starting; float scroll;
         /// <summary>Völkertafel: für welchen Platz sie offen ist (−1 = zu) und was darauf angeklickt wurde.</summary>
         int choosing = -1; (int slot, Faction folk)? picked; bool greeted;
-        GameSetup setup = Fresh(false);
+        internal GameSetup Planned => setup; GameSetup setup = Fresh(false);
         static readonly string[] Maps = { "Flusstal", "Hochwald", "Heide", "Freiland", "Binnenmeer", "Küste", "Inseln" }, Teams = { "Team 1", "Team 2", "Team 3", "Team 4", "Team 5", "Team 6", "Team 7", "Team 8" }, Limits = { "nur Eroberung", "600 Punkte", "1000 Punkte", "2000 Punkte" };
         static readonly string[] MapInfos =
         {

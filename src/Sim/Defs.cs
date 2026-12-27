@@ -186,7 +186,7 @@ namespace Grenzmark.Sim
             "Gebäude kosten 15 % weniger Holz. Einzigartig: Dickichtjäger.",
             "Berittene +15 % Leben, Festen −25 %. Einzigartig: Axtwerfer.",
             "Fußtruppen 10 % schneller, Schiffe −20 %. Einzigartig: Berserker, Drachenschiff.",
-            "Schießpulver ohne Forschung, Pulverwaffen −20 %, Truppen 15 % schneller bereit. Einzigartig: Janitschar."
+            "Ausbildung 15 % schneller, Pulverwaffen −20 % und ohne Forschung. Einzigartig: Janitschar."
         };
         /// <summary>Das Wunder jedes Volkes, nach einem Bauwerk seiner Zeit.</summary>
         public static readonly string[] WonderNames = { "Veitsdom zu Prag", "Kaiserpfalz zu Goslar", "Palast von Karakorum", "Abtei Mont-Saint-Michel", "Hagia Sophia", "Wasserburg Caerlaverock", "Pfalzkapelle zu Aachen", "Stabkirche zu Borgund", "Üç-Şerefeli-Moschee zu Edirne" };
