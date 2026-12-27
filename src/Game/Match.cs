@@ -37,7 +37,26 @@ namespace Grenzmark.Game
             if (W.Setup.Maritime && !W.Over && !P.Defeated && !W.Buildings.Exists(b => b.Owner == Me && b.Kind == Kind.Harbor)) Note(W.Setup.Map == MapType.Inseln ? "Jeder lebt auf seiner eigenen Insel. Ein Hafen am Ufer baut Kähne und Schiffe." : "Im Meer gibt es reiche Fischgründe. Ein Hafen am Ufer baut die Kähne dazu.", new Color(.75f, .9f, 1));
         }
         public override void _ExitTree() { if (Client != null) Client.Ticked -= OnTick; }
-        public void Note(string s, Color c) { if (c.Luminance < .45f) c = c.Lerp(Colors.White, .45f); Log.Add((s, App.Now, c)); if (Log.Count > 5) Log.RemoveAt(0); }
+        public void Note(string s, Color c)
+        {
+            // Zweimal dasselbe hintereinander steht nur einmal da
+            if (c.Luminance < .45f) c = c.Lerp(Colors.White, .45f); if (Log.Count > 0 && Log[^1].Item1 == s) Log.RemoveAt(Log.Count - 1); Log.Add((s, App.Now, c)); if (Log.Count > 5) Log.RemoveAt(0);
+        }
+
+        /// <summary>Wo gekämpft wird und wann es dort zuletzt krachte.</summary>
+        readonly List<(Vector2 At, float Seen)> frays = new List<(Vector2, float)>();
+        /// <summary>Ein Angriff an dieser Stelle: Ist er neu? Wo schon gekämpft wird, schlägt erst nach einer Weile Ruhe wieder jemand Alarm, auch wenn es an mehreren Seiten zugleich losgeht.</summary>
+        bool Fray(Vector2 at)
+        {
+            const float Wide = 14, Calm = 15; int i = frays.FindIndex(f => (f.At - at).Length() < Wide); if (i >= 0 && App.Now - frays[i].Seen <= Calm) { frays[i] = (frays[i].At, App.Now); return false; }
+            if (App.Now - alarmTime < 3) return false; if (i >= 0) frays.RemoveAt(i); frays.Add((at, App.Now)); if (frays.Count > 12) frays.RemoveAt(0); return true;
+        }
+        /// <summary>Steht die Kamera schon beim letzten Angriff, geht es reihum zu den anderen Stellen, an denen gerade gekämpft wird.</summary>
+        void Onward()
+        {
+            if ((Rig.Focus - alarmAt).Length() > 3) return; var hot = frays.FindAll(f => App.Now - f.Seen < 20); if (hot.Count == 0) return; int at = 0; for (int i = 1; i < hot.Count; i++) if ((hot[i].At - alarmAt).Length() < (hot[at].At - alarmAt).Length()) at = i;
+            alarmAt = (hot[at].At - alarmAt).Length() < 3 ? hot[(at + 1) % hot.Count].At : hot[at].At;
+        }
 
         void OnTick()
         {
@@ -97,9 +116,7 @@ namespace Grenzmark.Game
                     case Ev.Attacked:
                         if (mine) Music.I.Fight(e.Kind == Kind.Settler ? .06f : .15f);
                         if (!mine || Mathf.Abs(x - Rig.Focus.X) < 14 && Mathf.Abs(z - Rig.Focus.Y) < 14) break;
-                        if (!hasAlarm || (alarmAt - new Vector2(x, z)).Length() > 12 || App.Now - alarmTime > 15)
-                        { Note((Defs.Get(e.Kind).IsBuilding ? "Deine Siedlung" : "Deine Leute") + " werden angegriffen! (Leertaste)", new Color(1, .5f, .35f)); Sound.I.Play(Sfx.Alarm, .7f); }
-                        alarmAt = new Vector2(x, z); hasAlarm = true; alarmTime = App.Now;
+                        if (Fray(new Vector2(x, z))) { Note((Defs.Get(e.Kind).IsBuilding ? "Deine Siedlung wird" : "Deine Leute werden") + " angegriffen! (Leertaste)", new Color(1, .5f, .35f)); Sound.I.Play(Sfx.Alarm, .7f); alarmTime = App.Now; Point(x, z); }
                         break;
                     default: Tidings(e, x, z, seen, mine, vol, side); break;
                 }
@@ -201,7 +218,7 @@ namespace Grenzmark.Game
                 if (In.Pressed(Key.KpSubtract) || In.Pressed(Key.Minus)) Client.Speed = Mathf.Max(.5f, Client.Speed / 2);
                 if (In.Pressed(Key.F5)) App.I.SaveGame();
             }
-            if (In.Pressed(Key.Space) && hasAlarm) Rig.JumpTo(alarmAt.X, alarmAt.Y);
+            if (In.Pressed(Key.Space) && hasAlarm) { Onward(); Rig.JumpTo(alarmAt.X, alarmAt.Y); }
             if (In.Pressed(Key.Backtab) || In.Pressed(Key.Tab) && Shift) Hud.ShowVacant(); else if (In.Pressed(Key.Tab)) SelectIdle(); if (In.Pressed(Key.L)) { Hud.ShowMood = !Hud.ShowMood; Sound.I.Play(Sfx.Click); }
             if (In.Pressed(Key.H)) if (Shift && W.Lord != null) SeekLord(); else Cycle(W.Buildings.FindAll(b => b.Owner == Me && b.Kind == Kind.Hall), ref hallIndex); if (In.Pressed(Key.O)) Toll();
             if (In.Pressed(Key.Delete)) DeleteSelected();

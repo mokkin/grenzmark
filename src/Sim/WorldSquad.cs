@@ -17,6 +17,8 @@ namespace Grenzmark.Sim
         /// <summary>Free: Die Truppe schaut am Ziel dorthin, wohin sie marschiert ist. Storm: Zum eigentlichen Ziel (AimX, AimY) führt kein Weg; hier endet die Formation, und jeder bricht sich den Rest selbst frei.</summary>
         internal bool Free, Storm; internal int AimX, AimY;
         internal List<int> Path; internal int PathPos, Held, Strength, Wide, Lead; internal bool Bulky;
+        /// <summary>Schneller zieht die Truppe nicht, auch wenn sie könnte: Sie bleibt hinter ihrem Gerät.</summary>
+        internal int Drag = int.MaxValue;
         internal readonly List<(int X, int Y)> Trail = new List<(int, int)>();
     }
 
@@ -211,7 +213,7 @@ namespace Grenzmark.Sim
         {
             // Wer auf die Leiter steigt, geht ab da für sich, sonst holte ihn die Truppe außen wieder herunter
             s.Men.RemoveAll(e => { if (Marching(e, s) && !(Setup.Rules > 6 && (e.Up || e.Climb > 0))) return false; if (e.Squad == s) e.Squad = null; return true; });
-            int fights = 0, late = 0, there = 0, pace = int.MaxValue; long gap = 0; bool joined = false;
+            int fights = 0, late = 0, there = 0, pace = s.Drag; long gap = 0; bool joined = false;
             foreach (var e in s.Men)
             {
                 if (e.Stray)

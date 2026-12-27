@@ -65,12 +65,36 @@ namespace Grenzmark.Game
             for (int i = 0; i < 24; i++) w.AddUnit(i % 2 == 0 ? Kind.Swordsman : Kind.Spearman, i % 3, (c - 6 + i % 12) * 1024 + 512, (lo + 6 + i / 12) * 1024 + 512); m.Selection.Clear(); Leap(w, 15, 55); await March(() => false, 20); await Shot("220-ansage"); int all = w.Threats.Sum(t => t.Count);
             Check(await March(() => w.Wave == 15, 1200), "der Großangriff rückt an"); await Frames(3); await Shot("221-anmarsch"); var host = w.Bands.Find(b => b.Ruse == Ruse.Host); Check(host != null && w.Get(host.Chief)?.Kind == Kind.Lord, $"unter einem Heerführer, {w.Bands.Sum(b => b.Men.Count)} Köpfe in {w.Bands.Count} Haufen (angesagt {all})");
             await March(() => host.Phase == Phase.Array && w.Tick - host.Since > 200 || host.Phase == Phase.Storm, 2600); var chief = w.Get(host.Chief); if (chief != null) { App.Clean = true; await Look("222-heerhaufen", chief.X * Util.F, chief.Y * Util.F, 13); await Look("223-heerfuehrer", chief.X * Util.F, chief.Y * Util.F, 5.5f, 20); App.Clean = false; m.Selection.Clear(); m.Selection.Add(chief); await Look("224-heerfuehrer-tafel", chief.X * Util.F, chief.Y * Util.F, 11); m.Selection.Clear(); }
-            int seen = 0; for (int i = 0; i < 6 && !w.Over; i++)
+            int seen = 0; var stops = new List<Vector2>(); for (int i = 0; i < 6 && !w.Over; i++)
             {
-                await March(() => false, 260); var storm = w.Bands.Where(b => b.Phase == Phase.Storm && b.Men.Count > 3).OrderByDescending(b => b.Men.Count).FirstOrDefault(); if (storm == null) continue; seen++; float x = storm.Men.Average(u => u.X * Util.F), y = storm.Men.Average(u => u.Y * Util.F); var way = new Vector2(w.KeepX - x, w.KeepY - y).Normalized() * 3;
+                await March(() => false, 260);
+                // Gekämpft wird an mehreren Seiten: Dieselbe Meldung steht nicht zweimal untereinander, und die Leertaste geht reihum
+                Check(Enumerable.Range(1, Math.Max(0, m.Log.Count - 1)).All(k => m.Log[k].Item1 != m.Log[k - 1].Item1), "keine Meldung steht zweimal hintereinander"); if (stops.Count < 2 && !w.Over) { stops.Clear(); for (int k = 0; k < 5; k++) { await Tap(Key.Space); await Frames(2); if (!stops.Exists(p => (p - m.Rig.Focus).Length() < 6)) stops.Add(m.Rig.Focus); } }
+                var storm = w.Bands.Where(b => b.Phase == Phase.Storm && b.Men.Count > 3).OrderByDescending(b => b.Men.Count).FirstOrDefault(); if (storm == null) continue; seen++; float x = storm.Men.Average(u => u.X * Util.F), y = storm.Men.Average(u => u.Y * Util.F); var way = new Vector2(w.KeepX - x, w.KeepY - y).Normalized() * 3;
                 App.Clean = i % 2 == 0; await Look($"225-sturm-{i}", x + way.X, y + way.Y, i % 2 == 0 ? 13 : 19); App.Clean = false;
             }
-            Check(seen > 1, $"der Sturm ist zu sehen ({seen} Bilder); übrig: {w.Bands.Sum(b => b.Men.Count)} Angreifer, Burgherr {w.Lord?.Hp}"); GD.Print($"  Info: {w.Units.Count} Einheiten, {m.Log.Count} Meldungen: " + string.Join(" | ", m.Log.TakeLast(8).Select(l => l.Item1)));
+            Check(seen > 1, $"der Sturm ist zu sehen ({seen} Bilder); übrig: {w.Bands.Sum(b => b.Men.Count)} Angreifer, Burgherr {w.Lord?.Hp}"); GD.Print($"  Info: {w.Units.Count} Einheiten, {m.Log.Count} Meldungen: " + string.Join(" | ", m.Log.TakeLast(8).Select(l => l.Item1))); Check(stops.Count > 1, $"die Leertaste springt reihum zu den Kämpfen ({stops.Count} Stellen)");
+        }
+
+        /// <summary>
+        /// Überfallpartie mit drei Programmen (Umgebungsvariable SPIELART=ueberfall): Die Welle kommt erst früher, wenn alle drei es wollen, der Gast bringt den gemeinsamen Burgherrn in Sicherheit, und seine Sturmglocke hören die anderen.
+        /// </summary>
+        async Task Allied(bool host, bool late)
+        {
+            var m = App.I.Match; var w = m.W; bool guest = !host && !late; var lord = w.Lord; List<Player> People() => w.Players.Where(p => p.Active && !p.Raider && !p.IsAi).ToList(); async Task Ring() { await Gui(Board.xMax - 89, Board.y + 23); }
+            Check(w.Setup.Raid && lord != null && w.Players.Count(p => p.Active && !p.Raider) == GameSetup.MaxDefenders && w.Players.Where(p => p.Active && !p.Raider).All(p => p.Team == m.P.Team), "fünf Verteidiger halten zusammen eine Burg"); int due = w.WaveAt;
+            if (guest) { await Ring(); Check(await Until(() => m.P.Eager, 5), "der Gast will die erste Welle gleich haben"); }
+            else Check(await Until(() => w.Players.Any(p => p.Eager && p.Id != m.Me), 60), "zu sehen ist, dass der Gast schon rufen will");
+            Check(await Until(() => People().Count == 3, 60), "alle drei sind da"); await Frames(20); if (!late) { Check(w.WaveAt == due && w.Wave == 0, "einer allein ruft sie noch nicht herbei"); await Shot("25-ruf-" + Part); }
+            if (host) { Check(m.Log.Exists(l => l.Item1.EndsWith("will die nächste Welle rufen.")), "der Gastgeber bekommt es gesagt"); await Ring(); }
+            if (late) { Check(await Until(() => People().Count(p => p.Eager) == 2 && w.WaveAt == due, 30), "zwei von dreien genügen nicht"); await Frames(20); await Ring(); }
+            Check(await Until(() => w.WaveAt < due, 40), "alle drei wollen: Sie kommt früher"); Check(await Until(() => w.Wave == 1 && w.Bands.Count > 0, 30), $"Welle 1 rückt an, {w.Bands.Sum(b => b.Men.Count)} Köpfe"); await Frames(6); await Shot("25-welle-" + Part);
+
+            // Den Burgherrn darf jeder führen, nicht nur der, dem er gehört
+            var fort = w.Buildings.Find(b => b.Kind == Kind.Fortress); if (guest) { m.SeekLord(); await Frames(3); Check(m.Selection.Contains(lord) && lord.Owner != m.Me, "der Gast wählt den Burgherrn des Gastgebers"); m.Rig.JumpTo(w.KeepX, w.KeepY); m.Rig.Zoom(14); await Frames(10); await Click(On(fort, 1.5f), MouseButton.Right); }
+            Check(await Until(() => lord.Inside == fort.Id, 40), "der Burgherr sitzt in der Feste");
+            if (guest) { await Tap(Key.O); Check(await Until(() => m.P.Alarm, 5), "die Sturmglocke läutet"); await Until(() => w.Units.Exists(u => u.Owner == m.Me && u.Kind == Kind.Settler && u.Inside != 0), 20); await Shot("25-glocke-" + Part); await Tap(Key.O); Check(await Until(() => !m.P.Alarm, 5), "und gibt Entwarnung"); }
+            else Check(await Until(() => m.Log.Exists(l => l.Item1.Contains("läutet die Sturmglocke")), 40), "die anderen hören die Sturmglocke des Gastes");
         }
 
         async Task Outcome()

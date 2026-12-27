@@ -345,7 +345,11 @@ namespace Grenzmark.Sim
             foreach (var p in Players) { p.Pop = 0; p.PopCap = 0; }
             void Add(Entity e) { if (e.IsUnit) Players[e.Owner].Pop += e.Def.Pop; if (e.Crew != null) foreach (var c in e.Crew) Players[c.Owner].Pop += c.Def.Pop; }
             foreach (var u in Units) Add(u);
-            foreach (var b in Buildings) { Add(b); if (b.Built) Players[b.Owner].PopCap += b.Def.Housing; }
+            foreach (var b in Buildings)
+            {
+                // Halten mehrere zusammen eine Burg, bietet die Feste allen Wohnraum, nicht nur dem, dem sie gehört
+                Add(b); if (!b.Built) continue; if (!Setup.Raid || b.Kind != Kind.Fortress) Players[b.Owner].PopCap += b.Def.Housing; else foreach (var p in Players) if (p.Active && !p.Raider) p.PopCap += b.Def.Housing;
+            }
             foreach (var p in Players) p.PopCap = Math.Min(p.PopCap, Defs.MaxPop);
         }
 

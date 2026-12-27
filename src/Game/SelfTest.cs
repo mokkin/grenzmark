@@ -396,6 +396,7 @@ namespace Grenzmark.Game
         async Task Online(float cx)
         {
             string F(string n) => Folder + "/" + n; bool far = Part == "einladen" || Part == "eingeladen" || Part == "spaetgast", host = Part == "gastgeber" || Part == "einladen", late = Part == "nachzuegler" || Part == "spaetgast"; string broker = OS.GetEnvironment("VERMITTLER"); float bx = cx - 430, by = Ui.H / 2 - 298;
+            bool raid = OS.GetEnvironment("SPIELART") == "ueberfall"; int mark = raid ? 1500 : 700;     // Bei Überfällen wird erst verglichen, wenn die erste Welle unterwegs ist
             // Dateien eines früheren Laufs zählen nicht: Alle drei Programme starten zusammen
             var begun = System.DateTime.UtcNow.AddMilliseconds(-(double)Time.GetTicksMsec() - 20000); bool Fresh(string path) => System.IO.File.Exists(path) && System.IO.File.GetLastWriteTimeUtc(path) > begun; string[] Sums() => System.Array.FindAll(System.IO.Directory.GetFiles(Folder, "summe-*"), Fresh);
             if (late) Check(await Until(() => Fresh(F("laeuft")), 200), "Partie läuft schon");
@@ -424,6 +425,7 @@ namespace Grenzmark.Game
                 Check(lobby, "Warteraum erreicht"); if (!lobby) return;
                 if (host)
                 {
+                    if (raid) { await Gui(bx + 200 + 232, 195 + 31); Check(await Until(() => App.I.Client.Setup.Raid, 5), "Spielart „Überfälle“ gewählt"); }
                     System.IO.File.WriteAllText(F("offen"), ""); int guest = -1; if (far) await Invite();
                     Check(await Until(() => { for (int i = 1; i < 8; i++) if (App.I.Client.Setup.Slots[i].Type == SlotType.Human && App.I.Client.Ready[i]) guest = i; return guest > 0; }, 60), "Gast beigetreten und bereit");
                     await Gui(cx - 430 + 355, 195 + 692 - 39); Check(await Until(() => System.Array.TrueForAll(App.I.Client.Setup.Slots, s => s.Type != SlotType.Open), 5), "offene Plätze an Computer vergeben"); await Until(() => App.I.Client.Pings.Any(v => v > 0), 5); await Frames(4); await Shot(far ? "20-warteraum-internet" : "20-warteraum"); await Gui(cx + 430 - 129, 195 + 692 - 39);
@@ -431,13 +433,13 @@ namespace Grenzmark.Game
                 else
                 {
                     // Der Gast wählt sein Volk auf der Tafel, bevor er sich bereit meldet
-                    int own = App.I.Client.Slot; await Gui(cx - 430 + 24 + 300, 195 + 60 + 38 * own + 18); await Frames(3); await Until(() => Showpiece.Show(Faction.Franken, own) >= 1, 20); var tile = Tile(6); await Hover(tile); await Frames(3); await Shot("19-gast-waehlt"); await Gui(tile.X, tile.Y);
+                    int own = App.I.Client.Slot; if (raid) Check(await Until(() => App.I.Client.Setup.Raid, 10), "der Gast sieht, dass es Überfälle werden"); await Gui(cx - 430 + 24 + 300, 195 + 60 + 38 * own + 18); await Frames(3); await Until(() => Showpiece.Show(Faction.Franken, own) >= 1, 20); var tile = Tile(6); await Hover(tile); await Frames(3); await Shot("19-gast-waehlt"); await Gui(tile.X, tile.Y);
                     Check(await Until(() => App.I.Client.Setup.Slots[own].Faction == Faction.Franken, 10), "Gast hat die Franken gewählt"); await Gui(cx + 430 - 129, 195 + 692 - 39);
                 }
             }
             Check(await Until(() => App.I.Match != null, 60), "Partie gestartet"); var m = App.I.Match; var w = m.W; uint sum = 0;
             { var folk = m.Client.Setup.Slots.Where(q => q.Type >= SlotType.Human).Select(q => q.Faction).ToArray(); Check(m.Client.Setup.Settled && folk.Contains(Faction.Franken) && folk.Distinct().Count() >= folk.Length - 1, "Völker ausgelost: " + string.Join(", ", folk.Select(q => Defs.FactionNames[(int)q]))); }
-            void Tick() { if (w.Tick == 700) sum = w.Checksum(); if (host && w.Tick == 200) System.IO.File.WriteAllText(F("laeuft"), ""); }
+            void Tick() { if (w.Tick == mark) sum = w.Checksum(); if (host && w.Tick == 200) System.IO.File.WriteAllText(F("laeuft"), ""); }
             m.Client.Ticked += Tick;
             Check(await Until(() => !m.Client.CatchingUp && w.Players[m.Me].Active && !w.Players[m.Me].IsAi, 40), "aktiv dabei als Platz " + (m.Me + 1) + " ab Tick " + w.Tick);
             await Frames(10); var s = w.Units.Find(u => u.Owner == m.Me && u.Kind == Kind.Settler);
@@ -445,8 +447,8 @@ namespace Grenzmark.Game
             m.Client.Say("Hallo von " + Part); if (far) Check(m.Client.Setup.Slots.Where((_, i) => m.Client.Pings[i] >= 0).Count() > 1 && !m.Client.Relayed.Any(v => v), "Laufzeiten bekannt, alle direkt verbunden: " + string.Join("/", m.Client.Pings.Where(v => v >= 0)) + " ms");
             // Einladen geht auch aus der laufenden Partie, ohne sie anzuhalten
             if (far && host) { await Tap(Key.Escape); await Frames(3); await Gui(Ui.W / 2, Ui.H / 2 - 190 + 132); await Frames(3); Check(App.I.Inviting && m.Hud.Modal, "Tafel aus dem Menü der Partie"); int on = w.Tick; Check(await Until(() => w.Tick > on + 20, 10), "die Partie läuft dabei weiter"); await Shot("24-einladen-im-spiel"); await Tap(Key.Escape); await Frames(3); Check(!App.I.Inviting && m.Hud.Modal, "Esc schließt nur die Tafel"); await Tap(Key.Escape); await Frames(3); Check(!m.Hud.Modal, "noch einmal Esc: zurück im Spiel"); }
-            m.Client.Issue(new Command { Type = Cmd.Tax, Arg = 2 }); m.Client.Issue(new Command { Type = Cmd.Ration, Arg = 3 }); Check(await Until(() => w.Players[m.Me].Tax == 2 && w.Players[m.Me].Ration == 3, 20), "Steuern und Rationen eingestellt");
-            Check(await Until(() => sum != 0, 70), "Tick 700 erreicht"); await Shot("21-" + Part);
+            m.Client.Issue(new Command { Type = Cmd.Tax, Arg = 2 }); m.Client.Issue(new Command { Type = Cmd.Ration, Arg = 3 }); Check(await Until(() => w.Players[m.Me].Tax == 2 && w.Players[m.Me].Ration == 3, 20), "Steuern und Rationen eingestellt"); if (raid) await Allied(host, late);
+            Check(await Until(() => sum != 0, 90), $"Tick {mark} erreicht"); await Shot("21-" + Part);
             System.IO.File.WriteAllText(F("summe-" + Part), sum.ToString());
             Check(await Until(() => Sums().Length == 3, 60), "alle drei fertig");
             foreach (var f in Sums()) Check(System.IO.File.ReadAllText(f) == sum.ToString(), "gleiche Prüfsumme wie " + System.IO.Path.GetFileName(f).Substring(6));

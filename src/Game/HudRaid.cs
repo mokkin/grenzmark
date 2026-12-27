@@ -134,7 +134,7 @@ namespace Grenzmark.Game
 
         // ------------------------------------------------------------ Sturmglocke
         /// <summary>Immer an derselben Stelle rechts oben. Hat sie geläutet, wird daraus der Knopf für die Entwarnung.</summary>
-        Rect BellBox => m.P.Alarm ? new Rect(Ui.W - 192, 42, 186, 28) : new Rect(Ui.W - 40, 42, 34, 28);
+        Rect BellBox => m.P.Alarm ? new Rect(Ui.W - 212, 42, 206, 28) : new Rect(Ui.W - 40, 42, 34, 28);
         void BellButton()
         {
             if (W.Setup.Rules < 7 || m.P.Defeated) return; bool on = m.P.Alarm; var r = BellBox; if (Ui.SlotBtn(r, on: on)) m.Toll(); Ui.Bell(new Vector2(r.x + 17, r.y + 14.5f), 9, on ? Mathf.Sin(App.Now * 8.5f) : Ui.Hover(r) ? .35f * Mathf.Sin(App.Now * 7) : 0, on ? new Color(1, .9f, .55f) : new Color(.86f, .74f, .46f));

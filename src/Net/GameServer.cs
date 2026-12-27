@@ -134,7 +134,7 @@ namespace Grenzmark.Net
             if (p.Slot < 0)
             {
                 if (m != Msg.Hello || r.ReadInt32() != Protocol.Magic) { p.Link.Dispose(); return; }
-                if (r.ReadInt32() != Protocol.Version) { p.Link.Send(Msg.Reject, w => w.Write("Unterschiedliche Spielversionen.")); p.Link.Dispose(); return; }
+                if (r.ReadInt32() != Protocol.Version) { p.Link.Send(Msg.Reject, w => w.Write("Der Gastgeber hat eine andere Fassung des Spiels. Alle brauchen dieselbe.")); p.Link.Dispose(); return; }
                 string name = Protocol.Clean(r.ReadString(), 20), token = r.ReadString();
                 p.Host = token == HostToken;
                 if (running) { JoinRunning(p, name); return; }

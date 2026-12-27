@@ -81,6 +81,8 @@ namespace Grenzmark.Sim
                 else if (Engineer(e)) { int row = rear / 5; if (on) Go(e, rams || row % 2 == 1 ? -front - 1 - row / (rams ? 1 : 2) * 3 : front + 2 + row / 2 * 3, Fan(rear % 5) * 3); rear++; }
             }
             var march = foot.FindAll(men.Contains); if (march.Count > 3) Tell(b, march, Cmd.Form, 0, 0, null, (byte)(b.Ruse == Ruse.Bows ? Ranks.Loose : b.Ruse == Ruse.Host ? Ranks.Box : Ranks.Line)); Tell(b, march, Cmd.AttackMove, cx, cy);
+            // Das Fußvolk folgt dem Gerät, statt es zu überholen: Sonst stünde es am Lager schon im Weg, und die Rammböcke müssten durch seine Reihen nach vorn
+            if (rams) { int slow = int.MaxValue; foreach (var e in line) if (Breaker(e)) slow = Math.Min(slow, SpeedOf(e)); foreach (var e in march) if (e.Squad != null) e.Squad.Drag = slow; }
             var horse = men.FindAll(e => e.Inside == 0 && !Engineer(e) && (e.Def.Tags & Tag.Mounted) != 0); int wing = foot.Count == 0 ? 0 : 3 + front; if (horse.Count > 3) Tell(b, horse, Cmd.Form, 0, 0, null, (byte)Ranks.Wedge); Tell(b, horse, Cmd.AttackMove, cx - dy * wing, cy + dx * wing);
         }
         /// <summary>Gerät, das dem Fußvolk den Weg bahnt.</summary>
