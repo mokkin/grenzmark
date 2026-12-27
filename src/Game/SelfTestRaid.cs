@@ -116,7 +116,7 @@ namespace Grenzmark.Game
 
         async Task Conversion()
         {
-            var m = App.I.Match; var w = m.W; m.View.Vision.RevealAll = true; m.Client.Paused = true; Sky.Fixed = Sky.Noon; int foe = m.Me == 1 ? 2 : 1; foreach (int p in new[] { m.Me, foe }) w.Players[p].Era = 3; var (ox, oy) = Cleared(w, 26); const float F = 1024; m.Selection.Clear(); m.Log.Clear();
+            var m = App.I.Match; var w = m.W; m.View.Vision.RevealAll = true; m.Client.Paused = true; Sky.Fixed = Sky.Noon; int foe = m.Me == 1 ? 2 : 1; foreach (int p in new[] { m.Me, foe }) w.Players[p].Era = 3; w.Players[foe].IsAi = false; var (ox, oy) = Cleared(w, 26); const float F = 1024; m.Selection.Clear(); m.Log.Clear();
             Entity U(Kind k, float x, float y, int owner, int hp = 0) { var u = w.AddUnit(k, owner, (int)((ox + x) * F), (int)((oy + y) * F)); if (hp > 0) u.MaxHp = u.Hp = hp; return u; }
             var priests = new[] { U(Kind.Healer, 9, 10, m.Me, 900), U(Kind.Healer, 10.2f, 9.4f, m.Me, 900), U(Kind.Healer, 11.4f, 10, m.Me, 900) }; var knight = U(Kind.Swordsman, 14.5f, 11.5f, foe, 900); knight.NextAttack = 1 << 30; var ram = U(Kind.Ram, 9.5f, 14, foe); ram.NextAttack = 1 << 30; await March(() => false, 3);
             async Task View(float x, float y, float zoom) { m.Rig.JumpTo(ox + x, oy + y); m.Rig.Zoom(zoom); m.Rig.Yaw = CameraRig.Upright; await Frames(6); }
