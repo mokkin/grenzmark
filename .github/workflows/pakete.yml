@@ -1,0 +1,167 @@
+# Baut die Pakete für Linux und Windows, spielt sie auf beiden Systemen kurz an und legt sie unter „Releases“ ab.
+#
+# Eine neue Version: Nummer in project.godot und export_presets.cfg setzen, einchecken, dann
+#     git tag -a v0.16.0      (der Text dazu wird zur Beschreibung der Version)
+#     git push origin v0.16.0
+# Von Hand gestartet (Actions → Pakete → Run workflow) baut und prüft es nur, ohne etwas zu veröffentlichen.
+name: Pakete
+
+on:
+  push:
+    tags: ["v*"]
+    branches: [claude/pakete]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GODOT: 4.6.3-stable
+  GODOT_SHA512: 962c4f5fd3a704de36c9dedcb2f5f6c973065ac8ed8fd6e12c7ebf7e48c3852d774bcef2ccf76b50b206c0c564ceea54315e2943e76e397529923e7de680508e
+  VORLAGEN_SHA512: 6756c4c45cc711652fab0f5fbb75459f372f1f4b6cca6bb48e8953c25369418845c8cc39fcda0756effd69d0ecaf50e5653ebb9233b8e33f3bde5d8a81635168
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+
+jobs:
+  bauen:
+    name: Bauen
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Version prüfen
+        run: |
+          version=$(sed -n 's/^config\/version="\(.*\)"$/\1/p' project.godot)
+          echo "Grenzmark $version"
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Das Schild heißt $GITHUB_REF_NAME, in project.godot steht aber $version."; exit 1
+          fi
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Godot und Exportvorlagen holen
+        run: |
+          echo '{ "sdk": { "version": "8.0.100", "rollForward": "latestFeature" } }' > global.json; dotnet --version
+          quelle=https://github.com/godotengine/godot/releases/download/$GODOT/Godot_v${GODOT}_mono; mkdir -p ~/godot; cd ~/godot
+          curl -fsSL --retry 4 --retry-all-errors -o godot.zip "${quelle}_linux_x86_64.zip"
+          curl -fsSL --retry 4 --retry-all-errors -o vorlagen.tpz "${quelle}_export_templates.tpz"
+          printf '%s  %s\n' "$GODOT_SHA512" godot.zip "$VORLAGEN_SHA512" vorlagen.tpz | sha512sum -c
+          unzip -q godot.zip; echo "PROGRAMM=$(ls -d "$PWD"/Godot_*/Godot_*x86_64)" >> "$GITHUB_ENV"
+          ziel=~/.local/share/godot/export_templates/${GODOT/-/.}.mono; mkdir -p "$ziel"
+          unzip -qj vorlagen.tpz 'templates/linux_*.x86_64' 'templates/windows_*_x86_64*.exe' templates/version.txt -d "$ziel"; rm vorlagen.tpz godot.zip; ls -l "$ziel"
+
+      - name: Einlesen
+        run: |
+          # Ohne fertige Zwischenstände braucht Godot gelegentlich einen zweiten Anlauf
+          for i in 1 2 3 4; do if "$PROGRAMM" --headless --path . --import; then exit 0; fi; done; exit 1
+
+      - name: Linux
+        run: mkdir -p Build/Linux && "$PROGRAMM" --headless --path . --export-release Linux Build/Linux/Grenzmark.x86_64
+
+      - name: Windows
+        run: mkdir -p Build/Windows && "$PROGRAMM" --headless --path . --export-release Windows Build/Windows/Grenzmark.exe
+
+      - name: Vermittler
+        run: for system in linux-x64 linux-arm64 win-x64; do dotnet publish Vermittler -c Release -r $system -o Build/Vermittler/$system; done
+
+      - name: Packen
+        run: python3 Starter/packen.py
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pakete
+          path: Build/*.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+  anspielen:
+    name: Anspielen unter ${{ matrix.system }}
+    needs: bauen
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: Linux, rechner: ubuntu-24.04 }
+          - { system: Windows, rechner: windows-2025 }
+    runs-on: ${{ matrix.rechner }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      SYSTEM: ${{ matrix.system }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: pakete
+
+      - name: Auspacken (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          unzip -q Grenzmark-*-Linux.zip
+          # Ein Bildschirm ohne Grafikkarte
+          sudo apt-get update -q && sudo apt-get install -yq xvfb libgl1 libgl1-mesa-dri libglx-mesa0 libxcursor1 libxinerama1 libxrandr2 libxi6 libxkbcommon0
+
+      - name: Auspacken (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Expand-Archive (Get-Item Grenzmark-*-Windows.zip) .
+
+      - name: Spielen
+        env:
+          ABSCHNITTE: partie menue netzspiel ueberfall wiederholung namen
+        run: |
+          mkdir -p bilder; schlecht=0
+          spielen() {
+            if [ "$SYSTEM" = Windows ]; then
+              timeout 400 ./Grenzmark/Grenzmark.exe --audio-driver Dummy --resolution 1280x720 -- "--probelauf=$(cygpath -w "$PWD/bilder")" --abschnitt=$1
+            else
+              timeout 400 xvfb-run -a -s "-screen 0 1280x720x24" ./Grenzmark/Grenzmark.x86_64 --audio-driver Dummy --resolution 1280x720 -- "--probelauf=$PWD/bilder" --abschnitt=$1
+            fi > bilder/$1.txt 2>&1
+          }
+          for a in $ABSCHNITTE; do
+            gut=nein
+            for i in 1 2; do
+              echo "== $a, Anlauf $i ($(date +%T))"
+              if spielen $a && grep -q "PROBELAUF BESTANDEN" bilder/$a.txt; then gut=ja; cat bilder/$a.txt; break; fi
+              echo "Ausgang $?"; cat bilder/$a.txt
+            done
+            [ $gut = ja ] || schlecht=1
+          done; exit $schlecht
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: bilder-${{ matrix.system }}
+          path: bilder
+          retention-days: 14
+
+  veroeffentlichen:
+    name: Veröffentlichen
+    needs: [bauen, anspielen]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: pakete
+          path: pakete
+
+      - name: Ablegen
+        run: |
+          git fetch -q --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
+          { git for-each-ref --format='%(contents)' "refs/tags/$GITHUB_REF_NAME"; echo; cat .github/pakete.md; } > beschreibung.md
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then gh release upload "$GITHUB_REF_NAME" pakete/*.zip --clobber
+          else gh release create "$GITHUB_REF_NAME" pakete/*.zip --verify-tag --title "Grenzmark ${GITHUB_REF_NAME#v}" --notes-file beschreibung.md; fi
