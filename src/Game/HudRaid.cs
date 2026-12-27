@@ -96,8 +96,8 @@ namespace Grenzmark.Game
                 if (p.Eager && !willing[p.Id] && p.Id != m.Me && !m.Watching) { m.Note($"{p.Name} will die nächste Welle rufen.", Util.Team(p.Id)); Sound.I.Play(Sfx.Chat); } willing[p.Id] = p.Eager;
             }
             if (m.Watching || m.P.Defeated || W.Embattled || W.WaveAt == 0 || left <= (World.Hurry + 2) * 20) return;
-            var b = new Rect(r.xMax - 168, r.y + 9, 158, 28); int gain = left / 20 - World.Hurry; bool on = m.P.Eager; if (Ui.SlotBtn(b, on: on)) { m.Client.Issue(new Command { Type = Cmd.Summon, Arg = (byte)(on ? 0 : 1) }); Sound.I.Play(Sfx.Click); }
-            Ui.Label(new Rect(b.x + 10, b.y, 100, b.height), on ? "Doch warten" : "Jetzt rufen", Ui.Entry); Ui.Coin(new Vector2(b.x + 106, b.y + 14), 6.5f); Ui.Label(new Rect(b.x + 117, b.y, 40, b.height), "+" + gain, Ui.Entry, Ui.Gold);
+            var b = new Rect(r.xMax - 182, r.y + 9, 172, 28); int gain = left / 20 - World.Hurry; bool on = m.P.Eager; if (Ui.SlotBtn(b, on: on)) { m.Client.Issue(new Command { Type = Cmd.Summon, Arg = (byte)(on ? 0 : 1) }); Sound.I.Play(Sfx.Click); }
+            Ui.Label(new Rect(b.x + 10, b.y, 106, b.height), on ? "Doch warten" : "Jetzt rufen", Ui.Entry); Ui.Coin(new Vector2(b.x + 121, b.y + 14), 6.5f); Ui.Label(new Rect(b.x + 131, b.y, 41, b.height), "+" + gain, Ui.Entry, Ui.Gold);
             if (humans > 1 && keen > 0) Ui.Label(new Rect(b.x - 118, b.y, 110, b.height), $"{keen} von {humans} wollen", cellRight, Ui.Gold);
             Tell(b, (humans < 2 ? "Die nächste Welle sofort rufen" : "Die nächste Welle früher rufen, sobald alle es wollen") + $"\nSie kommt dann in {World.Hurry} Sekunden. Jede gesparte Sekunde bringt {(humans < 2 && !Mates ? "dir" : "jedem Verteidiger")} ein Silber." + (humans > 1 && keen > 0 ? $" Bereit: {who}. Es fehlt noch: {wait}." : ""));
         }

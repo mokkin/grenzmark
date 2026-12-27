@@ -139,11 +139,18 @@ namespace Grenzmark.Game
         public static void Label(Rect r, string s, Style st, Color? color = null)
         {
             if (string.IsNullOrEmpty(s)) return; s = Glue(s);
-            var f = st.Bold ? bold : font; int px = Px(st); var q = S(r); var c = color ?? st.Color;
+            var f = st.Bold ? bold : font; int px = Px(st); var q = S(r); var c = color ?? st.Color; if (Spills != null && seen.Add((s, (int)r.width, (int)r.height, px))) Measure(r, s, st, f, px, q.Size);
             float y = q.Position.Y + f.GetAscent(px);
             if (st.Middle) y += Mathf.Max(0, (q.Size.Y - f.GetMultilineStringSize(s, st.Align, q.Size.X, px).Y) / 2);
             var at = new Vector2(q.Position.X, y).Round(); float w = q.Size.X;
             cmds.Add(k => k.DrawMultilineString(f, at, s, st.Align, w, px, -1, c));
+        }
+        /// <summary>Nur im Probelauf: Texte, die über ihr Feld hinausragen, Zahlen zusammengefasst.</summary>
+        internal static SortedSet<string> Spills; static readonly HashSet<(string, int, int, int)> seen = new HashSet<(string, int, int, int)>();
+        static void Measure(Rect r, string s, Style st, Font f, int px, Vector2 room)
+        {
+            var need = f.GetMultilineStringSize(s, st.Align, room.X, px); if (need.Y <= room.Y + .5f * f.GetHeight(px) && need.X <= room.X + 2) return;
+            Spills.Add($"„{System.Text.RegularExpressions.Regex.Replace(s.Length > 90 ? s[..90] + "…" : s, "[0-9]+", "#").Replace("\n", " / ")}“ braucht {need.X / Scale:0} × {need.Y / Scale:0}, hat {r.width:0} × {r.height:0}");
         }
         public static void Shadow(Rect r, string s, Style st, Color c) { Label(new Rect(r.x + 1, r.y + 1, r.width, r.height), s, st, new Color(0, 0, 0, .8f * c.A)); Label(r, s, st, c); }
 
