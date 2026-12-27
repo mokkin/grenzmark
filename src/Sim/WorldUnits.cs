@@ -103,7 +103,7 @@ namespace Grenzmark.Sim
                         foreach (var b in cells[gy * cellN + gx])
                         {
                             if (b == a || b.Dead || b.Working || b.Up != a.Up || b.Climb > 0 || b.IsShip) continue;
-                            int dx = a.X - b.X, dy = a.Y - b.Y, min = bulky && Engine(b) && Rests(a) && Rests(b) || a.Kind == Kind.TradeCart && b.Kind == Kind.TradeCart && a.Way == b.Way ? 1000 : 600;
+                            int dx = a.X - b.X, dy = a.Y - b.Y, min = bulky && Engine(b) && Rests(a) && Rests(b) || a.Kind == Kind.TradeCart && b.Kind == Kind.TradeCart && a.Way == b.Way ? 1000 : bulky && Setup.Rules > 6 && Engine(b) ? 880 : 600;
                             if (a.Front >= 0 && b.Front >= 0 && a.Owner == b.Owner && min == 600 && (Seeks(a) || Seeks(b))) min = 340;      // Beim Antreten tritt man zwischen die anderen
                             if (dx > min || dx < -min || dy > min || dy < -min) continue;
                             // Gleichgerichtete Marschkolonnen nicht ausbremsen

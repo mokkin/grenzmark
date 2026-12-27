@@ -80,7 +80,7 @@ namespace Grenzmark.Game
             at = default; if (!p.High) return false;
             foreach (var b in W.Buildings)
             {
-                if (b.Crew == null || b.Crew.Count == 0 || b.X != p.X0 || b.Y != p.Y0 || !World.Manned(b.Kind) || !visuals.TryGetValue(b.Id, out var host) || host.Go == null) continue; at = host.Go.Position + Vector3.Up * (b.Kind == Kind.Tower ? 2.2f : 2.7f);
+                if (b.Crew == null || b.Crew.Count == 0 || b.X != p.X0 || b.Y != p.Y0 || !World.Manned(b.Kind) || !visuals.TryGetValue(b.Id, out var host) || host.Go == null) continue; at = host.Go.Position + Vector3.Up * (b.Kind == Kind.Tower ? 2.2f : b.Kind == Kind.Hall ? 2.4f : 2.7f);
                 foreach (var u in b.Crew) if (u.Kind == p.Source && visuals.TryGetValue(u.Id, out var g) && g.Shown && W.Tick - u.LastAttackTick < 4) { at = g.Last + Vector3.Up * .42f; if (u.Target == p.Target) break; } return true;
             }
             return false;

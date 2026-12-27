@@ -28,7 +28,7 @@ namespace Grenzmark.Sim
                 case Cmd.Ration: if (c.Arg < RationHalves.Length) p.Ration = c.Arg; return;
                 case Cmd.Tribute: if (Setup.Rules > 4) Tribute(p, c.Target, c.Arg, c.X); return;
                 case Cmd.Bell: if (Setup.Rules > 6 && !p.Raider) Toll(p, c.Arg == 1); return;
-                case Cmd.Summon: if (Setup.Raid && !p.Raider) p.Eager = c.Arg == 1; return;
+                case Cmd.Summon: if (Setup.Raid && !p.Raider) p.Eager = c.Arg == 1 && !fighting; return;
             }
             if (c.Type != Cmd.Build) { c.X = FMath.Clamp(c.X, 0, max); c.Y = FMath.Clamp(c.Y, 0, max); }
             var group = new List<Entity>();

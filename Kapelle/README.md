@@ -14,7 +14,7 @@ Danach das Projekt einmal in Godot öffnen (oder `godot --headless --path .. --i
 |---|---|
 | `Pieces.cs`, `Score.cs` | Die Noten aller Stücke: Melodie, Unterstimme, Bass, Akkorde, Verzierungen |
 | `Works.cs` | Besetzung: Wer spielt was, wo sitzt er, wie laut |
-| `Signals.cs` | Kurze Signale: Hornruf bei einem Angriff, ein Lautenton für jeden Befehl und mehr |
+| `Signals.cs` | Kurze Signale: Hornruf bei einem Angriff, Kriegshorn und Fanfare für die Angriffswellen, ein Lautenton für jeden Befehl und mehr |
 | `Players.cs`, `Pickers.cs` | Spielweise: Bogenwechsel, Atem, Bindungen, Anschlag, Zupfmuster, kleine Schwankungen in Einsatz und Stärke |
 | `Bank.cs` | Liest die Aufnahmen ein, misst Tonhöhe und Lautheit |
 | `Hall.cs` | Raum: frühe Rückwürfe, Nachhall, Endfassung |

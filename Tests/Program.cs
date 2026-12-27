@@ -19,6 +19,7 @@ static partial class Program
         string only = args.Length > 0 ? args[0] : "";
         if (only == "" || only == "net") NetTests();
         if (only == "" || only == "netzsee") SeaNetTests();
+        if (only == "" || only == "netzburg") RaidNetTests();
         if (only == "" || only == "strecke") StrandTests();
         if (only == "" || only == "einladung") InviteTests();
         if (only == "" || only == "ferne") FarTests();
@@ -44,6 +45,7 @@ static partial class Program
         if (only == "" || only == "burgkarten") KeepMapTests();
         if (only == "" || only == "ueberfaelle") RaidTests();
         if (only == "" || only == "kiueberfall") RaidAiTests();
+        if (only == "" || only == "burgband") RaidTapeTests();
         if (only == "" || only == "bekehren") FaithTests();
         if (only == "" || only == "glocke") BellTests();
         if (only == "" || only == "formation") SquadTests();

@@ -18,8 +18,8 @@ namespace Grenzmark.Sim
         void Spawn(Threat t)
         {
             var b = new Warband { Id = ++bandId, Player = t.Player, Spot = t.Spot, Ruse = t.Ruse, Since = Tick }; int want = t.Count, on = 0; foreach (var u in Units) if (Players[u.Owner].Raider) on++;
-            // Zu viele auf einmal: lieber weniger, dafür zähere
-            int room = Math.Max(12, Math.Min(want, Swarm - on)), tough = 100 * want / room; var men = new List<Kind>(); foreach (var (k, n) in t.Troops) for (int i = 0; i < (tough > 100 ? Math.Max(1, n * 100 / tough) : n); i++) men.Add(k);
+            // Steht die letzte Welle noch auf dem Feld, kommen auch hier weniger, dafür zähere
+            int room = Math.Max(12, Math.Min(want, Swarm + 8 - on)); if (want > room) t.Thin(100 * want / room); int tough = t.Tough; var men = new List<Kind>(); foreach (var (k, n) in t.Troops) for (int i = 0; i < n; i++) men.Add(k);
             // Gerät steht vorn, denn es ist am langsamsten, dahinter Fußvolk und Schützen, zuletzt die Reiter
             int Row(Kind k) { var g = Defs.Get(k).Tags; return (g & Tag.Siege) != 0 ? 0 : k == Kind.Sapper ? 1 : k == Kind.Lord ? 3 : (g & Tag.Infantry) != 0 ? 2 : (g & Tag.Mounted) != 0 ? 5 : 4; }
             men.Sort((x, y) => { int d = Row(x).CompareTo(Row(y)); return d != 0 ? d : x.CompareTo(y); }); var (sx, sy) = Spots[t.Spot]; var (cx, cy) = Camps[t.Spot]; int heavy = men.FindAll(k => Row(k) == 0).Count; var spots = Formation(sx, sy, men.Count + 8 * heavy, Foe); spots.Sort((p, q) => { int d = Way(p).CompareTo(Way(q)); return d != 0 ? d : p.CompareTo(q); }); int Way((int X, int Y) p) => FMath.Dist(p.X * 16, p.Y * 16, cx * 16, cy * 16);
@@ -45,12 +45,13 @@ namespace Grenzmark.Sim
             {
                 case Phase.March:
                     if (age < 20) return; if (age < 30) { Column(b, men, cx, cy); return; }
-                    int here = 0; foreach (var e in men) if (FMath.Dist(e.X, e.Y, cx * One, cy * One) < 12 * One) here++;
+                    // Da ist, wer an seinem Platz steht oder schon beschossen wird; ein kleiner Haufen muss dichter heran als ein großer
+                    int here = 0, near = Math.Min(12, 5 + RootUp(men.Count) * 3 / 4); foreach (var e in men) if (FMath.Dist(e.X, e.Y, cx * One, cy * One) < (e.Order == Order.Idle || e.Hp < e.MaxHp ? 12 : near) * One) here++;
                     if (here * 100 >= men.Count * 85 || age > MarchTicks) { b.Phase = Phase.Array; b.Since = Tick; } else if (age % 200 < 10) Column(b, men.FindAll(e => e.Order == Order.Idle && FMath.Dist(e.X, e.Y, cx * One, cy * One) > 12 * One), cx, cy);
                     break;
                 case Phase.Array:
                     // Antreten; wer noch fehlt, bekommt etwas Zeit. Werden sie beschossen, warten sie nicht länger
-                    bool all = men.TrueForAll(e => FMath.Dist(e.X, e.Y, cx * One, cy * One) < 13 * One), hit = men.FindAll(e => e.Hp < e.MaxHp).Count * 4 > men.Count; if (age < Ready && !hit || !all && !hit && age < ArrayTicks) return;
+                    bool all = men.TrueForAll(e => FMath.Dist(e.X, e.Y, cx * One, cy * One) < 13 * One && (e.Order == Order.Idle || !Engineer(e))), hit = men.FindAll(e => e.Hp < e.MaxHp).Count * 4 > men.Count; if (age < Ready && !hit || !all && !hit && age < ArrayTicks) return;
                     b.Phase = Phase.Storm; b.Since = b.Begun = Tick; b.Holes = gaps; Raise(Ev.Onset, cx * One, cy * One, b.Player, Kind.Lord); Storm(b, men, true);
                     break;
                 case Phase.Storm:
@@ -70,7 +71,8 @@ namespace Grenzmark.Sim
         {
             int side = b.Side, dx = side == 1 ? -1 : side == 3 ? 1 : 0, dy = side == 0 ? 1 : side == 2 ? -1 : 0, lead = 0, dig = 0, rear = 0; int Fan(int i) => (i + 1) / 2 * (i % 2 == 0 ? 1 : -1);
             var line = b.Men.FindAll(e => e.Inside == 0); var foot = line.FindAll(e => !Engineer(e) && (e.Def.Tags & Tag.Mounted) == 0 && e.Id != b.Chief); int front = 1 + RootUp(foot.Count) * 43 / 100; bool rams = line.Exists(Breaker), chief = b.Chief != 0;
-            void Go(Entity e, int ahead, int right) => Tell(b, new List<Entity> { e }, Cmd.AttackMove, cx + dx * ahead - dy * right, cy + dy * ahead + dx * right);
+            // Rammböcke und Türme fahren nur hin: Am Ende eines Angriffsmarschs stiege die Mannschaft eines Turms aus
+            void Go(Entity e, int ahead, int right) => Tell(b, new List<Entity> { e }, Breaker(e) ? Cmd.Move : Cmd.AttackMove, cx + dx * ahead - dy * right, cy + dy * ahead + dx * right);
             foreach (var e in line)
             {
                 bool on = men.Contains(e); if (e.Id == b.Chief) { if (on) Go(e, front, 0); }

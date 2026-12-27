@@ -51,7 +51,7 @@ namespace Grenzmark.Game
             var o = center * Scale; float s = size * Scale; if (s < 1) return; cmds.Add(k =>
             {
                 Vector2[] Form(float q) { var p = new Vector2[28]; for (int i = 0; i < p.Length; i++) { float a = Mathf.Tau * i / p.Length, x = Mathf.Sin(a); p[i] = o + new Vector2(x * x * x, -(.8125f * Mathf.Cos(a) - .3125f * Mathf.Cos(2 * a) - .125f * Mathf.Cos(3 * a) - .0625f * Mathf.Cos(4 * a))) * s * q; } return p; }
-                k.DrawColoredPolygon(Form(1.28f), new Color(.07f, .05f, .04f, c.A)); k.DrawColoredPolygon(Form(1), new Color(.3f, .25f, .2f, c.A)); if (full <= .02f) return;
+                k.DrawColoredPolygon(Form(1.24f), new Color(.07f, .05f, .04f, c.A)); k.DrawColoredPolygon(Form(1), new Color(.62f, .57f, .5f, c.A)); if (full <= .02f) return;
                 // Nur der Teil unter dem Füllstand
                 float top = o.Y + s * (1.06f - 1.81f * full); foreach (var part in Geometry2D.IntersectPolygons(Form(1), new[] { new Vector2(o.X - 2 * s, top), new Vector2(o.X + 2 * s, top), new Vector2(o.X + 2 * s, o.Y + 2 * s), new Vector2(o.X - 2 * s, o.Y + 2 * s) })) if (part.Length > 2) k.DrawColoredPolygon(part, c);
             });

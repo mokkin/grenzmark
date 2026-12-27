@@ -15,6 +15,9 @@ namespace Grenzmark.Sim
         /// <summary>Himmelsrichtung, aus der er kommt, siehe World.SideNames.</summary>
         public int Side => Spot / 2;
         public int Count { get { int n = 0; foreach (var t in Troops) n += t.Count; return n; } }
+        /// <summary>Leben jedes Einzelnen in Prozent: Kämen mehr, als aufs Feld passen, sind es weniger, dafür zähere.</summary>
+        public int Tough = 100;
+        internal void Thin(int tough) { Tough = Tough * tough / 100; for (int i = 0; i < Troops.Count; i++) Troops[i] = (Troops[i].Kind, Math.Max(1, Troops[i].Count * 100 / tough)); }
     }
     /// <summary>Ein Haufen auf dem Feld. Worth: Kampfwert beim Aufbruch, Zahl der Köpfe; Chief: Nummer des Heerführers, wenn einer dabei ist.</summary>
     public sealed class Warband
@@ -52,6 +55,8 @@ namespace Grenzmark.Sim
         /// <summary>Woraus die nächste Welle besteht und wer gerade angreift.</summary>
         public readonly List<Threat> Threats = new List<Threat>(); public readonly List<Warband> Bands = new List<Warband>();
         Rng dice; int bandId; Ruse lastRuse; int lastSide = -1; bool fighting, dire; int woundAt;
+        /// <summary>Steht die letzte Welle noch auf dem Feld? So lange lässt sich keine weitere rufen: Sonst kämen viele auf einmal, und weil nicht alle Platz hätten, bliebe ihnen die Hälfte weg.</summary>
+        public bool Embattled => fighting;
 
         /// <summary>Was die Angreifer aus der Befestigung gebrochen haben und noch niemand ersetzt hat; Wish: Schauseite wie Entity.Wish.</summary>
         public readonly List<(int X, int Y, Kind Kind, int Wish)> Breaches = new List<(int, int, Kind, int)>();
@@ -84,7 +89,7 @@ namespace Grenzmark.Sim
             if (Over || WaveAt == 0) return;
             // Wollen alle, die selbst spielen, kommt die nächste Welle früher; dafür gibt es Silber
             bool keen = false, wait = false; foreach (var p in Players) if (p.Active && !p.Raider && !p.Defeated && !p.IsAi) { keen |= p.Eager; wait |= !p.Eager; }
-            if (keen && !wait && WaveAt - Tick > Hurry * 20)
+            if (keen && !wait && !fighting && WaveAt - Tick > Hurry * 20)
             {
                 int early = (WaveAt - Tick) / 20 - Hurry; WaveAt = Tick + Hurry * 20; foreach (var p in Players) if (p.Active && !p.Raider && !p.Defeated) p.Stock[3] += early;
                 Raise(Ev.Herald, 0, 0, -1, Kind.None, $"Die nächste Welle ist gerufen und kommt gleich. Für den Mut gibt es {early} Silber.");
@@ -124,6 +129,7 @@ namespace Grenzmark.Sim
                 int part = i == sides - 1 ? rest : whole / sides * (i == 0 ? 120 : 95) / 100; rest -= part; var t = new Threat { Player = lead[(first + i) % lead.Count].Id, Spot = (side + 4 + turn * i) % 4 * 2 + dice.Range(0, 2), Ruse = wave % 5 == 0 && i == 0 ? Ruse.Host : Draw(ripe) };
                 Compose(t, part, wave); Threats.Add(t);
             }
+            int all = 0; foreach (var t in Threats) all += t.Count; if (all > Swarm) foreach (var t in Threats) t.Thin(all * 100 / Swarm);
         }
         Ruse Draw(int ripe)
         {

@@ -17,7 +17,7 @@ namespace Grenzmark.Game
         public static Vector3 At(float x, float h, float y) => new Vector3(x, h, -y);
         public static Color C(Rgb c) => new Color(c.R, c.G, c.B);
         /// <summary>Spielerfarbe für Schrift: dunkle werden so weit aufgehellt, dass sie auf dem Holz der Tafeln zu lesen sind.</summary>
-        public static Color Ink(int owner) { var c = Team(owner); float l = c.Luminance; return l < .34f ? c.Lerp(Colors.White, (.34f - l) / (1 - l)) : c; }
+        public static Color Ink(int owner) { var c = Team(owner); float l = c.Luminance; return l < .58f ? c.Lerp(Colors.White, (.58f - l) / (1 - l)) : c; }
         public static Color Team(int owner) => C(Models.SignalColor(owner)); public static Color Dye(int owner) => C(Models.TeamColor(owner));
         public static float Clamp01(float v) => Mathf.Clamp(v, 0f, 1f);
 

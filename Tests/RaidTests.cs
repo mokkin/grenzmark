@@ -40,16 +40,32 @@ static partial class Program
         foreach (var g in got) Console.WriteLine($"  {g.Wave,3} abgewehrt, gefallen nach {g.Tick / 1200,3} min  {g.By}, längster Takt {g.Ms:0} ms"); var o = got.Select(g => g.Wave).OrderBy(x => x).ToArray();
         Console.WriteLine($"{players} Verteidiger, Stufe {level}, {World.FuryNames[fury]}: abgewehrt im Mittel {o.Average():0.0}, Hälfte bis {o[games / 2]}, von {o[0]} bis {o[games - 1]}");
     }
+    /// <summary>Der Sammelplatz von oben, die Burg liegt oben: R Rammbock, T Turm, K Heerführer, M Mineur, G Geschütz, H Heilkundiger, r und l Reiter, sonst Anfangsbuchstaben.</summary>
+    static string Encamped(World w, Warband b)
+    {
+        int side = b.Side, dx = side == 1 ? -1 : side == 3 ? 1 : 0, dy = side == 0 ? 1 : side == 2 ? -1 : 0; var (cx, cy) = w.Camps[b.Spot]; var s = new System.Text.StringBuilder();
+        for (int ahead = 13; ahead >= -10; ahead--)
+        {
+            s.Append("   "); for (int right = -14; right <= 14; right++)
+            {
+                int x = cx + dx * ahead - dy * right, y = cy + dy * ahead + dx * right; var u = b.Men.Find(m => m.Inside == 0 && m.X >> 10 == x && m.Y >> 10 == y); int n = b.Men.Count(m => m.Inside == 0 && m.X >> 10 == x && m.Y >> 10 == y);
+                s.Append(u == null ? ahead == 0 && right == 0 ? '+' : w.Paths.Passable(x, y, World.Foe) ? '.' : '#' : n > 1 && u.Kind != Kind.Ram && u.Kind != Kind.SiegeTower ? (char)('0' + n) : u.Kind == Kind.Ram ? 'R' : u.Kind == Kind.SiegeTower ? 'T' : u.Kind == Kind.Lord ? 'K' : u.Kind == Kind.Sapper ? 'M' : u.Kind == Kind.Healer ? 'H' : u.Kind == Kind.Rider ? 'r' : u.Kind == Kind.Lancer ? 'l' : (u.Def.Tags & Tag.Siege) != 0 ? 'G' : u.Def.Pierce ? 'b' : u.Kind == Kind.Spearman ? 's' : 'S'); s.Append(' ');
+            }
+            s.Append('\n');
+        }
+        return s.ToString();
+    }
     /// <summary>Ein einzelner Angriff mit einem bestimmten Mittel gegen die unveränderte Burg; guard: so viele Bogenschützen und Speerträger stehen zusätzlich im Hof.</summary>
     static void StormLog(Ruse ruse, int worth, int wave, int step, int guard)
     {
         var w = new World(Raided(1, 3, MapType.Flusstal, 20)); w.Step(null); w.Wave = wave - 1; w.Threats.Clear(); var t = new Threat { Player = w.Players.First(p => p.Raider).Id, Spot = 0, Ruse = ruse }; w.Compose(t, worth, wave); w.Threats.Add(t); w.WaveAt = w.Tick + 20;
         for (int i = 0; i < guard; i++) w.AddUnit(i % 2 == 0 ? Kind.Archer : Kind.Spearman, 0, (w.KeepX - 8 + i % 16) * 1024 + 512, (w.KeepY - 9 - i / 16) * 1024 + 512); Console.WriteLine(string.Join(" ", t.Troops.Select(q => q.Count + "x" + q.Kind)));
         int.TryParse(Environment.GetEnvironmentVariable("SPUR"), out int trace); string was = "";
-        var gone = new HashSet<int>(); var all = w.Buildings.ToDictionary(b => b.Id, b => b);
+        var gone = new HashSet<int>(); var all = w.Buildings.ToDictionary(b => b.Id, b => b); Phase phase = Phase.March;
         while (!w.Over && w.Tick < 9000 && (w.Tick < 100 || w.Bands.Count > 0))
         {
             w.Events.Clear(); w.Step(null); string at = $"{w.Tick / 1200,3}:{w.Tick / 20 % 60:00}"; foreach (var e in w.Events) if (e.Text != null) Console.WriteLine($"{at}   >>> {e.Text}");
+            if (w.Bands.Count > 0 && w.Bands[0].Phase != phase) { phase = w.Bands[0].Phase; Console.WriteLine($"{at}   {phase}, in den Türmen {string.Join(", ", w.Bands[0].Men.Where(m => m.Kind == Kind.SiegeTower).Select(m => m.Crew.Count))}\n{Encamped(w, w.Bands[0])}"); }
             foreach (var b in all.Values) if (b.Dead && gone.Add(b.Id)) Console.WriteLine($"{at}   --- {b.Kind} bei {b.TX - w.KeepX},{b.TY - w.KeepY} gefallen"); 
             if (trace > 0 && w.Bands.Count > 0 && w.Bands[0].Men.Count >= trace) { var m = w.Bands[0].Men[trace - 1]; string now = $"#{m.Id} {m.Kind} ({(m.X >> 10) - w.KeepX},{(m.Y >> 10) - w.KeepY}){(m.Up ? "^" : "")} {m.Order}{(m.Auto ? "*" : "")}→{w.Get(m.Target)?.Kind}#{m.Target} Leiter {(m.Climb > 0 ? "ja" : "nein")} Weg {(m.Path == null ? "-" : m.PathComplete ? "ganz" : "Stück")} {m.Hp}"; if (now != was) Console.WriteLine($"{at}.{w.Tick % 20:00} {now}"); was = now; }
             if (w.Tick % (20 * step) != 0) continue;

@@ -73,7 +73,7 @@ namespace Grenzmark.Game
             if (next) foreach (var t in W.Threats)
                 {
                     var f = W.Players[t.Player].Faction; bool host = t.Ruse == Ruse.Host;
-                    Line(t.Side, t.Player, World.RuseNames[(int)t.Ruse], $"{Who(t.Player)} kommt aus dem {World.SideNames[t.Side]}\n{Muster(t)}.{(host ? " Fällt der Heerführer, fliehen seine Leute." : "")} Ein Klick zeigt, wo sie antreten.", Camp(t.Spot), (lx, ly) =>
+                    Line(t.Side, t.Player, World.RuseNames[(int)t.Ruse], $"{Who(t.Player)} kommt aus dem {World.SideNames[t.Side]}\n{Muster(t)}.{(t.Tough > 104 ? $" Jeder von ihnen hält {t.Tough - 100} % mehr aus als sonst." : "")}{(host ? " Fällt der Heerführer, fliehen seine Leute." : "")} Ein Klick zeigt, wo sie antreten.", Camp(t.Spot), (lx, ly) =>
                     {
                         float step = Mathf.Min(46, (r.xMax - 12 - lx) / t.Troops.Count); for (int i = 0; i < t.Troops.Count; i++) { var (k, n) = t.Troops[i]; float at = lx + i * step; Ui.Image(new Rect(at, ly, 25, 25), Icons.Get(k, t.Player, f)); if (k == Kind.Lord) continue; if (step > 40) Ui.Label(new Rect(at + 25, ly, 30, 25), n.ToString(), cellLeft); else Ui.Shadow(new Rect(at, ly + 11, 25, 14), n.ToString(), corner, Colors.White); }
                     });
@@ -87,7 +87,7 @@ namespace Grenzmark.Game
         }
         static Vector2 Center(Warband b) { long x = 0, y = 0; int n = 0; foreach (var u in b.Men) if (!u.Dead) { x += u.X; y += u.Y; n++; } return n == 0 ? Vector2.Zero : new Vector2(x / (float)n, y / (float)n) * Util.F; }
 
-        /// <summary>Die nächste Welle früher rufen. Spielen mehrere, kommt sie, sobald alle es wollen.</summary>
+        /// <summary>Die nächste Welle früher rufen, wenn die letzte abgewehrt ist. Spielen mehrere, kommt sie, sobald alle es wollen.</summary>
         void Call(Rect r, int left)
         {
             int humans = 0, keen = 0; string who = "", wait = ""; foreach (var p in W.Players)
@@ -95,7 +95,7 @@ namespace Grenzmark.Game
                 if (!p.Active || p.Raider || p.Defeated || p.IsAi) continue; humans++; if (p.Eager) { keen++; who += (who == "" ? "" : ", ") + p.Name; } else wait += (wait == "" ? "" : ", ") + p.Name;
                 if (p.Eager && !willing[p.Id] && p.Id != m.Me && !m.Watching) { m.Note($"{p.Name} will die nächste Welle rufen.", Util.Team(p.Id)); Sound.I.Play(Sfx.Chat); } willing[p.Id] = p.Eager;
             }
-            if (m.Watching || m.P.Defeated || W.WaveAt == 0 || left <= (World.Hurry + 2) * 20) return;
+            if (m.Watching || m.P.Defeated || W.Embattled || W.WaveAt == 0 || left <= (World.Hurry + 2) * 20) return;
             var b = new Rect(r.xMax - 168, r.y + 9, 158, 28); int gain = left / 20 - World.Hurry; bool on = m.P.Eager; if (Ui.SlotBtn(b, on: on)) { m.Client.Issue(new Command { Type = Cmd.Summon, Arg = (byte)(on ? 0 : 1) }); Sound.I.Play(Sfx.Click); }
             Ui.Label(new Rect(b.x + 10, b.y, 100, b.height), on ? "Doch warten" : "Jetzt rufen", Ui.Entry); Ui.Coin(new Vector2(b.x + 106, b.y + 14), 6.5f); Ui.Label(new Rect(b.x + 117, b.y, 40, b.height), "+" + gain, Ui.Entry, Ui.Gold);
             if (humans > 1 && keen > 0) Ui.Label(new Rect(b.x - 118, b.y, 110, b.height), $"{keen} von {humans} wollen", cellRight, Ui.Gold);
@@ -120,7 +120,7 @@ namespace Grenzmark.Game
             foreach (var u in W.Units)
             {
                 if (u.Inside != 0 || u.Dead) continue; int sway = u.Sway == 0 ? 0 : W.SwayPercent(u); bool rests = u.Kind == Kind.Healer && u.Owner == m.Me && u.Devout > W.Tick, crown = u.Kind == Kind.Lord; if (sway == 0 && !rests && !crown || !m.View.Shown(u) || !Screen_(u, out var at)) continue;
-                if (crown) Ui.Crown(at + new Vector2(0, -10), 7, W.Players[u.Owner].Raider ? Util.Team(u.Owner).Lerp(Colors.White, .2f) : Ui.Gold); if (sway > 0) Ui.Heart(at + new Vector2(0, -12 - 1.5f * Mathf.Sin(App.Now * 9)), 9, sway / 100f, Util.Team(u.SwayBy).Lerp(Colors.White, .22f));
+                if (crown) Ui.Crown(at + new Vector2(0, -10), 7, W.Players[u.Owner].Raider ? Util.Team(u.Owner).Lerp(Colors.White, .2f) : Ui.Gold); if (sway > 0) Ui.Heart(at + new Vector2(0, -13 - 1.5f * Mathf.Sin(App.Now * 9)), 11, .14f + .86f * sway / 100f, Util.Team(u.SwayBy).Lerp(Colors.White, .22f));
                 if (rests) Ui.Dial(at + new Vector2(0, -10), 5.5f, Util.Clamp01((u.Devout - W.Tick) / (float)W.DevotionOf(u.Owner)), new Color(.93f, .88f, .72f));
             }
             var lord = W.Lord; if (lord != null && lord.Inside != 0 && !lord.Dead && W.Get(lord.Inside) is Entity home && m.View.Shown(home) && Screen_(home, out var top)) Ui.Crown(top + new Vector2(0, m.Selection.Contains(home) || home.Hp < home.MaxHp ? -14 : -8), 9, Ui.Gold);
