@@ -35,7 +35,7 @@ namespace Grenzmark.Sim
                 case Order.Idle: case Order.Work: case Order.Haul: case Order.Leave: return false;
                 case Order.Gather: return linked && !Tilling(e);
                 case Order.Return: return e.Stage != null && e.Stage.Type == Cmd.Assist || linked && !Tilling(e);
-                case Order.Move: return !e.Auto; case Order.Attack: case Order.Heal: return !e.Auto || e.ResumeAttackMove;
+                case Order.Move: return !e.Auto; case Order.Attack: case Order.Heal: case Order.Convert: return !e.Auto || e.ResumeAttackMove;
                 default: return true;
             }
         }

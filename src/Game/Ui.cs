@@ -169,6 +169,9 @@ namespace Grenzmark.Game
             return hit;
         }
         public static bool SlotBtn(Rect r, bool enabled = true, bool on = false) => Face(r, enabled, on);
+        /// <summary>Reiter; der offene ist eingerastet.</summary>
+        public static bool Tab(Rect r, string s, bool on) { bool hit = Face(r, true, on) && !on; if (hit) Sound.I.Play(Sfx.Click); Label(r, s, Middle, on ? Colors.White : Text.Color); return hit; }
+        public static float TabText(string s) => Width(s, Middle);
         /// <summary>Reihe von Knöpfen, von denen immer einer eingerastet ist.</summary>
         public static int Choice(Rect r, string[] options, int v)
         {

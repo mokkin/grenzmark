@@ -140,14 +140,15 @@ namespace Grenzmark.Game
             gone.Clear(); foreach (var kv in visuals) if (!alive.Contains(kv.Key)) gone.Add(kv.Key);
             foreach (int id in gone) { var v = visuals[id]; visuals.Remove(id); if (v.E.Kind == Kind.Relic) { v.Go.QueueFree(); continue; } if (v.E.IsAnimal || v.E.Left) continue; if (v.Go != null ? v.Go.Visible : v.Shown) { v.DeadAt = now; v.Beat = v.E.IsUnit ? 0 : v.Beat; dying.Add(v); if (v.Go != null) { if (v.E.Kind != Kind.Weir) Dust(v); Strew(v.E); if (v.E.Kind == Kind.Harbor || v.E.Kind == Kind.Weir) Wreck(v.E.X * Util.F, v.E.Y * Util.F, v.E.Size * .55f, v.Yaw, v.E.Size * 6, v.E.Id, true); } } else { v.Go?.QueueFree(); v.Deck?.QueueFree(); } }
         }
+        ModelCache.Baked Attire(Entity e) => ModelCache.Get(e.Kind, e.Owner, e.Owner < 0 ? Faction.Boehmen : W.Players[e.Owner].Faction, e.Kind == Kind.Lord ? 0 : e.Kind == Kind.Relic ? e.Id % 3 + 3 * e.Term : e.Id);
         void Sync(List<Entity> list)
         {
             foreach (var e in list)
             {
                 alive.Add(e.Id);
-                if (visuals.TryGetValue(e.Id, out var v)) { if (v.Owner == e.Owner && (e.Kind != Kind.Relic || v.Form == e.Term)) continue; v.Go?.QueueFree(); }
+                if (visuals.TryGetValue(e.Id, out var v)) { if (v.Owner == e.Owner && (e.Kind != Kind.Relic || v.Form == e.Term)) continue; if (e.IsUnit) { v.Owner = e.Owner; v.Model = Attire(e); continue; } v.Go?.QueueFree(); }     // wer übergelaufen ist, zieht nur einen anderen Rock an
                 v = new Visual { E = e, Owner = e.Owner, Yaw = e.IsUnit || e.IsAnimal ? e.Id * 77 % 360 : e.IsBuilding ? Sides[e.Facing] : e.Kind == Kind.Relic ? 160 + e.Id * 77 % 40 : 0, Hp = e.Hp };
-                v.Model = ModelCache.Get(e.Kind, e.Owner, e.Owner < 0 ? Faction.Boehmen : W.Players[e.Owner].Faction, e.Kind == Kind.Relic ? e.Id % 3 + 3 * e.Term : e.Id); if (e.Kind == Kind.Relic) v.Form = e.Term;
+                v.Model = Attire(e); if (e.Kind == Kind.Relic) v.Form = e.Term;
                 visuals[e.Id] = v; if (e.IsUnit || e.IsAnimal) { v.Act = new Act { Kind = e.Kind, Seed = e.Id }; v.Last = PosOf(e, 1); if (e.Inside != 0) { v.Host = e.Inside; v.Open = 1; } continue; }
                 if (Models.Fits(e.Kind)) { (v.Form, v.Yaw) = Models.Shape(W, e); v.Model = ModelCache.Get(e.Kind, e.Owner, W.Players[e.Owner].Faction, v.Form); }
                 v.Go = new Node3D { Position = PosOf(e, 1), Rotation = Util.Yaw(v.Yaw) }; AddChild(v.Go);

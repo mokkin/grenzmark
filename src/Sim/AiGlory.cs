@@ -64,7 +64,7 @@ namespace Grenzmark.Sim
         {
             var abbey = First(Kind.Abbey); if (abbey == null || abbey.Queue.Count > 0) return; int free = Unclaimed(); if (army.Count < (free > 0 ? 5 : 10)) return;
             int c = bearers.Count; foreach (var u in army) if (u.Kind == Kind.Healer) c++; if (c < 2 + Math.Min(2, free) && Spare(w.CostOf(P.Id, Kind.Healer))) Do(Cmd.Train, abbey, 0, 0, 0, (byte)Kind.Healer);
-            if (!S.Learns || army.Count <= 9) return; Research(abbey, Tech.Herbs); if (w.RelicsOf(P.Id) > 1) Research(abbey, Tech.Pilgrims);
+            if (!S.Learns || army.Count <= 9) return; Research(abbey, Tech.Herbs); if (w.RelicsOf(P.Id) > 1) Research(abbey, Tech.Pilgrims); if (w.Setup.Rules > 6 && P.Era > 2 && c > 1 && army.Count > 14) { Research(abbey, Tech.Fervor); if (S.Clever) Research(abbey, Tech.Resolve); }
         }
 
         // ---------------------------------------------------- Handel
@@ -93,7 +93,7 @@ namespace Grenzmark.Sim
         }
 
         /// <summary>Steht die Feste, oder ist nach einer halben Stunde trotz voller Lager kein Platz dafür?</summary>
-        bool Rooted => Count(Kind.Fortress, true) > 0 || w.Tick > 30 * 1200 && Count(Kind.Fortress) == 0 && P.Stock[0] > 1200 && P.Stock[2] > 600;
+        bool Rooted => Raid || Count(Kind.Fortress, true) > 0 || w.Tick > 30 * 1200 && Count(Kind.Fortress) == 0 && P.Stock[0] > 1200 && P.Stock[2] > 600;
         /// <summary>Fehlt für das nächste große Vorhaben eine Sorte, während eine andere überquillt? Dann wird getauscht.</summary>
         bool Barter(out int hi, out int lo)
         {

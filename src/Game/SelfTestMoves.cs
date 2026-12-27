@@ -14,7 +14,7 @@ namespace Grenzmark.Game
         /// <summary>Spielt einen Ablauf bis zum Zeitpunkt t vor; set trägt wie das Spiel ein, was die Figur gerade tut.</summary>
         static Act Until(Kind k, int seed, float t, Action<Act, float> set)
         {
-            var rig = ModelCache.Get(k, 0, Faction.Boehmen, seed).Source.Rig; var a = new Act { Kind = k, Seed = seed }; const float h = 1 / 30f; for (float q = -3; q <= t + 1e-4f; q += h) { a.Time = 20 + q; a.Dt = h; set(a, q); a.Moved = a.Moving ? a.Speed * h : 0; a.Step(rig); } return a;
+            var rig = ModelCache.Get(k, 0, k == Kind.Lord ? (Faction)Math.Min(seed, 8) : Faction.Boehmen, seed).Source.Rig; var a = new Act { Kind = k, Seed = seed }; const float h = 1 / 30f; for (float q = -3; q <= t + 1e-4f; q += h) { a.Time = 20 + q; a.Dt = h; set(a, q); a.Moved = a.Moving ? a.Speed * h : 0; a.Step(rig); } return a;
         }
         static Action<Act, float> Walk(float speed) => (a, t) => { a.Moving = true; a.Speed = speed; };
         static Action<Act, float> Hit(float cool, float at) => (a, t) => { a.Combat = true; a.Cool = cool; float q = t - at + 40 * cool; a.Since = t < -2 ? 99 : q % cool; a.Until = cool - q % cool; };
@@ -35,7 +35,7 @@ namespace Grenzmark.Game
                 {
                     for (int r = 0; r < rows.Length; r++) for (int c = 0; c < cols; c++)
                         {
-                            var (k, seed, from, to, set) = rows[r]; float t = from + (to - from) * c / (cols - 1); var a = Until(k, seed, t, set); var baked = ModelCache.Get(k, r % 8, Faction.Boehmen, seed); if (k >= Kind.Sheep) baked = ModelCache.Get(k, -1, Faction.Boehmen, seed); for (int i = 0; i < baked.Source.Rig.Count; i++) if (!a.Skin[i].Finite) broken++;
+                            var (k, seed, from, to, set) = rows[r]; float t = from + (to - from) * c / (cols - 1); var a = Until(k, seed, t, set); var baked = ModelCache.Get(k, r % 8, k == Kind.Lord ? (Faction)Math.Min(seed, 8) : Faction.Boehmen, seed); if (k >= Kind.Sheep && k != Kind.Lord) baked = ModelCache.Get(k, -1, Faction.Boehmen, seed); for (int i = 0; i < baked.Source.Rig.Count; i++) if (!a.Skin[i].Finite) broken++;
 crowd.Draw(baked, new Transform3D(Basis.FromEuler(Util.Yaw(spin ? yaw + 36 * c : yaw)), new Vector3(c * gap, -r * high, 0)), a, OS.GetEnvironment("GROB") != "", a.Loaded ? 1 : -1);
                         }
                     crowd.Flush();
@@ -66,6 +66,9 @@ crowd.Draw(baked, new Transform3D(Basis.FromEuler(Util.Yaw(spin ? yaw + 36 * c :
             await Sheet("b22-voelker", 1.05f, 118, (Kind.Axeman, 1, 0, 2, Hit(2, .3f)), (Kind.Berserker, 1, 0, 1, Hit(1.7f, .55f)), (Kind.Berserker, 2, 0, 1, Hit(1.7f, .55f)), (Kind.Berserker, 3, 0, 1, Mad(Hit(1.7f, .55f))), (Kind.Berserker, 4, 0, 1, Hit(1.7f, .55f)));
             await Sheet("b23-muskete", 1.05f, 118, (Kind.Janissary, 1, 0, 1.6f, Hit(5, 0)), (Kind.Janissary, 1, 1.7f, 5, Hit(5, 0)), (Kind.Janissary, 3, 0, 5, Hit(5, 0)), (Kind.Janissary, 1, 0, .6f, Walk(1.1f)), (Kind.Janissary, 2, 0, 1.3f, Fall()));
             await Sheet("b24-voelker", 1.05f, 118, (Kind.Axeman, 1, 0, .6f, Walk(1.2f)), (Kind.Berserker, 1, 0, .6f, Walk(1.25f)), (Kind.Berserker, 2, 0, 9, Mad((a, t) => { })), (Kind.Axeman, 3, 0, 1.3f, Fall()), (Kind.Berserker, 4, 0, 1.3f, Fall()));
+            for (int i = 0; i < 4; i++) { int v = i * 3; await Sheet($"b{25 + i}-rundum", .56f, 180, i < 3 ? new (Kind, int, float, float, Action<Act, float>)[] { (Kind.Lord, v, 0, 9, (a, t) => { }), (Kind.Lord, v + 1, 0, 9, (a, t) => { }), (Kind.Lord, v + 2, 0, 9, (a, t) => { }) } : new (Kind, int, float, float, Action<Act, float>)[] { (Kind.Lord, Models.Warlord, 0, 9, (a, t) => { }), (Kind.Hammerer, 1, 0, 9, (a, t) => { }) }); }
+            await Sheet("b29-burgherr", 1.05f, 118, (Kind.Lord, 0, 0, .7f, Walk(1.05f)), (Kind.Lord, 6, 0, 1, Hit(2, .55f)), (Kind.Lord, 4, 0, 1, Hit(2, .55f)), (Kind.Lord, 1, 0, 1, Hit(2, .55f)), (Kind.Lord, 3, 0, 1, Hit(2, .55f)));
+            await Sheet("b30-heerfuehrer", 1.05f, 118, (Kind.Lord, 9, 0, .7f, Walk(1.05f)), (Kind.Lord, 9, 0, 1, Hit(2, .55f)), (Kind.Lord, 7, 0, 1, Hit(2, .55f)), (Kind.Lord, 8, 0, 1.3f, Fall()), (Kind.Lord, 9, 0, 1.3f, Fall()));
             await Sheet("b18-laune", 1.05f, 160, (Kind.Settler, 1, 0, 9, (a, t) => { a.Mood = 1; }), (Kind.Settler, 2, 0, 9, (a, t) => { a.Mood = -1; }), (Kind.Settler, 3, 0, .6f, (a, t) => { Walk(1.09f)(a, t); a.Loaded = true; a.Job = Models.Job.Scythe; }), (Kind.Settler, 4, 0, .6f, (a, t) => { Walk(1.09f)(a, t); a.Bare = true; }), (Kind.Settler, 5, 0, 9, (a, t) => { a.Bare = true; }));
             Check(broken == 0, "alle Knochenlagen gültig");
         }

@@ -152,7 +152,7 @@ namespace Grenzmark.Net
                 case Msg.Configure:
                     if (!p.Host || running) return;
                     var n = GameSetup.Read(r);
-                    setup.Map = n.Map; setup.PointLimit = n.PointLimit; setup.Seed = n.Seed;
+                    setup.Map = n.Map; setup.PointLimit = n.PointLimit; setup.Seed = n.Seed; setup.Glory = n.Glory; setup.Waves = n.Waves; setup.Fury = n.Fury;
                     for (int i = 0; i < GameSetup.MaxPlayers; i++)
                     {
                         var cur = setup.Slots[i]; var want = n.Slots[i];
@@ -224,11 +224,11 @@ namespace Grenzmark.Net
         {
             string problem = null;
             foreach (var p in peers) if (p.Slot >= 0 && !p.Host && !p.Ready) problem = setup.Slots[p.Slot].Name + " ist noch nicht bereit.";
-            if (setup.ActiveCount < 1) problem = "Es fehlen Spieler.";
+            if (setup.ActiveCount < 1) problem = "Es fehlen Spieler."; if (setup.Raid && setup.ActiveCount > GameSetup.MaxDefenders) problem = "Im Überfallmodus halten höchstens fünf die Burg.";
             if (problem != null) { host.Link.Send(Msg.ChatLine, w => { w.Write((byte)255); w.Write(problem); }); return; }
             foreach (var p in peers) if (p.Slot < 0) p.Link.Dispose();
             foreach (var s in setup.Slots) if (s.Type == SlotType.Open) s.Type = SlotType.Closed;
-            var dice = new Random(); setup.DrawLots(dice); if (startTurn == 0) setup.Crown(dice); running = true;
+            var dice = new Random(); setup.DrawLots(dice); if (startTurn == 0) setup.Crown(dice); setup.Unite(); running = true;
             // Ein Befehl muss zum Gastgeber und wieder zurück sein, bevor seine Runde beginnt; weite Wege brauchen mehr Vorlauf
             int far = 0; foreach (var p in peers) if (!p.Host) far = Math.Max(far, p.Link.Rtt >= 0 ? p.Link.Rtt : p.Ping); delay = lan ? Math.Clamp(1 + (far + 100) / 100, 3, 8) : 1;
             nextBundle = startTurn + delay; bundleAt = Environment.TickCount;

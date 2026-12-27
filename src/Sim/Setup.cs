@@ -33,12 +33,18 @@ namespace Grenzmark.Sim
         public MapType Map;
         public int PointLimit = 1000;      // 0 = nur Eroberung
         /// <summary>
-        /// Stand der Spielregeln: 1 = Fassung 0.9, 2 = 0.9.1 (Gebäude lassen sich drehen, Wachen bleiben oben), 3 = 0.9.2 (Besatzung in Türmen und Festen, wehrhafte Siedler, Stellung halten, Gebiet bewachen), 4 = 0.10 (Reliquien, Handelskarren, Wunder), 5 = 0.11 (Formationen, angestellte Befehle, Patrouille, Hilfslieferungen), 6 = 0.12 (Franken, Wikinger, Osmanen). Geht nicht übers Netz, dort spielen alle nach dem neuesten;
+        /// Stand der Spielregeln: 1 = Fassung 0.9, 2 = 0.9.1 (Gebäude lassen sich drehen, Wachen bleiben oben), 3 = 0.9.2 (Besatzung in Türmen und Festen, wehrhafte Siedler, Stellung halten, Gebiet bewachen), 4 = 0.10 (Reliquien, Handelskarren, Wunder), 5 = 0.11 (Formationen, angestellte Befehle, Patrouille, Hilfslieferungen), 6 = 0.12 (Franken, Wikinger, Osmanen), 7 = 0.14 (Überfallmodus, Bekehren, Sturmglocke). Geht nicht übers Netz, dort spielen alle nach dem neuesten;
         /// nur ein älterer Spielstand setzt ihn herab, damit er sich beim Laden genauso wiederholt, wie er gespielt wurde.
         /// </summary>
-        public const int Latest = 6; public int Rules = Latest;
+        public const int Latest = 7; public int Rules = Latest;
         /// <summary>Wunder und der Besitz aller Reliquien entscheiden die Partie, wenn sie lange genug währen.</summary>
         public bool Glory = true;
+        /// <summary>Überfallmodus: So viele Angriffswellen sind zu überstehen, 0 = freies Spiel, <see cref="Endless"/> = bis der Burgherr fällt. Fury: Stärke der Angreifer, 0 leicht bis 3 meisterlich.</summary>
+        public byte Waves, Fury = 1; public const byte Endless = 255, Furies = 4;
+        /// <summary>Alle halten gemeinsam eine Burg gegen Angriffswellen, siehe World.StepRaid. Höchstens so viele Verteidiger; die Plätze der Angreifer kommen dazu.</summary>
+        public bool Raid => Waves > 0; public const int MaxDefenders = 5;
+        /// <summary>Im Überfallmodus gehören alle zusammen und stehen an Land; andere Wege zum Sieg gibt es dann nicht.</summary>
+        public void Unite() { if (!Raid) return; Glory = false; PointLimit = 0; if (Maritime) Map = MapType.Flusstal; foreach (var s in Slots) s.Team = 0; }
         /// <summary>Platzhalter für ein zufälliges Volk. Gilt nur im Warteraum, beim Start wird ausgelost.</summary>
         public const Faction Lot = (Faction)255;
         /// <summary>Steht jedes Volk fest? Vorher lässt sich keine Welt erzeugen.</summary>
@@ -62,22 +68,22 @@ namespace Grenzmark.Sim
         public bool Maritime => Map >= MapType.Binnenmeer;
         public Slot[] Slots = { new Slot(), new Slot(), new Slot(), new Slot(), new Slot(), new Slot(), new Slot(), new Slot() };
 
-        /// <param name="full">Mit allem, was nach 0.9.2 dazukam; ältere Spielstände haben das nicht.</param>
-        public void Write(BinaryWriter w, bool full = true)
+        /// <param name="rules">Stand der Regeln, nach denen der Spielstand entstand: Ältere haben nur, was es damals schon gab.</param>
+        public void Write(BinaryWriter w, int rules = Latest)
         {
-            w.Write(Seed); w.Write((byte)Map); w.Write(PointLimit); if (full) w.Write(Glory);
+            w.Write(Seed); w.Write((byte)Map); w.Write(PointLimit); if (rules > 3) w.Write(Glory); if (rules > 6) { w.Write(Waves); w.Write(Fury); }
             foreach (var s in Slots) s.Write(w);
         }
-        public static GameSetup Read(BinaryReader r, bool full = true)
+        public static GameSetup Read(BinaryReader r, int rules = Latest)
         {
             var g = new GameSetup { Seed = r.ReadUInt32(), Map = (MapType)r.ReadByte(), PointLimit = r.ReadInt32() };
-            if (full) g.Glory = r.ReadBoolean();
-            if (g.Map > MapType.Inseln || g.PointLimit < 0) throw new InvalidDataException("Ungültige Spieleinstellungen");
+            if (rules > 3) g.Glory = r.ReadBoolean(); if (rules > 6) { g.Waves = r.ReadByte(); g.Fury = r.ReadByte(); }
+            if (g.Map > MapType.Inseln || g.PointLimit < 0 || g.Fury >= Furies) throw new InvalidDataException("Ungültige Spieleinstellungen");
             for (int i = 0; i < MaxPlayers; i++) g.Slots[i] = Slot.Read(r);
             return g;
         }
-        /// <summary>Liest die Startdaten einer Partie: Darin steht jedes Volk fest.</summary>
-        public static GameSetup Begun(BinaryReader r, bool full = true) { var g = Read(r, full); return g.Settled ? g : throw new InvalidDataException("Ungültige Spieleinstellungen"); }
+        /// <summary>Liest die Startdaten einer Partie: Darin steht jedes Volk fest, und im Überfallmodus bleibt Platz für die Angreifer.</summary>
+        public static GameSetup Begun(BinaryReader r, int rules = Latest) { var g = Read(r, rules); if (!g.Settled || g.Raid && g.ActiveCount > MaxDefenders) throw new InvalidDataException("Ungültige Spieleinstellungen"); g.Rules = rules; g.Unite(); return g; }
         public int ActiveCount { get { int n = 0; foreach (var s in Slots) if (s.Type >= SlotType.Human) n++; return n; } }
     }
 
@@ -91,7 +97,9 @@ namespace Grenzmark.Sim
         /// <summary>Stellung halten: Arg 1 = ein, 0 = aus. Gebiet bewachen: X, Y = Mitte, Arg = Umkreis in Feldern.</summary>
         Hold, Guard,
         /// <summary>Formation einnehmen: Arg = Ranks. Patrouille zwischen hier und X, Y. Rohstoffe an Verbündete: Arg = Rohstoff, Target = Spieler, X = Menge, ohne Ids.</summary>
-        Form, Patrol, Tribute
+        Form, Patrol, Tribute,
+        /// <summary>Sturmglocke: Arg 1 = läuten, 0 = Entwarnung, ohne Ids. Überfallmodus: Arg 1 = die nächste Welle darf kommen, 0 = doch nicht, ohne Ids.</summary>
+        Bell, Summon
     }
 
     public sealed class Command
@@ -114,7 +122,7 @@ namespace Grenzmark.Sim
         {
             var c = new Command { Type = (Cmd)r.ReadByte(), Player = r.ReadByte() };
             int n = r.ReadUInt16();
-            if (c.Type > Cmd.Tribute || n > 400) throw new InvalidDataException("Ungültiger Befehl");
+            if (c.Type > Cmd.Summon || n > 400) throw new InvalidDataException("Ungültiger Befehl");
             c.Ids = new int[n];
             for (int i = 0; i < n; i++) c.Ids[i] = r.ReadInt32();
             c.X = r.ReadInt32(); c.Y = r.ReadInt32(); c.Target = r.ReadInt32(); c.Arg = r.ReadByte(); c.Append = r.ReadBoolean();

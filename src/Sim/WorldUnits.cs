@@ -186,7 +186,7 @@ namespace Grenzmark.Sim
             switch (e.Order)
             {
                 case Order.Idle:
-                    if (e.Plan != null && Proceed(e)) break;
+                    if (e.Plan != null && !e.Fled && Proceed(e)) break;
                     if (e.IsMilitary && e.Kind != Kind.Scout && (Tick + e.Id) % 8 == 0 && !Engage(e, false) && e.Watch != Watch.None && FMath.Dist(e.X, e.Y, e.PostX, e.PostY) > One) ToPost(e);
                     if (e.Order == Order.Idle && e.Front >= 0) StepBack(e);
                     break;
@@ -219,6 +219,7 @@ namespace Grenzmark.Sim
                 case Order.Fetch: StepFetch(e); break;
                 case Order.Enshrine: StepEnshrine(e); break;
                 case Order.Haul: StepHaul(e); break;
+                case Order.Convert: StepConvert(e); break;
             }
         }
 
@@ -262,7 +263,7 @@ namespace Grenzmark.Sim
             {
                 if (e.Relic != 0) return false;      // beide Hände voll
                 var hurt = NearestWounded(e, sight);
-                if (hurt == null) return false;
+                if (hurt == null) return Exhort(e);
                 AutoAttack(e, hurt); e.Order = Order.Heal;
                 return true;
             }
@@ -350,7 +351,7 @@ namespace Grenzmark.Sim
         {
             var t = Get(e.Target);
             if (t != null && t.Inside != 0) { t = Get(t.Inside); e.Target = t == null ? 0 : t.Id; }      // eingestiegen: dann den Turm oder Stollen
-            if (t == null || t.Dead) { EndAttack(e, true); return; }
+            if (t == null || t.Dead || Setup.Rules > 6 && t.Owner >= 0 && t.Kind != Kind.Pitch && !Hostile(e.Owner, t.Owner)) { EndAttack(e, true); return; }
             // Anderswo ist ein Durchlass entstanden: nicht länger auf die Mauer einschlagen, sondern den Weg neu suchen
             if (e.Auto && e.ResumeAttackMove && e.Seen != gaps && t.IsBuilding && (t.Def.Deck || Rampart(t.Kind)) && (e.Def.Tags & Tag.Siege) == 0) { EndAttack(e, true); return; }
             if (e.Auto && !e.ResumeAttackMove && e.Watch != Watch.Guard && FMath.Dist(e.X, e.Y, e.HomeX, e.HomeY) > (e.Duty != Order.Idle ? 6 : 11) * One) { EndAttack(e); return; }
@@ -419,6 +420,7 @@ namespace Grenzmark.Sim
             if (Setup.Rules > 2 && source.Kind == Kind.Settler && (t.Def.Tags & Tag.Siege) != 0) dmg += Wrecking;
             t.Hp -= Math.Max(1, dmg);
             if (t.Owner >= 0) Raise(Ev.Attacked, t.X, t.Y, t.Owner, t.Kind);
+            if (LordId != 0) Imperil(t);
             if (t.Hp <= 0) { Kill(t, by); return; }
             if (attacker != null && t.IsMilitary && t.Order == Order.Idle && t.Kind != Kind.Scout && t.Def.Attack > 0 && !(Across(t, attacker) && !Hits(t, attacker)) && Allowed(t, attacker, DistTo(t.X, t.Y, attacker))) AutoAttack(t, attacker);
             // Siedler schlagen zurück, wenn der Angreifer vor ihnen steht, außer sie laufen gerade auf Befehl davon
@@ -659,7 +661,13 @@ namespace Grenzmark.Sim
             b.Queue.RemoveAt(0);
             p.Pop += d.Pop;
             var u = AddUnit(q.Kind, p.Id, fx * One + 512, fy * One + 512); if (u.IsShip) u.Course = b.Facing == 0 ? 0 : b.Facing == 1 ? 512 : b.Facing == 2 ? 256 : 768;
-            Raise(Ev.Trained, u.X, u.Y, p.Id, u.Kind);
+            Raise(Ev.Trained, u.X, u.Y, p.Id, u.Kind); Muster(b, u);
+            // Läutet die Sturmglocke, bleibt ein neuer Siedler gleich in Deckung und geht erst nach der Entwarnung zum Sammelpunkt
+            if (p.Alarm && u.Kind == Kind.Settler && u.Order != Order.Board) { Recall(u); Shelter(new List<Entity> { u }); }
+        }
+        /// <summary>Schickt jemanden, der gerade ausgebildet wurde, zum Sammelpunkt.</summary>
+        void Muster(Entity b, Entity u)
+        {
             if (u.Kind == Kind.TradeCart) { var m = b.HasRally ? Get(b.RallyTarget) : null; Dispatch(new List<Entity> { u }, Trades(m) && m != b ? m : null); if (u.Order == Order.Haul) return; }
             if (!b.HasRally) return;
             var rt = Get(b.RallyTarget); if (rt != null && Manned(rt.Kind) && Boards(u, rt)) { Garrison(new List<Entity> { u }, rt); if (u.Order == Order.Board) return; }

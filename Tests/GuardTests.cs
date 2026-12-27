@@ -19,7 +19,8 @@ static partial class Program
             if (gate) B(Kind.Gate, 9, 4); if (stair) B(Kind.Stair, 9, 13); Step(2);
         }
         Entity B(Kind k, int x, int y, int owner = 0) => w.AddBuilding(k, owner, ox + x, oy + y, true);
-        Entity U(Kind k, int x, int y, int owner = 1) => w.AddUnit(k, owner, (ox + x) * F + 512, (oy + y) * F + 512);
+        // Gegnerische Heilkundige sind hier nur Köder: Sie bekehren niemanden
+        Entity U(Kind k, int x, int y, int owner = 1) { var e = w.AddUnit(k, owner, (ox + x) * F + 512, (oy + y) * F + 512); if (k == Kind.Healer && owner == 1) e.Devout = int.MaxValue; return e; }
         Entity Top(Kind k, int x, int y, int owner = 0) { var u = U(k, x, y, owner); u.Up = true; return u; }
         Entity Tough(Entity e, int hp = 99999) { e.MaxHp = e.Hp = hp; return e; }
         void Order(IEnumerable<Entity> who, Cmd c, int x, int y, int target = 0) { var l = who.ToArray(); w.Execute(new Command { Type = c, Player = (byte)l[0].Owner, Ids = l.Select(e => e.Id).ToArray(), X = (ox + x) * F + 512, Y = (oy + y) * F + 512, Target = target }); }

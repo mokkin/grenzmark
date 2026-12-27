@@ -94,7 +94,7 @@ namespace Grenzmark.Game
         void Shutdown() { Inviting = false; StopTape(); replaced = null; client?.Dispose(); client = null; server?.Dispose(); server = null; browser?.Dispose(); browser = null; }
         public void Leave()
         {
-            match?.QueueFree(); match = null;
+            match?.QueueFree(); match = null; Array.Clear(ModelCache.Raiding);
             Shutdown(); page = Page.Main; starting = false;
         }
         void Go(Page p)
@@ -201,7 +201,7 @@ namespace Grenzmark.Game
         void Main(float cx)
         {
             float y = 230; Ui.Panel(new Rect(cx - 180, 205, 360, 440)); bool B(string s) { bool h = Ui.Btn(new Rect(cx - 150, y, 300, 46), s); y += 58; return h; }
-            if (B("Einzelspiel")) { setup = Fresh(false); Go(Page.Solo); }
+            if (B("Einzelspiel")) { setup = Options.Raid ? Beset() : Fresh(false); other = null; Go(Page.Solo); }
             if (B("Mehrspieler")) Go(Page.Multi);
             if (B("Spiel laden")) Go(Page.Load);
             if (B("Wiederholungen")) Go(Page.Tapes);
@@ -214,58 +214,65 @@ namespace Grenzmark.Game
         /// <summary>Tabelle der vier Plätze. Gibt true zurück, wenn etwas geändert wurde.</summary>
         bool Slots(Rect r, GameSetup s, int mine, bool host, bool lobby)
         {
-            bool changed = false;
-            for (int i = 0; i < GameSetup.MaxPlayers; i++)
-            {
-                var p = s.Slots[i]; float y = r.y + i * 38;
-                Ui.Fill_(new Rect(r.x, y + 8, 18, 18), Util.Team(i));
-                bool human = p.Type == SlotType.Human;
-                // Im Warteraum unter dem Namen: wer bereit ist und wie weit weg er sitzt
-                void Named(float w) { string far = !lobby ? "" : client.Pings[i] > 0 ? Distance(i) : "", state = !lobby ? "" : client.Ready[i] ? far == "" ? "bereit" : "bereit, " + far : far; Ui.Label(new Rect(r.x + 30, y + (state == "" ? 7 : 0), w, 22), p.Name == "" ? Options.Name : p.Name, Ui.Text); if (state != "") Ui.Label(new Rect(r.x + 30, y + 19, w + 60, 18), state, Ui.Small, client.Ready[i] ? Good : null); }
-                if (i == mine || human && !host) Named(190);
-                else if (human) { Named(130); if (Ui.Btn(new Rect(r.x + 160, y + 2, 60, 32), "raus")) { p.Type = SlotType.Open; changed = true; } }
-                else
-                {
-                    // Geschlossen, (Offen), Computer; daneben seine Stärke
-                    var opts = lobby ? new[] { "geschlossen", "offen", "Computer" } : new[] { "geschlossen", "Computer" }; bool ai = p.Type == SlotType.Ai; int cur = ai ? opts.Length - 1 : p.Type == SlotType.Open && lobby ? 1 : 0;
-                    int n = Ui.Next(new Rect(r.x + 30, y + 2, ai ? 94 : 190, 32), opts, cur, host); if (n != cur) { changed = true; if (n == opts.Length - 1) Computer(p, i); else { p.Type = n == 0 ? SlotType.Closed : SlotType.Open; p.Name = ""; } }
-                    else if (ai) { int l = Ui.Next(new Rect(r.x + 126, y + 2, 94, 32), Skill.Names, p.AiLevel, host); if (l != p.AiLevel) { p.AiLevel = (byte)l; changed = true; } }
-                }
-                if (p.Type == SlotType.Closed) continue;
-                bool edit = i == mine || host && !human;
-                if (Folks.Button(new Rect(r.x + 230, y + 2, 150, 32), i, p.Faction, edit)) { choosing = i; Folks.Show(p.Faction); }
-                if (edit && picked is (int at, Faction folk) && at == i) { picked = null; if (i == mine) Options.Folk = (int)folk; if (p.Faction != folk) { p.Faction = folk; changed = true; } }
-                int t = Ui.Next(new Rect(r.x + 390, y + 2, 90, 32), Teams, p.Team, edit || host); if (t != p.Team) { p.Team = (byte)t; changed = true; }
-                Ui.Label(new Rect(r.x + 492, y + 2, 310, 40), Folks.Info(p.Faction), Ui.Small);
-            }
+            if (s.Raid) return Garrison(r, s, mine, host, lobby);
+            bool changed = false; for (int i = 0; i < GameSetup.MaxPlayers; i++) changed |= Row(new Rect(r.x, r.y + i * 38, r.width, 38), i, s, mine, host, lobby, true);
             float yy = r.y + 314;
             var where = new Rect(r.x + 30, yy, 190, 34); int m = Ui.Next(where, Maps, (int)s.Map, host); if (m != (int)s.Map) { s.Map = (MapType)m; changed = true; }
             int li = Array.IndexOf(LimitValues, s.PointLimit), l2 = Ui.Next(new Rect(r.x + 230, yy, 250, 34), Limits, Mathf.Max(0, li), host); if (l2 != li && host && li >= 0) { s.PointLimit = LimitValues[l2]; changed = true; }
             if (Ui.Btn(new Rect(r.x + 492, yy, 200, 34), "Karte Nr. " + s.Seed % 100000, host)) { s.Seed = (uint)GD.RandRange(1, int.MaxValue); changed = true; }
-            // Stärke aller Gegner auf einmal; einzeln geht es oben in der Zeile
-            int all = -1, count = 0; foreach (var p in s.Slots) if (p.Type == SlotType.Ai) { all = count++ == 0 ? p.AiLevel : all == p.AiLevel ? all : -2; }
-            int show = all >= 0 ? all : Options.AiLevel, pick = Ui.Next(new Rect(r.x + 30, yy + 42, 250, 34), Array.ConvertAll(Skill.Names, x => all == -2 ? "Gegner: gemischt" : "Alle Gegner: " + x), show, host);
-            if (pick != show) { Options.AiLevel = pick; foreach (var p in s.Slots) if (p.Type == SlotType.Ai) { p.AiLevel = (byte)pick; changed = true; } }
-            Ui.Label(new Rect(r.x + 292, yy + 41, 510, 40), all == -2 ? "Gemischte Stufen: Jeder Gegner spielt mit der Stärke, die in seiner Zeile steht." : Skill.Infos[show], Ui.Small);
+            changed |= Strengths(new Rect(r.x + 30, yy + 42, 250, 34), s, host, "Alle Gegner: ", "Gegner: gemischt", "Gemischte Stufen: Jeder Gegner spielt mit der Stärke, die in seiner Zeile steht.", Skill.Infos);
             if (Ui.Btn(new Rect(r.x + 30, yy + 84, 250, 34), "Wunder und Reliquien: " + (s.Glory ? "an" : "aus"), host)) { s.Glory = !s.Glory; changed = true; }
             Ui.Label(new Rect(r.x + 292, yy + 83, 510, 40), s.Glory ? "Auch wer ein Wunder sechs Minuten lang hält oder alle Reliquien acht Minuten lang hütet, gewinnt die Partie." : "Reliquien bringen nur Silber und gute Stimmung, Wunder lassen sich nicht bauen.", Ui.Small);
-            if (Ui.Hover(where)) { string t = MapInfos[(int)s.Map]; float h = Ui.Height(t, Ui.Text, 340) + 18; var q = new Rect(where.x, where.y - h - 6, 360, h); Ui.Panel(q); Ui.Label(new Rect(q.x + 10, q.y + 8, 340, h), t, Ui.Text); }
-            return changed;
+            Tell(where, MapInfos[(int)s.Map]); return changed;
+        }
+        /// <summary>Erklärung über einem Feld, solange der Mauszeiger darauf steht.</summary>
+        static void Tell(Rect where, string t) { if (!Ui.Hover(where)) return; float h = Ui.Height(t, Ui.Text, 340) + 18; var q = new Rect(where.x, where.y - h - 6, 360, h); Ui.Panel(q); Ui.Label(new Rect(q.x + 10, q.y + 8, 340, h), t, Ui.Text); }
+        /// <summary>Stärke aller Computer auf einmal; einzeln geht es oben in der Zeile.</summary>
+        static bool Strengths(Rect b, GameSetup s, bool host, string every, string mixed, string about, string[] infos)
+        {
+            bool changed = false; int all = -1, count = 0; foreach (var p in s.Slots) if (p.Type == SlotType.Ai) { all = count++ == 0 ? p.AiLevel : all == p.AiLevel ? all : -2; }
+            int show = all >= 0 ? all : Options.AiLevel, pick = Ui.Next(b, Array.ConvertAll(Skill.Names, x => all == -2 ? mixed : every + x), show, host);
+            if (pick != show) { Options.AiLevel = pick; foreach (var p in s.Slots) if (p.Type == SlotType.Ai) { p.AiLevel = (byte)pick; changed = true; } }
+            Ui.Label(new Rect(b.x + 262, b.y - 1, 510, 40), all == -2 ? about : infos[show], Ui.Small); return changed;
+        }
+        /// <summary>Zeile eines Platzes: Farbe, Name oder Belegung, Volk und Team; im Überfallmodus gehören alle zusammen.</summary>
+        bool Row(Rect r, int i, GameSetup s, int mine, bool host, bool lobby, bool teams)
+        {
+            bool changed = false; var p = s.Slots[i]; float y = r.y; Ui.Fill_(new Rect(r.x, y + 8, 18, 18), Util.Team(i));
+            bool human = p.Type == SlotType.Human;
+            // Im Warteraum unter dem Namen: wer bereit ist und wie weit weg er sitzt
+            void Named(float w) { string far = !lobby ? "" : client.Pings[i] > 0 ? Distance(i) : "", state = !lobby ? "" : client.Ready[i] ? far == "" ? "bereit" : "bereit, " + far : far; Ui.Label(new Rect(r.x + 30, y + (state == "" ? 7 : 0), w, 22), p.Name == "" ? Options.Name : p.Name, Ui.Text); if (state != "") Ui.Label(new Rect(r.x + 30, y + 19, w + 60, 18), state, Ui.Small, client.Ready[i] ? Good : null); }
+            if (i == mine || human && !host) Named(190);
+            else if (human) { Named(130); if (Ui.Btn(new Rect(r.x + 160, y + 2, 60, 32), "raus")) { p.Type = SlotType.Open; changed = true; } }
+            else
+            {
+                // Geschlossen, (Offen), Computer; daneben seine Stärke
+                var opts = lobby ? new[] { "geschlossen", "offen", "Computer" } : new[] { "geschlossen", "Computer" }; bool ai = p.Type == SlotType.Ai; int cur = ai ? opts.Length - 1 : p.Type == SlotType.Open && lobby ? 1 : 0;
+                int n = Ui.Next(new Rect(r.x + 30, y + 2, ai ? 94 : 190, 32), opts, cur, host); if (n != cur) { changed = true; if (n == opts.Length - 1) Computer(p, i); else { p.Type = n == 0 ? SlotType.Closed : SlotType.Open; p.Name = ""; } }
+                else if (ai) { int l = Ui.Next(new Rect(r.x + 126, y + 2, 94, 32), Skill.Names, p.AiLevel, host); if (l != p.AiLevel) { p.AiLevel = (byte)l; changed = true; } }
+            }
+            if (p.Type == SlotType.Closed) return changed;
+            bool edit = i == mine || host && !human;
+            if (Folks.Button(new Rect(r.x + 230, y + 2, 150, 32), i, p.Faction, edit)) { choosing = i; Folks.Show(p.Faction); }
+            if (edit && picked is (int at, Faction folk) && at == i) { picked = null; if (i == mine) Options.Folk = (int)folk; if (p.Faction != folk) { p.Faction = folk; changed = true; } }
+            if (teams) { int t = Ui.Next(new Rect(r.x + 390, y + 2, 90, 32), Teams, p.Team, edit || host); if (t != p.Team) { p.Team = (byte)t; changed = true; } }
+            Ui.Label(teams ? new Rect(r.x + 492, y + 2, 310, 40) : new Rect(r.x + 392, y + 2, 410, 40), Folks.Info(p.Faction), Ui.Small); return changed;
         }
         static void Computer(Slot p, int i) { p.Type = SlotType.Ai; p.AiLevel = (byte)Options.AiLevel; p.Name = "Computer " + (i + 1); p.Faction = GameSetup.Lot; }
         void Solo(float cx)
         {
             var r = Box(cx, 860, 572); Ui.Label(new Rect(r.x + 24, r.y + 14, 400, 30), "Einzelspiel", Ui.Head);
+            int mode = setup.Raid ? 1 : 0, now = Ui.Choice(new Rect(r.xMax - 334, r.y + 13, 310, 34), Modes, mode); if (now != mode) { (setup, other) = (other ?? (now == 1 ? Beset() : Fresh(false)), setup); Options.Raid = now == 1; }
             Slots(new Rect(r.x + 24, r.y + 60, 810, 250), setup, 0, true, false);
             if (Ui.Btn(new Rect(r.x + 24, r.yMax - 60, 180, 42), "Zurück")) Go(Page.Main);
-            if (Ui.Btn(new Rect(r.x + 230, r.yMax - 60, 250, 42), "Alle Plätze: Computer")) for (int i = 1; i < GameSetup.MaxPlayers; i++) if (setup.Slots[i].Type != SlotType.Ai) Computer(setup.Slots[i], i);
+            if (Ui.Btn(new Rect(r.x + 230, r.yMax - 60, 250, 42), "Alle Plätze: Computer")) for (int i = 1; i < (setup.Raid ? GameSetup.MaxDefenders : GameSetup.MaxPlayers); i++) if (setup.Slots[i].Type != SlotType.Ai) Computer(setup.Slots[i], i);
             if (Ui.Btn(new Rect(r.xMax - 234, r.yMax - 60, 210, 42), "Spiel starten")) StartSolo(setup);
         }
         void Multi(float cx)
         {
             var r = Box(cx, 860, 554); Ui.Label(new Rect(r.x + 24, r.y + 14, 400, 30), "Mehrspieler", Ui.Head);
             Ui.Label(new Rect(r.x + 24, r.y + 64, 120, 26), "Dein Name", Ui.Text); string n = Ui.TextField(new Rect(r.x + 150, r.y + 58, 240, 32), "Options.Name", Options.Name, 20, out _, true); if (n != Options.Name) Options.Name = n;
-            if (Ui.Btn(new Rect(r.x + 560, r.y + 56, 276, 38), "Freie Partie eröffnen")) { Host(); return; }
+            if (Ui.Btn(new Rect(r.x + 560, r.y + 56, 276, 38), "Partie eröffnen")) { Host(); return; }
             // Einladung aus dem Internet: Ein Klick holt sie aus der Zwischenablage, wer lieber tippt oder Strg+V drückt, kann auch das
             Ui.Label(new Rect(r.x + 24, r.y + 116, 120, 26), "Einladung", Ui.Text); invitation = Ui.TextField(new Rect(r.x + 150, r.y + 110, 490, 32), "invitation", invitation, 1500, out bool enter, true); bool some = invitation.Trim() != "";
             if (Ui.Btn(new Rect(r.x + 660, r.y + 108, 176, 36), some ? "Beitreten" : "Einfügen") || enter && some) { string s = some ? invitation : DisplayServer.ClipboardGet(); if (Accept(s)) { invitation = Net.Invite.Find(s).ToString(); return; } }
@@ -298,8 +305,8 @@ namespace Grenzmark.Game
             var r = Box(cx, 860, 692);
             if (client == null || client.State == ClientState.Connecting || client.Setup == null || solo) { if (Visit != null) Knocking(r); else Ui.Label(new Rect(r.x, r.y + 200, r.width, 40), solo ? "Welt wird erzeugt …" : "Verbinde …", Ui.Center); if (Ui.Btn(new Rect(cx - 90, r.yMax - 60, 180, 42), "Abbrechen")) Leave(); return; }
             Ui.Label(new Rect(r.x + 24, r.y + 14, 500, 30), "Warteraum", Ui.Head);
-            if (client.IsHost) { Ui.Label(new Rect(r.x + 200, r.y + 20, 390, 24), $"Im eigenen Netz: {Addresses()}   Port {server.Port}", Ui.Small); if (Ui.Btn(new Rect(r.xMax - 264, r.y + 14, 240, 34), "Übers Internet einladen")) Invite(); }
-            var s = Copy(client.Setup); if (!greeted) { greeted = true; var like = Liked(s.Slots[client.Slot].Faction); if (!client.IsHost && like != s.Slots[client.Slot].Faction) client.SetSlot(like, s.Slots[client.Slot].Team); }
+            if (client.IsHost) { Ui.Label(new Rect(r.x + 24, r.y + 609, 810, 20), $"Im eigenen Netz: {Addresses()}   Port {server.Port}", Ui.Small); if (Ui.Btn(new Rect(r.xMax - 264, r.y + 14, 240, 34), "Übers Internet einladen")) Invite(); }
+            var s = Copy(client.Setup); int mode = s.Raid ? 1 : 0; if (!client.IsHost) Ui.Label(new Rect(r.x + 200, r.y + 20, 390, 24), Modes[mode], Ui.Text, Ui.Gold); else if (Ui.Choice(new Rect(r.x + 200, r.y + 14, 310, 34), Modes, mode) is int now && now != mode) { Convene(s, now == 1); client.Configure(s); } if (!greeted) { greeted = true; var like = Liked(s.Slots[client.Slot].Faction); if (!client.IsHost && like != s.Slots[client.Slot].Faction) client.SetSlot(like, s.Slots[client.Slot].Team); }
             if (Slots(new Rect(r.x + 24, r.y + 60, 810, 250), s, client.Slot, client.IsHost, true))
             { if (client.IsHost) client.Configure(s); else client.SetSlot(s.Slots[client.Slot].Faction, s.Slots[client.Slot].Team); }
             float y = r.y + 500;

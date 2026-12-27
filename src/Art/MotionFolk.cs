@@ -55,6 +55,24 @@ namespace Grenzmark.Art
             float every = 4.6f, t = Time + Rnd(13) * every, u = (t - MathF.Floor(t / every) * every) / 1.5f; if (u < 1 && (ready < .5f || Since > .5f && Until > .75f)) { var g = s; float w = S01(0, .2f, u) * (1 - S01(.72f, 1, u)) * rage * (1 - go), q = Sin(u * 7); g.R = P(.33f, .62f + .02f * q, .04f); g.RD = P(.7f, .55f, .4f); g.L = P(-.33f, .62f - .02f * q, .04f); g.LD = P(-.7f, .55f, .4f); g.ChestP = -15; g.HeadP = -24; g.HeadY = 8 * q; g.Hip = P(0, -.03f, .02f); s = Stance.Mix(s, g, w); }
         }
 
+        // ------------------------------------------------------------ Schwert für zwei Hände
+        /// <summary>In Ruhe steht die Klinge mit der Spitze am Boden, beide Hände auf dem Heft; auf dem Marsch liegt sie über der Schulter.</summary>
+        static void NoblePoses(int n, out Stance idle, out Stance march, out Stance guard, out Stance back, out Stance hit, out Stance after, out float two)
+        {
+            two = Models.HiltFore; idle = Stand(); idle.FootR = P(.115f, Sole, -.015f); idle.FootL = P(-.115f, Sole, .02f); idle.ChestP = -3; idle.HeadP = -2; idle.R = P(.012f, .53f, .225f); idle.RD = P(0, -1, .035f); march = Stand(); march.R = P(.165f, .5f, .15f); march.RD = P(.16f, .72f, -.68f); march.ChestP = -1; guard = Fight(.04f, 26, 16, P(.15f, .57f, .16f), P(-.2f, .86f, .42f)); guard.ChestP = 4;
+            switch (n % 4)
+            {
+                case 0:     // Oberhau
+                    back = Coil(guard, .035f, -12, 26, P(.1f, .95f, -.03f), P(.06f, .42f, -.9f)); hit = Lunge(guard, .1f, .07f, 26, -14, P(.03f, .52f, .31f), P(0, -.04f, 1)); after = Lunge(guard, .09f, .085f, 31, -20, P(-.03f, .38f, .25f), P(-.18f, -.55f, .8f)); break;
+                case 1:     // Mittelhau von rechts
+                    back = Coil(guard, .025f, 0, 52, P(.27f, .66f, -.06f), P(.78f, .32f, -.54f)); hit = Lunge(guard, .08f, .055f, 12, -18, P(.07f, .57f, .32f), P(-.2f, .02f, 1)); after = Lunge(guard, .06f, .055f, 12, -50, P(-.14f, .55f, .24f), P(-.96f, .08f, .22f)); break;
+                case 2:     // Unterhau von links
+                    back = Coil(guard, .02f, 8, -34, P(-.08f, .45f, .19f), P(-.72f, -.5f, .4f)); hit = Lunge(guard, .08f, .045f, 10, 8, P(.09f, .56f, .32f), P(.12f, .12f, 1)); after = Lunge(guard, .05f, .03f, 0, 34, P(.2f, .78f, .16f), P(.5f, .84f, .15f)); break;
+                default:    // Stich
+                    back = Coil(guard, .06f, 2, 36, P(.2f, .6f, -.02f), P(-.12f, .06f, 1)); hit = Lunge(guard, .13f, .07f, 16, -22, P(.03f, .6f, .37f), P(0, 0, 1)); after = Stance.Mix(hit, guard, .5f); break;
+            }
+        }
+
         // ------------------------------------------------------------ Muskete
         static Stance Fore(Stance s) { s.L = s.R + s.RD.Normalized() * Models.GunFore; s.LD = s.RD; return s; }
         static void GunPoses(int seed, out Stance idle, out Stance march, out Stance guard)

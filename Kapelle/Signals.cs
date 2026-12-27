@@ -37,6 +37,16 @@ namespace Grenzmark.Kapelle
                     {
                         s = On(.25f, 4, 2, 2.6f, "d e f g a bb c"); string sink = new[] { "a3.1~ g3.1~ f3.1~ e3.1 | d3.4", "f3.1~ e3.1~ d3.1~ c3.1 | a2.4" }[take]; s.Viol(0, 8).Play(sink, 0); s.Lute(-5, -18).Tune(take == 0 ? "d3.4 | d3.4" : "d3.4 | a2.4", 0, 0, 0, true); s.Celli(-9).Play(take == 0 ? "d3.4 | d3.4" : "d3.4 | a2.4", 0, 0, -12); s.Frame(-6).Beat(0, 2, 0, "D... | D..."); return (s.E, new Hall(13, 18, 7, 1.7f, .46f), -18);
                     }
+                case Sfx.Horn:       // Kriegshorn der Angreifer: ein tiefer, langer Stoß, ein zweites antwortet aus der Ferne, darunter die große Trommel
+                    {
+                        s = On(.21f, 8, 2, 2.4f, "d e f g a bb c"); string blast = new[] { "d3.8> | d3.2 f3.5> -.1", "a2.2> d3.6> | d3.3 c3.4> -.1" }[take], reply = new[] { "-.5 d3.3> | d3.7 -.1", "-.6 a3.2> | d3.7 -.1" }[take];
+                        s.Horn(0, -6, 6).Play(blast, 0, 2); s.Sackbut(-1, 10, 7).Play(blast, 0, 1, -12); s.Sackbut(-5, -24, 9).Play(blast, 0, 0); s.Horn(-9, 48, 20).Play(reply, 0, 0); s.War(-4).Beat(0, 1, 0, "O...O...").Beat(1, 1, 1, "O.O.O..."); return (s.E, yard, -14);
+                    }
+                case Sfx.Fanfare:    // Hörner vom Tor: abgewehrt
+                    {
+                        s = On(.145f, 8, 2, 2.4f); string high = new[] { "d4.1> d4.1 f#4.1> a4.1 d5.2> a4.1 f#4.1 | a4.2> d5.6>", "a4.1> a4.1 d5.2> a4.1 f#4.1 a4.2> | b4.1 a4.1 d5.6>" }[take], low = new[] { "d4.2> d4.2 f#4.2> d4.2 | e4.2> f#4.6>", "f#4.2> f#4.2 d4.2 e4.2> | g4.2 f#4.6>" }[take], deep = new[] { "d3.4> d3.4> | a2.2> d3.6>", "d3.4> d3.2 a2.2> | g2.2> d3.6>" }[take];
+                        s.Horn(0, 14, 5).Play(high, 0, 1, -12); s.Horn(-2, -20, 6).Play(low, 0, 0, -12); s.Sackbut(-3, 30, 7).Play(deep, 0, 0); s.War(-4).Beat(0, 1, 0, "D.ddD.dd").Beat(1, 1, 1, "O.O~~~~."); return (s.E, yard, -15);
+                    }
                 default:             // Handglocke am Tor: Jemand möchte herein
                     s = On(.13f, 4, 1, 1.6f); s.Hand(0).Beat(0, 1, 0, take == 0 ? "b.b." : "B.BB"); return (s.E, new Hall(12, 18, 6, 1, .34f), -24);
             }

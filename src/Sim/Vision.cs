@@ -24,8 +24,12 @@ namespace Grenzmark.Sim
             foreach (var b in w.Buildings) if (w.TeamOf(b.Owner) == team) Mark(b.X, b.Y, b.Built ? b.Def.Sight + b.Size / 2 : 2);
             foreach (var b in w.Buildings) if (b.Kind == Kind.Wonder) Mark(b.X, b.Y, 4);      // ein Wunder bleibt niemandem verborgen
             foreach (var m in w.Markers) if (w.TeamOf(m.Owner) == team) Mark(m.X, m.Y, m.Def.Sight);
-            if (known == null) return; int now = w.Tick / Span + 1; for (int i = 0; i < State.Length; i++) if (State[i] != 2) State[i] = known[i] != 0 && known[i] <= now ? (byte)1 : (byte)0;
+            // Im Überfallmodus kennen alle die Gegend um ihre Burg, und ein anrückendes Heer bleibt nicht verborgen
+            bool home = w.Setup.Raid && team != World.Foe; if (home) foreach (var b in w.Bands) foreach (var u in b.Men) if (!u.Dead) Mark(u.X, u.Y, 4);
+            if (known == null) { Homeland(); return; } int now = w.Tick / Span + 1; for (int i = 0; i < State.Length; i++) if (State[i] != 2) State[i] = known[i] != 0 && known[i] <= now ? (byte)1 : (byte)0;
+            Homeland();
         }
+        void Homeland() { if (w.Setup.Raid && team != World.Foe) for (int i = 0; i < State.Length; i++) if (State[i] == 0) State[i] = 1; }
         void Mark(int fx, int fy, int r)
         {
             int cx = fx >> 10, cy = fy >> 10, rr = r * r + r;

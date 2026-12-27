@@ -72,7 +72,7 @@ namespace Grenzmark.Sim
         /// <summary>Geht auf ein Geschütz in der Nähe los, wenn es nicht bewacht wird.</summary>
         void Rouse(Entity e)
         {
-            bool idle = e.Order == Order.Idle; if (!idle && e.Order != Order.Gather && e.Order != Order.Return && e.Order != Order.Build && e.Order != Order.Work || e.Up || e.Climb > 0 || e.Hp * 3 < e.MaxHp) return;
+            if (e.Fled) return; bool idle = e.Order == Order.Idle; if (!idle && e.Order != Order.Gather && e.Order != Order.Return && e.Order != Order.Build && e.Order != Order.Work || e.Up || e.Climb > 0 || e.Hp * 3 < e.MaxHp) return;
             Entity engine = null; int bd = (idle ? Alarm : Toil) + 1; Around(e.X, e.Y, bd, u => { if ((u.Def.Tags & Tag.Siege) == 0 || u.Up || !Hostile(e.Owner, u.Owner)) return; int d = DistTo(e.X, e.Y, u); if (d < bd && InReach(e, u, d)) { bd = d; engine = u; } }); if (engine == null) return;
             int foes = 0, own = 0; Around(engine.X, engine.Y, 5 * One, u => { bool siege = (u.Def.Tags & Tag.Siege) != 0; if (Hostile(e.Owner, u.Owner)) { if (u.IsMilitary && !siege && u.Kind != Kind.Healer && u.Kind != Kind.Scout) foes++; } else if (TeamOf(u.Owner) == TeamOf(e.Owner) && !siege) own += u.IsMilitary ? 3 : 1; });
             if (own > foes * 3) Defend(e, engine);

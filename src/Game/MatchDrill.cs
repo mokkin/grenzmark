@@ -25,7 +25,7 @@ namespace Grenzmark.Game
         public void Strike(Vector2 g, Entity t)
         {
             if (PatrolMode) Bid(Cmd.Patrol, 0, Fix(g.X), Fix(g.Y), who: World.Roams);
-            else if (t != null && W.Hostile(Me, t.Owner) && t.Kind != Kind.Pitch) Bid(Cmd.Attack, t.Id); else Bid(Cmd.AttackMove, 0, Fix(g.X), Fix(g.Y));
+            else if (t != null && W.Hostile(Me, t.Owner) && t.Kind != Kind.Pitch) { Bid(Cmd.Attack, t.Id); Preach(t); } else Bid(Cmd.AttackMove, 0, Fix(g.X), Fix(g.Y));
             View.Ping(g, AttackMode); Sound.I.Play(Sfx.Order, .5f); Struck();
         }
         void Struck() { if (Shift) chained = true; else AttackMode = PatrolMode = chained = false; }
@@ -33,7 +33,7 @@ namespace Grenzmark.Game
         // ------------------------------------------------------------ Formation
         public Ranks Form => World.FormOf(Selection);
         /// <summary>Wer aus der Auswahl in Reih und Glied stehen kann.</summary>
-        public int Rankers { get { int n = 0; foreach (var e in Selection) if (e.Owner == Me && World.Ranked(e)) n++; return n; } }
+        public int Rankers { get { int n = 0; foreach (var e in Selection) if (W.Commands(Me, e) && World.Ranked(e)) n++; return n; } }
         public void FallIn(Ranks form) { Issue(Cmd.Form, arg: (byte)form, who: World.Ranked); Sound.I.Play(Sfx.Order, .5f); }
 
         // ------------------------------------------------------------ Front ausrichten
@@ -59,7 +59,7 @@ namespace Grenzmark.Game
         void Foreshow()
         {
             if (!Aligning) { View.Parade = null; return; }
-            if (front != berthFront && App.Now - berthAt > .05f) { berthFront = front; berthAt = App.Now; berths = W.Foresee(Selection.FindAll(e => e.Owner == Me && e.IsUnit), Fix(alignAt.X), Fix(alignAt.Y), front); }
+            if (front != berthFront && App.Now - berthAt > .05f) { berthFront = front; berthAt = App.Now; berths = W.Foresee(Selection.FindAll(e => W.Commands(Me, e) && e.IsUnit), Fix(alignAt.X), Fix(alignAt.Y), front); }
             View.Parade = berths; View.ParadeAt = alignAt; View.ParadeYaw = 90 - front * 360f / 1024; View.ParadeHostile = charge;
         }
     }

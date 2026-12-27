@@ -23,6 +23,7 @@ namespace Grenzmark.Art
         {
             (Sfx.Order, "befehl", 5), (Sfx.Chat, "nachricht", 1), (Sfx.Built, "gebaut", 3), (Sfx.Ready, "bereit", 4), (Sfx.Research, "forschung", 2),
             (Sfx.Alarm, "alarm", 2), (Sfx.Capture, "eroberung", 2), (Sfx.Gloom, "sorge", 2), (Sfx.Bell, "glocke", 2),
+            (Sfx.Horn, "kriegshorn", 2), (Sfx.Fanfare, "fanfare", 2),
         };
         public static string Path(int id) => "res://musik/" + List[id].file + ".ogg";
         public static string Path(string call, int take) => $"res://musik/signale/{call}-{take + 1}.ogg";

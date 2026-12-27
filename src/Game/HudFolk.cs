@@ -23,7 +23,7 @@ namespace Grenzmark.Game
             Ui.Image(new Rect(x + 60, y + 8, 120, 120), Icons.Get(Showpiece.Own(f).troop, m.Me, f), new Color(1, 1, 1, a)); float tx = x + 170, tw = w - 340;
             Ui.Shadow(new Rect(tx, y + 8, tw, 22), lot ? "Das Los ist gefallen: Du führst die" : "Du führst die", Ui.Center, Ink(Ui.Text.Color)); Ui.Shadow(new Rect(tx, y + 28, tw, 52), Defs.FactionNames[(int)f], Ui.Big, Ink(Ui.Gold));
             Ui.Shadow(new Rect(tx - 60, y + 85, tw + 120, 20), told[..cut].TrimEnd('.'), Ui.Center, Ink(Ui.Text.Color)); Ui.Shadow(new Rect(tx - 60, y + 106, tw + 120, 20), told[(cut + 1)..].TrimEnd('.'), Ui.Center, Ink(new Color(.8f, .76f, .66f)));
-            float line = y + 134; if (more > 0) Ui.Fill_(new Rect(x + w / 2 - 150, line - 1, 300, 1), new Color(Ui.Gold, .5f * a)); if (pals != "") { Ui.Shadow(new Rect(x + 40, line + 4, w - 80, 20), "Verbündet: " + pals, Ui.Center, Ink(Ui.Text.Color)); line += 20; } if (foes != "") Ui.Shadow(new Rect(x + 40, line + 4, w - 80, 20), "Gegner: " + foes, Ui.Center, Ink(Ui.Text.Color));
+            float line = y + 134; if (more > 0) Ui.Fill_(new Rect(x + w / 2 - 150, line - 1, 300, 1), new Color(Ui.Gold, .5f * a)); if (pals != "") { Ui.Shadow(new Rect(x + 40, line + 4, w - 80, 20), "Verbündet: " + pals, Ui.Center, Ink(Ui.Text.Color)); line += 20; } if (foes != "") Ui.Shadow(new Rect(x + 40, line + 4, w - 80, 20), (Raid ? "Angreifer: " : "Gegner: ") + foes, Ui.Center, Ink(Ui.Text.Color));
         }
     }
 }

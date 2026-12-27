@@ -12,7 +12,7 @@ namespace Grenzmark.Net
     /// </summary>
     public sealed class Chronicle : IDisposable
     {
-        public enum What : byte { Era, Fallen, Wonder, Lost, Victory }
+        public enum What : byte { Era, Fallen, Wonder, Lost, Victory, Wave }
         /// <summary>Wendepunkt einer Partie. X, Y in Feldern, −1 = ohne Ort.</summary>
         public sealed class Note { public int Tick, Player; public What What; public float X = -1, Y = -1; public string Text; }
         /// <summary>Ein Gefecht: von wann bis wann, wo es am heftigsten war und wen es getroffen hat.</summary>
@@ -59,10 +59,10 @@ namespace Grenzmark.Net
                     for (int i = 0; i < Protocol.TicksPerTurn; i++) { w.Step(i == 0 ? turn : null); foreach (var e in w.Events) See(e); w.Events.Clear(); }
                     foreach (var p in w.Players)
                     {
-                        if (!p.Active) continue; if (p.Era != era[p.Id]) { era[p.Id] = p.Era; Add(What.Era, p.Id, $"{p.Name} erreicht die Epoche {Defs.EraNames[p.Era]}."); }
+                        if (!p.Active || p.Raider) continue; if (p.Era != era[p.Id]) { era[p.Id] = p.Era; Add(What.Era, p.Id, $"{p.Name} erreicht die Epoche {Defs.EraNames[p.Era]}."); }
                         if (p.Defeated && !out_[p.Id]) { out_[p.Id] = true; Add(What.Fallen, p.Id, p.Name + " ist besiegt."); }
                     }
-                    if (w.Over && !over) { over = true; int by = 0; string who = ""; foreach (var p in w.Players) if (p.Active && p.Team == w.WinnerTeam) { if (who == "") by = p.Id; who += (who == "" ? "" : " und ") + p.Name; } Add(What.Victory, by, "Sieg: " + who + "."); }
+                    if (w.Over && !over) { over = true; int by = 0; string who = ""; foreach (var p in w.Players) if (p.Active && p.Team == w.WinnerTeam) { if (who == "") by = p.Id; who += (who == "" ? "" : " und ") + p.Name; } Add(What.Victory, by, !w.Setup.Raid ? "Sieg: " + who + "." : w.WinnerTeam == World.Foe ? "Die Burg ist gefallen." : "Die Burg hat gehalten."); }
                     if (w.Tick % Span < Protocol.TicksPerTurn) for (int i = open.Count - 1; i >= 0; i--) if (w.Tick - open[i].Last > Lull) { Close(open[i]); open.RemoveAt(i); }
                     tick = w.Tick;
                 }
@@ -77,7 +77,7 @@ namespace Grenzmark.Net
                 void Add(What what, int player, string text, int x = -1, int y = -1) { log.Add(new Note { Tick = w.Tick, Player = player, What = what, Text = text, X = x < 0 ? -1 : x / (float)Defs.One, Y = y < 0 ? -1 : y / (float)Defs.One }); notes = log.ToArray(); }
                 void See(SimEvent e)
                 {
-                    if (e.Type == Ev.WonderBegun || e.Type == Ev.WonderDone) Add(What.Wonder, e.Player, e.Text, e.X, e.Y); else if (e.Type == Ev.WonderLost) Add(What.Lost, e.Player, e.Text, e.X, e.Y);
+                    if (e.Type == Ev.Onset && e.Text != null) Add(What.Wave, e.Player, e.Text, e.X, e.Y); else if (e.Type == Ev.WonderBegun || e.Type == Ev.WonderDone) Add(What.Wonder, e.Player, e.Text, e.X, e.Y); else if (e.Type == Ev.WonderLost) Add(What.Lost, e.Player, e.Text, e.X, e.Y);
                     int toll = e.Player < 0 ? 0 : e.Type == Ev.Death || e.Type == Ev.Sink ? 1 : e.Type == Ev.Collapse ? 3 : 0; if (toll == 0) return;
                     // Mit der Niederlage fällt alles, was noch steht, auf einen Schlag: Das war kein Gefecht
                     if (w.Players[e.Player].Defeated) return; int at = Math.Min(w.Tick / Span, Heat.Length - 1); Heat[at] += toll; if (e.Type == Ev.Collapse) return;

@@ -160,13 +160,13 @@ namespace Grenzmark.Art
         static Stance Lunge(Stance s, float fwd, float down, float chestP, float chestYaw, V3 r, V3 rd) { s.Hip = P(0, -down, fwd); s.ChestP = chestP; s.ChestY = chestYaw; s.HipY *= .4f; s.FootL.Z += fwd * .9f; s.ToeR = 24; s.FootR.Y += .024f; s.R = r; s.RD = rd; return s; }
         static Stance Coil(Stance s, float back, float chestP, float chestYaw, V3 r, V3 rd) { s.Hip = P(0, s.Hip.Y - .01f, -back); s.ChestP = chestP; s.ChestY = chestYaw; s.R = r; s.RD = rd; return s; }
 
-        enum Style { Tool, Spear, Sword, Bow, Cross, Flail, Hammer, Harpoon, Staff, Lance, Mace, Banner, Throw, Twin, Gun }
+        enum Style { Tool, Spear, Sword, Bow, Cross, Flail, Hammer, Harpoon, Staff, Lance, Mace, Banner, Throw, Twin, Gun, Noble }
         static Style StyleOf(Kind k)
         {
             switch (k)
             {
                 case Kind.Spearman: return Style.Spear; case Kind.Swordsman: return Style.Sword; case Kind.Archer: case Kind.HorseArcher: return Style.Bow; case Kind.Stalker: case Kind.Crossbow: return Style.Cross; case Kind.Thresher: return Style.Flail; case Kind.Hammerer: case Kind.Sapper: return Style.Hammer;
-                case Kind.Axeman: return Style.Throw; case Kind.Berserker: return Style.Twin; case Kind.Janissary: return Style.Gun; case Kind.Harpooner: return Style.Harpoon; case Kind.Healer: return Style.Staff; case Kind.Rider: case Kind.Lancer: return Style.Lance; case Kind.Cataphract: return Style.Mace; case Kind.Scout: return Style.Banner; default: return Style.Tool;
+                case Kind.Axeman: return Style.Throw; case Kind.Berserker: return Style.Twin; case Kind.Janissary: return Style.Gun; case Kind.Lord: return Style.Noble; case Kind.Harpooner: return Style.Harpoon; case Kind.Healer: return Style.Staff; case Kind.Rider: case Kind.Lancer: return Style.Lance; case Kind.Cataphract: return Style.Mace; case Kind.Scout: return Style.Banner; default: return Style.Tool;
             }
         }
         /// <summary>Haltungen je Waffe: Ruhe, Marsch, Kampf, Ausholen, Treffer, Nachschwung; arms = wie weit die Arme beim Gehen pendeln.</summary>
@@ -215,6 +215,7 @@ namespace Grenzmark.Art
                     two = .2f; idle.R = P(.12f, .47f, .12f); idle.RD = P(-.62f, .16f, .75f); march.R = P(.12f, .5f, .13f); march.RD = P(-.66f, .3f, .68f); arms = .12f; guard = Fight(.02f, 26, 14, P(.075f, .68f, .1f), P(-.02f, .05f, 1)); guard.HeadR = -9; back = hit = after = guard; break;
                 case Style.Throw: shield = true; ThrowPoses(n, out idle, out march, out guard, out back, out hit, out after); break;
                 case Style.Twin: arms = .55f; TwinPoses(n, out idle, out march, out guard, out back, out hit, out after); break;
+                case Style.Noble: NoblePoses(n, out idle, out march, out guard, out back, out hit, out after, out two); arms = .1f; break;
                 case Style.Gun: arms = .3f; GunPoses(Seed, out idle, out march, out guard); back = hit = after = guard; break;
                 default:
                     idle.R = P(.23f, .42f, .1f); idle.RD = P(.05f, -.92f, .38f); idle.L = P(-.19f, .37f, .06f); march.R = P(.17f, .56f, .1f); march.RD = P(.06f, .62f, -.78f); arms = .75f; guard = Fight(.03f, 18, 12, P(.2f, .6f, .06f), P(-.1f, .8f, .55f)); back = Coil(guard, .03f, -8, 34, P(.17f, .9f, -.06f), P(.08f, .5f, -.86f)); hit = Lunge(guard, .07f, .04f, 18, -20, P(.05f, .56f, .3f), P(-.05f, -.05f, 1)); after = Stance.Mix(hit, guard, .4f); break;
@@ -223,7 +224,7 @@ namespace Grenzmark.Art
             if (shield) { Guarded(ref idle, si, P(-.6f, 0, .8f)); Guarded(ref march, P(-.2f, .46f, .12f), P(-.42f, .02f, .9f)); Guarded(ref guard, sg, P(-.12f, .06f, 1)); Guarded(ref back, sg + P(.02f, .03f, .02f), P(-.05f, .1f, 1)); Guarded(ref hit, P(-.2f, .5f, .08f), P(-.6f, .05f, .8f)); Guarded(ref after, P(-.17f, .5f, .12f), P(-.45f, .05f, .9f)); }
         }
         /// <summary>So lange braucht die Waffe, bis sie wieder in der Deckung ist: Schweres schwingt länger nach.</summary>
-        static float Drag(Style st) => st == Style.Hammer ? .95f : st == Style.Twin ? .62f : st == Style.Flail || st == Style.Mace ? .86f : st == Style.Spear || st == Style.Lance ? .6f : .72f;
+        static float Drag(Style st) => st == Style.Hammer ? .95f : st == Style.Noble ? .84f : st == Style.Twin ? .62f : st == Style.Flail || st == Style.Mace ? .86f : st == Style.Spear || st == Style.Lance ? .6f : .72f;
         /// <summary>Hieb: ausholen vor dem Treffer, durchschlagen, nachschwingen, zurück in die Deckung. Die Kraft kommt aus der Hüfte: sie dreht vor, Schultern und Arme folgen.</summary>
         Stance Strike(in Stance guard, in Stance back, in Stance hit, in Stance after, float wind)
         {

@@ -28,7 +28,7 @@ namespace Grenzmark.Game
                 // Einmal unter der Karte gezeichnet, damit später nichts stockt
                 var home = W.Players[Me]; var early = new Node3D { Position = Vector3.Down * 3 }; AddChild(early); var rim = Rim(home.StartX, home.StartY, 3); foreach (var m in new[] { zoneNear, zoneBehind }) early.AddChild(new MeshInstance3D { Mesh = rim, MaterialOverride = m, ExtraCullMargin = 50 }); GetTree().CreateTimer(3).Timeout += () => { if (IsInstanceValid(early)) early.QueueFree(); };
             }
-            foreach (var e in sel) if (e.Owner == Me && e.Watch == Watch.Guard) Show(new Vector3I(e.WardX, e.WardY, e.WardR), new Vector3(e.WardX * Util.F, e.WardY * Util.F, e.WardR * Util.F)); if (Planned is Vector3 p) Show(Draft, p);
+            foreach (var e in sel) if (W.Commands(Me, e) && e.Watch == Watch.Guard) Show(new Vector3I(e.WardX, e.WardY, e.WardR), new Vector3(e.WardX * Util.F, e.WardY * Util.F, e.WardR * Util.F)); if (Planned is Vector3 p) Show(Draft, p);
             bygone.Clear(); foreach (var (key, z) in zones) if (z.Seen != frame) { z.Near.QueueFree(); z.Behind.QueueFree(); bygone.Add(key); } foreach (var key in bygone) zones.Remove(key);
         }
         void Show(Vector3I key, Vector3 at)

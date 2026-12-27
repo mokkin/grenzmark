@@ -28,7 +28,7 @@ namespace Grenzmark.Game
             get
             {
                 var p = Ui.Mouse;
-                return p.Y < 36 || Bottom.Contains(p) || ShowMood && MoodBox.Contains(p) || ShowAid && AidBox.Contains(p) || (p - MapCenter).Length() < MapR + 6 || !m.Watching && new Rect(Ui.W - 150, 40, 150, 34).Contains(p) || wide > 0 && VacantBox.Contains(p) || OverTerms || m.Watching && ReelBox.Contains(p);
+                return p.Y < 36 || Bottom.Contains(p) || ShowMood && MoodBox.Contains(p) || ShowAid && AidBox.Contains(p) || (p - MapCenter).Length() < MapR + 6 || !m.Watching && new Rect(Ui.W - 196, 40, 196, 34).Contains(p) || wide > 0 && VacantBox.Contains(p) || OverTerms || m.Watching && ReelBox.Contains(p);
             }
         }
         public void ToggleMenu()
@@ -52,7 +52,7 @@ namespace Grenzmark.Game
         void BuildCards()
         {
             cards.Clear();
-            var sel = m.Selection; if (!sel.Exists(e => e.Kind == Kind.Settler && e.Owner == m.Me)) page = 0; if (sel.Count == 0 || sel[0].Owner != m.Me || m.P.Defeated) return;
+            var sel = m.Selection; if (!sel.Exists(e => e.Kind == Kind.Settler && e.Owner == m.Me)) page = 0; if (sel.Count == 0 || m.P.Defeated) return; if (!W.Commands(m.Me, sel[0])) { Lodgers(sel[0]); return; }
             var p = m.P;
             if (sel.Exists(e => e.Kind == Kind.Settler))
             {
@@ -66,6 +66,7 @@ namespace Grenzmark.Game
             else if (sel[0].IsUnit)
             {
                 if (sel.Exists(e => e.Kind == Kind.FishingBoat)) foreach (var k in Defs.Afloat) Build(k);
+                if (W.Setup.Rules > 6 && sel.TrueForAll(e => e.Kind == Kind.Healer)) cards.Add(new Card { Label = "Be-\nkehren", Info = "Auf einen Gegner einreden, bis er die Seite wechselt; ein Rechtsklick auf ihn tut dasselbe. Mehrere zusammen sind schneller, teure Krieger brauchen länger. Danach sind alle Beteiligten eine Weile in Andacht. Geräte, Schiffe, Gebäude, Heilkundige und Anführer hören nicht zu.", Do = m.BeginAttack });
                 if (sel.Exists(e => e.Def.Attack > 0 || e.Crew != null)) cards.Add(new Card { Label = "Angriffs-\nmarsch", Info = "Zum Ziel ziehen und unterwegs jeden Feind bekämpfen." + (sel.Exists(e => e.IsShip && e.Crew != null) ? " Schiffe mit Kriegern an Bord landen an der Küste, und die Mannschaft greift an." : ""), Do = m.BeginAttack });
                 cards.Add(new Card { Label = "Halt", Info = "Stehen bleiben.", Do = () => m.Issue(Cmd.Stop) }); Keeping(sel);
                 if (sel.Exists(e => e.IsShip && e.Crew != null))
@@ -149,21 +150,21 @@ namespace Grenzmark.Game
             }
             if (App.Clean) return;
             Ui.Live = !Modal;
-            Vacancies(); HealthBars(); Steps(); DragBox(); Herald(); TopBar(); Terms(); Floats(); LogLines(); MoodPanel(); AidPanel();
+            Vacancies(); HealthBars(); Heads(); Steps(); DragBox(); Herald(); TopBar(); Terms(); Floats(); LogLines(); MoodPanel(); AidPanel();
             Ui.Panel(Bottom);
             BuildCards(); string tip = CardGrid(); Info(); Minimap(); Points();
             if (tip != null) { float h = Ui.Height(tip, Ui.Text, 340) + 18; var r = new Rect(8, Bottom.y - h - 6, 360, h); Ui.Panel(r); Ui.Label(new Rect(r.x + 10, r.y + 8, 340, h), tip, Ui.Text); }
-            if (note != null) { float w = Mathf.Min(330, Ui.Width(note.Split('\n')[0].Length > note.Split('\n')[1].Length ? note.Split('\n')[0] : note.Split('\n')[1], Ui.Text) + 4), h = Ui.Height(note, Ui.Text, w) + 16; var r = new Rect(Mathf.Min(noteX, Ui.W - w - 30), 40, w + 22, h); Ui.Panel(r); Ui.Label(new Rect(r.x + 11, r.y + 8, w, h), note, Ui.Text); note = null; }
             Chat();
             if (!m.Solo && m.Client.WaitingFor != "") Banner("Warte auf " + m.Client.WaitingFor + " …");
             else if (m.Client.Paused && !held) Banner("Pause (P)");
-            else if (m.Aligning) Banner("Loslassen: So tritt die Truppe an"); else if (m.AttackMode) Banner("Ziel für den Angriffsmarsch wählen"); else if (m.PatrolMode) Banner("Wohin soll die Patrouille gehen? Mit Umschalt mehrere Punkte"); else if (m.GuardMode) Banner(m.Warding ? $"Umkreis {m.WardSize} Felder – loslassen zum Bestätigen" : "Gebiet wählen: Klick setzt die Mitte, Ziehen den Umkreis");
+            else if (m.Aligning) Banner("Loslassen: So tritt die Truppe an"); else if (m.AttackMode) Banner(m.Selection.Count > 0 && m.Selection.TrueForAll(e => e.Kind == Kind.Healer) ? "Wen sollen sie bekehren?" : "Ziel für den Angriffsmarsch wählen"); else if (m.PatrolMode) Banner("Wohin soll die Patrouille gehen? Mit Umschalt mehrere Punkte"); else if (m.GuardMode) Banner(m.Warding ? $"Umkreis {m.WardSize} Felder – loslassen zum Bestätigen" : "Gebiet wählen: Klick setzt die Mitte, Ziehen den Umkreis");
             else if (m.Lining && m.Planning > 0) { var c = W.CostOf(m.Me, m.Placing); string k = ""; for (int j = 0; j < 4; j++) if (c[j] > 0) k += (k == "" ? ": " : ", ") + c[j] * m.Planning + " " + Defs.ResNames[j]; Banner(m.Planning + " × " + Defs.Get(m.Placing).Name + k); }
             else if (m.Placing != Kind.None && Defs.Get(m.Placing).Line) Banner(Defs.Get(m.Placing).Name + ": mit gedrückter Maustaste eine Linie ziehen"); else if (m.TurnHint is string turn) Banner(turn);
+            if (note != null) { float w = Mathf.Min(noteW, Ui.Width(note.Split('\n')[0].Length > note.Split('\n')[1].Length ? note.Split('\n')[0] : note.Split('\n')[1], Ui.Text) + 4), h = Ui.Height(note, Ui.Text, w) + 16; var r = new Rect(Mathf.Min(noteX, Ui.W - w - 30), noteY, w + 22, h); Ui.Panel(r); Ui.Label(new Rect(r.x + 11, r.y + 8, w, h), note, Ui.Text); note = null; noteY = 40; noteW = 330; }
             Ui.Live = true;
             if (App.I.Inviting) App.I.InviteBoard(); else if (ask != Question.None) Ask(); else if (ShowHelp) Help(() => ShowHelp = false); else if (menu) Menu(); else if (ShowEnd) End(); Halt();
         }
-        void Banner(string s, float drop = 0) => Ui.Shadow(new Rect(Ui.W / 2 - 300, Mathf.Max(120, 50 + Below + terms * (TermH + 4)) + drop, 600, 40), s, Ui.Center, Ui.Gold);
+        void Banner(string s, float drop = 0) => Ui.Shadow(new Rect(Ui.W / 2 - 300, Mathf.Max(120, 50 + Below + Crest) + drop, 600, 40), s, Ui.Center, Ui.Gold);
 
         void TopBar()
         {
@@ -184,11 +185,11 @@ namespace Grenzmark.Game
             Ui.Label(new Rect(Ui.W - 240, 5, 130, 24), $"{s / 60:00}:{s % 60:00}{sp}", Ui.Right);
             if (Ui.Btn(new Rect(Ui.W - 98, 4, 92, 26), "Menü")) ToggleMenu();
             if (m.Watching) { wide = 0; return; } int idle = m.IdleCount;
-            if (idle > 0 && Ui.Btn(new Rect(Ui.W - 146, 42, 140, 28), $"Untätig: {idle} (Tab)")) m.SelectIdle(); VacantButton();
+            if (idle > 0 && !p.Alarm && Ui.Btn(new Rect(Ui.W - 186, 42, 140, 28), $"Untätig: {idle} (Tab)")) m.SelectIdle(); VacantButton(); BellButton();
         }
         /// <summary>Merkt sich die Erklärung zu dem Eintrag der Kopfleiste, auf dem die Maus steht; gezeichnet wird sie zuletzt.</summary>
         void Explain(Rect r, string s) { if (Ui.Hover(r)) { note = s; noteX = r.x; } }
-        string note; float noteX;
+        string note; float noteX, noteY = 40, noteW = 330;
         void Points()
         {
             if (W.Setup.PointLimit <= 0) return;
@@ -215,7 +216,7 @@ namespace Grenzmark.Game
         }
         void HealthBars()
         {
-            foreach (var e in m.Selection) if (e.Owner >= 0 && e.Kind != Kind.Marker) { Bar(e); if (e.Owner != m.Me) continue; bool round = World.Patrols(e); if ((e.Watch != Watch.None || round) && Screen_(e, out var at)) { at += new Vector2(0, -9); if (round) Ui.Swirl(at, 6, true, new Color(.96f, .93f, .82f)); else Sign(e.Watch, at, 6); } }
+            foreach (var e in m.Selection) if (e.Owner >= 0 && e.Kind != Kind.Marker) { Bar(e); if (!W.Commands(m.Me, e)) continue; bool round = World.Patrols(e); if ((e.Watch != Watch.None || round) && Screen_(e, out var at)) { at += new Vector2(0, -9); if (round) Ui.Swirl(at, 6, true, new Color(.96f, .93f, .82f)); else Sign(e.Watch, at, 6); } }
             Wards();
             foreach (var u in W.Units) if (u.Hp < u.MaxHp && !m.Selection.Contains(u) && m.View.Shown(u)) Bar(u);
             foreach (var a in W.Animals) if (a.Hp > 0 && a.Hp < a.MaxHp && m.View.Shown(a)) Bar(a);
@@ -227,7 +228,7 @@ namespace Grenzmark.Game
         /// <summary>Ein Auge in der Mitte jedes Gebiets, das die Auswahl bewacht.</summary>
         void Wards()
         {
-            seenWards.Clear(); foreach (var e in m.Selection) if (e.Watch == Watch.Guard && e.Owner == m.Me && seenWards.Add((e.WardX, e.WardY)) && m.Rig.Project(m.View.Over(e.WardX * Util.F, e.WardY * Util.F, .1f), out var s)) Ui.Eye(s / Ui.Scale, 11, Util.Team(m.Me).Lerp(Colors.White, .55f));
+            seenWards.Clear(); foreach (var e in m.Selection) if (e.Watch == Watch.Guard && W.Commands(m.Me, e) && seenWards.Add((e.WardX, e.WardY)) && m.Rig.Project(m.View.Over(e.WardX * Util.F, e.WardY * Util.F, .1f), out var s)) Ui.Eye(s / Ui.Scale, 11, Util.Team(m.Me).Lerp(Colors.White, .55f));
         }
         bool Screen_(Entity e, out Vector2 p)
         {
@@ -281,7 +282,7 @@ namespace Grenzmark.Game
                     var r = new Rect(x + i++ * 68, y + 34, 64, 78);
                     bool hit = Ui.SlotBtn(r); Ui.Label(new Rect(r.x, r.y + 58, r.width, 18), kv.Value.Count.ToString(), Ui.Tiny);
                     if (hit) { bool drop = In.Shift; var k = kv.Key; sel.RemoveAll(e => (e.Kind == k) == drop); return; }
-                    Ui.Image(new Rect(r.x + 5, r.y + 3, 54, 54), Icons.Get(kv.Key, m.Me, m.P.Faction));
+                    var who = kv.Value[0].Owner; Ui.Image(new Rect(r.x + 5, r.y + 3, 54, 54), Icons.Get(kv.Key, who, who < 0 ? Faction.Boehmen : W.Players[who].Faction));
                 }
                 Ui.Label(new Rect(x, y + 120, 420, 20), "Klick: nur diese Art, Umschalt+Klick: diese Art abwählen", Ui.Small);
                 return;
@@ -296,12 +297,13 @@ namespace Grenzmark.Game
                 t += $"\nLeben {s.Hp}/{s.MaxHp}" + (World.Raging(s) ? " (in Raserei)" : "");
                 if (s.Def.Attack > 0) t += $"   Angriff {W.AttackOf(s)}   Rüstung {W.ArmorOf(s, false)}/{W.ArmorOf(s, true)}" + (s.Def.Pierce || s.Def.Lob ? $"   Reichweite {W.RangeOf(s) / 1024f:0.#}" : "");
                 if (s.CarryAmount > 0) t += $"\nTrägt {s.CarryAmount} {Defs.ResNames[(int)s.Carry]}";
-                t += Tale(s); if (s.Up) t += "\nSteht auf dem Wehrgang."; if (s.Watch != Watch.None && s.Owner == m.Me) t += s.Watch == Watch.Hold ? "\nHält die Stellung und setzt niemandem nach." : $"\nBewacht ein Gebiet, Umkreis {s.WardR / Defs.One} Felder."; if (s.Owner == m.Me && s.Plan != null) t += World.Patrols(s) ? "\nGeht Patrouille." : s.Plan.Count == 1 ? "\nDanach steht noch ein Befehl an." : $"\nDanach stehen noch {s.Plan.Count} Befehle an.";
+                t += Tale(s) + Creed(s); if (s.Up) t += "\nSteht auf dem Wehrgang."; if (s.Watch != Watch.None && W.Commands(m.Me, s)) t += s.Watch == Watch.Hold ? "\nHält die Stellung und setzt niemandem nach." : $"\nBewacht ein Gebiet, Umkreis {s.WardR / Defs.One} Felder."; if (s.Plan != null && W.Commands(m.Me, s)) t += World.Patrols(s) ? "\nGeht Patrouille." : s.Plan.Count == 1 ? "\nDanach steht noch ein Befehl an." : $"\nDanach stehen noch {s.Plan.Count} Befehle an.";
                 if (s.Crew != null && s.Owner == m.Me)
                 {
                     t += $"\n{(s.Kind == Kind.Tunnel ? "Mineure" : s.IsShip ? "An Bord" : "Besatzung")} {s.Crew.Count}/{s.Def.Crew}"; if (s.Kind == Kind.SiegeTower && s.RampAt >= 0) t += "   Liegt an: eigenes Fußvolk kann hier hinauf.";
                     if (s.Kind == Kind.Tunnel) { var wall = W.Get(s.Target); t += $"   Stollen zu {Math.Min(100, 100L * s.WorkAcc / Math.Max(1, s.Amount))} % unter: {wall?.Def.Name}\nEinsturz in etwa {World.Remaining(s) / 20 + 1} Sekunden"; }
                 }
+                if (W.Shares(s, m.Me) && s.Built && s.Crew != null && !m.Watching) t += "\nDeine Leute finden hier Platz: Rechtsklick auf das Bauwerk schickt sie hinein.";
                 if (World.Manned(s.Kind) && s.Crew != null && s.Owner == m.Me) t += Tip(s.Crew.Count == 0 ? "   Rechtsklick mit Schützen auf das Bauwerk besetzt es." : "   Klick auf ein Bild holt ihn heraus.");
                 if (s.Kind == Kind.Ferry && s.Owner == m.Me) t += Tip(s.Crew.Count == 0 ? "   Rechtsklick mit Einheiten auf den Kahn bringt sie an Bord." : "   Rechtsklick auf Land setzt sie dort ab.");
                 if (s.IsShip && s.Owner == m.Me && s.Hp < s.MaxHp) t += "\nWird am Hafen für Holz ausgebessert.";
@@ -312,7 +314,7 @@ namespace Grenzmark.Game
                 if (s.Order == Order.Leave) t += "\nVerlässt die Siedlung."; else if (s.Order == Order.Work && s.Owner == m.Me) t += "\nArbeitet: " + W.Get(s.Target)?.Def.Name;
             }
             Ui.Label(new Rect(x + 102, y + 30, s.Kind == Kind.Relic ? 430 : 640, 80), t, Ui.Text);
-            if (s.Crew != null && s.Owner == m.Me) Berths(s, x, y, f);
+            if (s.Crew != null && (s.Owner == m.Me || W.Lodged(m.Me, s))) Berths(s, x, y, f);
             if (s.Queue != null && s.Owner == m.Me && s.Queue.Count > 0)
             {
                 for (int i = 0; i < s.Queue.Count; i++)
@@ -333,10 +335,10 @@ namespace Grenzmark.Game
             for (int i = 0; i < s.Def.Crew; i++)
             {
                 var r = aside ? new Rect(x + 474 + i % 6 * 31, y + 98 + i / 6 * 31, S, S) : new Rect(x + i * 46, y + 116, S, S); var who = i < s.Crew.Count ? s.Crew[i] : null;
-                if (who == null || !posts) Ui.Fill_(r, new Color(0, 0, 0, .3f)); else if (Ui.SlotBtn(r)) called = who; if (who == null) continue;
-                Ui.Image(new Rect(r.x + 3, r.y + 2, S - 6, S - 6), Icons.Get(who.Kind, m.Me, f)); float hp = Util.Clamp01(who.Hp / (float)who.MaxHp); if (hp < 1) { Ui.Fill_(new Rect(r.x + 3, r.yMax - 5, S - 6, 3), new Color(0, 0, 0, .7f)); Ui.Fill_(new Rect(r.x + 3, r.yMax - 5, (S - 6) * hp, 3), Mix(new Color(.9f, .25f, .2f), new Color(.4f, .85f, .35f), hp)); }
+                if (who == null || !posts || s.Owner != m.Me && !W.Commands(m.Me, who)) Ui.Fill_(r, new Color(0, 0, 0, .3f)); else if (Ui.SlotBtn(r)) called = who; if (who == null) continue;
+                Ui.Image(new Rect(r.x + 3, r.y + 2, S - 6, S - 6), Icons.Get(who.Kind, who.Owner, W.Players[who.Owner].Faction)); float hp = Util.Clamp01(who.Hp / (float)who.MaxHp); if (hp < 1) { Ui.Fill_(new Rect(r.x + 3, r.yMax - 5, S - 6, 3), new Color(0, 0, 0, .7f)); Ui.Fill_(new Rect(r.x + 3, r.yMax - 5, (S - 6) * hp, 3), Mix(new Color(.9f, .25f, .2f), new Color(.4f, .85f, .35f), hp)); }
             }
-            if (called != null) { m.Issue(Cmd.Unload, called.Id); Sound.I.Play(Sfx.Order, .45f); }
+            if (called != null) { m.Vacate(s, called.Id); Sound.I.Play(Sfx.Order, .45f); }
         }
         /// <summary>Hinweis zur Bedienung; beim Zusehen gibt es nichts zu bedienen.</summary>
         string Tip(string s) => m.Watching ? "" : s;
@@ -374,9 +376,9 @@ namespace Grenzmark.Game
             // Sammelpunkte der ausgewählten Gebäude
             foreach (var b in m.Selection) if (b.IsBuilding && b.Owner == m.Me && b.HasRally && m.W.TrainsOf(b.Kind).Length > 0) Ui.Pennon(Spin(new Vector2(b.RallyX * Util.F / W.Size - .5f, .5f - b.RallyY * Util.F / W.Size) * side, -m.Rig.Yaw) + c, 13, Util.Team(m.Me).Lerp(Colors.White, .15f));
 
-            Tracks(p => Spin(new Vector2(p.X / W.Size - .5f, .5f - p.Y / W.Size) * side, -m.Rig.Yaw) + c);
+            Vector2 On(Vector2 p) => Spin(new Vector2(p.X / W.Size - .5f, .5f - p.Y / W.Size) * side, -m.Rig.Yaw) + c; Tracks(On); Invaders(On);
             // Gebiete, die die Auswahl bewacht
-            seenWards.Clear(); foreach (var e in m.Selection) if (e.Watch == Watch.Guard && e.Owner == m.Me && seenWards.Add((e.WardX, e.WardY))) Ui.Circle(Spin(new Vector2(e.WardX * Util.F / W.Size - .5f, .5f - e.WardY * Util.F / W.Size) * side, -m.Rig.Yaw) + c, e.WardR * Util.F / W.Size * side, 1.6f, Util.Team(m.Me).Lerp(Colors.White, .5f));
+            seenWards.Clear(); foreach (var e in m.Selection) if (e.Watch == Watch.Guard && W.Commands(m.Me, e) && seenWards.Add((e.WardX, e.WardY))) Ui.Circle(Spin(new Vector2(e.WardX * Util.F / W.Size - .5f, .5f - e.WardY * Util.F / W.Size) * side, -m.Rig.Yaw) + c, e.WardR * Util.F / W.Size * side, 1.6f, Util.Team(m.Me).Lerp(Colors.White, .5f));
 
             bool compass = Compass(c, side); if (mapNote != null) { float tw = 0; foreach (var line in mapNote.Split('\n')) tw = Mathf.Max(tw, Ui.Width(line, Ui.Text)); tw += 4; float high = Ui.Height(mapNote, Ui.Text, tw) + 16; var box = new Rect(Ui.W - tw - 30, Ui.H - MapR * 2 - 24 - high, tw + 22, high); Ui.Panel(box); Ui.Label(new Rect(box.x + 11, box.y + 8, tw, high), mapNote, Ui.Text); mapNote = null; }
             if (In.Down(MouseButton.Left)) mapDrag = false; if (compass) return;
@@ -447,25 +449,25 @@ namespace Grenzmark.Game
         void End()
         {
             var r = Window(760, 540); bool won = W.Over && W.WinnerTeam == m.P.Team;
-            Ui.Label(new Rect(r.x, r.y + 16, r.width, 60), won ? "Sieg!" : W.Over ? "Niederlage" : "Du bist besiegt", Ui.Big); Ui.Label(new Rect(r.x + 20, r.y + 74, r.width - 40, 24), Verdict(), Ui.Center); float y = r.y + 112;
+            Ui.Label(new Rect(r.x, r.y + 16, r.width, 60), Raid ? won ? "Die Burg hat gehalten!" : W.Over ? "Die Burg ist gefallen" : "Du bist ausgeschieden" : won ? "Sieg!" : W.Over ? "Niederlage" : "Du bist besiegt", Ui.Big); Ui.Label(new Rect(r.x + 20, r.y + 74, r.width - 40, 24), Verdict(), Ui.Center); float y = r.y + 112;
             void Row(string a, string b, string c, string d, string e, Color col) { Ui.Shadow(new Rect(r.x + 30, y, 230, 24), a, Ui.Text, col); Ui.Label(new Rect(r.x + 270, y, 130, 24), b, Ui.Text); Ui.Label(new Rect(r.x + 400, y, 100, 24), c, Ui.Text); Ui.Label(new Rect(r.x + 500, y, 100, 24), d, Ui.Text); Ui.Label(new Rect(r.x + 600, y, 130, 24), e, Ui.Text); y += 32; }
-            Row("Spieler", "Epoche", "Besiegt", "Verluste", "Siegpunkte", Ui.Gold);
-            foreach (var p in W.Players) if (p.Active) Row(p.Name + (p.Defeated ? " (besiegt)" : ""), Defs.EraNames[p.Era], p.Kills.ToString(), p.Losses.ToString(), W.TeamPoints[p.Team].ToString(), Util.Team(p.Id));
+            if (Raid) { string sum = RaidTable(Row); Ui.Label(new Rect(r.x + 20, r.yMax - 90, r.width - 40, 22), sum, Ui.Center, Ui.Gold); } else Row("Spieler", "Epoche", "Besiegt", "Verluste", "Siegpunkte", Ui.Gold);
+            if (!Raid) foreach (var p in W.Players) if (p.Active) Row(p.Name + (p.Defeated ? " (besiegt)" : ""), Defs.EraNames[p.Era], p.Kills.ToString(), p.Losses.ToString(), W.TeamPoints[p.Team].ToString(), Util.Ink(p.Id));
             if (Ui.Btn(new Rect(r.x + 30, r.yMax - 60, 220, 40), m.P.Defeated ? "Weiter zusehen" : "Weiterspielen")) ShowEnd = false; if (Ui.Btn(new Rect(r.x + 510, r.yMax - 60, 220, 40), "Zum Hauptmenü")) { if (W.Over || m.Solo) App.I.Leave(); else AskToQuit(); return; }
             if (Ui.Btn(new Rect(r.x + 270, r.yMax - 60, 220, 40), "Wiederholung ansehen", App.I.Worth && (W.Over || m.Solo))) App.I.Rewatch();
         }
-        static readonly string[] helpTabs = { "Steuerung", "Regeln", "Versorgung", "Burgbau", "Wachen", "Truppen", "Belagerung", "Seefahrt", "Wunder", "Völker", "Wiederholung", "Im Netz" }; static int helpPage;
-        const float HelpW = 1060;
-        public const int ReelTab = 10, NetTab = 11;
+        static readonly string[] helpTabs = { "Steuerung", "Regeln", "Versorgung", "Burgbau", "Wachen", "Truppen", "Belagerung", "Seefahrt", "Wunder", "Überfälle", "Völker", "Wiederholung", "Im Netz" }; static int helpPage;
+        const float HelpW = 1100;
+        public const int RaidTab = 9, FolkTab = 10, ReelTab = 11, NetTab = 12;
         public static void ShowTab(int page) => helpPage = page;
         /// <summary>Reiter so breit wie ihre Aufschrift, zusammen über die ganze Breite.</summary>
-        static float TabWidth(int i) { float all = 0; foreach (string s in helpTabs) all += Ui.Width(s, Ui.Text); return Ui.Width(helpTabs[i], Ui.Text) + (HelpW - 60 - 5 * (helpTabs.Length - 1) - all) / helpTabs.Length; }
+        static float TabWidth(int i) { float all = 0; foreach (string s in helpTabs) all += Ui.TabText(s); return Ui.TabText(helpTabs[i]) + (HelpW - 60 - 5 * (helpTabs.Length - 1) - all) / helpTabs.Length; }
         /// <summary>Mitte eines Reiters, von der Mitte des Fensters aus.</summary>
         public static float TabAt(int page) { float x = 30 - HelpW / 2; for (int i = 0; i < page; i++) x += TabWidth(i) + 5; return x + TabWidth(page) / 2; }
         public static void Help(Action close)
         {
-            var r = Window(HelpW, 740); Ui.Label(new Rect(r.x + 30, r.y + 16, 700, 34), "Hilfe", Ui.Head); const float wide = 485;
-            float tx = r.x + 30; for (int i = 0; i < helpTabs.Length; i++) { var q = new Rect(tx, r.y + 58, TabWidth(i), 34); tx += q.width + 5; if (Ui.Btn(q, helpTabs[i], i != helpPage)) helpPage = i; }
+            var r = Window(HelpW, 740); Ui.Label(new Rect(r.x + 30, r.y + 16, 700, 34), "Hilfe", Ui.Head); const float wide = 505;
+            float tx = r.x + 30; for (int i = 0; i < helpTabs.Length; i++) { var q = new Rect(tx, r.y + 58, TabWidth(i), 34); tx += q.width + 5; if (Ui.Tab(q, helpTabs[i], i == helpPage)) helpPage = i; }
             // Absätze, die mit # beginnen, haben eine Überschrift
             void Column(float x, string text)
             {
@@ -475,13 +477,13 @@ namespace Grenzmark.Game
                     float h = Ui.Height(t, Ui.Text, wide); Ui.Label(new Rect(x, y, wide, h + 4), t, Ui.Text); y += h + 13;
                 }
             }
-            void Columns(string a, string b) { Column(r.x + 30, a); Column(r.x + 545, b); }
+            void Columns(string a, string b) { Column(r.x + 30, a); Column(r.x + 565, b); }
             if (helpPage == 0) Columns(
-                "#Maus und Befehle\nLinksklick / Rahmen – auswählen\nDoppelklick – alle dieser Art im Bild\nUmschalt – Auswahl erweitern\nRechtsklick – gehen, sammeln, bauen, angreifen\nUmschalt + Rechtsklick – Befehl hinten anstellen\nQ E R T Z / F G J K U / Y X C V B – Befehlsfelder\nEntf – ausgewähltes abreißen / entlassen\nStrg+Zahl, Zahl – Gruppe setzen, wählen\n\n#Kamera und Tasten\nW A S D oder Pfeiltasten – Karte bewegen\nBildrand, mittlere Maustaste – ebenso\nMausrad – Abstand\nTab – Untätige (Siedler, Kähne, Karren),  H – Markthalle\nUmschalt+Tab – Felder und Werkstätten ohne Arbeiter\nL – Stimmung, Steuern und Rationen\nLeertaste – letzter Angriff\nEnter – Nachricht,  F1 – diese Hilfe\nEsc – abbrechen / Menü\n\n#Karte drehen\nStrg halten und mit gedrückter linker Maustaste ziehen. Oder Komma und Punkt, Strg + Mausrad, die runden Pfeile an der Übersichtskarte. Das N dort zeigt nach Norden; ein Klick darauf oder Pos1 rückt die Ansicht wieder gerade.",
+                "#Maus und Befehle\nLinksklick / Rahmen – auswählen\nDoppelklick – alle dieser Art im Bild\nUmschalt – Auswahl erweitern\nRechtsklick – gehen, sammeln, bauen, angreifen\nUmschalt + Rechtsklick – Befehl hinten anstellen\nQ E R T Z / F G J K U / Y X C V B – Befehlsfelder\nEntf – ausgewähltes abreißen / entlassen\nStrg+Zahl, Zahl – Gruppe setzen, wählen\n\n#Kamera und Tasten\nW A S D oder Pfeiltasten – Karte bewegen\nBildrand, mittlere Maustaste – ebenso\nMausrad – Abstand\nTab – Untätige (Siedler, Kähne, Karren),  H – Markthalle\nO – Sturmglocke läuten und Entwarnung geben\nUmschalt+Tab – Felder und Werkstätten ohne Arbeiter\nL – Stimmung, Steuern und Rationen\nLeertaste – letzter Angriff\nEnter – Nachricht,  F1 – diese Hilfe\nEsc – abbrechen / Menü\n\n#Karte drehen\nStrg halten und mit gedrückter linker Maustaste ziehen. Oder Komma und Punkt, Strg + Mausrad, die runden Pfeile an der Übersichtskarte. Das N dort zeigt nach Norden; ein Klick darauf oder Pos1 rückt die Ansicht wieder gerade.",
                 "#Bauen\nSiedler auswählen, Gebäude anklicken, Platz wählen. Das letzte Feld (B) schaltet weiter: Siedlung, Versorgung, Burg. Der Hafen rastet am Ufer ein.\n\n#Drehen\nR dreht das Gebäude am Zeiger, Umschalt+R zurück. Oder du hältst die linke Maustaste und ziehst: Die Vorderseite folgt dem Zeiger, Loslassen baut. Mauern, Tore und Treppen passen sich an.\n\n#Mehrere auf einmal\nMauer, Palisade, Graben und Pechfeld ziehst du mit gedrückter linker Maustaste als Linie. Mit gehaltener Umschalttaste baust du mehrere Gebäude nacheinander.\n\n#Auf die Mauer\nSchützen auswählen und mit rechts auf ein Mauerstück klicken: Sie nehmen die nächste Treppe.\n\n#Kopfleiste\nDer kleine Siedler hinter jedem Vorrat zeigt, wie viele Leute ihn gerade sammeln. Fährst du mit der Maus darüber, erscheint eine Erklärung.\n\n#Nur im Einzelspiel\nP – Pause,  + / − – Tempo,  F5 – speichern");
             else if (helpPage == 1) Columns(
                 "#Ziel\nJeder gegen jeden oder in Teams: Besiege alle Gegner oder erreiche mit Marksteinen die nötigen Siegpunkte. Einen Markstein nimmst du ein, indem nur deine Krieger in seiner Nähe stehen. Auch ein Wunder oder alle Reliquien bringen den Sieg.\n\n#Wirtschaft\nSiedler sammeln Nahrung, Holz, Stein und Silber und bringen alles zur Markthalle oder zum Lagerhaus. Kurze Wege lohnen sich. Schafe, Rotwild und Wildschweine liefern viel Nahrung – Schweine wehren sich. Beeren sind schnell, aber endlich; Äcker bleiben. Hütten schaffen Wohnraum.\n\n#Handel\nDer Handelsplatz tauscht Rohstoffe gegen Silber und zurück und kauft Brot und Bier.\n\n#Epochen\nIn der Markthalle steigst du auf: Siedlung, Mark, Reich, Großreich.",
-                "#Kampf\nSpeerträger schlagen Berittene, Berittene schlagen Schützen, Schützen und Schildkämpfer schlagen Speerträger.\n\nArmbrüste durchschlagen Rüstung, Panzerreiter überrennen Fußvolk. Bolzenwerfer lichten Reihen.\n\nRammbock, Steinwerfer und Donnerrohr brechen Mauern, Belagerungsturm und Mineure gehen darüber und darunter hinweg: siehe „Belagerung“. Das Donnerrohr braucht die Forschung Schießpulver im Werkhof, außer bei den Osmanen.\n\nHeilkundige aus dem Kloster versorgen Verletzte.\n\n#Forschung\nDie Schmiede verbessert Waffen und Rüstungen in drei Stufen, das Lagerhaus die Werkzeuge der Siedler. Kaserne, Schießstand, Reiterhof und Werkhof stärken ihre eigenen Truppen.\n\nIm Großreich kommen die Meisterstufen: Fechtmeister, Stahlbögen, Ritterschlag und Büchsenmeister, in der Feste Leibgarde und Wehrtürme, im Hafen die Kriegsflotte.");
+                "#Kampf\nSpeerträger schlagen Berittene, Berittene schlagen Schützen, Schützen und Schildkämpfer schlagen Speerträger.\n\nArmbrüste durchschlagen Rüstung, Panzerreiter überrennen Fußvolk. Bolzenwerfer lichten Reihen.\n\nRammbock, Steinwerfer und Donnerrohr brechen Mauern, Belagerungsturm und Mineure gehen darüber und darunter hinweg: siehe „Belagerung“. Das Donnerrohr braucht die Forschung Schießpulver im Werkhof, außer bei den Osmanen.\n\nHeilkundige aus dem Kloster versorgen Verletzte.\n\n#Bekehren\nRechtsklick mit Heilkundigen auf einen Gegner: Sie reden auf ihn ein, bis er die Seite wechselt; mehrere schaffen es schneller. Danach sind sie eine Weile in Andacht. Geräte, Schiffe, Gebäude, Heilkundige und Anführer hören nicht zu.\n\n#Forschung\nDie Schmiede verbessert Waffen und Rüstungen in drei Stufen, das Lagerhaus die Werkzeuge der Siedler. Kaserne, Schießstand, Reiterhof und Werkhof stärken ihre eigenen Truppen.\n\nIm Großreich kommen die Meisterstufen: Fechtmeister, Stahlbögen, Ritterschlag und Büchsenmeister, in der Feste Leibgarde und Wehrtürme, im Hafen die Kriegsflotte.");
             else if (helpPage == 2) Columns(
                 "#Stimmung\nZufriedene Leute arbeiten schneller: bei 100 um ein Fünftel, bei 0 um ein Fünftel langsamer. Das gilt fürs Sammeln, in den Werkstätten und bei der Ausbildung.\n\nAb 80 ziehen von selbst Siedler zu, solange Wohnraum frei ist. Unter 25 packen Leute ihr Bündel und gehen. Der Knopf oben oder die Taste L zeigt, was sie bewegt.\n\n#Steuern\nBringen Silber für jeden Siedler, drücken aber auf die Stimmung.\n\n#Rationen\nJeder Kopf isst mit, auch das Heer. Halbe Rationen sparen Vorräte, doppelte heben die Stimmung. Ist das Lager leer, wird gehungert.\n\n#Was sonst noch zählt\nMarksteine heben die Stimmung. Erschlagene Siedler und fehlender Wohnraum drücken sie.",
                 "#Brot\nWeizenfeld, Mühle, Bäckerei: Aus Weizen wird Mehl, aus Mehl wird Brot. Ein Brot sättigt so viele wie drei Nahrung und macht zufriedener.\n\n#Bier\nHopfengarten, Brauhaus und Schenke, ab der Epoche Mark. Jede Schenke hat Platz für 40 Gäste.\n\n#Wer arbeitet wo?\nWer ein Feld oder eine Werkstatt baut, fängt dort gleich an; andere schickst du mit Rechtsklick hin. Jeder Arbeitsplatz beschäftigt einen Siedler; fehlt er, schwebt ein Schild darüber. Er holt die Zutaten selbst aus dem nächsten Lager und bringt die Ware zurück; ein Lagerhaus daneben spart Wege.\n\n#Verkaufen\nDer Handelsplatz nimmt Brot und Bier gegen Silber.");
@@ -489,7 +491,7 @@ namespace Grenzmark.Game
                 "#Mauer\nFußtruppen steigen über eine Mauertreppe hinauf. Oben schießen Schützen weiter und sind besser gedeckt. Bricht die Mauer, stürzen sie ab.\n\n#Palisade\nSchnell und billig, aber nicht begehbar.\n\n#Tor und Zugbrücke\nLassen nur dich und Verbündete durch. Die Zugbrücke kommt auf ein fertiges Grabenstück.\n\n#Wassergraben\nHält alle auf, auch Reiter und Rammböcke. Kostet nur Arbeit. Fußtruppen können ihn zuschütten.\n\n#Bastion\nBreiter Turm für die Mauerlinie, oben begehbar.",
                 "#Feuerkorb\nSchützen, Türme und Bastionen im Umkreis von vier Feldern verschießen Brandpfeile: stark gegen Belagerungsgerät und Holzbauten.\n\n#Pech\nEin Pechfeld brennt auf Befehl, durch Brandpfeile oder von selbst, wenn genug Feinde darauf vorrücken. Vorsicht: Feuer trifft auch eigene Leute. Der Pechkessel in der Mauer gießt siedendes Pech auf alle, die davorstehen.\n\n#Fallgrube\nFür Gegner unsichtbar, nur Späher erkennen sie.");
             else if (helpPage == 4) Columns(
-                "#Wachturm und Feste besetzen\nEinheiten auswählen und mit rechts auf den eigenen Turm klicken, oder den Turm auswählen und „Besetzen“ drücken. Der Wachturm fasst fünf zu Fuß, die Feste zwölf, auch Reiter. Ist er voll, gehen die Übrigen in den nächsten.\n\nSchützen schießen von oben mit und reichen weiter als am Boden. Siedler und Nahkämpfer reichen Pfeile zu: Der Turm schießt schneller. Verletzte erholen sich, mit Heilkundigen rascher.\n\nDrinnen kann niemandem etwas geschehen. Fällt der Turm, stehen alle verletzt im Freien.\n\n#Wieder heraus\n„Alle heraus“ leert das Bauwerk, ein Klick auf ein einzelnes Bild holt nur diesen. Ein Sammelpunkt auf dem Turm schickt Neue gleich hinein.",
+                "#Wachturm und Feste besetzen\nEinheiten auswählen und mit rechts auf den eigenen Turm klicken, oder den Turm auswählen und „Besetzen“ drücken. Der Wachturm fasst fünf zu Fuß, die Markthalle fünfzehn, die Feste zwölf, auch Reiter. Ist er voll, gehen die Übrigen in den nächsten. Auch bei Verbündeten finden deine Leute Platz.\n\nSchützen schießen von oben mit und reichen weiter als am Boden. Siedler und Nahkämpfer reichen Pfeile zu: Der Turm schießt schneller. Verletzte erholen sich, mit Heilkundigen rascher.\n\nDrinnen kann niemandem etwas geschehen. Fällt der Turm, stehen alle verletzt im Freien.\n\n#Wieder heraus\n„Alle heraus“ leert das Bauwerk, ein Klick auf ein einzelnes Bild holt nur diesen. Ein Sammelpunkt auf dem Turm schickt Neue gleich hinein.\n\n#Sturmglocke (O)\nEin Klick auf die Glocke oben rechts, und alle Siedler flüchten in Markthalle, Türme und Festen. Ein zweiter schickt jeden zurück an die Arbeit, die er liegen ließ. Wer keinen Platz findet, wartet vor der Halle.",
                 "#Stellung halten (F)\nDie Truppe bleibt stehen und bekämpft nur, was in Reichweite kommt. Niemand setzt einem Feind nach. Ein Marschbefehl verlegt die Stellung; Angriffsmarsch oder ein zweiter Druck heben sie auf.\n\n#Gebiet bewachen (G)\nKlick setzt die Mitte, Ziehen mit gedrückter Maustaste den Umkreis. Die Truppe verteilt sich darin: Schützen innen, Nahkämpfer außen. Sie bekämpft jeden, der das Gebiet betritt, verlässt es nicht und kehrt danach auf ihre Plätze zurück. Geht auch auf der Übersichtskarte.\n\nEin Angriffsbefehl geht vor; danach kehrt jeder zurück. Ein Marschbefehl beendet die Wache.\n\n#Siedler wehren sich\nAngegriffene Siedler schlagen zurück und arbeiten danach weiter. Gegen Truppen richten sie wenig aus, Belagerungsgerät aber zerlegen sie aus der Nähe: Fährt ein Geschütz ohne Geleit neben ihnen auf, gehen sie von selbst darauf los.");
             else if (helpPage == 5) Columns(
                 "#Formationen (Y X C V B)\nTruppe auswählen und eine Aufstellung drücken: Von da an zieht sie geschlossen im Tempo des Langsamsten und tritt am Ziel in Reih und Glied an. „Frei“ hebt die Ordnung wieder auf.\n\n#Welche wofür?\nLinie – breite Front, Schützen hinter den Nahkämpfern\nKarree – Schützen und Heilkundige geschützt in der Mitte\nKeil – schmal, Reiter voran, stößt tief in den Gegner\nLocker – weite Abstände gegen Steine und Bolzen\n\n#Front ausrichten\nRechte Maustaste am Ziel halten und ziehen: Die Plätze erscheinen am Boden, und die Truppe schaut dorthin, wohin du ziehst. Im Angriffsmarsch (Q) geht das mit der linken Taste.",
@@ -501,13 +503,16 @@ namespace Grenzmark.Game
                 "#Hafen\nKommt ans Ufer eines größeren Gewässers und dreht sich von selbst zum Wasser. Er baut Schiffe, nimmt Fang und Rohstoffe an und bessert eigene Schiffe aus, die in der Nähe liegen; das kostet etwas Holz.\n\n#Fischerei\nFischerkähne holen Schwärme auf offener See ein. Fische am Ufer fangen auch Siedler. Sind die Gründe leer, setzt der Kahn Fischreusen: Jede ernährt einen Kahn, und sie versiegt nie.\n\n#Übersetzen\nEinheiten mit rechts auf den Lastkahn schicken: Er kommt ihnen ans Ufer entgegen und fasst zehn, auch Reiter und Belagerungsgerät. Dann mit dem Kahn rechts auf Land klicken: Er legt dort an, und alle ziehen zum Ziel weiter. Mit dem Angriffsmarsch greifen sie nach der Landung an.\n\nSinkt ein Kahn fern vom Ufer, ertrinken alle an Bord.",
                 "#Kriegsschiffe\nAb der Epoche Mark. Die Kriegskogge schießt aus den Kastellen und hält Abstand. Der Brander legt sich längsseits und geht in Flammen auf: verheerend, wenn er durchkommt, also am besten vorher beschießen. Die Donnerkogge zerschlägt ab der Epoche Reich mit Schießpulver Häfen, Türme und Mauern von See aus.\n\nLangschiffe der Normannen und Drachenschiffe der Wikinger tragen auch Krieger, Dromonen der Byzantiner speien Griechisches Feuer.\n\n#Schiffe und Land\nVom Ufer aus treffen nur Schützen, Türme und Geschütze ein Schiff, Nahkämpfer nicht.\n\n#Forschung im Hafen\nSchleppnetze, Geteerter Rumpf, Neue Takelage und Kriegsflotte.\n\n#Karten\nBinnenmeer: ein Meer in der Mitte. Küste: ein Festland, ringsum die See. Inseln: Jeder hat seine eigene, ohne Schiffe erreicht man niemanden.");
             else if (helpPage == 8) Columns(
-                "#Reliquien\nAuf der Karte stehen goldene Schreine. Baue ein Kloster, bilde Heilkundige aus und schicke sie mit Rechtsklick hin: Einer nimmt die Reliquie auf und trägt sie von selbst ins nächste Kloster.\n\nJede Reliquie dort bringt 30 Silber in der Minute und hebt die Stimmung um 3, höchstens um 9. Die Forschung Pilgerwege steigert die Spenden um die Hälfte.\n\nStirbt der Träger, liegt die Reliquie am Boden und gehört dem, der sie zuerst holt. Fällt ein Kloster, liegen alle frei, die es barg.\n\n#Sieg durch Reliquien\nRuhen alle Reliquien der Karte in den Klöstern einer Seite, beginnt eine Frist von acht Minuten. Alle sehen sie oben in der Mitte. Geht eine Reliquie verloren, ist die Frist gebrochen.\n\n#Kloster\nAb der Epoche Mark. Hier erforschst du auch die Kräuterkunde: Mit ihr erholen sich alle Leute außerhalb von Kämpfen.",
+                "#Reliquien\nAuf der Karte stehen goldene Schreine. Baue ein Kloster, bilde Heilkundige aus und schicke sie mit Rechtsklick hin: Einer nimmt die Reliquie auf und trägt sie von selbst ins nächste Kloster.\n\nJede Reliquie dort bringt 30 Silber in der Minute und hebt die Stimmung um 3, höchstens um 9. Die Forschung Pilgerwege steigert die Spenden um die Hälfte.\n\nStirbt der Träger, liegt die Reliquie am Boden und gehört dem, der sie zuerst holt. Fällt ein Kloster, liegen alle frei, die es barg.\n\n#Sieg durch Reliquien\nRuhen alle Reliquien der Karte in den Klöstern einer Seite, beginnt eine Frist von acht Minuten. Alle sehen sie oben in der Mitte. Geht eine Reliquie verloren, ist die Frist gebrochen.\n\n#Kloster\nAb der Epoche Mark. Mit Kräuterkunde erholen sich alle Leute außerhalb von Kämpfen, mit Inbrunst bekehren Heilkundige schneller und von weiter weg, und Standhaftigkeit schützt deine Leute vor fremden Predigern.",
                 "#Wunder\nIm Großreich errichten deine Siedler das größte Bauwerk deines Volkes: je 1000 Holz, Stein und Silber und viel Arbeit, also schicke viele hin. Jeder baut höchstens eins zur gleichen Zeit.\n\nSteht es, läuft eine Frist von sechs Minuten. Hält es so lange stand, hat deine Seite gewonnen. Alle erfahren davon und sehen den Ort; ein Klick auf die Frist springt hin.\n\n#Handelskarren\nDer Handelsplatz baut sie ab der Epoche Mark. Sie pendeln von selbst zum Handelsplatz eines Verbündeten und bringen Silber heim: je weiter der Weg, desto mehr. Ohne Verbündete fahren sie zwischen zwei eigenen Handelsplätzen, für den halben Ertrag.\n\nMit Rechtsklick auf einen Handelsplatz legst du die Strecke fest. Karren sind wehrlos, und wer einen überfällt, bekommt die Ladung. Die Forschung Karawanen macht sie um 40 % schneller.\n\n#Abschalten\nVor der Partie lässt sich der Sieg durch Wunder und Reliquien ausschalten.");
+            else if (helpPage == RaidTab) Columns(
+                "#Gemeinsam eine Burg halten\nBis zu fünf Verteidiger, Menschen oder Computer, stehen gegen Angriffswellen, die von Mal zu Mal stärker werden. Jede fünfte ist ein Großangriff unter einem Heerführer. Ist die letzte abgewehrt, habt ihr gewonnen. Ohne Ende zählt, wie viele ihr schafft.\n\n#Der Burgherr\nFällt er, ist die Burg verloren. In der Feste ist er sicher, solange sie steht. Jeder Verteidiger darf ihn führen. Umschalt+H oder ein Klick auf sein Bild springt zu ihm.\n\n#Die Tafel oben\nSie zeigt, wann die nächste Welle kommt, aus welcher Richtung und womit: So bleibt Zeit, die richtige Seite zu rüsten. Pfeile auf der Übersichtskarte zeigen dasselbe. Ein Klick auf eine Zeile springt dorthin, wo sich der Haufen sammelt.\n\n#Jetzt rufen\nSeid ihr bereit, kommt die nächste Welle früher. Jede gesparte Sekunde bringt jedem ein Silber. Spielen mehrere, müssen alle es wollen.",
+                "#So greifen sie an\nJeder Haufen zieht zu seinem Sammelplatz, tritt dort an und wartet auf sein Gerät. Dann stürmt er geschlossen. Beschießt ihr ihn schon vorher, stürmt er sofort, auch ohne das Gerät.\n\nFußvolk, Schützen und Reiter dringen durch jedes Loch in der Mauer. Rammböcke brechen Tore, Sturmleitern und Belagerungstürme führen über die Mauer, Mineure untergraben sie, Geschütze zerschießen sie von weitem.\n\nFällt der Heerführer, fliehen seine Leute.\n\n#Zwischen den Wellen\nJede abgewehrte Welle bringt allen Silber und Stein. Bessert die Mauern aus, zieht Gräben, legt Pech und besetzt Türme und Feste. Außerhalb der Mauern liegen die reicheren Vorkommen: Läutet rechtzeitig die Sturmglocke (O).\n\n#Zu mehreren\nJeder baut seine eigene Siedlung in der Burg. Wer aufgibt oder nichts mehr hat, dessen Leute, Gebäude und Vorräte übernimmt ein anderer Verteidiger.");
             else if (helpPage == ReelTab) Columns(
-                "#Noch einmal ansehen\nJede Partie wird von selbst aufgezeichnet. Im Hauptmenü unter „Wiederholungen“ oder gleich nach dem Ende siehst du sie noch einmal, mit freier Kamera. Die letzten zwanzig bleiben erhalten, mit „Behalten“ auch länger.\n\n#Zeitleiste\nEin Klick springt an die Stelle, vor wie zurück. Die Säulen zeigen Verluste, die Schwerter ein Gefecht, Fähnchen eine neue Epoche oder ein Wunder, ein Kreuz einen besiegten Spieler. Ein Klick auf ein Zeichen springt kurz davor und rückt die Karte an den Ort.\n\n#Wessen Sicht?\nZu Anfang ist alles aufgedeckt. „Sicht“ zeigt nur, was ein Spieler sah und kannte. Die Tabelle unten links vergleicht alle: Ein Klick wechselt den Spieler, ein zweiter springt zu seiner Markthalle.",
+                "#Noch einmal ansehen\nJede Partie wird von selbst aufgezeichnet. Im Hauptmenü unter „Wiederholungen“ oder gleich nach dem Ende siehst du sie noch einmal, mit freier Kamera. Die letzten zwanzig bleiben erhalten, mit „Behalten“ auch länger.\n\n#Zeitleiste\nEin Klick springt an die Stelle, vor wie zurück. Die Säulen zeigen Verluste, die Schwerter ein Gefecht, Fähnchen eine neue Epoche oder ein Wunder, Pfeile eine Angriffswelle, ein Kreuz einen besiegten Spieler. Ein Klick auf ein Zeichen springt kurz davor und rückt die Karte an den Ort.\n\n#Wessen Sicht?\nZu Anfang ist alles aufgedeckt. „Sicht“ zeigt nur, was ein Spieler sah und kannte. Die Tabelle unten links vergleicht alle: Ein Klick wechselt den Spieler, ein zweiter springt zu seiner Markthalle.",
                 "#Tasten beim Ansehen\nLeertaste – anhalten und weiter\n+ / − – Tempo\nBild auf, Bild ab – 30 Sekunden zurück, vor\nN – nächstes Gefecht, mit Umschalt das vorige\n1 bis 8, Tab – Spieler,  H – seine Markthalle\nV – alles aufdecken oder nur seine Sicht\nL – Stimmung in seiner Siedlung\n\n#Ab hier spielen\nÜbernimm die Partie an jeder Stelle selbst, auch auf dem Platz eines anderen. Alle Übrigen führt der Computer.\n\n#Automatisch gesichert\nNach einem Absturz, oder wenn du ohne zu speichern gehst, ist nichts verloren: Die Einzelpartie steht unter „Spiel laden“ und geht dort weiter, wo sie aufhörte.");
             else if (helpPage == NetTab) Columns(
-                "#Im selben Netz\nEiner eröffnet unter „Mehrspieler“ eine freie Partie. Bei den anderen erscheint sie dort von selbst in der Liste.\n\n#Übers Internet\nDer Gastgeber klickt im Warteraum auf „Übers Internet einladen“, kopiert die Einladung und schickt sie weiter, etwa per Messenger. Der Gast kopiert die Nachricht, öffnet „Mehrspieler“ und klickt neben „Einladung“ auf „Einfügen“.\n\nOft ist das alles. Lässt der Router des Gastgebers niemanden herein, zeigt das Spiel dem Gast eine Antwort. Er schickt sie zurück, der Gastgeber fügt sie auf seiner Tafel ein, und beide finden sich.\n\nEine Einladung gilt für alle Gäste, solange die Partie offen ist. Gib sie nur Leuten, die mitspielen sollen.",
+                "#Im selben Netz\nEiner eröffnet unter „Mehrspieler“ eine Partie. Bei den anderen erscheint sie dort von selbst in der Liste.\n\n#Übers Internet\nDer Gastgeber klickt im Warteraum auf „Übers Internet einladen“, kopiert die Einladung und schickt sie weiter, etwa per Messenger. Der Gast kopiert die Nachricht, öffnet „Mehrspieler“ und klickt neben „Einladung“ auf „Einfügen“.\n\nOft ist das alles. Lässt der Router des Gastgebers niemanden herein, zeigt das Spiel dem Gast eine Antwort. Er schickt sie zurück, der Gastgeber fügt sie auf seiner Tafel ein, und beide finden sich.\n\nEine Einladung gilt für alle Gäste, solange die Partie offen ist. Gib sie nur Leuten, die mitspielen sollen.",
                 "#Später einsteigen oder zurückkommen\nWer einer laufenden Partie beitritt, übernimmt einen Platz, den gerade der Computer führt, nach einem Abbruch wieder den eigenen. Dafür gilt dieselbe Einladung. Der Gastgeber kann auch aus dem Menü der Partie einladen.\n\n#Wenn es nicht klappt\nVersucht es andersherum: Der Gast eröffnet die Partie. Hilft das nicht, braucht ihr einen Vermittler, ein kleines Programm auf einem Rechner, den alle erreichen. Der Gastgeber trägt dessen Adresse auf der Einladungstafel ein.\n\n#Gut zu wissen\nAlle brauchen dieselbe Fassung des Spiels. Fragt Windows beim Eröffnen nach der Firewall, erlaube den Zugriff. Geht der Gastgeber, endet die Partie für alle. Wie weit jemand entfernt ist, steht im Warteraum unter dem Namen, in der Partie an seinen Siegpunkten.");
             else Folks.Table(new Rect(r.x + 30, r.y + 108, HelpW - 60, 568), App.I.Match?.Me ?? 0, Faction.Boehmen, false);
             if (Ui.Btn(new Rect(r.x + HelpW / 2 - 100, r.yMax - 52, 200, 38), "Schließen")) close();

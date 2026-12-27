@@ -10,7 +10,9 @@ namespace Grenzmark.Sim
         /// <summary>In einer Werkstatt arbeiten und Waren hin- und hertragen; die Siedlung aus Unmut verlassen.</summary>
         Work, Leave,
         /// <summary>Heilkundige: eine Reliquie holen, sie ins Kloster bringen. Handelskarren: zwischen zwei Handelsplätzen pendeln.</summary>
-        Fetch, Enshrine, Haul
+        Fetch, Enshrine, Haul,
+        /// <summary>Heilkundige: auf einen Gegner einreden, bis er die Seite wechselt.</summary>
+        Convert
     }
 
     public sealed class QueueItem { public Kind Kind; public Tech Tech; public int Left, Total; public Cost Paid; }
@@ -57,6 +59,8 @@ namespace Grenzmark.Sim
         public int Aim;
         /// <summary>Turm: Stand der Fallbrücke (0 oben, World.BridgeTicks liegt auf), Feld, von dem aus er gerade Aufgang ist, und ob auch die Schützen hinaus sollen. Wachturm und Feste: Die Besatzung zieht aus.</summary>
         public int Bridge, RampAt = -1; public bool Empty;
+        /// <summary>Wachturm und Feste: nur die Leute dieses Spielers ziehen aus, -1 = alle.</summary>
+        public int EmptyOf = -1;
         /// <summary>Stand der Durchlässe beim letzten Anlauf, siehe World.gaps.</summary>
         public int Seen;
         /// <summary>Schiff: wohin der Bug zeigt (0 = +x, 256 = +y, 1024 = rundum) und wie viel Fahrt es gerade macht, in Festkomma je Tick.</summary>
@@ -68,6 +72,8 @@ namespace Grenzmark.Sim
         public Watch Watch; public int PostX, PostY, WardX, WardY, WardR;
         /// <summary>Siedler, der sich gerade wehrt: die Arbeit, zu der er danach zurückkehrt.</summary>
         public Order Duty; public int DutyAt;
+        /// <summary>Siedler, der vor der Sturmglocke geflohen ist: die Arbeit, die er bei der Entwarnung wieder aufnimmt, und wo er dabei stand.</summary>
+        public bool Fled; public Order Job; public int JobAt, JobX, JobY;
 
         /// <summary>Formation, die diese Einheit einnimmt, und die Richtung, in die sie nach dem Antreten schaut (-1 = beliebig).</summary>
         public Ranks Ranks; public int Front = -1;
@@ -78,6 +84,8 @@ namespace Grenzmark.Sim
 
         /// <summary>Heilkundige: Nummer der Reliquie, die sie gerade tragen. Bei der Reliquie selbst steht in Inside, wer oder welches Kloster sie hat.</summary>
         public int Relic;
+        /// <summary>Heilkundige: Bis zu diesem Tick sind sie in Andacht und bekehren niemanden. Beim Bekehrten: wie weit er schon überzeugt ist, von wem und wann zuletzt, siehe World.SwayNow.</summary>
+        public int Devout, Sway, SwayBy, SwayAt;
         /// <summary>Handelskarren: eigener Handelsplatz und der, mit dem er Handel treibt. Die Ladung steht in CarryAmount.</summary>
         public int Home, Partner;
 
@@ -128,6 +136,10 @@ namespace Grenzmark.Sim
         public string Name;
         public Faction Faction;
         public bool Active, IsAi, Defeated;
+        /// <summary>Überfallmodus: führt Angriffswellen heran, hat keine Siedlung und denkt nicht wie ein Computergegner, siehe World.StepRaid. Eager: soll die nächste Welle ruhig kommen?</summary>
+        public bool Raider, Eager;
+        /// <summary>Die Sturmglocke hat geläutet: Die Siedler sind in Deckung.</summary>
+        public bool Alarm;
         public int AiLevel;
         public int[] Stock = new int[Defs.Goods];
         public bool[] Techs = new bool[48];
@@ -161,8 +173,15 @@ namespace Grenzmark.Sim
         /// <summary>Eine Reliquie wechselt den Platz (Player: wessen Leute); eine Frist beginnt, läuft ab oder reißt ab (für alle); ein Wunder wird begonnen, vollendet oder fällt (für alle); Handelssilber kommt an.</summary>
         Relic, Glory, WonderBegun, WonderDone, WonderLost, Coins,
         /// <summary>Eine Hilfslieferung ist angekommen (Player: der Empfänger; Kind: keins).</summary>
-        Aid }
+        Aid,
+        /// <summary>Überfallmodus, für alle: Eine Welle sammelt sich, kommt heran, ist abgewehrt; der Burgherr ist in Gefahr.</summary>
+        Herald, Onset, Repelled, Lord,
+        /// <summary>Jemand läuft über (Player: zu wem); die Sturmglocke läutet oder gibt Entwarnung (Kind: Settler = Sturm, sonst Entwarnung); ein Heilkundiger beginnt, auf jemanden einzureden (Player: auf wessen Mann).</summary>
+        Convert, Bell, Sermon }
     /// <summary>Wodurch die Partie entschieden wurde.</summary>
-    public enum Triumph : byte { None, Conquest, Points, Wonder, Relics }
-    public struct SimEvent { public Ev Type; public int X, Y, Player; public Kind Kind; public string Text; }
+    public enum Triumph : byte { None, Conquest, Points, Wonder, Relics,
+        /// <summary>Überfallmodus: alle Wellen überstanden; der Burgherr ist gefallen.</summary>
+        Held, Slain }
+    /// <summary>Was in diesem Tick geschah. Other: beim Überlaufen, wem er vorher diente.</summary>
+    public struct SimEvent { public Ev Type; public int X, Y, Player, Other; public Kind Kind; public string Text; }
 }

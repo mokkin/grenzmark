@@ -20,11 +20,11 @@ namespace Grenzmark.Game
         /// <summary>Alles, was beim Zusehen über dem Bild liegt.</summary>
         void Viewing()
         {
-            bool leap = m.Client.CatchingUp; if (!leap) leapAt = App.Now; Ui.Live = !Modal; reelNote = null; Shadowed(); if (!leap) { HealthBars(); Steps(); DragBox(); }
+            bool leap = m.Client.CatchingUp; if (!leap) leapAt = App.Now; Ui.Live = !Modal; reelNote = null; Shadowed(); if (!leap) { HealthBars(); Heads(); Steps(); DragBox(); }
             TopBar(); if (!leap) { Terms(); Floats(); LogLines(); MoodPanel(); } Points(); Reel();
             Ui.Panel(Bottom); Roster(); if (!leap) Info(); Minimap();
-            if (note != null) { reelNote = note; reelX = noteX; note = null; }
-            float drop = 0; if (reelNote != null) { var part = reelNote.Split('\n'); float w = 0; foreach (string s in part) w = Mathf.Max(w, Ui.Width(s, Ui.Text)); w = Mathf.Min(400, w + 4); float h = Ui.Height(reelNote, Ui.Text, w) + 16; var r = new Rect(Mathf.Clamp(reelX, 8, Ui.W - w - 30), ReelBox.yMax + 6, w + 22, h); Ui.Panel(r); Ui.Label(new Rect(r.x + 11, r.y + 8, w, h), reelNote, Ui.Text); drop = h + 6; }
+            float under = ReelBox.yMax + 6; if (note != null) { reelNote = note; reelX = noteX; if (noteY > 40) under = noteY; note = null; noteY = 40; }
+            float drop = 0; if (reelNote != null) { var part = reelNote.Split('\n'); float w = 0; foreach (string s in part) w = Mathf.Max(w, Ui.Width(s, Ui.Text)); w = Mathf.Min(400, w + 4); float h = Ui.Height(reelNote, Ui.Text, w) + 16; var r = new Rect(Mathf.Clamp(reelX, 8, Ui.W - w - 30), under, w + 22, h); Ui.Panel(r); Ui.Label(new Rect(r.x + 11, r.y + 8, w, h), reelNote, Ui.Text); drop = h + 6; }
             if (leap) { if (App.Now - leapAt > .25f) Banner($"Springe zu {When(m.Client.Goal)} …", drop); } else if (m.Client.Ended) Banner(W.Over ? Verdict() : "Hier endet die Aufzeichnung.", drop); else if (!W.Over) overAt = App.Now; else if (App.Now - overAt < 7) Banner(Verdict(), drop);
             Ui.Live = true; if (options || menu) Menu(); if (ShowHelp) Help(() => { ShowHelp = false; Halt(); }); if (ask != Question.None) Ask();
         }
@@ -46,10 +46,12 @@ namespace Grenzmark.Game
             var fight = Next(44); if (Ui.SlotBtn(fight, c.Past.Fights.Count > 0)) m.ToFight(In.Shift); Ui.Swords(new Vector2(fight.x + 22, fight.y + 14), 8, new Color(.95f, .9f, .8f, c.Past.Fights.Count > 0 ? 1 : .35f)); Hint(fight, "Zum nächsten Gefecht springen\nTaste N, mit Umschalt zum vorigen");
             var play = new Rect(b.xMax - 12 - 138, y, 138, H); var view = new Rect(play.x - 6 - 184, y, 184, H);
             if (Ui.Btn(view, "")) m.Regard(m.Me, !m.AllSeeing); Ui.Eye(new Vector2(view.x + 18, view.y + 14), 8, m.AllSeeing ? new Color(.96f, .93f, .82f) : Util.Team(m.Me).Lerp(Colors.White, .4f)); Ui.Label(new Rect(view.x + 34, view.y, view.width - 40, H), m.AllSeeing ? "Alles sichtbar" : Clip("Sicht: " + m.P.Name, Ui.Entry, view.width - 42), Ui.Entry); Hint(view, m.AllSeeing ? $"Jetzt ist die ganze Karte aufgedeckt.\nKlick zeigt nur, was {m.P.Name} gerade sieht. Taste V" : $"Zu sehen ist nur, was {m.P.Name} sah und kannte.\nKlick deckt alles auf. Taste V");
-            if (Ui.Btn(play, "Ab hier spielen", CanFork)) { heir = m.P.Defeated ? W.Players[Array.FindIndex(W.Players, p => p.Active && !p.Defeated)].Id : m.Me; ask = Question.Fork; Halt(); } Hint(play, CanFork ? "Die Partie an dieser Stelle selbst übernehmen\nDie Aufzeichnung bleibt erhalten." : "Die Partie ist hier schon entschieden.");
+            if (Ui.Btn(play, "Ab hier spielen", CanFork)) { heir = m.P.Defeated ? W.Players[Array.FindIndex(W.Players, Heirs)].Id : m.Me; ask = Question.Fork; Halt(); } Hint(play, CanFork ? "Die Partie an dieser Stelle selbst übernehmen\nDie Aufzeichnung bleibt erhalten." : "Die Partie ist hier schon entschieden.");
             Bar(ReelBar);
         }
-        bool CanFork => !W.Over && !m.Client.CatchingUp && Array.Exists(W.Players, p => p.Active && !p.Defeated);
+        bool CanFork => !W.Over && !m.Client.CatchingUp && Array.Exists(W.Players, Heirs);
+        /// <summary>Wen kann man an dieser Stelle übernehmen? Angreifer im Überfallmodus nicht.</summary>
+        static bool Heirs(Player p) => p.Active && !p.Raider && !p.Defeated;
         /// <summary>Kürzt eine Zeile, bis sie passt.</summary>
         static string Clip(string s, Style st, float w) { if (Ui.Width(s, st) <= w) return s; while (s.Length > 1 && Ui.Width(s + "…", st) > w) s = s[..^1]; return s.TrimEnd() + "…"; }
 
@@ -70,7 +72,7 @@ namespace Grenzmark.Game
             foreach (var n in past.Notes)
             {
                 float x = At(n.Tick); var col = Util.Team(n.Player).Lerp(Colors.White, .15f); bool hot = ReferenceEquals(under, n); if (n.What == Chronicle.What.Victory) Ui.Crown(new Vector2(Mathf.Min(x, r.xMax - 9), r.y + 9), hot ? 9.5f : 8, col); else if (n.What == Chronicle.What.Fallen) Ui.Fallen(new Vector2(x, r.y + 8), hot ? 5.5f : 4.5f, col);
-                else if (n.What == Chronicle.What.Era) Ui.Pennon(new Vector2(x, r.yMax), hot ? 15 : 12, col); else Ui.Pennon(new Vector2(x, r.yMax), hot ? 25 : 22, col);
+                else if (n.What == Chronicle.What.Era) Ui.Pennon(new Vector2(x, r.yMax), hot ? 15 : 12, col); else if (n.What == Chronicle.What.Wave) Ui.Invader(new Vector2(x, r.yMax - 1), hot ? 7.5f : 6, 180, col); else Ui.Pennon(new Vector2(x, r.yMax), hot ? 25 : 22, col);
             }
             last = -99; foreach (var f in past.Fights) { float x = At(f.From); if (x - last < 13 && f.Dead < 30) continue; last = x; bool hot = ReferenceEquals(under, f); Ui.Swords(new Vector2(x, r.y + 8), (hot ? 1.25f : 1) * Mathf.Clamp(4.6f + Mathf.Sqrt(f.Dead) * .5f, 5, 9), hot ? Colors.White : new Color(1, .93f, .8f)); }
 
@@ -98,10 +100,11 @@ namespace Grenzmark.Game
             Ui.Label(new Rect(x + 22, y, 90, 17), "Spieler", headLeft, dim); Head(col[0], "Epoche"); Head(col[1], "Siedler"); Head(col[2], "Krieger"); Head(col[3], "Verluste"); y += 18;
             foreach (var p in W.Players)
             {
-                if (!p.Active) continue; var r = new Rect(x, y, w, row - 1); bool me = p.Id == m.Me, hot = Ui.Hover(r); Ui.Fill_(r, me ? new Color(.16f, .34f, .32f, .85f) : hot ? new Color(.46f, .36f, .22f, .7f) : new Color(0, 0, 0, .18f)); if (me) Ui.Fill_(new Rect(r.x, r.y, 2, r.height), Ui.Gold);
+                if (!p.Active) continue; var r = new Rect(x, y, w, row - 1); bool me = p.Id == m.Me, hot = !p.Raider && Ui.Hover(r);     // Angreifer haben nichts, was sich aus ihrer Sicht zu sehen lohnte
+                 Ui.Fill_(r, me ? new Color(.16f, .34f, .32f, .85f) : hot ? new Color(.46f, .36f, .22f, .7f) : new Color(0, 0, 0, .18f)); if (me) Ui.Fill_(new Rect(r.x, r.y, 2, r.height), Ui.Gold);
                 var ink = p.Defeated ? new Color(.6f, .56f, .5f) : Ui.Text.Color; Ui.Fill_(new Rect(x + 6, y + 3.5f, 10, 10), Util.Team(p.Id) with { A = p.Defeated ? .5f : 1 }); Ui.Label(new Rect(x + 22, y, 104, r.height), Clip(p.Name, cellLeft, 94), cellLeft, ink);
                 void Cell(float to, string s) => Ui.Label(new Rect(to - 60, y, 60, r.height), s, cellRight, ink); Cell(col[0], romans[Mathf.Clamp(p.Era - 1, 0, 3)]);
-                if (p.Defeated) Ui.Label(new Rect(col[1] - 40, y, 90, r.height), "besiegt", cellRight, ink); else { Cell(col[1], folkOf[p.Id].ToString()); Cell(col[2], armyOf[p.Id].ToString()); } Cell(col[3], p.Losses.ToString());
+                if (p.Defeated) Ui.Label(new Rect(col[1] - 40, y, 90, r.height), "besiegt", cellRight, ink); else { Cell(col[1], p.Raider ? "–" : folkOf[p.Id].ToString()); Cell(col[2], armyOf[p.Id].ToString()); } Cell(col[3], p.Losses.ToString());
                 if (hot && In.Up(MouseButton.Left)) m.Follow(p.Id); y += row;
             }
         }
@@ -110,7 +113,7 @@ namespace Grenzmark.Game
         void AskToFork()
         {
             var r = Window(560, 252); Ui.Label(new Rect(r.x, r.y + 18, r.width, 34), $"Ab {When(W.Tick)} selbst spielen?", Ui.CenterHead); Ui.Label(new Rect(r.x + 30, r.y + 58, r.width - 60, 48), "Die Partie geht von hier an weiter, alle anderen führt der Computer. Die Aufzeichnung bleibt, wie sie ist.", Ui.Center);
-            var able = new List<Player>(); foreach (var p in W.Players) if (p.Active && !p.Defeated) able.Add(p); int at = Math.Max(0, able.FindIndex(p => p.Id == heir)); Ui.Label(new Rect(r.x + 70, r.y + 120, 130, 34), "Du übernimmst", Ui.Entry); int pick = Ui.Next(new Rect(r.x + 200, r.y + 120, 290, 34), able.ConvertAll(p => p.Name + " · " + Defs.FactionNames[(int)p.Faction]).ToArray(), at); heir = able[pick].Id; Ui.Fill_(new Rect(r.x + 212, r.y + 130, 14, 14), Util.Team(heir));
+            var able = new List<Player>(); foreach (var p in W.Players) if (Heirs(p)) able.Add(p); int at = Math.Max(0, able.FindIndex(p => p.Id == heir)); Ui.Label(new Rect(r.x + 70, r.y + 120, 130, 34), "Du übernimmst", Ui.Entry); int pick = Ui.Next(new Rect(r.x + 200, r.y + 120, 290, 34), able.ConvertAll(p => p.Name + " · " + Defs.FactionNames[(int)p.Faction]).ToArray(), at); heir = able[pick].Id; Ui.Fill_(new Rect(r.x + 212, r.y + 130, 14, 14), Util.Team(heir));
             if (Ui.Btn(new Rect(r.x + 50, r.yMax - 64, 220, 42), "Nein, weiter ansehen")) { Resume(); return; } if (Ui.Btn(new Rect(r.xMax - 270, r.yMax - 64, 220, 42), "Ja, übernehmen")) App.I.Fork(heir);
         }
     }

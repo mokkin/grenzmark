@@ -121,7 +121,7 @@ namespace Grenzmark.Sim
         /// <summary>Schaden, gegen den keine Rüstung hilft: Sturz, Pfähle, Feuer.</summary>
         void Wound(Entity u, int damage, int by)
         {
-            if (u.Dead) return; u.Hp -= damage; Raise(Ev.Attacked, u.X, u.Y, u.Owner, u.Kind); if (u.Hp <= 0) Kill(u, by);
+            if (u.Dead) return; u.Hp -= damage; Raise(Ev.Attacked, u.X, u.Y, u.Owner, u.Kind); if (LordId != 0) Imperil(u); if (u.Hp <= 0) Kill(u, by);
         }
 
         // ------------------------------------------------------------ Graben, Falle, Pech

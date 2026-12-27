@@ -22,13 +22,13 @@ namespace Grenzmark.Sim
 
         // ------------------------------------------------------------ Was dieser Stand der Regeln anbietet
         static readonly Kind[] onlySettlers = { Kind.Settler }, nobody = Array.Empty<Kind>();
-        static readonly Tech[] onlyEras = { Tech.Era2, Tech.Era3, Tech.Era4 };
+        static readonly Tech[] onlyEras = { Tech.Era2, Tech.Era3, Tech.Era4 }, oldRites = { Tech.Herbs, Tech.Pilgrims };
         /// <summary>Bis zu den Regeln 3 endete die Forschung mit der Takelage.</summary>
         static readonly Tech[][] early = Early();
         static Tech[][] Early() { var l = new Tech[256][]; foreach (var d in Defs.All) l[(int)d.Kind] = Array.FindAll(d.Techs, t => t < Tech.Caravan); return l; }
         /// <summary>Was dieses Gebäude ausbildet und erforscht. Seit es Klöster gibt, kommen Heilkundige und Kräuterkunde von dort statt aus der Markthalle.</summary>
         public Kind[] TrainsOf(Kind k) => Setup.Rules > 3 ? k == Kind.Hall ? onlySettlers : Defs.Get(k).Trains : k == Kind.Market ? nobody : Defs.Get(k).Trains;
-        public Tech[] TechsOf(Kind k) => Setup.Rules > 3 ? k == Kind.Hall ? onlyEras : Defs.Get(k).Techs : early[(int)k];
+        public Tech[] TechsOf(Kind k) => Setup.Rules > 3 ? k == Kind.Hall ? onlyEras : k == Kind.Abbey && Setup.Rules < 7 ? oldRites : Defs.Get(k).Techs : early[(int)k];
         /// <summary>Kann ein Spieler mit diesem Gebäude noch einmal auf die Beine kommen?</summary>
         bool Musters(Entity b) => b.Kind != Kind.Market && b.Kind != Kind.Abbey && TrainsOf(b.Kind).Length > 0;
         /// <summary>Gibt es dieses Gebäude in dieser Partie überhaupt?</summary>

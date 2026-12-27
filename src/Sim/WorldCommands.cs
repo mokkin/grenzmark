@@ -10,11 +10,11 @@ namespace Grenzmark.Sim
         {
             if (c.Player >= Players.Length) return;
             var p = Players[c.Player];
-            if (!p.Active || p.Defeated) return;
+            if (!p.Active || p.Defeated || p.Raider && (c.Type == Cmd.ToAi || c.Type == Cmd.ToHuman)) return;
             int max = Size * One - 1;
             switch (c.Type)
             {
-                case Cmd.Resign: Defeat(p); return;
+                case Cmd.Resign: Retire(p); return;
                 case Cmd.ToAi:
                     p.IsAi = true;
                     Raise(Ev.Info, 0, 0, p.Id, Kind.None, c.Arg == 1 ? "Ab hier führt der Computer die Leute von " + p.Name + "." : p.Name + " hat die Verbindung verloren. Der Computer übernimmt.");
@@ -27,11 +27,15 @@ namespace Grenzmark.Sim
                 case Cmd.Tax: if (c.Arg < TaxHalves.Length) p.Tax = c.Arg; return;
                 case Cmd.Ration: if (c.Arg < RationHalves.Length) p.Ration = c.Arg; return;
                 case Cmd.Tribute: if (Setup.Rules > 4) Tribute(p, c.Target, c.Arg, c.X); return;
+                case Cmd.Bell: if (Setup.Rules > 6 && !p.Raider) Toll(p, c.Arg == 1); return;
+                case Cmd.Summon: if (Setup.Raid && !p.Raider) p.Eager = c.Arg == 1; return;
             }
             if (c.Type != Cmd.Build) { c.X = FMath.Clamp(c.X, 0, max); c.Y = FMath.Clamp(c.Y, 0, max); }
             var group = new List<Entity>();
-            foreach (int id in c.Ids) { var e = Get(id); if (e != null && !e.Dead && e.Inside == 0 && e.Order != Order.Leave && e.Owner == p.Id && !group.Contains(e)) group.Add(e); }
+            foreach (int id in c.Ids) { var e = Get(id); if (e != null && !e.Dead && e.Inside == 0 && e.Order != Order.Leave && (Commands(p.Id, e) || c.Type == Cmd.Unload && Lodged(p.Id, e)) && !group.Contains(e)) group.Add(e); }
             if (group.Count == 0) return;
+            // Wer einen neuen Auftrag bekommt, kehrt nach der Entwarnung nicht zum alten zurück
+            foreach (var e in group) if (e.Fled) { e.Fled = false; e.Job = Order.Idle; e.JobAt = 0; }
             if (Setup.Rules > 4)
             {
                 if (c.Append && Links(c.Type) && group.Exists(e => e.IsUnit)) { Link(c, group); return; }
@@ -75,15 +79,16 @@ namespace Grenzmark.Sim
                     // Türme legen an der Mauer an oder suchen sich im Angriffsmarsch den Weg
                     foreach (var e in group) if (e.Kind == Kind.SiegeTower && !(target.Def.Deck && Dock(e, target, false))) SetOrder(e, Order.AttackMove, 0, target.X, target.Y);
                     foreach (var e in group) if (e.IsUnit && e.Def.Attack > 0 && e.Kind != Kind.Sapper && (!Across(e, target) || Hits(e, target))) SetOrder(e, Order.Attack, target.Id, target.X, target.Y);
+                    if (Listens(target)) foreach (var e in group) if (e.Kind == Kind.Healer && e.Relic == 0) SetOrder(e, Order.Convert, target.Id, target.X, target.Y);
                     break;
                 case Cmd.Board:
-                    if (target == null || target.Owner != p.Id || target.Crew == null) return;
+                    if (target == null || target.Crew == null || target.Owner != p.Id && !Shares(target, p.Id)) return;
                     if (target.Kind == Kind.Tunnel) { var goal = Get(target.Target); if (goal != null) Undermine(group.FindAll(e => e.Kind == Kind.Sapper), goal, false); return; }
                     Board(group, target);
                     break;
                 case Cmd.Unload:
                     foreach (var e in group) if (e.Relic != 0 || e.Kind == Kind.Abbey) { Yield(e); if (e.IsUnit) SetOrder(e, Order.Idle, 0, e.X, e.Y); }
-                    foreach (var e in group) if (Manned(e.Kind) && e.Crew != null) { if (target != null && target.Inside == e.Id) StepOut(e, target); else e.Empty = e.Crew.Count > 0; }
+                    foreach (var e in group) if (Manned(e.Kind) && e.Crew != null) { if (target != null && target.Inside == e.Id) { if (e.Owner == p.Id || Commands(p.Id, target)) StepOut(e, target); } else { e.Empty = e.Crew.Count > 0; e.EmptyOf = e.Owner == p.Id ? -1 : p.Id; } }
                     // Schiffe: Arg 1 = an dieser Küste an Land gehen, 2 = dort im Angriff weiter, 0 = gleich hier
                     var used = new List<(int, int)>(); foreach (var e in group) if (e.IsShip && e.Crew != null && e.Crew.Count > 0) Land(e, c.Arg == 0 ? -1 : c.X, c.Y, c.Arg == 2, used);
                     foreach (var e in group)
@@ -123,7 +128,7 @@ namespace Grenzmark.Sim
                 case Cmd.Delete:
                     foreach (var e in group)
                     {
-                        if (e.IsBuilding && !e.Built) Pay(p.Id, CostOf(p.Id, e.Kind).Percent(100 - 100 * e.Progress / Math.Max(1, e.Def.BuildTicks)), 1);
+                        if (e.Kind == Kind.Lord) continue; if (e.IsBuilding && !e.Built) Pay(p.Id, CostOf(p.Id, e.Kind).Percent(100 - 100 * e.Progress / Math.Max(1, e.Def.BuildTicks)), 1);
                         Kill(e, -1);
                     }
                     break;
@@ -214,7 +219,7 @@ namespace Grenzmark.Sim
             if (!CanPay(p.Id, cost)) return;
             var builders = new List<Entity>();
             foreach (int id in c.Ids) { var e = Get(id); if (e != null && !e.Dead && e.Owner == p.Id && e.Inside == 0 && e.Kind == (afloat ? Kind.FishingBoat : Kind.Settler) && e.Order != Order.Leave && !builders.Contains(e)) builders.Add(e); }
-            if (builders.Count == 0) return;
+            if (builders.Count == 0) return; foreach (var e in builders) e.Fled = false;
             Pay(p.Id, cost);
             if (k == Kind.Drawbridge) { var moat = Get(Occ[c.Y * Size + c.X]); moat.Dead = true; Occ[c.Y * Size + c.X] = 0; }
             var b = AddBuilding(k, p.Id, c.X, c.Y, false, c.Target >= 1 && c.Target <= 4 ? c.Target - 1 : -1); if (k == Kind.Wonder) Raise(Ev.WonderBegun, b.X, b.Y, p.Id, Kind.Wonder, $"{p.Name} beginnt mit dem Bau eines Wunders: {Defs.WonderNames[(int)p.Faction]}.");

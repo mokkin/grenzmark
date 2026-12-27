@@ -14,7 +14,7 @@ namespace Grenzmark.Game
         {
             var m = App.I.Match; var w = m.W; m.View.Vision.RevealAll = true; m.Client.Paused = true; Sky.Fixed = Sky.Noon; int foe = m.Me == 1 ? 2 : 1; foreach (int p in new[] { m.Me, foe }) w.Players[p].Era = 3; var (ox, oy) = Cleared(w, 30); const float F = 1024;
             Entity B(Kind k, int x, int y, int owner) { var b = w.CanPlace(owner, k, ox + x, oy + y) ? w.AddBuilding(k, owner, ox + x, oy + y, true) : null; if (b == null) GD.Print($"  Info: {k} passt nicht auf {x}|{y}"); return b; }
-            Entity U(Kind k, float x, float y, int owner, int hp = 4000) { var u = w.AddUnit(k, owner, (int)((ox + x) * F), (int)((oy + y) * F)); u.MaxHp = u.Hp = hp; return u; }
+            Entity U(Kind k, float x, float y, int owner, int hp = 4000) { var u = w.AddUnit(k, owner, (int)((ox + x) * F), (int)((oy + y) * F)); u.MaxHp = u.Hp = hp; if (k == Kind.Healer && owner != m.Me) u.Devout = int.MaxValue; return u; }
             async Task Look(string name, float x, float y, float zoom, float yaw = CameraRig.Upright) { m.Rig.JumpTo(ox + x, oy + y); m.Rig.Zoom(zoom); m.Rig.Yaw = yaw; await Frames(8); await Shot(name); }
             async Task<bool> Run(Func<bool> until, int ticks) { m.Client.Paused = false; m.Client.Speed = 3; int t0 = w.Tick; RenderingServer.RenderLoopEnabled = false; await Until(() => until() || w.Tick >= t0 + ticks, 60); RenderingServer.RenderLoopEnabled = !lazy; m.Client.Speed = 1; m.Client.Paused = true; await Frames(2); return until(); }
             double Gap(Entity r) => (r.Y - (oy + 15) * F) / F;

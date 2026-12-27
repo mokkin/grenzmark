@@ -181,7 +181,7 @@ namespace Grenzmark.Net
             }
             World.Step(cmds);
             if (IsHost && World.Tick % 20 == 0)
-                foreach (var p in World.Players) if (p.Active && p.Defeated && !reported[p.Id]) { reported[p.Id] = true; link.Send(Msg.SlotDead, w => w.Write((byte)p.Id)); }
+                foreach (var p in World.Players) if (p.Active && !p.Raider && p.Defeated && !reported[p.Id]) { reported[p.Id] = true; link.Send(Msg.SlotDead, w => w.Write((byte)p.Id)); }
             Ticked?.Invoke();
             World.Events.Clear();
             return true;
@@ -266,7 +266,7 @@ namespace Grenzmark.Net
         public void Write(Stream s)
         {
             var w = new BinaryWriter(s);
-            w.Write(Magic); w.Write(Protocol.Oldest + Setup.Rules - 1); w.Write((byte)Slot); Setup.Write(w, Setup.Rules > 3); w.Write(Turns.Count);
+            w.Write(Magic); w.Write(Protocol.Oldest + Setup.Rules - 1); w.Write((byte)Slot); Setup.Write(w, Setup.Rules); w.Write(Turns.Count);
             foreach (var t in Turns) Command.WriteList(w, t);
             w.Flush();
         }
@@ -274,7 +274,7 @@ namespace Grenzmark.Net
         {
             var r = new BinaryReader(s); int magic = r.ReadInt32(); if (magic == Recorder.Magic) return Recorder.Read(r);
             if (magic != Magic) throw new InvalidDataException("Kein passender Spielstand."); int rules = Protocol.RulesOf(r.ReadInt32());
-            var g = new SaveGame { Slot = r.ReadByte(), Setup = GameSetup.Begun(r, rules > 3) }; g.Setup.Rules = rules;
+            var g = new SaveGame { Slot = r.ReadByte(), Setup = GameSetup.Begun(r, rules) };
             int n = r.ReadInt32();
             for (int i = 0; i < n; i++) g.Turns.Add(Command.ReadList(r));
             return g;

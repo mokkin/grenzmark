@@ -86,10 +86,12 @@ static partial class Program
     static void AiFolkTests(int pick)
     {
         int index = 0; const Faction F = Faction.Franken, K = Faction.Wikinger, O = Faction.Osmanen;
-        foreach (var (map, level, seed, folk) in new[] { (MapType.Heide, 3, 4u, new[] { F, K, O }), (MapType.Inseln, 3, 2u, new[] { K, O, K }), (MapType.Freiland, 4, 7u, new[] { O, F, K, F }) })
+        foreach (var (map, level, seed, folk) in new[] { (MapType.Heide, 3, 4u, new[] { F, K, O }), (MapType.Inseln, 3, 3u, new[] { K, O, K }), (MapType.Freiland, 4, 7u, new[] { O, F, K, F }) })
         {
             if (pick >= 0 && index++ != pick) continue; Console.WriteLine($"{map}, Stufe {Skill.Names[level]}: {string.Join(", ", folk.Select(f => Defs.FactionNames[(int)f]))}");
-            GameSetup Alike() { var s = Setup(folk.Length, seed, map, (byte)level); for (int i = 0; i < folk.Length; i++) s.Slots[i].Faction = folk[i]; return s; }
+            // Andere Partien zum Vergleich: SAAT verschiebt die Kartennummer, REGELN nimmt frühere Regeln
+            int Given(string name, int usual) => int.TryParse(Environment.GetEnvironmentVariable(name), out int v) ? v : usual;
+            GameSetup Alike() { var s = Setup(folk.Length, seed + (uint)Given("SAAT", 0), map, (byte)level); s.Rules = Given("REGELN", s.Rules); for (int i = 0; i < folk.Length; i++) s.Slots[i].Faction = folk[i]; return s; }
             World a = new World(Alike()), b = new World(Alike()); bool same = true; var seen = folk.Select(_ => new SortedDictionary<Kind, int>()).ToArray(); var ids = new HashSet<int>(); int stray = 0;
             while (!a.Over && a.Tick < 35 * 1200 && same)
             {

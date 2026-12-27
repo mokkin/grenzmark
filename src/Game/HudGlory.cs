@@ -11,12 +11,12 @@ namespace Grenzmark.Game
         // ------------------------------------------------------------ Fristen
         const float TermW = 452, TermH = 34; int terms;
         Rect TermBox(int i) => new Rect((Ui.W - TermW) / 2, 42 + Below + i * (TermH + 4), TermW, TermH);
-        bool OverTerms { get { for (int i = 0; i < terms; i++) if (TermBox(i).Contains(Ui.Mouse)) return true; return false; } }
+        bool OverTerms { get { if (raidH > 0 && RaidBox.Contains(Ui.Mouse)) return true; for (int i = 0; i < terms; i++) if (TermBox(i).Contains(Ui.Mouse)) return true; return false; } }
         static string Clock(int ticks) { int s = Math.Max(0, (ticks + 19) / 20); return $"{s / 60}:{s % 60:00}"; }
         /// <summary>Oben in der Mitte: welche Entscheidung gerade läuft und wie lange noch. Ein Klick springt hin.</summary>
         void Terms()
         {
-            terms = 0; if (W.Over) return;
+            terms = 0; if (Raid) { Onslaught(); return; } if (W.Over) return;
             foreach (var b in W.Buildings)
             {
                 if (b.Kind != Kind.Wonder || b.Dead || terms > 3) continue; bool own = W.TeamOf(b.Owner) == m.P.Team; string who = b.Owner == m.Me ? "Dein Wunder" : "Wunder von " + W.Players[b.Owner].Name;
@@ -55,7 +55,7 @@ namespace Grenzmark.Game
         }
 
         // ------------------------------------------------------------ Auswahl
-        string Title(Entity s) => s.Kind == Kind.Wonder ? Defs.WonderNames[(int)W.Players[s.Owner].Faction] : s.Def.Name;
+        string Title(Entity s) => s.Kind == Kind.Lord && W.Players[s.Owner].Raider ? "Heerführer" : s.Kind == Kind.Wonder ? Defs.WonderNames[(int)W.Players[s.Owner].Faction] : s.Def.Name;
         /// <summary>Was Kloster, Wunder, Karren und Träger zu berichten haben.</summary>
         string Tale(Entity s)
         {
@@ -81,6 +81,11 @@ namespace Grenzmark.Game
             }
             return t;
         }
+        /// <summary>Turm, Feste oder Halle eines Verbündeten, in der eigene Leute sitzen: nur diese lassen sich herausholen.</summary>
+        void Lodgers(Entity b)
+        {
+            if (!W.Lodged(m.Me, b)) return; while (cards.Count < 6) cards.Add(null); cards.Add(new Card { Label = "Alle\nheraus", Info = "Deine Leute verlassen das Bauwerk deines Verbündeten. Ein Klick auf ein einzelnes Bild rechts daneben holt nur diesen heraus.", Do = () => { m.Vacate(b); Sound.I.Play(Art.Sfx.Order, .5f); } });
+        }
         /// <summary>Befehle für Träger und Kloster.</summary>
         void Keeping(List<Entity> sel)
         {
@@ -91,7 +96,7 @@ namespace Grenzmark.Game
         /// <summary>Warum die Partie entschieden ist.</summary>
         string Verdict()
         {
-            if (!W.Over) return ""; string who = ""; foreach (var p in W.Players) if (p.Active && p.Team == W.WinnerTeam) who += (who == "" ? "" : " und ") + p.Name; bool more = who.Contains(" und ");
+            if (!W.Over) return ""; if (Raid) return RaidVerdict(); string who = ""; foreach (var p in W.Players) if (p.Active && p.Team == W.WinnerTeam) who += (who == "" ? "" : " und ") + p.Name; bool more = who.Contains(" und ");
             if (W.WonBy == Triumph.Wonder) return $"{who} {(more ? "haben" : "hat")} ein Wunder errichtet und sechs Minuten lang behauptet.";
             if (W.WonBy == Triumph.Relics) return $"{who} {(more ? "haben" : "hat")} alle Reliquien acht Minuten lang gehütet.";
             return W.WonBy == Triumph.Points ? $"{who} {(more ? "haben" : "hat")} die nötigen Siegpunkte erreicht." : who == "" ? "" : $"{who} {(more ? "haben" : "hat")} alle Gegner besiegt.";

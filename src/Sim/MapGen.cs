@@ -10,6 +10,7 @@ namespace Grenzmark.Sim
     {
         public static void Generate(World w, Rng rng)
         {
+            if (w.Setup.Raid) { Stronghold(w, rng); return; }
             if (w.Setup.Maritime) { Maritime(w, rng); return; }
             int n = w.Size;
             var ground = w.Ground;

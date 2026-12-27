@@ -16,6 +16,8 @@ namespace Grenzmark.Game
         public static Vector3 V(V3 v) => new Vector3(v.X, v.Y, -v.Z);
         public static Vector3 At(float x, float h, float y) => new Vector3(x, h, -y);
         public static Color C(Rgb c) => new Color(c.R, c.G, c.B);
+        /// <summary>Spielerfarbe für Schrift: dunkle werden so weit aufgehellt, dass sie auf dem Holz der Tafeln zu lesen sind.</summary>
+        public static Color Ink(int owner) { var c = Team(owner); float l = c.Luminance; return l < .34f ? c.Lerp(Colors.White, (.34f - l) / (1 - l)) : c; }
         public static Color Team(int owner) => C(Models.SignalColor(owner)); public static Color Dye(int owner) => C(Models.TeamColor(owner));
         public static float Clamp01(float v) => Mathf.Clamp(v, 0f, 1f);
 
@@ -126,6 +128,7 @@ namespace Grenzmark.Game
         {
             System.Threading.Thread.CurrentThread.Priority = System.Threading.ThreadPriority.BelowNormal;
             for (int v = 0; v < 9; v++) for (int k = (int)(v < 3 ? Kind.Settler : Kind.Sheep); k <= (int)Kind.Boar; k++) if (Moves((Kind)k) && System.Enum.IsDefined(typeof(Kind), (byte)k)) ready.TryAdd(k | v << 16, Shape((Kind)k, v));
+            for (int v = 0; v <= Models.Warlord; v++) ready.TryAdd((int)Kind.Lord | v << 16, Shape(Kind.Lord, v));
             System.Threading.Thread.CurrentThread.Priority = System.Threading.ThreadPriority.Normal;
         });
         static (Model, MeshData) Shape(Kind k, int v) { var near = Models.Build(k, Models.Dyeable, Faction.Boehmen, v); MeshData.Coarse = true; var far = Models.Build(k, Models.Dyeable, Faction.Boehmen, v).Parts[0].Mesh; MeshData.Coarse = false; return (near, far); }
@@ -139,9 +142,11 @@ namespace Grenzmark.Game
         }
         /// <summary>Vergisst ein Gebäude wieder; wer es noch zeigt, behält es.</summary>
         public static void Drop(Kind k, int owner, Faction f) { int key = Key(k, owner, f, 0); cache.Remove(key); drafts.Remove(key); }
+        /// <summary>Welche Spieler Angreifer sind: Ihr Anführer sieht aus wie ein Heerführer, jeder andere wie der Burgherr seines Volkes.</summary>
+        public static readonly bool[] Raiding = new bool[GameSetup.MaxPlayers];
         public static Baked Get(Kind k, int owner, Faction f, int variant)
         {
-            bool moves = Moves(k); int var = k.Scenery() || k.Beast() ? variant % 9 : Models.Fits(k) ? variant : k == Kind.Relic ? variant % 6 : moves || k == Kind.Hut || k == Kind.Mill || k.Structure() && Defs.Get(k).Tilled ? variant % 3 : 0; if (k == Kind.Relic || k == Kind.Wall || k == Kind.Palisade || k == Kind.Stair || k == Kind.Moat || k == Kind.Trap || k == Kind.Pitch || k == Kind.Brazier) { owner = -1; f = 0; } if (moves) { f = 0; if (k >= Kind.Sheep) owner = -1; }
+            bool moves = Moves(k); int var = k == Kind.Lord ? variant == Models.Warlord || owner >= 0 && Raiding[owner] ? Models.Warlord : (int)f : k.Scenery() || k.Beast() ? variant % 9 : Models.Fits(k) ? variant : k == Kind.Relic ? variant % 6 : moves || k == Kind.Hut || k == Kind.Mill || k.Structure() && Defs.Get(k).Tilled ? variant % 3 : 0; if (k == Kind.Relic || k == Kind.Wall || k == Kind.Palisade || k == Kind.Stair || k == Kind.Moat || k == Kind.Trap || k == Kind.Pitch || k == Kind.Brazier) { owner = -1; f = 0; } if (moves) { f = 0; if (k >= Kind.Sheep) owner = -1; }
             int key = (int)k | (owner + 1) << 8 | (int)f << 12 | var << 16; if (cache.TryGetValue(key, out var b)) return b;
             if (moves)
             {
@@ -172,11 +177,13 @@ namespace Grenzmark.Game
     {
         static readonly Dictionary<int, SubViewport> cache = new Dictionary<int, SubViewport>();
         public static Node Host;
-        public static Texture2D Get(Kind k, int owner, Faction f)
+        /// <param name="variant">Spielart, wo das Symbol nicht die übliche zeigen soll, etwa <see cref="Models.Warlord"/>.</param>
+        public static Texture2D Get(Kind k, int owner, Faction f, int variant = 0)
         {
-            int key = (int)k | (owner + 1) << 8 | (int)f << 12; if (cache.TryGetValue(key, out var vp)) return vp.GetTexture();
+            if (k == Kind.Lord && owner >= 0 && ModelCache.Raiding[owner]) variant = Models.Warlord; else if (k == Kind.Relic) variant = 3;
+            int key = (int)k | (owner + 1) << 8 | (int)f << 12 | variant << 16; if (cache.TryGetValue(key, out var vp)) return vp.GetTexture();
             // Schiffe von der Seite, Leute und Tiere schräg von vorn, Gebäude mit der Vorderseite
-            bool ship = k.Mobile() && Defs.Get(k).IsShip, unit = k.Mobile() || k.Beast(), wet = k == Kind.Harbor || k == Kind.Weir, long_ = k.Beast() || (Defs.Get(k).Tags & Tag.Mounted) != 0; var baked = ModelCache.Get(k, owner, f, k == Kind.Relic ? 3 : 0); var root = new Node3D { Rotation = Util.Yaw(ship ? 262 : long_ ? 240 : unit ? 205 : 180) };
+            bool ship = k.Mobile() && Defs.Get(k).IsShip, unit = k.Mobile() || k.Beast(), wet = k == Kind.Harbor || k == Kind.Weir, long_ = k.Beast() || (Defs.Get(k).Tags & Tag.Mounted) != 0; var baked = ModelCache.Get(k, owner, f, variant); var root = new Node3D { Rotation = Util.Yaw(ship ? 262 : long_ ? 240 : unit ? 205 : 180) };
             if (wet) { var m = Afloat(baked.Source, k); root.AddChild(new MeshInstance3D { Mesh = Util.ToMesh(m), MaterialOverride = Calm() }); return Shoot(key, root, new List<Part> { new Part { Mesh = m } }, 28, 35, .5f); }
             ModelCache.Spawn(baked, root, Calm()); var parts = baked.Source.Rig != null ? new List<Part> { new Part { Mesh = baked.Posed } } : baked.Source.Parts;
             return Shoot(key, root, parts, ship ? 16 : 28, unit ? 20 : 35, ship ? .62f : .45f);
@@ -236,6 +243,13 @@ namespace Grenzmark.Game
         public static int AiLevel { get => Mathf.Clamp(Get("ailevel", Skill.Normal), 0, Skill.Count - 1); set => Set("ailevel", value); }
         /// <summary>Zuletzt gewähltes Volk, −1 = noch keins.</summary>
         public static int Folk { get => Get("folk", -1); set => Set("folk", value); }
+        /// <summary>Einzelspiel: zuletzt gewählte Spielart, im Überfallmodus dazu Zahl der Wellen und Stärke der Angreifer.</summary>
+        public static bool Raid { get => Get("ueberfall", false); set => Set("ueberfall", value); }
+        public static int Waves { get => Get("wellen", 15) is 10 or 15 or 20 or GameSetup.Endless ? Get("wellen", 15) : 15; set => Set("wellen", value); }
+        public static int Fury { get => Mathf.Clamp(Get("angreifer", 1), 0, GameSetup.Furies - 1); set => Set("angreifer", value); }
+        /// <summary>Meiste Wellen, die auf dieser Stufe ohne Ende abgewehrt wurden.</summary>
+        public static int Best(int fury) => Get("bestwert" + fury, 0);
+        public static void Beat(int fury, int waves) { if (waves > Best(fury)) Set("bestwert" + fury, waves); }
         public static bool Daytime { get => Get("day", true); set => Set("day", value); }
         public static bool Shadows { get => Get("shadow", true); set => Set("shadow", value); }
         public static void Apply()

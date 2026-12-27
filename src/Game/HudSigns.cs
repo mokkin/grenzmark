@@ -9,15 +9,15 @@ namespace Grenzmark.Game
     sealed partial class Hud
     {
         // ------------------------------------------------------------ Unbesetzte Arbeitsplätze
-        readonly Dictionary<int, float> since = new Dictionary<int, float>(); readonly List<Entity> vacant = new List<Entity>(); readonly List<(Entity b, Vector2 at, float r)> signs = new List<(Entity, Vector2, float)>(); int nextVacant; float wide;
+        readonly Dictionary<int, float> since = new Dictionary<int, float>(); readonly List<Entity> vacant = new List<Entity>(); readonly List<(Entity b, Vector2 at, float r)> signs = new List<(Entity, Vector2, float)>(); int nextVacant; float wide; readonly HashSet<int> kept = new HashSet<int>();
         /// <summary>So lange muss ein Arbeitsplatz leer stehen, bis das Schild erscheint: Beim Wechsel des Arbeiters flackert nichts.</summary>
         const float Patience = 1.2f;
         public int VacantCount => vacant.Count;
         static bool Workplace(Entity b) => b.Built && !b.Dead && (b.Def.Tilled || b.Def.Crafts);
         void Vacancies()
         {
-            vacant.Clear(); signs.Clear(); if (m.P.Defeated) return;
-            foreach (var b in W.Buildings) if (b.Owner == m.Me && Workplace(b)) { if (W.WorkerOf(b) != null) since.Remove(b.Id); else { since.TryAdd(b.Id, App.Now); if (App.Now - since[b.Id] > Patience) vacant.Add(b); } }
+            vacant.Clear(); signs.Clear(); if (m.P.Defeated) return; if (m.P.Alarm) { since.Clear(); return; } kept.Clear(); foreach (var u in W.Units) if (u.Fled && u.Owner == m.Me) kept.Add(u.JobAt); foreach (var b in W.Buildings) if (b.Crew != null) foreach (var u in b.Crew) if (u.Fled && u.Owner == m.Me) kept.Add(u.JobAt);     // nach der Entwarnung ist mancher noch auf dem Weg
+            foreach (var b in W.Buildings) if (b.Owner == m.Me && Workplace(b)) { if (W.WorkerOf(b) != null || kept.Contains(b.Id)) since.Remove(b.Id); else { since.TryAdd(b.Id, App.Now); if (App.Now - since[b.Id] > Patience) vacant.Add(b); } }
             // Aus der Nähe größer, von weit oben noch gut zu sehen
             float r = 15 * Mathf.Clamp(26 / m.Rig.Distance, .78f, 1.3f); var folk = m.P.Faction;
             foreach (var b in vacant)
@@ -35,7 +35,7 @@ namespace Grenzmark.Game
         {
             if (vacant.Count == 0) return; var b = vacant[nextVacant++ % vacant.Count]; m.Selection.Clear(); m.Selection.Add(b); m.Rig.JumpTo(b.X * Util.F, b.Y * Util.F);
         }
-        Rect VacantBox => new Rect(Ui.W - 152 - wide, 42, wide, 28);
+        Rect VacantBox => new Rect(Ui.W - 192 - wide, 42, wide, 28);
         void VacantButton()
         {
             if (vacant.Count == 0) { wide = 0; return; }

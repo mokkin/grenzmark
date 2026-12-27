@@ -205,11 +205,12 @@ namespace Grenzmark.Sim
         {
             for (int i = 0; i < Squads.Count; i++) if (!StepSquad(Squads[i])) { foreach (var e in Squads[i].Men) if (e.Squad == Squads[i]) e.Squad = null; Squads.RemoveAt(i--); }
         }
-        static bool Marching(Entity e, Squad s) => !e.Dead && e.Inside == 0 && e.Squad == s && (e.Order == Order.Move || e.Order == Order.AttackMove || e.ResumeAttackMove && (e.Order == Order.Attack || e.Order == Order.Heal));
+        static bool Marching(Entity e, Squad s) => !e.Dead && e.Inside == 0 && e.Squad == s && (e.Order == Order.Move || e.Order == Order.AttackMove || e.ResumeAttackMove && (e.Order == Order.Attack || e.Order == Order.Heal || e.Order == Order.Convert));
         /// <summary>Rückt den Anker weiter. false: Die Truppe ist am Ziel oder hat sich aufgelöst.</summary>
         bool StepSquad(Squad s)
         {
-            s.Men.RemoveAll(e => { if (Marching(e, s)) return false; if (e.Squad == s) e.Squad = null; return true; });
+            // Wer auf die Leiter steigt, geht ab da für sich, sonst holte ihn die Truppe außen wieder herunter
+            s.Men.RemoveAll(e => { if (Marching(e, s) && !(Setup.Rules > 6 && (e.Up || e.Climb > 0))) return false; if (e.Squad == s) e.Squad = null; return true; });
             int fights = 0, late = 0, there = 0, pace = int.MaxValue; long gap = 0; bool joined = false;
             foreach (var e in s.Men)
             {
@@ -218,7 +219,7 @@ namespace Grenzmark.Sim
                     // Wer den Anschluss verloren hat, tritt wieder ein, sobald er die Truppe einholt
                     if (e.Late < 0) { e.Late++; continue; } if ((Tick + e.Id) % 8 != 0 || e.Order == Order.Attack || FMath.Dist(e.X, e.Y, s.X, s.Y) > s.Wide + 4 * One) continue; e.Stray = false; joined = true;
                 }
-                there++; pace = Math.Min(pace, SpeedOf(e)); if (e.Order == Order.Attack || e.Order == Order.Heal) { if (FMath.Dist(e.X, e.Y, s.X, s.Y) < Astray + s.Wide) fights++; else { e.Stray = true; there--; } e.Late = 0; continue; } if (joined) continue;
+                there++; pace = Math.Min(pace, SpeedOf(e)); if (e.Order == Order.Attack || e.Order == Order.Heal || e.Order == Order.Convert) { if (FMath.Dist(e.X, e.Y, s.X, s.Y) < Astray + s.Wide) fights++; else { e.Stray = true; there--; } e.Late = 0; continue; } if (joined) continue;
                 var (x, y) = Berth(s, e); int d = FMath.Dist(e.X, e.Y, x, y); gap += Math.Min(d, 20 * One); if (d <= Behind) { e.Late = 0; continue; } late++; if (++e.Late > Patience) { e.Stray = true; e.Late = -Patience; }
             }
             if (there < 2) return false;

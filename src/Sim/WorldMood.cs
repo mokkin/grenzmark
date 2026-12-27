@@ -24,7 +24,11 @@ namespace Grenzmark.Sim
 
         /// <summary>Arbeitstempo in Prozent beim Sammeln, im Handwerk und bei der Ausbildung: 80 bis 120.</summary>
         public int Vigor(int player) => 100 + (Players[player].Mood - 50) * 2 / 5;
-        public int SettlersOf(int player) { int n = 0; foreach (var u in Units) if (u.Owner == player && u.Kind == Kind.Settler && !u.Dead && u.Order != Order.Leave) n++; return n; }
+        public int SettlersOf(int player)
+        {
+            int n = 0; foreach (var u in Units) if (u.Owner == player && u.Kind == Kind.Settler && !u.Dead && u.Order != Order.Leave) n++;
+            if (Setup.Rules > 6) foreach (var b in Buildings) if (b.Crew != null) foreach (var c in b.Crew) if (c.Owner == player && c.Kind == Kind.Settler) n++; return n;      // auch wer drinnen Schutz sucht
+        }
         /// <summary>So viele Leute finden in den Schenken Platz.</summary>
         public int GuestsOf(int player) { int n = 0; foreach (var b in Buildings) if (b.Owner == player && b.Built && !b.Dead) n += b.Def.Guests; return Math.Min(n, Players[player].Pop); }
 
@@ -45,7 +49,7 @@ namespace Grenzmark.Sim
         {
             foreach (var p in Players)
             {
-                if (!p.Active || p.Defeated) continue;
+                if (!p.Active || p.Defeated || p.Raider) continue;
                 Dine(p); Drink(p); p.Purse += SettlersOf(p.Id) * TaxHalves[p.Tax] + AlmsOf(p); p.Stock[3] += p.Purse / 120; p.Purse %= 120;
                 if (Tick % 40 == 10) p.Mood += Math.Sign(SwayOf(p).Goal - p.Mood);
                 if (Tick % 200 == 10) Reckon(p);
@@ -82,7 +86,7 @@ namespace Grenzmark.Sim
             int guests = GuestsOf(p.Id); if (guests == 0) p.Merry = Ease(p.Merry, 0); else if (p.Rounds > 0 || p.Stock[(int)Res.Beer] > 0) p.Merry = Ease(p.Merry, (p.Rounds > 0 ? 100 * (p.Rounds - p.Dry) / p.Rounds : 100) * guests / Math.Max(1, p.Pop));
             p.Meals = p.Loaves = p.Missed = p.Rounds = p.Dry = 0; if (p.Grief > 0) p.Grief--;
             if (p.Mood < Leaving) { p.Drift = Math.Min(p.Drift, 0) - 1; if (p.Drift <= -2) { p.Drift = 0; Depart(p); } }
-            else if (p.Mood >= Joining && p.Pop < p.PopCap && SettlersOf(p.Id) < JoinLimit) { p.Drift = Math.Max(p.Drift, 0) + 1; if (p.Drift >= 4) { p.Drift = 0; Welcome(p); } }
+            else if (p.Mood >= Joining && p.Pop < p.PopCap && SettlersOf(p.Id) < JoinLimit) { p.Drift = Math.Max(p.Drift, 0) + 1; if (p.Drift >= 4 && !p.Alarm && Bands.Count == 0) { p.Drift = 0; Welcome(p); } }
             else p.Drift = 0;
         }
         /// <summary>Ein Siedler packt sein Bündel und geht zum Kartenrand; ein kleiner Kern bleibt immer.</summary>
@@ -90,6 +94,7 @@ namespace Grenzmark.Sim
         {
             if (SettlersOf(p.Id) <= Core) return; Entity who = null;
             foreach (var u in Units) if (u.Owner == p.Id && u.Kind == Kind.Settler && !u.Dead && u.Order != Order.Leave && (who == null || u.Order == Order.Idle && who.Order != Order.Idle)) who = u;
+            if (who == null) return; who.Fled = false;
             Verge(who.X, who.Y, RegionAt(who.X >> 10, who.Y >> 10), out int x, out int y); SetOrder(who, Order.Leave, 0, x * One + 512, y * One + 512); who.Carry = Res.None; who.CarryAmount = who.WorkAcc = 0;
             Raise(Ev.Leave, who.X, who.Y, p.Id, Kind.Settler);
         }

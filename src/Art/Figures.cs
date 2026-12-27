@@ -311,6 +311,7 @@ namespace Grenzmark.Art
                 case Kind.Axeman: AxeThrower(m, b, team, v); break;
                 case Kind.Berserker: Berserk(m, b, team, v); break;
                 case Kind.Janissary: Janissary(m, b, team, v); break;
+                case Kind.Lord: Lord(m, b, team, v); break;
                 case Kind.FishingBoat: case Kind.Ferry: case Kind.Cog: case Kind.FireShip: case Kind.ThunderCog: case Kind.Longship: case Kind.Dromon: case Kind.Drekkar: Ship(m, k, team, v); return;
 
                 // ---------------------------------------------------- Berittene

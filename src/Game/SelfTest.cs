@@ -43,7 +43,7 @@ namespace Grenzmark.Game
         async Task Run()
         {
             if (Part != "spaet" && Part != "seefahrt" && Part != "schau" && Part != "nacht" && Part != "burg" && Part != "kiburg" && Part != "menue" && Part != "ufer" && Part != "turm" && Part != "mineure" && Part != "siedlung" && Part != "see" && Part != "wache" && Part != "posten" && Part != "gebiet") Options.Detail = 0; if (Part == "partie") Options.Shadows = false;     // Rechner ohne Grafikkarte zeichnen das Gras sehr langsam
-            App.Bare = OS.GetEnvironment("KULISSE") == "" && (Part == "einladen" || Part == "eingeladen" || Part == "spaetgast" || Part == "absturz" || Part == "voelker" || Part == "voelkerwahl" || Part == "wiederholung" || Part == "formation" || Part == "kette" || Part == "hilfe" || Part == "bewegung" || Part == "seefahrt" || Part == "werft" || Part == "see" || Part == "seeschlacht" || Part == "ende" || Part == "gastgeber" || Part == "gast" || Part == "nachzuegler" || Part == "galerie" || Part == "symbole" || Part == "partie" || Part == "klang" || Part == "musik" || Part == "kampfklang" || Part == "burg" || Part == "kiburg" || Part == "sturm" || Part == "leitern" || Part == "ufer" || Part == "turm" || Part == "mineure" || Part == "siedlung" || Part == "bau" || Part == "drehen" || Part == "wache" || Part == "posten" || Part == "gebiet" || Part == "seiten" || Part == "reliquien" || Part == "handel" || Part == "wunder"); lazy = Part == "menue" || Part == "partie" || App.Bare && Part != "galerie" && Part != "symbole" && Part != "bewegung" && Part != "werft"; if (lazy) RenderingServer.RenderLoopEnabled = false;
+            App.Bare = OS.GetEnvironment("KULISSE") == "" && (Part == "ueberfallmenue" || Part == "ueberfall" || Part == "grossangriff" || Part == "ausgang" || Part == "bekehren" || Part == "glocke" || Part == "einladen" || Part == "eingeladen" || Part == "spaetgast" || Part == "absturz" || Part == "voelker" || Part == "voelkerwahl" || Part == "wiederholung" || Part == "formation" || Part == "kette" || Part == "hilfe" || Part == "bewegung" || Part == "seefahrt" || Part == "werft" || Part == "see" || Part == "seeschlacht" || Part == "ende" || Part == "gastgeber" || Part == "gast" || Part == "nachzuegler" || Part == "galerie" || Part == "symbole" || Part == "partie" || Part == "klang" || Part == "musik" || Part == "kampfklang" || Part == "burg" || Part == "kiburg" || Part == "sturm" || Part == "leitern" || Part == "ufer" || Part == "turm" || Part == "mineure" || Part == "siedlung" || Part == "bau" || Part == "drehen" || Part == "wache" || Part == "posten" || Part == "gebiet" || Part == "seiten" || Part == "reliquien" || Part == "handel" || Part == "wunder"); lazy = Part == "menue" || Part == "partie" || App.Bare && Part != "galerie" && Part != "symbole" && Part != "bewegung" && Part != "werft"; if (lazy) RenderingServer.RenderLoopEnabled = false;
             await Frames(10); float cx = Ui.W / 2;
             switch (Part)
             {
@@ -81,6 +81,12 @@ namespace Grenzmark.Game
                 case "reliquien": case "handel": case "wunder": await Start(cx); await GloryScene(); break;
                 case "seiten": await Start(cx); await Sides(); break;
                 case "kiburg": await AiCastle(); break;
+                case "ueberfallmenue": await RaidMenu(cx); break;
+                case "ueberfall": await Onslaught(); break;
+                case "grossangriff": await GreatAssault(); break;
+                case "ausgang": await Outcome(); break;
+                case "bekehren": await Start(cx); await Conversion(); break;
+                case "glocke": await Start(cx); await Tocsin(); break;
                 case "gastgeber": case "gast": case "nachzuegler": case "einladen": case "eingeladen": case "spaetgast": await Online(cx); break;
                 default: Check(false, "unbekannter Abschnitt " + Part); break;
             }
@@ -141,7 +147,7 @@ namespace Grenzmark.Game
             {
                 if (OS.GetEnvironment("NUR") is string only && only != "" && !Array.Exists(only.Split('|'), name.Contains)) return; foreach (var c in root.GetChildren()) c.QueueFree();
                 var ground = new Art.MeshData(); ground.At(0, -.1f, 0).Box(40, .1f, 40, new Art.Rgb(0x86A552, Art.Mat.Grass)); root.AddChild(new MeshInstance3D { Mesh = Util.ToMesh(ground), MaterialOverride = lit });
-                foreach (var (k, o, f, v, x, z, yaw) in set) if (ModelCache.Get(k, o, f, v).Source.Rig != null) crowd.Draw(ModelCache.Get(k, o, f, v), new Transform3D(Basis.FromEuler(Util.Yaw(yaw)), Util.At(x, 0, z)), Until(k, v + 3, 1 + v, (a, t) => { a.Job = (Art.Models.Job)(v % 4); a.Bridge = v == 1 ? 1 : 0; })); else { var n = new Node3D { Position = Util.At(x, 0, z), Rotation = Util.Yaw(yaw) }; root.AddChild(n); ModelCache.Spawn(ModelCache.Get(k, o, f, v), n, k == Kind.Tree || k == Kind.Berries ? leaf : Defs.Get(k).Tilled ? Util.Grown(k) : lit); }
+                foreach (var (k, o, f, v, x, z, yaw) in set) if (ModelCache.Get(k, o, f, v).Source.Rig != null) crowd.Draw(ModelCache.Get(k, o, f, v), new Transform3D(Basis.FromEuler(Util.Yaw(yaw)), Util.At(x, 0, z)), Until(k, k == Kind.Lord ? v : v + 3, 1 + v, (a, t) => { a.Job = (Art.Models.Job)(v % 4); a.Bridge = v == 1 ? 1 : 0; })); else { var n = new Node3D { Position = Util.At(x, 0, z), Rotation = Util.Yaw(yaw) }; root.AddChild(n); ModelCache.Spawn(ModelCache.Get(k, o, f, v), n, k == Kind.Tree || k == Kind.Berries ? leaf : Defs.Get(k).Tilled ? Util.Grown(k) : lit); }
                 int tris = 0; foreach (var e in set) foreach (var me in ModelCache.Get(e.k, e.owner, e.f, e.v).Meshes) tris += me.SurfaceGetArrayLen(0) / 3; GD.Print($"  Info: {name} {tris / set.Count} Dreiecke je Modell"); crowd.Flush();
                 // NAH=x,y,z,Abstand[,Neigung[,Drehung]] holt einen Punkt des Aufbaus heran, mehrere durch Strichpunkt getrennt
                 float turn = 0; int shot = 0; var views = OS.GetEnvironment("NAH") is string near && near != "" ? near.Split(';') : new[] { "" };
@@ -154,6 +160,7 @@ namespace Grenzmark.Game
             var l = new System.Collections.Generic.List<(Kind, int, Faction, int, float, float, float)>(); int i = 0;
             foreach (var k in new[] { Kind.Settler, Kind.Spearman, Kind.Swordsman, Kind.Archer, Kind.Healer, Kind.Thresher, Kind.Hammerer, Kind.Harpooner, Kind.Stalker, Kind.Axeman, Kind.Berserker, Kind.Janissary }) l.Add((k, i % 8, Faction.Boehmen, i, -4.4f + .8f * i++, 0, 165 + 8 * (i % 3)));
             await Take("g1-fusstruppen", new Vector3(0, .42f, 0), 8.8f, .22f, l);
+            l.Clear(); for (i = 0; i < 10; i++) l.Add((Kind.Lord, i % 8, (Faction)Math.Min(i, 8), i, -3.6f + .8f * i, 0, 172 + 6 * (i % 3))); await Take("g45-burgherren", new Vector3(0, .5f, 0), 7.6f, .2f, l); foreach (var one in l.ToArray()) { l.Remove(one); l.Add((one.Item1, one.Item2, one.Item3, one.Item4, one.Item5, one.Item6, one.Item7 + 180)); } await Take("g46-burgherren-hinten", new Vector3(0, .5f, 0), 7.6f, .35f, l);
             l.Clear(); i = 0; foreach (var k in new[] { Kind.Scout, Kind.Rider, Kind.HorseArcher, Kind.Cataphract, Kind.Ram, Kind.Catapult }) l.Add((k, i, Faction.Boehmen, i, -3.6f + 1.45f * i++, 0, 140));
             await Take("g2-reiter", new Vector3(0, .6f, 0), 7.6f, .3f, l);
             l.Clear(); for (i = 0; i < 9; i++) { l.Add((Kind.Hall, i % 8, (Faction)i, 0, (i % 3 - 1) * 5f, 4.6f - 4.8f * (i / 3), 200)); }
@@ -197,7 +204,7 @@ namespace Grenzmark.Game
         async Task Menus(float cx)
         {
             await Shot("01-hauptmenue");
-            await Gui(cx, 253 + 58 * 5); await Shot("02-hilfe"); for (int i = 1; i < 12; i++) { await Gui(cx + Hud.TabAt(i), Ui.H / 2 - 295); await Frames(4); if (i == 9) await Until(() => Showpiece.Show(Faction.Boehmen, 0) >= 1, 15); await Shot("02-hilfe" + (i + 1)); } await Gui(cx, Ui.H / 2 + 370 - 33);
+            await Gui(cx, 253 + 58 * 5); await Shot("02-hilfe"); for (int i = 1; i < 13; i++) { await Gui(cx + Hud.TabAt(i), Ui.H / 2 - 295); await Frames(4); if (i == Hud.FolkTab) await Until(() => Showpiece.Show(Faction.Boehmen, 0) >= 1, 15); await Shot("02-hilfe" + (i + 1)); } await Gui(cx, Ui.H / 2 + 370 - 33);
             await Gui(cx, 253 + 58 * 4); await Shot("03-optionen"); await Gui(cx, 195 + 558 - 35);
             await Gui(cx, 253 + 58); await Shot("04-mehrspieler"); await Gui(cx - 430 + 114, 195 + 554 - 40);
             await Gui(cx, 253); await Shot("05-einzelspiel"); await Gui(cx - 430 + 24 + 300, 195 + 60 + 18); await Frames(3); await Until(() => Showpiece.Show(Faction.Boehmen, 0) >= 1, 15); await Shot("05-voelkerwahl"); var tile = Tile(7); await Gui(tile.X, tile.Y); Check(await Until(() => Options.Folk == 7 && App.I.Town == Faction.Wikinger, 60), "Wikinger gewählt: Im Hintergrund steht nun ihr Dorf"); async Task Flip(int n) { for (int i = 0; i < n; i++) await Gui(cx - 430 + 150, 195 + 60 + 314 + 17); } await Flip(3); await Shot("05-seekarte"); await Flip(4); await Gui(cx - 430 + 150, 195 + 60 + 314 + 84 + 17); await Shot("05-ohne-wunder"); await Gui(cx - 430 + 114, 195 + 572 - 40);

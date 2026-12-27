@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Grenzmark.Sim
 {
     /// <summary>
-    /// Besatzung in Wachtürmen und Festen: Schützen schießen von drinnen mit, alle anderen reichen Pfeile zu, Verletzte erholen sich.
+    /// Besatzung in Wachtürmen, Festen und Markthallen: Schützen schießen von drinnen mit, alle anderen reichen Pfeile zu, Verletzte erholen sich.
     /// Wer drinnen ist, steht nur in der Crew des Gebäudes und kann nicht getroffen werden, solange es steht.
     /// </summary>
     public sealed partial class World
@@ -12,9 +12,14 @@ namespace Grenzmark.Sim
         /// <summary>Prozent, um die jeder Helfer ohne Bogen den Beschuss des Gebäudes beschleunigt; höchstens doppelt so schnell.</summary>
         public const int Loader = 12;
         /// <summary>Gebäude, die sich bemannen lassen.</summary>
-        public static bool Manned(Kind k) => k == Kind.Tower || k == Kind.Fortress;
+        public static bool Manned(Kind k) => k == Kind.Tower || k == Kind.Fortress || k == Kind.Hall;
         /// <summary>In den Turm passt nur Fußvolk, in die Feste auch, wer reitet; Geschütze bleiben draußen.</summary>
         static bool Garrisons(Entity e, Entity b) => b.Built && e.IsUnit && !e.IsShip && e.Order != Order.Leave && (e.Def.Tags & (Tag.Siege | (b.Kind == Kind.Fortress ? 0 : Tag.Mounted))) == 0;
+
+        /// <summary>Türme, Festen und Hallen stehen auch den Verbündeten offen.</summary>
+        public bool Shares(Entity b, int player) => Setup.Rules > 6 && Manned(b.Kind) && b.Owner >= 0 && player >= 0 && b.Owner != player && TeamOf(b.Owner) == TeamOf(player);
+        /// <summary>Hat dieser Spieler Leute in dem Turm oder der Feste eines Verbündeten?</summary>
+        public bool Lodged(int player, Entity b) => Shares(b, player) && b.Crew != null && b.Crew.Exists(c => Commands(player, c));
 
         /// <summary>Verteilt eine Gruppe auf das gewünschte Bauwerk und, wenn es voll ist, auf weitere eigene in der Nähe.</summary>
         void Garrison(List<Entity> group, Entity into)
@@ -43,7 +48,8 @@ namespace Grenzmark.Sim
                 var t = NearestEnemyUnit(b.X, b.Y, b.Owner, RangeOf(c) + far, c.Def.MinRange); c.Target = t == null ? 0 : t.Id; if (t == null) continue;
                 c.NextAttack = Tick + CooldownOf(c); c.LastAttackTick = Tick; Strike(c, t, DistTo(b.X, b.Y, t));
             }
-            if (b.Empty && Tick >= b.Gang) { b.Gang = Tick + 6; if (b.Crew.Count == 0 || !StepOut(b, b.Crew[0])) b.Empty = false; }
+            if (b.Empty && Tick >= b.Gang) { b.Gang = Tick + 6; var next = b.Crew.Find(c => b.EmptyOf < 0 || Commands(b.EmptyOf, c)); if (next == null || !StepOut(b, next)) b.Empty = false; }
+            if (Setup.Rules > 6) Dismiss(b);
         }
         /// <summary>Einer tritt vor die Tür und macht dem Nächsten Platz. false, wenn draußen alles versperrt ist.</summary>
         bool StepOut(Entity b, Entity u)

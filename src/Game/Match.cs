@@ -24,7 +24,7 @@ namespace Grenzmark.Game
         /// <param name="old">Wiedergabe: die Darstellung vor dem Sprung in der Zeit.</param>
         public void Init(GameClient c, bool solo, Camera3D cam, Match old = null)
         {
-            Client = c; W = c.World; Me = old?.Me ?? c.Slot; Solo = solo;
+            Client = c; W = c.World; Me = old?.Me ?? c.Slot; Solo = solo; foreach (var p in W.Players) ModelCache.Raiding[p.Id] = p.Raider; before = Options.Best(W.Setup.Fury);
             View = new WorldView(); AddChild(View); View.Init(c, Me);
             Rig = new CameraRig { Cam = cam }; Rig.Limit = W.Size; Rig.JumpTo(P.StartX, P.StartY);
             Hud = new Hud(this);
@@ -33,7 +33,7 @@ namespace Grenzmark.Game
             c.Ticked += OnTick; if (Watching) { if (old != null) Inherit(old); wasOver = wasDefeated = true; chatSeen = c.Chat.Count; View.Regard(Me, AllSeeing, c.Past); if (old == null) Note("Wiederholung: Die Leiste oben führt durch die Partie. F1 zeigt die Tasten.", Colors.White); return; }
             // Spielstand einer schon entschiedenen Partie: gleich weiterspielen oder zusehen
             if (W.Over || P.Defeated) { wasOver = W.Over; wasDefeated = P.Defeated; View.Vision.RevealAll = true; }
-            Note("Willkommen in der Grenzmark! F1 zeigt die Steuerung.", Colors.White);
+            Note("Willkommen in der Grenzmark! F1 zeigt die Steuerung.", Colors.White); if (W.Setup.Raid && !W.Over && !P.Defeated) Briefing();
             if (W.Setup.Maritime && !W.Over && !P.Defeated && !W.Buildings.Exists(b => b.Owner == Me && b.Kind == Kind.Harbor)) Note(W.Setup.Map == MapType.Inseln ? "Jeder lebt auf seiner eigenen Insel. Ein Hafen am Ufer baut Kähne und Schiffe." : "Im Meer gibt es reiche Fischgründe. Ein Hafen am Ufer baut die Kähne dazu.", new Color(.75f, .9f, 1));
         }
         public override void _ExitTree() { if (Client != null) Client.Ticked -= OnTick; }
@@ -148,7 +148,7 @@ namespace Grenzmark.Game
         public void Issue(Cmd t, int target = 0, int x = 0, int y = 0, byte arg = 0, bool append = false, Predicate<Entity> who = null)
         {
             var ids = new List<int>();
-            foreach (var e in Selection) if (e.Owner == Me && (who == null || who(e))) ids.Add(e.Id);
+            foreach (var e in Selection) if (W.Commands(Me, e) && (who == null || who(e))) ids.Add(e.Id);
             if (ids.Count == 0) return;
             Client.Issue(new Command { Type = t, Ids = ids.ToArray(), Target = target, X = x, Y = y, Arg = arg, Append = append });
         }
@@ -203,12 +203,12 @@ namespace Grenzmark.Game
             }
             if (In.Pressed(Key.Space) && hasAlarm) Rig.JumpTo(alarmAt.X, alarmAt.Y);
             if (In.Pressed(Key.Backtab) || In.Pressed(Key.Tab) && Shift) Hud.ShowVacant(); else if (In.Pressed(Key.Tab)) SelectIdle(); if (In.Pressed(Key.L)) { Hud.ShowMood = !Hud.ShowMood; Sound.I.Play(Sfx.Click); }
-            if (In.Pressed(Key.H)) Cycle(W.Buildings.FindAll(b => b.Owner == Me && b.Kind == Kind.Hall), ref hallIndex);
+            if (In.Pressed(Key.H)) if (Shift && W.Lord != null) SeekLord(); else Cycle(W.Buildings.FindAll(b => b.Owner == Me && b.Kind == Kind.Hall), ref hallIndex); if (In.Pressed(Key.O)) Toll();
             if (In.Pressed(Key.Delete)) DeleteSelected();
             for (int i = 0; i < 10; i++)
             {
                 if (!In.Pressed(Key.Key0 + i)) continue;
-                if (In.Ctrl) { groups[i].Clear(); foreach (var e in Selection) if (e.Owner == Me) groups[i].Add(e.Id); if (groups[i].Count > 0) Note("Gruppe " + i + " gesetzt.", Colors.White); }
+                if (In.Ctrl) { groups[i].Clear(); foreach (var e in Selection) if (W.Commands(Me, e)) groups[i].Add(e.Id); if (groups[i].Count > 0) Note("Gruppe " + i + " gesetzt.", Colors.White); }
                 else
                 {
                     if (!Shift) Selection.Clear();
@@ -221,7 +221,7 @@ namespace Grenzmark.Game
             if (Placing != Kind.None && World.Turns(Placing) && In.Pressed(Key.R) && !In.Ctrl) Rotate(Shift); else Hud.Hotkeys();
         }
         static bool Shift => In.Shift;
-        bool Idle(Entity u) => u.Owner == Me && (u.Def.Tags & Tag.Worker) != 0 && u.Order == Order.Idle && u.Inside == 0;
+        bool Idle(Entity u) => u.Owner == Me && (u.Def.Tags & Tag.Worker) != 0 && u.Order == Order.Idle && u.Inside == 0 && !u.Fled;
         public int IdleCount { get { int n = 0; foreach (var u in W.Units) if (Idle(u)) n++; return n; } }
         public void SelectIdle() => Cycle(W.Units.FindAll(Idle), ref idleIndex);
         void Cycle(List<Entity> l, ref int i)
@@ -232,9 +232,9 @@ namespace Grenzmark.Game
         public void DeleteSelected()
         {
             // Zur Sicherheit immer nur eines auf einmal, außer mit Umschalt
-            var own = Selection.FindAll(e => e.Owner == Me);
-            if (own.Count == 0) return;
-            if (Shift) Issue(Cmd.Delete); else { int id = own[0].Id; Issue(Cmd.Delete, who: e => e.Id == id); }
+            var own = Selection.FindAll(e => e.Owner == Me && e.Kind != Kind.Lord);
+            if (own.Count == 0) { if (Selection.Exists(e => e.Kind == Kind.Lord && W.Commands(Me, e))) Denied("Den Burgherrn schickt niemand fort."); return; }
+            if (Shift) Issue(Cmd.Delete, who: own.Contains); else { int id = own[0].Id; Issue(Cmd.Delete, who: e => e.Id == id); }
         }
 
         // ------------------------------------------------------------ Maus
@@ -316,15 +316,15 @@ namespace Grenzmark.Game
         /// <summary>Rechtsklick auf Ort oder Ziel; auch von der Übersichtskarte aufgerufen.</summary>
         public void Context(Vector2 g, Entity t)
         {
-            if (Watching || Selection.Count == 0 || Selection[0].Owner != Me) return;
+            if (Watching || Selection.Count == 0 || !W.Commands(Me, Selection[0])) return;
             if (Selection.TrueForAll(e => e.IsBuilding)) { Muster(g, t); return; }
             // Wer hier zupacken kann: Fische und Reusen sind Sache der Kähne, Uferfische holen auch Siedler, am Hafen haben alle zu tun
             Predicate<Entity> hand = e => t.Kind == Kind.Shoal || t.Kind == Kind.Weir ? e.Kind == Kind.FishingBoat : e.Kind == Kind.Settler || e.Kind == Kind.FishingBoat && t.Kind == Kind.ShoreFish || e.IsShip && t.Kind == Kind.Harbor, rest = e => e.IsUnit && !hand(e);
-            // In den eigenen Turm oder Stollen, an Bord des eigenen Schiffs
-            if (t != null && t.Owner == Me && t.Def.Crew > 0 && Selection.Exists(e => W.Boards(e, t)))
+            // In den eigenen Turm oder Stollen, an Bord des eigenen Schiffs, in Türme, Festen und Hallen der Verbündeten
+            if (t != null && (t.Owner == Me || W.Shares(t, Me)) && t.Def.Crew > 0 && Selection.Exists(e => W.Boards(e, t)))
             {
-                // An einem beschädigten Turm bessern Siedler erst aus
-                bool posts = World.Manned(t.Kind); bool Mends(Entity e) => posts && t.Hp < t.MaxHp && e.Kind == Kind.Settler; if (posts) Crowded(t, Selection.FindAll(e => W.Boards(e, t) && !Mends(e)).Count);
+                // An einem beschädigten Turm bessern Siedler erst aus; wer etwas trägt, liefert es an der Halle nur ab
+                bool posts = World.Manned(t.Kind); bool Mends(Entity e) => posts && e.Kind == Kind.Settler && (t.Hp < t.MaxHp || t.Kind == Kind.Hall && t.Owner == Me && e.CarryAmount > 0); if (posts) Crowded(t, Selection.FindAll(e => W.Boards(e, t) && !Mends(e)).Count);
                 else if (World.Room(t) <= 0) Note(t.Kind == Kind.Tunnel ? "Im Stollen ist kein Platz mehr." : t.IsShip ? "An Bord ist kein Platz mehr." : "Der Turm ist voll besetzt.", Hint); Bid(Cmd.Board, t.Id, who: e => W.Boards(e, t) && !Mends(e)); Bid(Cmd.Assist, t.Id, who: Mends); Bid(Cmd.Move, 0, Fix(g.X), Fix(g.Y), who: e => e.IsUnit && e != t && !W.Boards(e, t));
                 View.Ping(g, false); Sound.I.Play(Sfx.Order, .45f); return;
             }
@@ -373,7 +373,7 @@ namespace Grenzmark.Game
         void Advise(Entity t)
         {
             // Über die Uferlinie hinweg treffen nur Schützen, Geschütze und Feuer
-            bool afloat = Selection.Exists(e => e.IsShip);
+            if (Preach(t)) return; bool afloat = Selection.Exists(e => e.IsShip);
             if ((afloat || t.IsShip) && !Selection.Exists(e => World.Hits(e, t) || e.IsShip && e.Crew != null && e.Crew.Count > 0 && !t.IsShip))
             { Note(!afloat ? "Schiffe treffen nur Schützen, Geschütze und andere Schiffe." : Selection.Exists(e => e.Kind == Kind.FireShip) ? "Der Brander kann nur Schiffe und Bauten am Ufer anstecken." : "Dieses Schiff trägt keine Waffen.", Hint); return; }
             if (!t.IsShip && !Selection.Exists(e => e.IsUnit && !e.IsShip && (e.Def.Pierce || e.Def.Lob)) && Stranded(W.IsleOf(t)) || !t.Built) return; var tower = Selection.Find(e => e.Kind == Kind.SiegeTower); var miner = Selection.Find(e => e.Kind == Kind.Sapper);
@@ -383,8 +383,8 @@ namespace Grenzmark.Game
         /// <summary>Sagt, wenn nicht alle hineinpassen. Wer übrig bleibt, geht in weitere eigene Türme daneben.</summary>
         void Crowded(Entity t, int men)
         {
-            int room = 0; foreach (var b in W.Buildings) if (World.Manned(b.Kind) && b.Owner == Me && b.Built && b.Crew != null && (b == t || FMath.Dist(b.X, b.Y, t.X, t.Y) < 14 * Defs.One)) room += World.Room(b);
-            if (men > room) Note(room <= 0 ? t.Kind == Kind.Tower ? "Der Wachturm ist voll besetzt." : "Die Feste ist voll besetzt." : $"Platz ist nur für {room}, die Übrigen bleiben draußen.", Hint);
+            int room = 0; foreach (var b in W.Buildings) if (World.Manned(b.Kind) && b.Owner == t.Owner && b.Built && b.Crew != null && (b == t || FMath.Dist(b.X, b.Y, t.X, t.Y) < 14 * Defs.One)) room += World.Room(b);
+            if (men > room) Note(room <= 0 ? t.Kind == Kind.Tower ? "Der Wachturm ist voll besetzt." : t.Kind == Kind.Hall ? "Die Markthalle ist voll." : "Die Feste ist voll besetzt." : $"Platz ist nur für {room}, die Übrigen bleiben draußen.", Hint);
         }
         /// <summary>Ruft Schützen ohne Auftrag aus der Nähe in die ausgewählten Wachtürme und Festen. Wer auf der Mauer oder in einem Gebiet Wache steht, bleibt dort.</summary>
         public void ManPosts()
@@ -404,7 +404,7 @@ namespace Grenzmark.Game
         /// <summary>Gebiet aussuchen: Ein Klick setzt die Mitte, mit gedrückter Taste folgt der Umkreis dem Zeiger.</summary>
         void Survey(Vector2 m, bool left, bool up, bool over)
         {
-            if (In.Down(MouseButton.Right) || !Selection.Exists(e => e.Owner == Me && World.Watches(e))) { GuardMode = Warding = false; return; }
+            if (In.Down(MouseButton.Right) || !Selection.Exists(e => W.Commands(Me, e) && World.Watches(e))) { GuardMode = Warding = false; return; }
             if (!Warding) { if (over || !Aim(m, Pick(m), out var g)) return; wardAt = g; if (!left) return; Warding = true; wardFrom = m; }
             WardSize = (m - wardFrom).Length() > 10 && Rig.Ground(m, out var q) ? Mathf.Clamp(Mathf.RoundToInt((q - wardAt).Length()), World.GuardMin, World.GuardMax) : World.GuardUsual; if (up) Assign(wardAt, WardSize);
         }
@@ -451,19 +451,21 @@ namespace Grenzmark.Game
                 }
                 return;
             }
-            if (Shift && e != null && e.Owner == Me && Selection.TrueForAll(o => o.Owner == Me && o.IsUnit == e.IsUnit)) { if (!Selection.Remove(e)) Selection.Add(e); return; }
+            if (Shift && e != null && W.Commands(Me, e) && Selection.TrueForAll(o => W.Commands(Me, o) && o.IsUnit == e.IsUnit)) { if (!Selection.Remove(e)) Selection.Add(e); return; }
             Selection.Clear();
             if (e != null) { Selection.Add(e); Sound.I.Play(Sfx.Click, .5f); if (e.Hp > 0 && e.IsAnimal && e.Kind != Kind.Deer) Sound.I.Play(e.Kind == Kind.Sheep ? Sfx.Bleat : Sfx.Grunt, .5f); }
         }
         void BoxSelect(Vector2 a, Vector2 b)
         {
             var r = Rect.MinMax(a, b);
-            if (!Shift) Selection.Clear(); else Selection.RemoveAll(e => e.Owner != Me || !e.IsUnit);
+            if (!Shift) Selection.Clear(); else Selection.RemoveAll(e => !W.Commands(Me, e) || !e.IsUnit);
             foreach (var u in W.Units)
             {
-                if (u.Owner != Me || Selection.Contains(u)) continue;
+                if (!W.Commands(Me, u) || Selection.Contains(u)) continue;
                 if (Rig.Project(View.PosOf(u, Client.Alpha) + Vector3.Up * .4f, out var s) && r.Contains(s)) Selection.Add(u);
             }
+            // Der Burgherr zieht nicht aus Versehen mit in die Schlacht: Ihn fasst der Rahmen nur, wenn er allein darin steht
+            if (Selection.Count > 1) Selection.RemoveAll(u => u.Kind == Kind.Lord);
         }
     }
 }

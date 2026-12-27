@@ -29,13 +29,13 @@ namespace Grenzmark.Sim
 
         // ------------------------------------------------------------ Ein- und Aussteigen
         /// <summary>Darf diese Einheit in den Turm oder Stollen? Ob noch Platz ist, prüft <see cref="Room"/>.</summary>
-        public bool Boards(Entity e, Entity into) => into != null && !into.Dead && into.Owner == e.Owner && e.Inside == 0 && into.Crew != null && (Manned(into.Kind) ? Garrisons(e, into) : (into.IsShip ? !e.IsShip && e.IsUnit && (e.Crew == null || e.Crew.Count == 0) : e.IsMilitary)
+        public bool Boards(Entity e, Entity into) => into != null && !into.Dead && (into.Owner == e.Owner || Shares(into, e.Owner)) && e.Inside == 0 && into.Crew != null && (Manned(into.Kind) ? Garrisons(e, into) : (into.IsShip ? !e.IsShip && e.IsUnit && (e.Crew == null || e.Crew.Count == 0) : e.IsMilitary)
             && (into.IsShip || into.Kind == Kind.Tunnel ? into.IsShip || e.Kind == Kind.Sapper : ClimbOf(e) != Climb.None));
         public static int Room(Entity b) => b.Def.Crew - b.Crew.Count;
 
         void Enter(Entity e, Entity b)
         {
-            e.Inside = b.Id; Forget(e); e.Squad = null; e.Up = !b.IsShip; e.Climb = 0; e.Working = true; e.Order = Order.Idle; e.Target = 0; e.Path = null; e.ResumeAttackMove = false; e.X = b.X; e.Y = b.Y; b.Crew.Add(e); boarded = true;
+            e.Inside = b.Id; if (!e.Fled) Forget(e); if (b.Kind == Kind.Hall && e.CarryAmount > 0 && b.Owner == e.Owner && e.Kind == Kind.Settler) Store(e); e.Squad = null; e.Up = !b.IsShip; e.Climb = 0; e.Working = true; e.Order = Order.Idle; e.Target = 0; e.Path = null; e.ResumeAttackMove = false; e.X = b.X; e.Y = b.Y; b.Crew.Add(e); boarded = true;
         }
         void Leave(Entity u, int x, int y, bool up)
         {

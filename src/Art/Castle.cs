@@ -22,8 +22,8 @@ namespace Grenzmark.Art
             (1.38f, 1.37f, .62f, 80), (-1.38f, 1.37f, .62f, -80), (1.38f, 1.37f, -.55f, 100), (-1.38f, 1.37f, -.55f, -100), (.56f, 1.37f, -1.38f, 170), (-.56f, 1.37f, -1.38f, -170)
         };
         static (float, float, float, float)[] Round(int n, float r) { var l = new (float, float, float, float)[n]; for (int i = 0; i < n; i++) { float a = (i % 2 == 0 ? i / 2 : -(i + 1) / 2) * MathF.PI * 2 / n; l[i] = (MathF.Sin(a) * r, TowerTop, MathF.Cos(a) * r, a * 57.296f); } return l; }
-        /// <summary>Plätze der Besatzung auf Wachturm und Feste in der Reihenfolge, in der sie besetzt werden: rechts, Höhe, vorn, Blickrichtung zur Vorderseite.</summary>
-        public static (float X, float Y, float Z, float W)[] Lookouts(Kind k) => k == Kind.Tower ? onTower : onFortress;
+        /// <summary>Plätze der Besatzung auf Wachturm und Feste in der Reihenfolge, in der sie besetzt werden: rechts, Höhe, vorn, Blickrichtung zur Vorderseite. Unter dem Dach der Markthalle sieht man niemanden.</summary>
+        public static (float X, float Y, float Z, float W)[] Lookouts(Kind k) => k == Kind.Tower ? onTower : k == Kind.Fortress ? onFortress : Array.Empty<(float, float, float, float)>();
 
         public static bool Fits(Kind k) => k == Kind.Wall || k == Kind.Gate || k >= Kind.Palisade && k <= Kind.Tunnel;
         /// <summary>Höhe des Wehrgangs.</summary>

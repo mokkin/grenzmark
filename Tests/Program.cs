@@ -41,6 +41,11 @@ static partial class Program
         if (only == "" || only == "posten") PostTests();
         if (only == "" || only == "kiposten") PostAiTests();
         if (only == "" || only == "glanz") GloryTests();
+        if (only == "" || only == "burgkarten") KeepMapTests();
+        if (only == "" || only == "ueberfaelle") RaidTests();
+        if (only == "" || only == "kiueberfall") RaidAiTests();
+        if (only == "" || only == "bekehren") FaithTests();
+        if (only == "" || only == "glocke") BellTests();
         if (only == "" || only == "formation") SquadTests();
         if (only == "" || only == "kette") ErrandTests();
         if (only == "" || only == "band") SnapshotTests();
@@ -51,6 +56,10 @@ static partial class Program
         if (only == "" || only.StartsWith("kiburg")) AiCastleTests(only.Length > 6 ? only[6] - '1' : -1);
         if (only == "" || only.StartsWith("kisee")) AiSeaTests(only.Length > 5 ? only[5] - '1' : -1);
         if (only == "" || only.StartsWith("stufen")) SkillTests(only.Length > 6 ? only[6] - '1' : -1);
+        if (only == "burgkarte") { Console.Write(Chart(new World(Raided(int.Parse(args[1]), uint.Parse(args[2]), (MapType)int.Parse(args[3]))))); return 0; }
+        if (only == "ueberfall") { RaidLog(int.Parse(args[1]), uint.Parse(args[2]), (MapType)int.Parse(args[3]), byte.Parse(args[4]), int.Parse(args[5]), args.Length > 6 ? int.Parse(args[6]) : 10); return 0; }
+        if (only == "wellen") { RaidBench(int.Parse(args[1]), byte.Parse(args[2]), int.Parse(args[3]), int.Parse(args[4])); return 0; }
+        if (only == "sturm") { StormLog((Ruse)int.Parse(args[1]), int.Parse(args[2]), int.Parse(args[3]), args.Length > 4 ? int.Parse(args[4]) : 10, args.Length > 5 ? int.Parse(args[5]) : 0); return 0; }
         if (only == "voelkerkampf") { Contest(args.Length > 1 ? int.Parse(args[1]) : 2, args.Length > 2 ? int.Parse(args[2]) : -1); return 0; }
         if (only == "gegenstelle") return Remote(args);
         if (only == "messen") { Measure(args.Length > 1 ? int.Parse(args[1]) : 1200); return 0; }

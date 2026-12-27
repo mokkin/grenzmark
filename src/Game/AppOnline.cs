@@ -68,7 +68,7 @@ namespace Grenzmark.Game
             var guests = on.Visitors; for (int i = guests.Length - 1; i >= 0 && rows < 7; i--) if (!guests[i].Tried && guests[i].Seconds < 180) Row("Neuer Gast", guests[i].Seconds < 25 ? "Beide klopfen beieinander an …" : "Noch kein Weg gefunden. Versucht es andersherum: Der Gast eröffnet die Partie und lädt dich ein.", guests[i].Seconds < 25 ? Ui.Text.Color : Bad);
             void Row(string name, string state, Color c) { Ui.Label(new Rect(x + 8, y, 150, 22), name, Ui.Text); Ui.Label(new Rect(x + 170, y + 2, wide - 170, 22), state, Ui.Small, c); y += 23; rows++; }
             if (rows == 0) { Ui.Label(new Rect(x + 8, y, wide, 22), "Noch niemand.", Ui.Small); y += 23; }
-            int free = 0; if (match != null) { foreach (var p in match.W.Players) if (p.Active && p.IsAi && !p.Defeated) free++; } else if (setup != null) foreach (var p in setup.Slots) if (p.Type == SlotType.Open) free++;
+            int free = 0; if (match != null) { foreach (var p in match.W.Players) if (p.Active && p.IsAi && !p.Raider && !p.Defeated) free++; } else if (setup != null) foreach (var p in setup.Slots) if (p.Type == SlotType.Open) free++;
             if (free == 0 || match != null) Ui.Label(new Rect(x + 8, y + 2, wide, 22), free == 0 ? match != null ? "Zurzeit führt der Computer keinen Platz, den ein Gast übernehmen könnte." : "Kein Platz ist frei. Stell im Warteraum einen auf „offen“." : "Wer jetzt noch kommt, übernimmt einen Platz, den gerade der Computer führt.", Ui.Small, free == 0 ? Bad : null);
 
             y = r.yMax - 138; Ui.Label(new Rect(x, y + 6, 180, 26), "Vermittler (freiwillig)", Ui.Text); broker = Ui.TextField(new Rect(x + 186, y, wide - 186 - 186, 34), "vermittler", broker, 120, out bool set, true);

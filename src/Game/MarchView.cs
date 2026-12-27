@@ -34,7 +34,7 @@ namespace Grenzmark.Game
             Stops.Clear(); Legs.Clear(); met.Clear(); walked.Clear(); heads.Clear();
             foreach (var e in sel)
             {
-                if (e.Owner != Me || !e.IsUnit || Legs.Count >= MaxLegs) continue; bool loop = Ahead(e); Errand last = null; Vector2 from = default; int number = 0;
+                if (!W.Commands(Me, e) || !e.IsUnit || Legs.Count >= MaxLegs) continue; bool loop = Ahead(e); Errand last = null; Vector2 from = default; int number = 0;
                 void Leg(Errand n, bool draw)
                 {
                     if (!Whereto(n, out var at, out float size)) return; if (!met.ContainsKey(n)) { met[n] = Stops.Count; Stops.Add(new Stop { At = at, Number = number + 1, Type = n.Type, Loop = loop, Size = size }); }
