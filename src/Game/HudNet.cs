@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Grenzmark.Art;
 using Grenzmark.Net;
 using Grenzmark.Sim;
@@ -169,14 +170,31 @@ namespace Grenzmark.Game
         /// <summary>Wer das Zeichen gab, steht über der Stelle. Liegt sie außerhalb des Bildes, weist am Rand ein Pfeil dorthin.</summary>
         void Beacons()
         {
-            m.Flares.RemoveAll(f => App.Now - f.Since > Match.FlareTime); foreach (var f in m.Flares)
+            m.Flares.RemoveAll(f => App.Now - f.Since > Match.FlareTime); if (m.Flares.Count == 0) return;
+            float low = Bottom.y - 30, top = 60; var taken = Taken().Select(r => new Rect(r.x - 30, r.y - 30, r.width + 60, r.height + 60)).ToList(); foreach (var r in taken) if (r.x < Ui.W / 2 && r.xMax > Ui.W / 2) { if (r.y < Ui.H / 3) top = Mathf.Max(top, r.yMax); else low = Mathf.Min(low, r.y); }
+            var mid = new Vector2(Ui.W / 2, (top + low) / 2); var frame = new Rect(34, 60, Ui.W - 68, Bottom.y - 90);
+            foreach (var f in m.Flares)
             {
-                float t = App.Now - f.Since, a = Util.Clamp01((Match.FlareTime - t) * .8f); var c = Match.InkOf(f.What); bool front = m.Rig.Project(m.View.Over(f.At.X, f.At.Y, .2f), out var foot); foot /= Ui.Scale; float top = 60 + Below, low = Bottom.y - 30; string what = f.What == Plea.Strike ? ": Angriff!" : f.What == Plea.Aid ? ": Hilfe!" : "", s = (f.By == m.Me && !m.Watching ? "Du" : m.NameOf(f.By)) + what;
-                if (front && foot.X > 0 && foot.X < Ui.W && foot.Y > 36 && foot.Y < Bottom.y) { if (!m.Rig.Project(m.View.Over(f.At.X, f.At.Y, f.High), out var up)) continue; up /= Ui.Scale; Ui.Shadow(new Rect(up.X - 150, Mathf.Max(top - 18, up.Y - 26), 300, 22), s, Ui.Center, c with { A = a }); continue; }
-                // Richtung vom Bildmittelpunkt aus; hinter der Kamera kehrt sie sich um
-                var mid = new Vector2(Ui.W / 2, (top + low) / 2); var way = front ? foot - mid : mid - foot; if (way.Length() < 1) way = Vector2.Down; float hx = Ui.W / 2 - 34, hy = (low - top) / 2, k = Mathf.Min(hx / Mathf.Max(.01f, Mathf.Abs(way.X)), hy / Mathf.Max(.01f, Mathf.Abs(way.Y))); var at = mid + way * k; var d = way.Normalized(); float beat = .5f + .5f * Mathf.Sin(t * 7);
-                Ui.Invader(at + d * (8 + 6 * beat), 13, Mathf.RadToDeg(Mathf.Atan2(d.X, -d.Y)), c with { A = a }); float w = Ui.Width(s, Ui.Text) + 8; Ui.Shadow(new Rect(Mathf.Clamp(at.X - d.X * 34 - w / 2, 10, Ui.W - w - 10), at.Y - d.Y * 34 - 11, w, 22), s, Ui.Center, c with { A = a });
+                float t = App.Now - f.Since, a = Util.Clamp01((Match.FlareTime - t) * .8f); var c = Match.InkOf(f.What); bool front = m.Rig.Project(m.View.Over(f.At.X, f.At.Y, .2f), out var foot); foot /= Ui.Scale; string what = f.What == Plea.Strike ? ": Angriff!" : f.What == Plea.Aid ? ": Hilfe!" : "", s = (f.By == m.Me && !m.Watching ? "Du" : m.NameOf(f.By)) + what;
+                if (front && foot.X > 0 && foot.X < Ui.W && foot.Y > 36 && foot.Y < Bottom.y) { if (!m.Rig.Project(m.View.Over(f.At.X, f.At.Y, f.High), out var up)) continue; up /= Ui.Scale; Ui.Shadow(new Rect(up.X - 150, Mathf.Max(42 + Below, up.Y - 26), 300, 22), s, Ui.Center, c with { A = a }); continue; }
+                // Richtung vom Bildmittelpunkt aus; hinter der Kamera kehrt sie sich um. Der Pfeil geht bis an den Rand oder bis an das, was davor steht
+                var d = front ? foot - mid : mid - foot; d = d.Length() < 1 ? Vector2.Down : d.Normalized(); float far = Reach(mid, d, frame); foreach (var r in taken) far = Mathf.Min(far, Reach(mid, d, r)); var at = mid + d * Mathf.Max(40, far); float beat = .5f + .5f * Mathf.Sin(t * 7);
+                Ui.Invader(at + d * (8 + 6 * beat), 13, Mathf.RadToDeg(Mathf.Atan2(d.X, -d.Y)), c with { A = a }); float w = Ui.Width(s, Ui.Text) + 8; Ui.Shadow(new Rect(Mathf.Clamp(at.X - d.X * (w / 2 + 20) - w / 2, 10, Ui.W - w - 10), at.Y - d.Y * 34 - 11, w, 22), s, Ui.Center, c with { A = a });
             }
+        }
+        /// <summary>Tafeln, Knöpfe und Meldungen, hinter denen ein Pfeil verschwände.</summary>
+        IEnumerable<Rect> Taken()
+        {
+            if (haltBox.height > 0) yield return haltBox; if (raidH > 0) yield return RaidBox; else for (int i = 0; i < terms; i++) yield return TermBox(i);
+            if (logWide > 0) yield return new Rect((Ui.W - logWide) / 2, logTop, logWide, Bottom.y - logTop); if (pointsLow > 0) yield return new Rect(12, 44, 210, pointsLow - 44);
+            yield return new Rect(MapCenter.X - MapR, MapCenter.Y - MapR, MapR * 2, MapR * 2); if (m.Allied) yield return MarkBox; if (m.Watching) yield return ReelBox; else yield return new Rect(Ui.W - 196, 40, 196, 34);
+            if (wide > 0) yield return VacantBox; if (ShowMood) yield return MoodBox; if (ShowAid) yield return AidBox;
+        }
+        /// <summary>Wie weit es von p in Richtung d bis zum Rechteck ist; liegt p darin, bis hinaus.</summary>
+        static float Reach(Vector2 p, Vector2 d, Rect r)
+        {
+            float dx = Mathf.Abs(d.X) < .001f ? .001f : d.X, dy = Mathf.Abs(d.Y) < .001f ? .001f : d.Y, x1 = (r.x - p.X) / dx, x2 = (r.xMax - p.X) / dx, y1 = (r.y - p.Y) / dy, y2 = (r.yMax - p.Y) / dy;
+            float enter = Mathf.Max(Mathf.Min(x1, x2), Mathf.Min(y1, y2)), exit = Mathf.Min(Mathf.Max(x1, x2), Mathf.Max(y1, y2)); return exit < 0 || enter > exit ? float.MaxValue : enter > 0 ? enter : exit;
         }
     }
 }

@@ -187,9 +187,10 @@ namespace Grenzmark.Game
         /// <summary>Merkt sich die Erklärung zu dem Eintrag der Kopfleiste, auf dem die Maus steht; gezeichnet wird sie zuletzt.</summary>
         void Explain(Rect r, string s) { if (Ui.Hover(r)) { note = s; noteX = r.x; } }
         string note; float noteX, noteY = 40, noteW = 330;
+        float pointsLow;
         void Points()
         {
-            if (W.Setup.PointLimit <= 0) return;
+            pointsLow = 0; if (W.Setup.PointLimit <= 0) return;
             float y = 44 + (ReelBox.x < 250 ? Below : 0); var done = new bool[GameSetup.MaxPlayers];
             foreach (var p in W.Players)
             {
@@ -201,14 +202,17 @@ namespace Grenzmark.Game
                 if (Ui.Hover(r)) { note = ""; foreach (var q in W.Players) if (q.Active && q.Team == p.Team) note += $"{q.Name} · {Defs.FactionNames[(int)q.Faction]} · {(q.Defeated ? "besiegt" : Defs.EraNames[q.Era])}{(!q.IsAi && m.Client.Pings[q.Id] > 0 ? " · " + App.I.Distance(q.Id) : "")}\n"; note += $"Punkte bringt jeder Markstein in der Hand. Bei {W.Setup.PointLimit} ist die Partie gewonnen."; noteX = r.xMax + 10; }
                 y += 21;
             }
+            pointsLow = y;
         }
+        /// <summary>Oberkante und Breite der Meldungen, die gerade zu lesen sind.</summary>
+        float logTop, logWide;
         void LogLines()
         {
-            float y = Bottom.y - 8;
+            float y = Bottom.y - 8; logTop = y; logWide = 0;
             for (int i = m.Log.Count - 1; i >= 0; i--)
             {
                 var (t, at, c) = m.Log[i]; float age = App.Now - at; if (age > 10) break;
-                c.A = Util.Clamp01(10 - age); float w = Mathf.Min(900, Ui.W - 540), h = Ui.Height(t, Ui.Center, w); y -= Mathf.Max(22, h + 2); float wide = Mathf.Min(w, Ui.Width(t, Ui.Center)) + 24; Ui.Fill_(new Rect((Ui.W - wide) / 2, y, wide, Mathf.Max(22, h + 2)), new Color(.04f, .03f, .02f, .42f * c.A)); Ui.Shadow(new Rect((Ui.W - w) / 2, y, w, Mathf.Max(22, h)), t, Ui.Center, c);
+                c.A = Util.Clamp01(10 - age); float w = Mathf.Min(900, Ui.W - 540), h = Ui.Height(t, Ui.Center, w); y -= Mathf.Max(22, h + 2); float wide = Mathf.Min(w, Ui.Width(t, Ui.Center)) + 24; Ui.Fill_(new Rect((Ui.W - wide) / 2, y, wide, Mathf.Max(22, h + 2)), new Color(.04f, .03f, .02f, .42f * c.A)); Ui.Shadow(new Rect((Ui.W - w) / 2, y, w, Mathf.Max(22, h)), t, Ui.Center, c); logTop = y; logWide = Mathf.Max(logWide, wide);
             }
         }
         void HealthBars()
