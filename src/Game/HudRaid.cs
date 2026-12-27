@@ -93,7 +93,7 @@ namespace Grenzmark.Game
             int humans = 0, keen = 0; string who = "", wait = ""; foreach (var p in W.Players)
             {
                 if (!p.Active || p.Raider || p.Defeated || p.IsAi) continue; humans++; if (p.Eager) { keen++; who += (who == "" ? "" : ", ") + p.Name; } else wait += (wait == "" ? "" : ", ") + p.Name;
-                if (p.Eager && !willing[p.Id] && p.Id != m.Me && !m.Watching) { m.Note($"{p.Name} will die nächste Welle rufen.", Util.Team(p.Id)); Sound.I.Play(Sfx.Chat); } willing[p.Id] = p.Eager;
+                if (p.Eager && !willing[p.Id] && p.Id != m.Me && !m.Watching) { m.Note($"{p.Name} will die nächste Welle rufen.", Util.Ink(p.Id)); Sound.I.Play(Sfx.Chat); } willing[p.Id] = p.Eager;
             }
             if (m.Watching || m.P.Defeated || W.Embattled || W.WaveAt == 0 || left <= (World.Hurry + 2) * 20) return;
             var b = new Rect(r.xMax - 182, r.y + 9, 172, 28); int gain = left / 20 - World.Hurry; bool on = m.P.Eager; if (Ui.SlotBtn(b, on: on)) { m.Client.Issue(new Command { Type = Cmd.Summon, Arg = (byte)(on ? 0 : 1) }); Sound.I.Play(Sfx.Click); }
@@ -162,7 +162,7 @@ namespace Grenzmark.Game
         {
             row("Verteidiger", "Volk", "Epoche", "Besiegt", "Verluste", Ui.Gold); foreach (bool raiders in new[] { false, true })
             {
-                if (raiders) row("Angreifer", "", "", "", "", Ui.Gold); foreach (var p in W.Players) if (p.Active && p.Raider == raiders) row(p.Name + (p.Defeated && !raiders ? " (ausgeschieden)" : ""), Defs.FactionNames[(int)p.Faction], Defs.EraNames[p.Era], p.Kills.ToString(), p.Losses.ToString(), Util.Ink(p.Id));
+                if (raiders) row("Angreifer", "", "", "", "", Ui.Gold); foreach (var p in W.Players) if (p.Active && p.Raider == raiders) row(Ui.Clip(p.Name, Ui.Text, 228, p.Defeated && !raiders ? " (ausgeschieden)" : ""), Defs.FactionNames[(int)p.Faction], Defs.EraNames[p.Era], p.Kills.ToString(), p.Losses.ToString(), Util.Ink(p.Id));
             }
             string s = $"Angreifer: {World.FuryNames[W.Setup.Fury]}"; if (!Endless) return s; int best = Options.Best(W.Setup.Fury); return s + $"   ·   Bestwert auf dieser Stufe: {Many(best, "eine Welle", "Wellen")}" + (m.Record ? ", eben erreicht!" : "");
         }

@@ -69,7 +69,7 @@ namespace Grenzmark.Game
                     sermonAt = App.Now; Note("Ein fremder Heilkundiger redet auf deine Leute ein! (Leertaste)", Dire); Point(x, z); break;
                 case Ev.Bell:
                     bool on = e.Kind == Kind.Settler; var tone = on ? Sfx.Tocsin : Sfx.Knell; if (mine) { Sound.I.Play(tone, on ? .8f : .7f); Note(on ? "Die Sturmglocke läutet: Deine Siedler suchen Schutz." : "Entwarnung: Alle gehen wieder an die Arbeit.", on ? Dire : Glad); break; }
-                    if (seen) Hear(tone, vol * .7f); if (!on || Watching || W.TeamOf(e.Player) != P.Team || W.Players[e.Player].IsAi || App.Now - tollAt < 20) break; tollAt = App.Now; Note($"{W.Players[e.Player].Name} läutet die Sturmglocke. (Leertaste)", Util.Team(e.Player)); Point(x, z); break;
+                    if (seen) Hear(tone, vol * .7f); if (!on || Watching || W.TeamOf(e.Player) != P.Team || W.Players[e.Player].IsAi || App.Now - tollAt < 20) break; tollAt = App.Now; Note($"{W.Players[e.Player].Name} läutet die Sturmglocke. (Leertaste)", Util.Ink(e.Player)); Point(x, z); break;
             }
         }
     }

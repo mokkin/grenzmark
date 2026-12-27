@@ -32,7 +32,7 @@ namespace Grenzmark.Game
                 var was = halted; halted = c.Halted; counted = -1; if (!first && !W.Over) switch (halted)
                     {
                         case Halt.None: Note("Es geht weiter.", Colors.White); Sound.I.Play(Sfx.Handbell, .8f); break;
-                        case Halt.Asked: if (was == Halt.None) { if (c.HaltedBy >= 0 && c.HaltedBy != c.Slot) Note($"{NameOf(c.HaltedBy)} hat die Partie angehalten.", Util.Team(c.HaltedBy)); Sound.I.Play(Sfx.Bell, .6f); } break;
+                        case Halt.Asked: if (was == Halt.None) { if (c.HaltedBy >= 0 && c.HaltedBy != c.Slot) Note($"{NameOf(c.HaltedBy)} hat die Partie angehalten.", Util.Ink(c.HaltedBy)); Sound.I.Play(Sfx.Bell, .6f); } break;
                         case Halt.Lost: { string who = Names(c.Missing); Note($"Die Verbindung zu {(who == "" ? "einem Mitspieler" : who)} ist abgerissen.", Dire); Sound.I.Play(Sfx.Gloom, .7f); break; }
                     }
             }
@@ -81,7 +81,7 @@ namespace Grenzmark.Game
         void Signalled(SimEvent e, float x, float z, float side)
         {
             bool own = e.Player == Me && !Watching; if (!Watching && W.TeamOf(e.Player) != P.Team || Watching && !AllSeeing && W.TeamOf(e.Player) != P.Team) return; string who = NameOf(e.Player);
-            if (e.Type == Ev.Answer) { Note($"{who} (Team): {e.Text}", Util.Team(e.Player)); if (!Watching) Sound.I.Play(Sfx.Chat, .8f); return; }
+            if (e.Type == Ev.Answer) { Note($"{who} (Team): {e.Text}", Util.Ink(e.Player)); if (!Watching) Sound.I.Play(Sfx.Chat, .8f); return; }
             var what = (Plea)e.Other; Flares.RemoveAll(f => f.By == e.Player); var house = W.Buildings.Find(b => b.X == e.X && b.Y == e.Y); Flares.Add((new Vector2(x, z), e.Player, what, App.Now, house == null ? 3.1f : Mathf.Max(3.1f, ModelCache.Height(house, W) + .5f))); View.Flare(new Vector2(x, z), InkOf(what)); Sound.I.Play(Sfx.Signal, own ? .55f : .9f, side * .5f);
             string on = e.Text == null ? "." : ": " + e.Text + "."; if (own) { Note((what == Plea.Strike ? "Du rufst zum Angriff" : what == Plea.Aid ? "Du bittest um Hilfe" : "Du zeigst deinen Verbündeten eine Stelle") + on, InkOf(what)); return; }
             Note(who + (what == Plea.Strike ? " will hier angreifen" : what == Plea.Aid ? " bittet hier um Hilfe" : Watching ? " zeigt eine Stelle" : " zeigt dir eine Stelle") + on + " (Leertaste)", InkOf(what)); alarmTime = App.Now; Point(x, z);

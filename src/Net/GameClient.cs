@@ -327,6 +327,8 @@ namespace Grenzmark.Net
         /// <summary>Open: freie Plätze. Running: läuft schon. Waiting: wird fortgesetzt und wartet auf ihre Leute. Eyes: Zuschauer willkommen?</summary>
         public sealed class Entry { public string Name, Host; public int Port, Open; public bool Running, Waiting; public Eyes Eyes; public long Seen; }
         public readonly List<Entry> Games = new List<Entry>();
+        /// <summary>Name einer Partie im Netz, die mit einer anderen Fassung läuft; null, wenn es keine gibt.</summary>
+        public string Stranger { get; private set; } long strange;
         readonly UdpClient udp;
         public LanBrowser()
         {
@@ -350,18 +352,18 @@ namespace Grenzmark.Net
                     try
                     {
                         var r = new BinaryReader(new MemoryStream(d));
-                        if (r.ReadInt32() != Protocol.Magic || r.ReadInt32() != Protocol.Version) continue;
-                        int port = r.ReadInt32(); string name = Protocol.Clean(r.ReadString(), 40); int open = r.ReadByte(), state = r.ReadByte(); var eyes = (Eyes)r.ReadByte();
+                        if (r.ReadInt32() != Protocol.Magic) continue; bool same = r.ReadInt32() == Protocol.Version;
+                        int port = r.ReadInt32(); string name = Protocol.Clean(r.ReadString(), 40); if (!same) { Stranger = name; strange = Environment.TickCount64; continue; } int open = r.ReadByte(), state = r.ReadByte(); var eyes = (Eyes)r.ReadByte();
                         string host = from.Address.ToString();
                         var e = Games.Find(g => g.Host == host && g.Port == port);
                         if (e == null) { if (Games.Count >= 50) continue; Games.Add(e = new Entry { Host = host, Port = port }); }
                         e.Name = name; e.Open = open; e.Running = state > 0; e.Waiting = state == 2; e.Eyes = eyes; e.Seen = Environment.TickCount64;
                     }
-                    catch (IOException) { }
+                    catch (Exception e) when (e is IOException || e is FormatException || e is ArgumentException) { }
                 }
             }
             catch (SocketException) { }
-            Games.RemoveAll(g => Environment.TickCount64 - g.Seen > 4000);
+            Games.RemoveAll(g => Environment.TickCount64 - g.Seen > 4000); if (Environment.TickCount64 - strange > 4000) Stranger = null;
         }
         public void Dispose() => udp?.Dispose();
     }

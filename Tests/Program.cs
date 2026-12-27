@@ -22,6 +22,7 @@ static partial class Program
         if (only == "" || only == "net") NetTests();
         if (only == "" || only == "netzsee") SeaNetTests();
         if (only == "" || only == "netzburg") RaidNetTests();
+        if (only == "" || only == "fassungen") VersionTests();
         if (only == "" || only == "anhalten") HaltTests();
         if (only == "" || only == "fortsetzen") ResumeTests();
         if (only == "" || only == "zuschauer") WatchTests();

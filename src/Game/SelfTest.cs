@@ -28,7 +28,9 @@ namespace Grenzmark.Game
             GD.Print(bad == 0 ? "PROBELAUF BESTANDEN" : "PROBELAUF: " + bad + " FEHLER"); GetTree().Quit(bad == 0 ? 0 : 1);
         }
         void Check(bool ok, string what) { GD.Print((ok ? "  ok      " : "  FEHLER  ") + what + $"  [{Time.GetTicksMsec() / 1000.0:0.0} s]"); if (!ok) bad++; }
-        async Task Frames(int n) { for (int i = 0; i < n; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+        async Task Frames(int n) { for (int i = 0; i < n; i++) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); if (Long && App.I.Match is { } m) foreach (var p in m.W.Players) if (p.Active && p.Name.Length < 20) p.Name = Called(p.Name); } }
+        /// <summary>LANGE_NAMEN=1: Alle heißen so lang, wie es erlaubt ist. Passt dann noch alles in seine Felder?</summary>
+        static bool Long = OS.GetEnvironment("LANGE_NAMEN") != ""; static string Called(string name) => Long ? (name + " Wommelsdorf-Hammerschmidt")[..20] : name;
         async Task<bool> Until(Func<bool> f, float sec) { float t = App.Now; while (!f()) { if (App.Now - t > sec) return false; await Frames(1); } return true; }
         /// <summary>Zeichnet nur für die Bilder; ohne Grafikkarte dauert jedes Bild sonst zu lange.</summary>
         bool lazy;
@@ -52,7 +54,7 @@ namespace Grenzmark.Game
         async Task Run()
         {
             if (Part != "spaet" && Part != "seefahrt" && Part != "schau" && Part != "nacht" && Part != "burg" && Part != "kiburg" && Part != "menue" && Part != "ufer" && Part != "turm" && Part != "mineure" && Part != "siedlung" && Part != "see" && Part != "wache" && Part != "posten" && Part != "gebiet") Options.Detail = 0; if (Part == "partie") Options.Shadows = false;     // Rechner ohne Grafikkarte zeichnen das Gras sehr langsam
-            if (Part != "tempo") Ui.Spills = new SortedSet<string>(); App.Bare = OS.GetEnvironment("KULISSE") == "" && (Part.StartsWith("netz") || Part == "ueberfallmenue" || Part == "ueberfall" || Part == "grossangriff" || Part == "ausgang" || Part == "bekehren" || Part == "glocke" || Part == "einladen" || Part == "eingeladen" || Part == "spaetgast" || Part == "absturz" || Part == "voelker" || Part == "voelkerwahl" || Part == "wiederholung" || Part == "formation" || Part == "kette" || Part == "hilfe" || Part == "bewegung" || Part == "seefahrt" || Part == "werft" || Part == "see" || Part == "seeschlacht" || Part == "ende" || Part == "gastgeber" || Part == "gast" || Part == "nachzuegler" || Part == "galerie" || Part == "symbole" || Part == "partie" || Part == "klang" || Part == "musik" || Part == "kampfklang" || Part == "burg" || Part == "kiburg" || Part == "sturm" || Part == "leitern" || Part == "ufer" || Part == "turm" || Part == "mineure" || Part == "siedlung" || Part == "bau" || Part == "drehen" || Part == "wache" || Part == "posten" || Part == "gebiet" || Part == "seiten" || Part == "reliquien" || Part == "handel" || Part == "wunder"); lazy = Part == "menue" || Part == "partie" || App.Bare && Part != "galerie" && Part != "symbole" && Part != "bewegung" && Part != "werft"; if (lazy) RenderingServer.RenderLoopEnabled = false;
+            if (Part != "tempo") Ui.Spills = new SortedSet<string>(); App.Bare = OS.GetEnvironment("KULISSE") == "" && (Part.StartsWith("netz") || Part == "ueberfallmenue" || Part == "ueberfall" || Part == "grossangriff" || Part == "ausgang" || Part == "bekehren" || Part == "glocke" || Part == "einladen" || Part == "eingeladen" || Part == "spaetgast" || Part == "absturz" || Part == "voelker" || Part == "voelkerwahl" || Part == "namen" || Part == "wiederholung" || Part == "formation" || Part == "kette" || Part == "hilfe" || Part == "bewegung" || Part == "seefahrt" || Part == "werft" || Part == "see" || Part == "seeschlacht" || Part == "ende" || Part == "gastgeber" || Part == "gast" || Part == "nachzuegler" || Part == "galerie" || Part == "symbole" || Part == "partie" || Part == "klang" || Part == "musik" || Part == "kampfklang" || Part == "burg" || Part == "kiburg" || Part == "sturm" || Part == "leitern" || Part == "ufer" || Part == "turm" || Part == "mineure" || Part == "siedlung" || Part == "bau" || Part == "drehen" || Part == "wache" || Part == "posten" || Part == "gebiet" || Part == "seiten" || Part == "reliquien" || Part == "handel" || Part == "wunder"); lazy = Part == "menue" || Part == "partie" || App.Bare && Part != "galerie" && Part != "symbole" && Part != "bewegung" && Part != "werft"; if (lazy) RenderingServer.RenderLoopEnabled = false;
             await Frames(10); float cx = Ui.W / 2;
             switch (Part)
             {
@@ -100,6 +102,7 @@ namespace Grenzmark.Game
                 case "netzabriss": await Reunion(cx); break;
                 case "netzgast": await Guest(); break;
                 case "netzzuschauer": await Onlooker(cx); break;
+                case "namen": await LongNames(); break;
                 case "gastgeber": case "gast": case "nachzuegler": case "einladen": case "eingeladen": case "spaetgast": await Online(cx); break;
                 default: Check(false, "unbekannter Abschnitt " + Part); break;
             }
@@ -123,6 +126,17 @@ namespace Grenzmark.Game
             int t0 = w.Tick, walked = 0; void Count() { foreach (var u in w.Units) if (u.Moving) walked++; } m.Client.Ticked += Count; m.Client.Speed = 3; await Until(() => w.Tick > t0 + 200, 20); m.Client.Ticked -= Count; m.Client.Speed = 1; var hall = w.Buildings.Find(b => b.Owner == 1 && b.Kind == Kind.Hall);
             Check(w.Tick > t0 + 200 && walked > 200 && m.View.Shown(hall), $"die Partie läuft weiter: {w.Tick - t0} Takte, {walked} Schritte des Gegners, seine Siedlung ist zu sehen"); m.Rig.JumpTo(hall.X * Util.F, hall.Y * Util.F); await Frames(6); await Shot("e2-zusehen");
             await Tap(Key.F5); await Frames(5); Check(m.Log.Exists(l => l.Item1.Contains("gespeichert")), "auch danach lässt sich speichern"); await Tap(Key.Escape); await Hit(Row(5)); await Shot("e3-nach-der-niederlage"); await Hit(new Vector2(mx + 112, my + 64)); await Frames(5); Check(App.I.Match == null, "„Ja, beenden“ führt ins Hauptmenü");
+        }
+        /// <summary>Vier gegen vier, alle mit dem längsten erlaubten Namen: Ansage, Liste der Seiten, Hilfe für Verbündete, Endtafel. Nichts darf über sein Feld ragen.</summary>
+        async Task LongNames()
+        {
+            Long = true; var s = new GameSetup { Seed = 5, Map = MapType.Heide, PointLimit = 0 }; for (int i = 0; i < GameSetup.MaxPlayers; i++) s.Slots[i] = new Slot { Type = i == 0 ? SlotType.Human : SlotType.Ai, Name = "Computer " + (i + 1), Team = (byte)(i / 4), AiLevel = 0, Faction = (Faction)i };
+            async Task Move(float x, float y) { var at = new Vector2(x, y) * Ui.Scale; Input.ParseInputEvent(new InputEventMouseMotion { Position = at, GlobalPosition = at }); await Frames(4); }
+            await Move(Ui.W / 2, Ui.H / 2); App.I.StartSolo(s); Check(await Until(() => App.I.Match != null, 30), "vier gegen vier gestartet"); var m = App.I.Match; var w = m.W; await Until(() => w.Tick > 40, 20); await Shot("i0-ansage");
+            await Move(60, 56); await Shot("i1-seiten"); await Move(Ui.W / 2, Ui.H / 2);
+            var hall = w.Buildings.Find(b => b.Owner == m.Me && b.Kind == Kind.Hall); m.P.Era = 3; Entity market = null; for (int d = 5; d < 16 && market == null; d++) for (int k = -d; k <= d && market == null; k++) if (w.CanPlace(m.Me, Kind.Market, hall.TX + k, hall.TY + d)) market = w.AddBuilding(Kind.Market, m.Me, hall.TX + k, hall.TY + d, true);
+            m.Selection.Clear(); m.Selection.Add(market); await Frames(4); await Tap(Key.B); Check(m.Hud.ShowAid, "Hilfe für drei Verbündete"); await Frames(3); await Shot("i2-hilfe"); await Tap(Key.Escape);
+            for (int i = 4; i < GameSetup.MaxPlayers; i++) w.Execute(new Command { Type = Cmd.Resign, Player = (byte)i }); Check(await Until(() => w.Over && m.Hud.ShowEnd, 20), "gewonnen, vier Namen in einem Satz"); await Frames(4); await Shot("i3-sieg"); Check(Ui.Spills.Count == 0, "kein Text ragt über sein Feld");
         }
         /// <summary>Misst die Zeit je Bild mit verschiedenen Einstellungen.</summary>
         async Task Speed()

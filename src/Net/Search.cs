@@ -119,7 +119,8 @@ namespace Grenzmark.Net
                 case Msg.Welcome:
                     if (c.Ask) break; era++; calls.Remove(c); foreach (var o in calls) o.Drop(); calls.Clear(); link = c.Link; parted = false; toldDoors = Array.Empty<byte>(); toldAt = lastPing = 0; asking = -1;
                     if (c.Place != null) { home = c.Place; home.Shut = false; if (State == ClientState.Running && Server != null) Quit(); } Handle(m, r); break;
-                case Msg.Reject: { string why = r.ReadString(); var no = (No)r.ReadByte(); c.Link.Dispose(); if (c.Ask) break; if (State == ClientState.Connecting || no == No.Never) Fail(why); else if (no == No.Other) c.Place.Shut = true; break; }
+                // Gastgeber bis 0.14 nennen nur den Grund
+                case Msg.Reject: { string why = r.ReadString(); var no = r.BaseStream.Position < r.BaseStream.Length ? (No)r.ReadByte() : No.Never; c.Link.Dispose(); if (c.Ask) break; if (State == ClientState.Connecting || no == No.Never) Fail(why); else if (no == No.Other) c.Place.Shut = true; break; }
                 case Msg.Claim:
                     {
                         // Dort sitzt jemand auf derselben Partie. Läuft sie schon, oder stand er weiter vorn in der Reihe, gehen wir zu ihm

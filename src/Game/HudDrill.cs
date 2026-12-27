@@ -66,7 +66,7 @@ namespace Grenzmark.Game
             Ui.Label(new Rect(x, y, box.width - 36, 20), $"{loss} % gehen unterwegs verloren: Von 100 kommen {100 - loss} an. Mit Umschalt schickst du 500.", Ui.Small); y += 26;
             foreach (var q in W.Players)
             {
-                if (q.Id == m.Me || !q.Active || q.Team != m.P.Team) continue; bool can = W.CanAid(m.Me, q.Id); Ui.Label(new Rect(x, y + 6, 146, 22), q.Name, Ui.Text, Util.Team(q.Id).Lerp(Colors.White, .4f)); Ui.Label(new Rect(x, y + 25, 146, 16), q.Defeated ? "besiegt" : Defs.EraNames[q.Era], Ui.Small);
+                if (q.Id == m.Me || !q.Active || q.Team != m.P.Team) continue; bool can = W.CanAid(m.Me, q.Id); Ui.Label(new Rect(x, y + 6, 146, 22), Ui.Clip(q.Name, Ui.Text, 144), Ui.Text, Util.Team(q.Id).Lerp(Colors.White, .4f)); Ui.Label(new Rect(x, y + 25, 146, 16), q.Defeated ? "besiegt" : Defs.EraNames[q.Era], Ui.Small);
                 for (int i = 0; i < 4; i++)
                 {
                     var r = new Rect(x + 152 + i * 113, y + 4, 108, 26); if (Ui.Btn(r, $"{lot} {Defs.ResNames[i]}", can && m.P.Stock[i] >= lot)) m.Aid(q, i, lot);

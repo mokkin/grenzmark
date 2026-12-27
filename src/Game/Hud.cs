@@ -199,7 +199,7 @@ namespace Grenzmark.Game
                 float f = limit > 0 ? Util.Clamp01(W.TeamPoints[p.Team] / (float)limit) : 0; var r = new Rect(12, y, wide, 18);
                 Ui.Fill_(r, new Color(0, 0, 0, .55f)); Ui.Fill_(new Rect(r.x, r.y, r.width * f, r.height), Util.Team(p.Id) * new Color(1, 1, 1, .75f));
                 string names = ""; float nx = 17; foreach (var q in W.Players) if (q.Active && q.Team == p.Team) { names += (names == "" ? "" : " + ") + q.Name; Ui.Fill_(new Rect(nx, y + 5, 8, 8), Util.Team(q.Id)); nx += 10; }
-                string tail = limit > 0 ? $": {W.TeamPoints[p.Team]}/{limit}" : gone ? ": besiegt" : ""; Ui.Shadow(new Rect(nx + 3, y + 1, wide + 22 - nx, 18), Clip(names, Ui.Small, wide + 4 - nx - Ui.Width(tail, Ui.Small)) + tail, Ui.Small, gone ? new Color(1, 1, 1, .5f) : Colors.White);
+                string tail = limit > 0 ? $": {W.TeamPoints[p.Team]}/{limit}" : gone ? ": besiegt" : ""; Ui.Shadow(new Rect(nx + 3, y + 1, wide + 22 - nx, 18), Ui.Clip(names, Ui.Small, wide + 4 - nx - Ui.Width(tail, Ui.Small)) + tail, Ui.Small, gone ? new Color(1, 1, 1, .5f) : Colors.White);
                 if (Ui.Hover(r)) { note = ""; foreach (var q in W.Players) if (q.Active && q.Team == p.Team) note += $"{q.Name} · {Defs.FactionNames[(int)q.Faction]} · {(q.Defeated ? "besiegt" : Defs.EraNames[q.Era])}{(!q.IsAi && m.Client.Pings[q.Id] > 0 ? " · " + App.I.Distance(q.Id) : "")}\n"; note = limit > 0 ? note + $"Punkte bringt jeder Markstein in der Hand. Bei {limit} ist die Partie gewonnen." : note.TrimEnd('\n'); noteX = r.xMax + 10; }
                 y += 21;
             }
@@ -445,10 +445,10 @@ namespace Grenzmark.Game
         void End()
         {
             var r = Window(760, 540); bool won = W.Over && (m.Live && Raid ? W.WonBy == Triumph.Held : W.WinnerTeam == m.P.Team);
-            Ui.Label(new Rect(r.x, r.y + 16, r.width, 60), m.Live && !Raid ? "Die Partie ist entschieden" : Raid ? won ? "Die Burg hat gehalten!" : W.Over ? "Die Burg ist gefallen" : "Du bist ausgeschieden" : won ? "Sieg!" : W.Over ? "Niederlage" : "Du bist besiegt", Ui.Big); Ui.Label(new Rect(r.x + 20, r.y + 74, r.width - 40, 24), Verdict(), Ui.Center); float y = r.y + 112;
+            Ui.Label(new Rect(r.x, r.y + 16, r.width, 60), m.Live && !Raid ? "Die Partie ist entschieden" : Raid ? won ? "Die Burg hat gehalten!" : W.Over ? "Die Burg ist gefallen" : "Du bist ausgeschieden" : won ? "Sieg!" : W.Over ? "Niederlage" : "Du bist besiegt", Ui.Big); string how = Verdict(); float lines = Ui.Height(how, Ui.Center, r.width - 40); Ui.Label(new Rect(r.x + 20, r.y + 74, r.width - 40, lines), how, Ui.Center); float y = r.y + 88 + Mathf.Max(24, lines);
             void Row(string a, string b, string c, string d, string e, Color col) { Ui.Shadow(new Rect(r.x + 30, y, 230, 24), a, Ui.Text, col); Ui.Label(new Rect(r.x + 270, y, 130, 24), b, Ui.Text); Ui.Label(new Rect(r.x + 400, y, 100, 24), c, Ui.Text); Ui.Label(new Rect(r.x + 500, y, 100, 24), d, Ui.Text); Ui.Label(new Rect(r.x + 600, y, 130, 24), e, Ui.Text); y += 32; }
             if (Raid) { string sum = RaidTable(Row); Ui.Label(new Rect(r.x + 20, r.yMax - 90, r.width - 40, 22), sum, Ui.Center, Ui.Gold); } else Row("Spieler", "Epoche", "Besiegt", "Verluste", W.Setup.PointLimit > 0 ? "Siegpunkte" : "Volk", Ui.Gold);
-            if (!Raid) foreach (var p in W.Players) if (p.Active) Row(p.Name + (p.Defeated ? " (besiegt)" : ""), Defs.EraNames[p.Era], p.Kills.ToString(), p.Losses.ToString(), W.Setup.PointLimit > 0 ? W.TeamPoints[p.Team].ToString() : Defs.FactionNames[(int)p.Faction], Util.Ink(p.Id));
+            if (!Raid) foreach (var p in W.Players) if (p.Active) Row(Ui.Clip(p.Name, Ui.Text, 228, p.Defeated ? " (besiegt)" : ""), Defs.EraNames[p.Era], p.Kills.ToString(), p.Losses.ToString(), W.Setup.PointLimit > 0 ? W.TeamPoints[p.Team].ToString() : Defs.FactionNames[(int)p.Faction], Util.Ink(p.Id));
             if (Ui.Btn(new Rect(r.x + 30, r.yMax - 60, 220, 40), m.Live || m.P.Defeated || Raid && W.Over && !won ? "Weiter zusehen" : "Weiterspielen")) ShowEnd = false; if (Ui.Btn(new Rect(r.x + 510, r.yMax - 60, 220, 40), "Zum Hauptmenü")) { if (W.Over || m.Solo) App.I.Leave(); else AskToQuit(); return; }
             if (Ui.Btn(new Rect(r.x + 270, r.yMax - 60, 220, 40), "Wiederholung ansehen", App.I.Worth && (W.Over || m.Solo))) App.I.Rewatch();
         }

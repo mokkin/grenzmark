@@ -19,7 +19,7 @@ namespace Grenzmark.Game
         /// <summary>Tafel oben in der Mitte, solange die Partie für alle steht. Karte und Befehle bleiben dabei frei.</summary>
         void Standstill()
         {
-            haltBox = default; var c = m.Client; if (m.Solo || m.Replay || W.Over || Gathering || !c.Seeking && c.Halted == Net.Halt.None) return;
+            const float w = 580; haltBox = default; var c = m.Client; if (m.Solo || m.Replay || W.Over || Gathering || !c.Seeking && c.Halted == Net.Halt.None) return;
             bool mine = c.HaltedBy >= 0 && c.HaltedBy == c.Slot; string title, lacking = m.Names(c.Missing), without = Lacks(c.Missing) > 1 ? "Ohne die Fehlenden weiter (P)" : $"Ohne {lacking} weiter (P)"; var ink = Ui.Gold; var lines = new List<string>(); var keys = new List<(string Label, Action Do)>();
             if (c.Seeking)
             {
@@ -29,7 +29,9 @@ namespace Grenzmark.Game
             else if (c.GoesIn >= 0) { title = $"Weiter in {Math.Max(1, (c.GoesIn + 999) / 1000)} …"; if (c.Missing != 0) lines.Add($"Ohne {lacking}. {(Lacks(c.Missing) > 1 ? "Ihre Siedlungen führt" : "Die Siedlung führt")} solange der Computer."); if (Bides) keys.Add(("Doch noch warten (P)", m.Hold)); }
             else if (c.Halted == Net.Halt.Lost)
             {
-                title = $"Die Verbindung zu {(lacking == "" ? "einem Mitspieler" : lacking)} ist abgerissen"; ink = Bad; Coming(lines, false); if (c.WaitsFor >= 0) lines.Add($"Die Partie wartet noch {Many((c.WaitsFor + 999) / 1000, "eine Sekunde", "Sekunden")}. Danach übernimmt der Computer.");
+                title = $"Die Verbindung zu {(lacking == "" ? "einem Mitspieler" : lacking)} ist abgerissen"; ink = Bad;
+                // Passen die Namen nicht in eine Zeile, stehen sie darunter
+                bool wide = Ui.Width(title, Ui.Center) > w - 30; if (wide) title = $"Die Verbindung zu {Lacks(c.Missing)} Mitspielern ist abgerissen"; Coming(lines, wide); if (c.WaitsFor >= 0) lines.Add($"Die Partie wartet noch {Many((c.WaitsFor + 999) / 1000, "eine Sekunde", "Sekunden")}. Danach übernimmt der Computer.");
                 if (Bides) { keys.Add(("Länger warten", () => c.Pause(true))); keys.Add((without, m.Hold)); }
             }
             else if (c.Halted == Net.Halt.Heir)
@@ -41,7 +43,7 @@ namespace Grenzmark.Game
             {
                 title = "Partie angehalten"; lines.Add(mine ? "Du hast sie angehalten." : $"{m.NameOf(c.HaltedBy)} hat sie angehalten."); Coming(lines, true); if (!m.Watching && !m.P.Defeated) lines.Add("Befehle kannst du schon erteilen. Sie gelten, sobald es weitergeht."); if (Bides) keys.Add((c.Missing == 0 ? "Weiterspielen (P)" : without, m.Hold));
             }
-            const float w = 580; string text = string.Join("\n", lines); float th = text == "" ? 0 : Ui.Height(text, Ui.Center, w - 48) + 8, h = 50 + th + (keys.Count > 0 ? 50 : 4); var r = haltBox = new Rect((Ui.W - w) / 2, 46 + Below + Crest, w, h);
+            string text = string.Join("\n", lines); float th = text == "" ? 0 : Ui.Height(text, Ui.Center, w - 48) + 8, h = 50 + th + (keys.Count > 0 ? 50 : 4); var r = haltBox = new Rect((Ui.W - w) / 2, 46 + Below + Crest, w, h);
             for (int i = 1; i < 5; i++) Ui.Fill_(new Rect(r.x - i * 1.5f, r.yMax, r.width + i * 3, i * 1.5f), new Color(0, 0, 0, .07f)); Ui.Panel(r); Ui.Label(new Rect(r.x + 12, r.y + 10, w - 24, 32), title, Ui.Width(title, Ui.CenterHead) > w - 30 ? Ui.Center : Ui.CenterHead, ink); if (text != "") Ui.Label(new Rect(r.x + 24, r.y + 44, w - 48, th), text, Ui.Center);
             float all = -14; foreach (var (s, _) in keys) all += KeyW(s) + 14; float x = r.x + (w - all) / 2; foreach (var (s, go) in keys) { if (Ui.Btn(new Rect(x, r.yMax - 48, KeyW(s), 36), s)) go(); x += KeyW(s) + 14; }
         }
@@ -79,13 +81,13 @@ namespace Grenzmark.Game
             Ui.Label(new Rect(x, y, wide, 44), host ? "Deine Mitspieler kommen über „Mehrspieler“ herein, im eigenen Netz über die Liste, sonst mit einer Einladung. Jeder bekommt den Platz, den er damals hatte." : "Wenn alle da sind, setzt der Gastgeber die Partie fort. Du kannst auf einen freien Platz wechseln.", Ui.Text); y += 50;
             foreach (var p in all)
             {
-                var q = new Rect(x, y, wide, 31); bool own = p.Id == c.Slot; var seat = c.Seats[p.Id]; Ui.Fill_(q, own ? new Color(.16f, .34f, .32f, .6f) : new Color(0, 0, 0, .2f)); Ui.Fill_(new Rect(x + 9, y + 9, 13, 13), Util.Team(p.Id)); Ui.Label(new Rect(x + 34, y, 190, 31), Clip(p.Name, Ui.Entry, 186), Ui.Entry); Ui.Label(new Rect(x + 230, y, 90, 31), Defs.FactionNames[(int)p.Faction], Ui.Entry, Ui.Small.Color);
+                var q = new Rect(x, y, wide, 31); bool own = p.Id == c.Slot; var seat = c.Seats[p.Id]; Ui.Fill_(q, own ? new Color(.16f, .34f, .32f, .6f) : new Color(0, 0, 0, .2f)); Ui.Fill_(new Rect(x + 9, y + 9, 13, 13), Util.Team(p.Id)); Ui.Label(new Rect(x + 34, y, 190, 31), Ui.Clip(p.Name, Ui.Entry, 186), Ui.Entry); Ui.Label(new Rect(x + 230, y, 90, 31), Defs.FactionNames[(int)p.Faction], Ui.Entry, Ui.Small.Color);
                 bool loads = own ? !m.Arrived || c.CatchingUp : seat == Seat.Loading; int share = own ? (int)(100L * W.Tick / Math.Max(1, W.Tick + c.BehindTurns * Protocol.TicksPerTurn)) : c.Loads[p.Id]; string far = !own && seat == Seat.Here && c.Pings[p.Id] > 0 ? ", " + App.I.Distance(p.Id) : "";
                 Ui.Label(new Rect(x + 340, y, 210, 31), p.Defeated ? "ausgeschieden" : loads ? $"lädt … {share} %" : own ? "das bist du" : seat == Seat.Here ? "ist da" + far : seat == Seat.Away ? "fehlt noch" : "führt der Computer", Ui.Entry, p.Defeated || seat == Seat.Nobody && !own ? Ui.Small.Color : loads ? Ui.Text.Color : own || seat == Seat.Here ? Good : Bad);
                 if (!own && !m.Live && c.Slot >= 0 && !p.Defeated && seat < Seat.Loading && !count && Ui.Btn(new Rect(q.xMax - 170, y + 2, 168, 27), "Hierher wechseln")) c.Sit(p.Id); y += 33;
             }
-            y += 6; string foot = host ? App.I.Whereabouts : ""; if (c.Audience.Length > 0) foot += (foot == "" ? "" : "   ·   ") + "Es sehen zu: " + string.Join(", ", c.Audience); Ui.Label(new Rect(x, y, wide, 20), Clip(foot, Ui.Small, wide), Ui.Small); y += 26;
-            for (int i = 0; i < 3; i++, y += 22) { int k = c.Chat.Count - 3 + i; if (k >= 0) { string line = App.Spoken(c.Chat[k], m.NameOf, out var ink); Ui.Shadow(new Rect(x, y, wide, 22), Clip(line, Ui.Text, wide), Ui.Text, ink); } }
+            y += 6; string foot = host ? App.I.Whereabouts : ""; if (c.Audience.Length > 0) foot += (foot == "" ? "" : "   ·   ") + "Es sehen zu: " + string.Join(", ", c.Audience); Ui.Label(new Rect(x, y, wide, 20), Ui.Clip(foot, Ui.Small, wide), Ui.Small); y += 26;
+            for (int i = 0; i < 3; i++, y += 22) { int k = c.Chat.Count - 3 + i; if (k >= 0) { string line = App.Spoken(c.Chat[k], m.NameOf, out var ink); Ui.Shadow(new Rect(x, y, wide, 22), Ui.Clip(line, Ui.Text, wide), Ui.Text, ink); } }
             y += 6; if (Ui.Live && !Ui.Focused && (In.Pressed(Key.Enter) || In.Pressed(Key.KpEnter))) { Ui.Focus(Talk); In.Typed.Clear(); } saying = Ui.TextField(new Rect(x, y, wide - 172, 32), Talk, saying, 160, out bool send); if ((Ui.Btn(new Rect(r.xMax - 28 - 160, y, 160, 32), "Senden") || send) && saying.Trim() != "") { c.Say(saying); saying = ""; }
             float at = r.yMax - 56; if (Ui.Btn(new Rect(x, at, 150, 40), "Verlassen")) { App.I.Leave(); return; }
             if (count) { Ui.Label(new Rect(x + 160, at, wide - 420, 40), $"Weiter in {Math.Max(1, (c.GoesIn + 999) / 1000)} …", new Style { Size = 20, Bold = true, Align = HorizontalAlignment.Center, Middle = true }, Ui.Gold); if (host && Ui.Btn(new Rect(r.xMax - 28 - 250, at, 250, 40), "Doch noch warten")) c.Pause(true); return; }
@@ -105,7 +107,7 @@ namespace Grenzmark.Game
         /// <summary>Umschalter zwischen der ganzen Karte und dem, was ein Spieler sieht.</summary>
         void Sight(Rect view, string knows)
         {
-            if (Ui.Btn(view, "")) m.Regard(m.Me, !m.AllSeeing); Ui.Eye(new Vector2(view.x + 18, view.y + view.height / 2), 8, m.AllSeeing ? new Color(.96f, .93f, .82f) : Util.Team(m.Me).Lerp(Colors.White, .4f)); Ui.Label(new Rect(view.x + 34, view.y, view.width - 40, view.height), m.AllSeeing ? "Alles sichtbar" : Clip("Sicht: " + m.P.Name, Ui.Entry, view.width - 42), Ui.Entry);
+            if (Ui.Btn(view, "")) m.Regard(m.Me, !m.AllSeeing); Ui.Eye(new Vector2(view.x + 18, view.y + view.height / 2), 8, m.AllSeeing ? new Color(.96f, .93f, .82f) : Util.Team(m.Me).Lerp(Colors.White, .4f)); Ui.Label(new Rect(view.x + 34, view.y, view.width - 40, view.height), m.AllSeeing ? "Alles sichtbar" : Ui.Clip("Sicht: " + m.P.Name, Ui.Entry, view.width - 42), Ui.Entry);
             Hint(view, m.AllSeeing ? $"Jetzt ist die ganze Karte aufgedeckt.\nKlick zeigt nur, was {m.P.Name} gerade sieht. Taste V" : $"Zu sehen ist nur, was {m.P.Name} {knows}.\nKlick deckt alles auf. Taste V");
         }
 

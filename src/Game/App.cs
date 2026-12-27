@@ -233,7 +233,7 @@ namespace Grenzmark.Game
             Tell(where, MapInfos[(int)s.Map]); return changed;
         }
         /// <summary>Freie Partien im Netz: ob jemand zusehen darf und wie bald er alles sieht.</summary>
-        Eyes eyes; static readonly string[] EyeNames = { "Zuschauer: keine", "Zuschauer: 2 Minuten später", "Zuschauer: sofort" }, EyeInfos = { "Niemand darf zusehen.", "Wer zusieht, sieht alles, aber zwei Minuten später. Verraten kann er so nichts.", "Wer zusieht, sieht alles sofort und könnte davon erzählen." };
+        Eyes eyes; static readonly string[] EyeNames = { "Zuschauer: keine", "Zuschauer: 2 Minuten später", "Zuschauer: sofort" }, EyeInfos = { "Niemand darf zusehen.", "Wer zusieht, sieht alles, aber erst zwei Minuten später.", "Wer zusieht, sieht alles sofort und könnte davon erzählen." };
         /// <summary>Erklärung über einem Feld, solange der Mauszeiger darauf steht.</summary>
         static void Tell(Rect where, string t) { if (!Ui.Hover(where)) return; float h = Ui.Height(t, Ui.Text, 340) + 18; var q = new Rect(where.x, where.y - h - 6, 360, h); Ui.Panel(q); Ui.Label(new Rect(q.x + 10, q.y + 8, 340, h), t, Ui.Text); }
         /// <summary>Stärke aller Computer auf einmal; einzeln geht es oben in der Zeile.</summary>
@@ -250,7 +250,7 @@ namespace Grenzmark.Game
             bool changed = false; var p = s.Slots[i]; float y = r.y; Ui.Fill_(new Rect(r.x, y + 8, 18, 18), Util.Team(i));
             bool human = p.Type == SlotType.Human;
             // Im Warteraum unter dem Namen: wer bereit ist und wie weit weg er sitzt
-            void Named(float w) { string far = !lobby ? "" : client.Pings[i] > 0 ? Distance(i) : "", state = !lobby ? "" : client.Ready[i] ? far == "" ? "bereit" : "bereit, " + far : far; Ui.Label(new Rect(r.x + 30, y + (state == "" ? 7 : 0), w, 22), p.Name == "" ? Options.Name : p.Name, Ui.Text); if (state != "") Ui.Label(new Rect(r.x + 30, y + 19, w + 60, 18), state, Ui.Small, client.Ready[i] ? Good : null); }
+            void Named(float w) { string far = !lobby ? "" : client.Pings[i] > 0 ? Distance(i) : "", state = !lobby ? "" : client.Ready[i] ? far == "" ? "bereit" : "bereit, " + far : far; Ui.Label(new Rect(r.x + 30, y + (state == "" ? 7 : 0), w, 22), Ui.Clip(p.Name == "" ? Options.Name : p.Name, Ui.Text, w - 6), Ui.Text); if (state != "") Ui.Label(new Rect(r.x + 30, y + 19, w + 60, 18), state, Ui.Small, client.Ready[i] ? Good : null); }
             if (i == mine || human && !host) Named(190);
             else if (human) { Named(130); if (Ui.Btn(new Rect(r.x + 160, y + 2, 60, 32), "raus")) { p.Type = SlotType.Open; changed = true; } }
             else
@@ -286,10 +286,11 @@ namespace Grenzmark.Game
             Ui.Label(new Rect(r.x + 24, r.y + 116, 120, 26), "Einladung", Ui.Text); invitation = Ui.TextField(new Rect(r.x + 150, r.y + 110, 490, 32), "invitation", invitation, 1500, out bool enter, true); bool some = invitation.Trim() != "";
             if (Ui.Btn(new Rect(r.x + 660, r.y + 108, 176, 36), some ? "Beitreten" : "Einfügen") || enter && some) { string s = some ? invitation : DisplayServer.ClipboardGet(); if (Accept(s)) { invitation = Net.Invite.Find(s).ToString(); return; } }
             Ui.Label(new Rect(r.x + 24, r.y + 166, 400, 26), "Partien im lokalen Netz", Ui.Text); float y = r.y + 196;
+            if (browser?.Stranger is string odd) Ui.Label(new Rect(r.x + 226, r.y + 170, 610, 18), Ui.Clip("„" + odd, Ui.Small, 606, "“ läuft mit einer anderen Fassung des Spiels. Alle brauchen dieselbe."), Ui.Small, new Color(1, .75f, .5f));
             if (browser == null || browser.Games.Count == 0) Ui.Label(new Rect(r.x + 24, y, 600, 26), "Suche läuft …", Ui.Small);
             else foreach (var g in browser.Games.ToArray())
                 {
-                    if (y > r.y + 384) break; bool look = onlooker || g.Open == 0; Ui.Label(new Rect(r.x + 24, y + 6, 620, 26), $"{g.Name}  ({g.Host}{(g.Waiting ? ", wird fortgesetzt" : g.Running ? ", läuft schon" : "")}, {(g.Open == 0 ? "kein Platz" : g.Open == 1 ? "ein Platz" : g.Open + " Plätze")} frei)", Ui.Text);
+                    if (y > r.y + 384) break; bool look = onlooker || g.Open == 0; Ui.Label(new Rect(r.x + 24, y + 6, 620, 26), Ui.Clip(g.Name, Ui.Text, 616, $"  ({g.Host}{(g.Waiting ? ", wird fortgesetzt" : g.Running ? ", läuft schon" : "")}, {(g.Open == 0 ? "kein Platz" : g.Open == 1 ? "ein Platz" : g.Open + " Plätze")} frei)"), Ui.Text);
                     if (Ui.Btn(new Rect(r.x + 660, y, 176, 32), look ? "Zusehen" : "Beitreten", !look || g.Eyes != Eyes.None)) { Connect(g.Host, g.Port, look); return; }
                     y += 38;
                 }
@@ -302,7 +303,7 @@ namespace Grenzmark.Game
             Tell(peek, "Zusehen statt mitspielen: in den Partien der Liste, mit einer Einladung und über eine Adresse. Ob und wie bald Zuschauer etwas sehen, bestimmt der Gastgeber.");
         }
         /// <summary>Die wievielte Partie der Liste läuft unter diesem Port? -1: keine. Nur für Probeläufe.</summary>
-        internal int Listed(int port) => browser?.Games.FindIndex(g => g.Port == port) ?? -1;
+        internal int Listed(int port) => browser?.Games.FindIndex(g => g.Port == port) ?? -1; internal string Odd => browser?.Stranger;
         bool onlooker; string addresses;
         /// <summary>Wo Gäste im eigenen Netz diese Partie finden.</summary>
         public string Whereabouts => Server == null ? "" : $"Im eigenen Netz: {Addresses()}   Port {Server.Port}";
@@ -342,7 +343,7 @@ namespace Grenzmark.Game
         /// <summary>Eine Nachricht, wie sie dasteht, mit Absender und Farbe.</summary>
         public static string Spoken((int slot, string text, int to, string name) c, Func<int, string> name, out Color ink)
         {
-            if (c.slot < GameSetup.MaxPlayers) { ink = Util.Team(c.slot); return name(c.slot) + (c.to == 1 ? " (Team): " : ": ") + c.text; }
+            if (c.slot < GameSetup.MaxPlayers) { ink = Util.Ink(c.slot); return name(c.slot) + (c.to == 1 ? " (Team): " : ": ") + c.text; }
             ink = c.slot == GameServer.Watcher ? new Color(.86f, .84f, .78f) : Ui.Gold; return c.name == "" ? c.text : c.name + " (Zuschauer): " + c.text;
         }
         public static void DrawOptions(Rect r)

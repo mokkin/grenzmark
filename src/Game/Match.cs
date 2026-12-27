@@ -108,8 +108,8 @@ namespace Grenzmark.Game
                     case Ev.Built: if (mine) { Sound.I.Play(Sfx.Built, .7f); if (!Defs.Get(e.Kind).Line && e.Kind != Kind.Wonder) Note(Defs.Get(e.Kind).Name + " fertiggestellt.", Colors.White); } break;
                     case Ev.Trained: if (mine) Sound.I.Play(Sfx.Ready, .5f); break;
                     case Ev.Researched: if (mine) { Sound.I.Play(Sfx.Research, .9f); Note(e.Text, new Color(.7f, 1, .8f)); } break;
-                    case Ev.Captured: Sound.I.Play(Sfx.Capture, .9f); Note(e.Text, Util.Team(e.Player)); break;
-                    case Ev.Info: Note(e.Text, Util.Team(e.Player)); break;
+                    case Ev.Captured: Sound.I.Play(Sfx.Capture, .9f); Note(e.Text, Util.Ink(e.Player)); break;
+                    case Ev.Info: Note(e.Text, Util.Ink(e.Player)); break;
                     case Ev.Trapped: View.Sprung(e.X, e.Y); if (seen) Hear(Sfx.Trap, vol); if (mine) Note("Eine Fallgrube hat zugeschnappt!", new Color(1, .85f, .5f)); break;
                     case Ev.Fire: if (seen && App.Now - fireAt > .9f) { fireAt = App.Now; Hear(Sfx.Ignite, vol); if (mine) Note("Das Pech brennt!", new Color(1, .7f, .3f)); } break;
                     case Ev.Pour: if (seen) { Hear(Sfx.Pour, vol); View.Poured(x, z); } break;

@@ -133,6 +133,8 @@ namespace Grenzmark.Game
         public static float Height(string s, Style st, float width) => font.GetMultilineStringSize(Glue(s), st.Align, width * Scale, Px(st)).Y / Scale;
         /// <summary>Breite einer Zeile.</summary>
         public static float Width(string s, Style st) => (st.Bold ? bold : font).GetStringSize(s, HorizontalAlignment.Left, -1, Px(st)).X / Scale;
+        /// <summary>Kürzt eine Zeile mit „…“, bis sie samt tail in die Breite passt. tail bleibt immer ganz.</summary>
+        public static string Clip(string s, Style st, float w, string tail = "") { if (Width(s + tail, st) <= w) return s + tail; while (s.Length > 1 && Width(s + "…" + tail, st) > w) s = s[..^1]; return s.TrimEnd() + "…" + tail; }
         /// <summary>Zahl und Prozentzeichen bleiben beim Umbruch zusammen.</summary>
         static string Glue(string s) => s?.Replace(" %", "\u00A0%");
         static int Px(Style st) => Mathf.Max(6, Mathf.RoundToInt(st.Size * Scale));

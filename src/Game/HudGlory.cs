@@ -72,7 +72,7 @@ namespace Grenzmark.Game
             {
                 int carts = 0; foreach (var u in W.Units) if (u.Kind == Kind.TradeCart && u.Owner == m.Me && u.Order == Order.Haul && (u.Home == s.Id || u.Partner == s.Id)) carts++;
                 Entity best = null; int gain = 0; foreach (var b in W.Buildings) if (b != s && b.Kind == Kind.Market && b.Built && !b.Dead && W.TeamOf(b.Owner) == m.P.Team) { int g = W.TradeGain(s, b); if (g > gain) { gain = g; best = b; } }
-                t += best == null ? "\nHandelskarren brauchen einen zweiten Handelsplatz, am besten bei einem Verbündeten." : $"\nBeste Fahrt: {(best.Owner == m.Me ? "eigener Handelsplatz" : W.Players[best.Owner].Name)}, {gain} Silber." + (carts > 0 ? $"   Karren unterwegs: {carts}" : "");
+                t += best == null ? "\nHandelskarren brauchen einen zweiten Handelsplatz, etwa bei Verbündeten." : $"\nBeste Fahrt: {(best.Owner == m.Me ? "eigener Handelsplatz" : W.Players[best.Owner].Name)}, {gain} Silber." + (carts > 0 ? $"   Karren unterwegs: {carts}" : "");
             }
             if (s.Kind == Kind.TradeCart)
             {
@@ -96,7 +96,7 @@ namespace Grenzmark.Game
         /// <summary>Warum die Partie entschieden ist.</summary>
         string Verdict()
         {
-            if (!W.Over) return ""; if (Raid) return RaidVerdict(); string who = ""; foreach (var p in W.Players) if (p.Active && p.Team == W.WinnerTeam) who += (who == "" ? "" : " und ") + p.Name; bool more = who.Contains(" und ");
+            if (!W.Over) return ""; if (Raid) return RaidVerdict(); var all = new List<string>(); foreach (var p in W.Players) if (p.Active && p.Team == W.WinnerTeam) all.Add(p.Name); string who = Match.Listed(all); bool more = all.Count > 1;
             if (W.WonBy == Triumph.Wonder) return $"{who} {(more ? "haben" : "hat")} ein Wunder errichtet und sechs Minuten lang behauptet.";
             if (W.WonBy == Triumph.Relics) return $"{who} {(more ? "haben" : "hat")} alle Reliquien acht Minuten lang gehütet.";
             return W.WonBy == Triumph.Points ? $"{who} {(more ? "haben" : "hat")} die nötigen Siegpunkte erreicht." : who == "" ? "" : $"{who} {(more ? "haben" : "hat")} alle Gegner besiegt.";

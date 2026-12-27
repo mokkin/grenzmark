@@ -53,7 +53,6 @@ namespace Grenzmark.Game
         /// <summary>Wen kann man an dieser Stelle übernehmen? Angreifer im Überfallmodus nicht.</summary>
         static bool Heirs(Player p) => p.Active && !p.Raider && !p.Defeated;
         /// <summary>Kürzt eine Zeile, bis sie passt.</summary>
-        static string Clip(string s, Style st, float w) { if (Ui.Width(s, st) <= w) return s; while (s.Length > 1 && Ui.Width(s + "…", st) > w) s = s[..^1]; return s.TrimEnd() + "…"; }
 
         void Bar(Rect r)
         {
@@ -102,7 +101,7 @@ namespace Grenzmark.Game
             {
                 if (!p.Active) continue; var r = new Rect(x, y, w, row - 1); bool me = p.Id == m.Me, hot = !p.Raider && Ui.Hover(r);     // Angreifer haben nichts, was sich aus ihrer Sicht zu sehen lohnte
                  Ui.Fill_(r, me ? new Color(.16f, .34f, .32f, .85f) : hot ? new Color(.46f, .36f, .22f, .7f) : new Color(0, 0, 0, .18f)); if (me) Ui.Fill_(new Rect(r.x, r.y, 2, r.height), Ui.Gold);
-                var ink = p.Defeated ? new Color(.6f, .56f, .5f) : Ui.Text.Color; Ui.Fill_(new Rect(x + 6, y + 3.5f, 10, 10), Util.Team(p.Id) with { A = p.Defeated ? .5f : 1 }); Ui.Label(new Rect(x + 22, y, 104, r.height), Clip(p.Name, cellLeft, 94), cellLeft, ink);
+                var ink = p.Defeated ? new Color(.6f, .56f, .5f) : Ui.Text.Color; Ui.Fill_(new Rect(x + 6, y + 3.5f, 10, 10), Util.Team(p.Id) with { A = p.Defeated ? .5f : 1 }); Ui.Label(new Rect(x + 22, y, 104, r.height), Ui.Clip(p.Name, cellLeft, 94), cellLeft, ink);
                 void Cell(float to, string s) => Ui.Label(new Rect(to - 60, y, 60, r.height), s, cellRight, ink); Cell(col[0], romans[Mathf.Clamp(p.Era - 1, 0, 3)]);
                 if (p.Defeated) Ui.Label(new Rect(col[1] - 40, y, 90, r.height), "besiegt", cellRight, ink); else { Cell(col[1], p.Raider ? "–" : folkOf[p.Id].ToString()); Cell(col[2], armyOf[p.Id].ToString()); } Cell(col[3], p.Losses.ToString());
                 if (hot && In.Up(MouseButton.Left)) m.Follow(p.Id); y += row;
