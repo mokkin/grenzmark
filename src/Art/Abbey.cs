@@ -102,7 +102,7 @@ namespace Grenzmark.Art
             b.At(0, 0, 0).Beam(P(-.26f, .615f, CartBench), P(.26f, .615f, CartBench), .15f, .035f, Wood); b.At(0, .625f, CartBench).Blob(.13f, .03f, .075f, team, 0, 0, 10); foreach (int s in new[] { -1, 1 }) b.At(0, 0, 0).Beam(P(s * .22f, .4f, CartBench - .04f), P(s * .22f, .6f, CartBench), .04f, .045f, DarkWood); b.At(0, .41f, CartBench + .22f, 0, -14).Box(.46f, .025f, .16f, Wood * .9f);
             Pair(b, axle, .345f, .31f, CartAxle, .31f, .06f); b.Bone = g.Cart;
             // Fuhrmann mit Hut und Umhang
-            int o = Person(m, new Rgb(0x8A5A3A, Mat.Cloth), team, v, hat: 2, beard: true, sleeves: 1); Gear(b, o, v); On(b, o + Bones.Chest); b.At(0, .6f, 0).Lathe(14, team, 1, .85f, (.09f, -.03f), (.118f, -.012f), (.112f, .02f), (.07f, .035f)); InHand(b, o, true, a => { Haft(a, -.12f, .5f, .008f, Wood); a.At(0, 0, 0).Limb(P(0, 0, .5f), P(0, -.04f, .68f), .005f, .002f, Leather * .6f, 4); });
+            int o = Carter(m, team, v).O;
             int h = Steed(m, v % 3 == 0 ? new Rgb(0x7E5236, Mat.Fur) : v % 3 == 1 ? new Rgb(0xA79C8C, Mat.Fur) : new Rgb(0x5A4436, Mat.Fur), v % 3 == 1 ? new Rgb(0xE6DFD0, Mat.Fur) : new Rgb(0x2C221C, Mat.Fur), team, 0, v, true);
             // Zügel: von der linken und rechten Hand gerade zur Trense
             foreach (int s in new[] { -1, 1 }) { int hand = o + (s > 0 ? Bones.HandR : Bones.HandL); b.Weigh = p => (hand, h + Bones.Skull, p.Z > .3f ? 1 : 0); b.At(0, 0, 0).Limb(P(s * .165f, .25f, .02f), P(s * .045f, .82f, .645f), .006f, .006f, Leather * .6f, 4); }

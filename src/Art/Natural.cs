@@ -21,7 +21,7 @@ namespace Grenzmark.Art
             foreach (int s in new[] { 1, -1 })
             {
                 int a = s > 0 ? Bones.ArmR : Bones.ArmL, l = s > 0 ? Bones.LegR : Bones.LegL;
-                j[a] = P(s * .108f, .553f, 0); j[a + 1] = P(s * .1202f, .413f, 0); j[a + 2] = P(s * .1245f, .278f, 0); j[l] = P(s * .048f, .31f, 0); j[l + 1] = P(s * .0502f, .125f, 0); j[l + 2] = P(s * .0517f, -.05f, 0);
+                j[a] = P(s * .094f, .553f, 0); j[a + 1] = P(s * .1072f, .413f, 0); j[a + 2] = P(s * .113f, .278f, 0); j[l] = P(s * .048f, .31f, 0); j[l + 1] = P(s * .0502f, .125f, 0); j[l + 2] = P(s * .0517f, -.05f, 0);
             }
             return j.ToArray();
         }
@@ -50,7 +50,7 @@ namespace Grenzmark.Art
         {
             int own = 0; for (int i = 0; i < b.Pos.Count; i++)
             {
-                while (own < b.Own.Count && i >= b.Own[own].to) own++; bool flesh = own < b.Own.Count && i >= b.Own[own].from; var (sa, sb, w) = b.Skin[i]; int ba = sa - o, bb = sb - o; if (ba < 0 || ba >= Bones.Man) continue;
+                while (own < b.Own.Count && i >= b.Own[own].to) own++; bool flesh = own < b.Own.Count && i >= b.Own[own].from; var (sa, sb, w) = b.Skin[i]; int ba = sa - o, bb = sb - o; if (ba < 0 || ba >= Bones.Man || b.Uv[i].Fit) continue;
                 V3 One(int bone, out V3 k) { if (!flesh && (bone == Bones.HandR || bone == Bones.HandL)) { k = P(1, 1, 1); return b.Pos[i] + Moved(bone == Bones.HandR ? 1 : -1); } return Shape(bone, b.Pos[i], out k); }
                 V3 p = One(ba, out var ka); if (w > 0 && bb >= 0 && bb < Bones.Man) { p = V3.Mix(p, One(bb, out var kb), w); ka = V3.Mix(ka, kb, w); }
                 b.Pos[i] = p; var n = b.Nor[i]; b.Nor[i] = P(n.X / ka.X, n.Y / ka.Y, n.Z / ka.Z).Normalized();

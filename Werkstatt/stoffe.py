@@ -75,12 +75,12 @@ def grau(v): return np.repeat(v[..., None], 3, -1)
 # ---- Rezepte -------------------------------------------------------------------------------------------------------------------------
 def haar():
     n = 2048; fein = rauschen(n, 620, 7, 1, .6); str_ = rauschen(n, 120, 4, 2, .8); loc = rauschen(n, 22, 3, 3); h = .30 * fein + .5 * str_ + .7 * loc
-    return eigen(grau(np.exp(.16 * fein + .26 * str_ + .20 * loc) * .3), h * .5, .55 - .05 * str_, 1.0)
+    return eigen(grau(np.exp(.14 * fein + .17 * str_ + .13 * loc) * .3), h * .4, .55 - .05 * str_, 1.0)
 def fell():
     n = 2048; fein = rauschen(n, 420, 46, 4, .4); mit = rauschen(n, 90, 20, 5, .6); gross = rauschen(n, 7, 5, 6); h = .5 * fein + .5 * mit
     return eigen(grau(np.exp(.17 * fein + .12 * mit + .10 * gross) * .3), h * .5, .62 - .04 * mit, .8)
 def haut():
-    n = 2048; pore = rauschen(n, 300, 300, 7, .2); fleck = rauschen(n, 9, 9, 8); fein = rauschen(n, 60, 60, 9); f = np.stack([np.exp(.03 * fleck + .02 * fein), np.exp(-.06 * fleck + .03 * fein), np.exp(-.07 * fleck + .03 * fein)], -1) * .3
+    n = 2048; pore = rauschen(n, 300, 300, 7, .2); fleck = rauschen(n, 9, 9, 8); fein = rauschen(n, 60, 60, 9); f = np.stack([np.exp(.012 * fleck + .015 * fein), np.exp(-.022 * fleck + .022 * fein), np.exp(-.026 * fleck + .022 * fein)], -1) * .3
     return eigen(f, pore * .12 + fein * .10, .55 + .06 * fein, .6)
 def birke():
     n = 2048; papier = rauschen(n, 14, 90, 10, .7); gross = rauschen(n, 4, 6, 11); f = np.stack([.66 + .05 * papier + .03 * gross, .64 + .05 * papier + .02 * gross, .59 + .05 * papier], -1)
@@ -93,6 +93,9 @@ def stroh():
     s = Stoff('reed_roof_04').ausschnitt(.04, .16, .72, .68).hohl(.5); return s.eben(.12, .8).kontrast(1.15)
 def dach():
     s = Stoff('ThatchedRoof001A').hohl(1.0); o = Stoff('reed_roof_04').ausschnitt(.04, .16, .72, .68).eben(.10, .8); s.f = s.f / s.f.mean((0, 1)); o.f = o.f / o.f.mean((0, 1)); s.f = np.clip(s.f ** .9 * o.f ** .75 * .25, 0, 1); s.x = s.x * .8 + o.x * .6; s.y = s.y * .8 + o.y * .6; return s
+def leinen(): s = Stoff('Fabric066').hohl(.6).kontrast(.55); s.x *= .5; s.y *= .5; return s
+def leder():
+    s = Stoff('Leather033A').satt(.6).kontrast(.30); s.x *= .55; s.y *= .55; s.r = s.r.mean() + (s.r - s.r.mean()) * .5; return s
 def wams():   # gesteppt: senkrechte Bahnen mit eingezogenen Nähten
     n = 2048; s = Stoff('Fabric066').alle(lambda a: np.roll(a, 300, 0)); u = np.arange(n) / n * 8 % 1; bahn = np.sqrt(np.clip(1 - (2 * u - 1) ** 2, 0, 1))[None, :] * np.ones((n, 1)); falt = rauschen(n, 40, 60, 30) * .10 * (1 - bahn); h = bahn + falt
     s.x = s.x * .4 + (np.roll(h, 1, 1) - np.roll(h, -1, 1)) * 42; s.y = s.y * .4 + (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * 42; l = 1 / np.sqrt(s.x ** 2 + s.y ** 2 + 1); s.x *= l; s.y *= l; s.f = s.f * (.35 + .65 * np.clip(bahn * 1.25, 0, 1))[..., None]; return s
@@ -112,7 +115,7 @@ BAU = dict(
     mauer=lambda: Stoff('Bricks113A').hohl(1.0), quader=lambda: Stoff('medieval_blocks_03').hohl(.7), putz=lambda: Stoff('Plaster006').hohl(.6).kontrast(1.3),
     stroh=stroh, borke=lambda: Stoff('Bark012').hohl(.8), kiefer=lambda: Stoff('pine_bark').hohl(.7), birke=birke, fels=lambda: Stoff('rock_boulder_dry').hohl(.7).satt(.8), silber=silber, geflecht=lambda: Stoff('Wicker011B').hohl(.9))
 KLEID = dict(
-    leinen=lambda: Stoff('Fabric066').hohl(.6).kontrast(1.2), wolle=lambda: Stoff('Fabric044').hohl(.6).satt(.4), wams=wams, leder=lambda: Stoff('Leather033A').satt(.8), kette=lambda: Stoff('Chainmail004').hohl(1.0),
+    leinen=leinen, wolle=lambda: Stoff('Fabric044').hohl(.6).satt(.4), wams=wams, leder=leder, kette=lambda: Stoff('Chainmail004').hohl(1.0),
     stahl=lambda: Stoff('Metal055A').kontrast(1.4), haut=haut, haar=haar, fell=fell, vlies=lambda: Stoff('curly_teddy_natural').hohl(1.0))
 ALLE = {**BODEN, **BAU, **KLEID}
 

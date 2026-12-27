@@ -173,7 +173,7 @@ namespace Grenzmark.Game
             var crowd = new Crowd(); vp.AddChild(crowd); var root = new Node3D(); vp.AddChild(root); var lit = Util.Lit(); var leaf = Util.Shaded("foliage");
             async Task Take(string name, Vector3 look, float dist, float pitch, System.Collections.Generic.List<(Kind k, int owner, Faction f, int v, float x, float z, float yaw)> set)
             {
-                if (OS.GetEnvironment("NUR") is string only && only != "" && !Array.Exists(only.Split('|'), name.Contains)) return; foreach (var c in root.GetChildren()) c.QueueFree();
+                if (name != "tafel" && OS.GetEnvironment("NUR") is string only && only != "" && !Array.Exists(only.Split('|'), name.Contains)) return; foreach (var c in root.GetChildren()) c.QueueFree();
                 var ground = new Art.MeshData(); ground.At(0, -.1f, 0).Box(40, .1f, 40, new Art.Rgb(0x86A552, Art.Mat.Grass)); root.AddChild(new MeshInstance3D { Mesh = Util.ToMesh(ground), MaterialOverride = lit });
                 foreach (var (k, o, f, v, x, z, yaw) in set) if (ModelCache.Get(k, o, f, v).Source.Rig != null) crowd.Draw(ModelCache.Get(k, o, f, v), new Transform3D(Basis.FromEuler(Util.Yaw(yaw)), Util.At(x, 0, z)), Until(k, k == Kind.Lord ? v : v + 3, 1 + v, (a, t) => { a.Job = (Art.Models.Job)(v % 4); a.Bridge = v == 1 ? 1 : 0; })); else { var n = new Node3D { Position = Util.At(x, 0, z), Rotation = Util.Yaw(yaw) }; root.AddChild(n); ModelCache.Spawn(ModelCache.Get(k, o, f, v), n, k == Kind.Tree || k == Kind.Berries ? leaf : Defs.Get(k).Tilled ? Util.Grown(k) : lit); }
                 int tris = 0; foreach (var e in set) foreach (var me in ModelCache.Get(e.k, e.owner, e.f, e.v).Meshes) tris += me.SurfaceGetArrayLen(0) / 3; GD.Print($"  Info: {name} {tris / set.Count} Dreiecke je Modell"); crowd.Flush();
@@ -186,6 +186,12 @@ namespace Grenzmark.Game
                 }
             }
             var l = new System.Collections.Generic.List<(Kind, int, Faction, int, float, float, float)>(); int i = 0;
+            // TAFEL=Art:Spielart:Besitzer:Drehung;… stellt beliebige Modelle im Abstand WEITE nebeneinander
+            if (OS.GetEnvironment("TAFEL") is string wish && wish != "")
+            {
+                var list = wish.Split(';'); float step = OS.GetEnvironment("WEITE") is string wide && wide != "" ? wide.ToFloat() : .8f; foreach (var one in list) { var q = one.Split(':'); int v = q.Length > 1 ? q[1].ToInt() : 0; var k = Enum.Parse<Kind>(q[0]); l.Add((k, q.Length > 2 ? q[2].ToInt() : i % 8, k == Kind.Lord ? (Faction)Math.Min(v, 8) : Faction.Boehmen, v, (i++ - (list.Length - 1) * .5f) * step, 0, q.Length > 3 ? q[3].ToFloat() : 172)); }
+                await Take("tafel", new Vector3(0, .42f, 0), step * list.Length * .92f + 1, .2f, l); return;
+            }
             foreach (var k in new[] { Kind.Settler, Kind.Spearman, Kind.Swordsman, Kind.Archer, Kind.Healer, Kind.Thresher, Kind.Hammerer, Kind.Harpooner, Kind.Stalker, Kind.Axeman, Kind.Berserker, Kind.Janissary }) l.Add((k, i % 8, Faction.Boehmen, i, -4.4f + .8f * i++, 0, 165 + 8 * (i % 3)));
             await Take("g1-fusstruppen", new Vector3(0, .42f, 0), 8.8f, .22f, l);
             l.Clear(); for (i = 0; i < 10; i++) l.Add((Kind.Lord, i % 8, (Faction)Math.Min(i, 8), i, -3.6f + .8f * i, 0, 172 + 6 * (i % 3))); await Take("g45-burgherren", new Vector3(0, .5f, 0), 7.6f, .2f, l); foreach (var one in l.ToArray()) { l.Remove(one); l.Add((one.Item1, one.Item2, one.Item3, one.Item4, one.Item5, one.Item6, one.Item7 + 180)); } await Take("g46-burgherren-hinten", new Vector3(0, .5f, 0), 7.6f, .35f, l);

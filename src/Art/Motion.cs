@@ -108,8 +108,9 @@ namespace Grenzmark.Art
             {
                 int l = o + (i == 0 ? Bones.LegR : Bones.LegL); V3 a = hs.At(J[l]), t = i == 0 ? s.FootR : s.FootL; float turn = i == 0 ? s.TurnR : s.TurnL, toe = i == 0 ? s.ToeR : s.ToeL, side = i == 0 ? 1 : -1;
                 var pole = Xf.Rot(0, (turn + s.HipY + e.HipY) * .5f).Dir(P(side * .12f, 0, 1)); Bend(a, t, (J[l + 1] - J[l]).Length(), (J[l + 2] - J[l + 1]).Length(), pole, out var k, out var f, out var ax); ax *= -1;
-                Skin[l] = Bone(a, k, ax, J[l], J[l + 1], P(1, 0, 0)); Skin[l + 1] = Bone(k, f, ax, J[l + 1], J[l + 2], P(1, 0, 0)); var fo = Xf.Rot(toe, turn); fo.O = f; Skin[l + 2] = fo * Xf.Move(J[l + 2] * -1);
+                Skin[l] = Bone(a, k, ax, J[l], J[l + 1], P(1, 0, 0)); Skin[l + 1] = Bone(k, f, ax, J[l + 1], J[l + 2], P(1, 0, 0)); knee[i] = k; ankle[i] = f; var fo = Xf.Rot(toe, turn); fo.O = f; Skin[l + 2] = fo * Xf.Move(J[l + 2] * -1);
             }
+            Drape(r, o, hs, root);
             // Arme: rechts zuerst, bei Zweihandwaffen greift links auf denselben Schaft
             V3 rg = carryAlong.At(s.R) + e.R, rd = carryAlong.Dir(s.RD), lg = carryAlong.At(s.L) + e.L, ld = carryAlong.Dir(s.LD); if (two != 0)
             {
@@ -122,6 +123,35 @@ namespace Grenzmark.Art
             float want = MathF.Max(capeBase, -(s.HipP + s.ChestP + e.HipP + e.ChestP)) + go * (9 + 26 * run) + (1.5f + 7 * go) * Sin(Time * (1.1f + go) + Rnd(3)); float acc = (want - cape) * 70 - capeV * 9; capeV += acc * MathF.Min(Dt, .03f); cape += capeV * MathF.Min(Dt, .03f);
             Skin[o + Bones.Cape] = cs * Xf.Rot(cape).Around(G(Bones.Cape)); Skin[o + Bones.Cape2] = Skin[o + Bones.Cape] * Xf.Rot(cape * .35f + capeV * .02f + (2 + 8 * go) * Sin(Time * 1.7f + Rnd(4)), 0, 3 * Sin(Time * .9f + Rnd(5))).Around(G(Bones.Cape2)); Skin[o + Bones.Extra] = Skin[o + Bones.HandR];
             for (int i = o; i < o + Bones.Man; i++) Skin[i] = root * Skin[i];
+        }
+        readonly V3[] knee = new V3[2], ankle = new V3[2]; readonly float[] hang = new float[32]; int draped;
+        /// <summary>
+        /// Langes Gewand: Jede der vier Bahnen hängt am Gürtel nach unten, wird von Knien und Schienbeinen gestoßen und schwingt träge nach.
+        /// Gerechnet wird im Raum der Hüfte, so liegt der Stoff in jeder Haltung richtig an.
+        /// </summary>
+        void Drape(Rig r, int o, in Xf hips, in Xf root)
+        {
+            bool mate = o != r.Man; int q = mate ? r.MateSkirt : r.Skirt; if (q < 0) return; int m = mate ? 16 : 0, flagged = mate ? 2 : 1; float hem = mate ? r.MateHem : r.Hem; bool fresh = (draped & flagged) == 0; draped |= flagged; var inv = hips.Inv(); var down = inv.Dir(root.Inv().Dir(P(0, -1, 0))).Normalized(); float up = S01(.35f, .85f, root.Y.Y);
+            float gp = Math.Clamp(MathF.Atan2(-down.Z, -down.Y) * 57.3f, -42, 42) * up, gr = Math.Clamp(MathF.Atan2(down.X, -down.Y) * 57.3f, -30, 30) * up; float h = MathF.Min(Dt, .05f) / 3; Span<float> push = stackalloc float[8];
+            for (int i = 0; i < 4; i++)
+            {
+                int near = i < 2 ? 0 : 1; bool front = i == 0 || i == 3; float side = i < 2 ? 1 : -1, lead = 0, wide = 0; for (int l = 0; l < 2; l++)
+                {
+                    V3 k = inv.At(knee[l]), f = inv.At(ankle[l]); float share = l == near ? 1 : .55f; void Touch(V3 p, float rad, ref float lead, ref float wide) { float dy = MathF.Max(.05f, .345f - p.Y), z = front ? p.Z + rad - .064f : -.060f - p.Z + rad; lead = MathF.Max(lead, MathF.Atan2(z, dy) * 57.3f * share); if (l == near) wide = MathF.Max(wide, MathF.Atan2(side * p.X + rad - .106f, dy) * 57.3f); }
+                    if (k.Y > hem) Touch(k, front ? .050f : .040f, ref lead, ref wide); if (f.Y < hem && k.Y > hem) f = V3.Mix(k, f, (k.Y - hem) / (k.Y - f.Y)); Touch(f, front ? .047f : .024f, ref lead, ref wide);
+                }
+                push[i] = front ? MathF.Min(lead * 1.10f, 58) : MathF.Min(lead * .9f, 44); push[i + 4] = MathF.Min(wide, 40);
+            }
+            for (int i = 0; i < 4; i++)
+            {
+                bool front = i == 0 || i == 3; float side = i < 2 ? 1 : -1, stir = up * ((1.1f + 2.6f * go) * Sin(Time * (.55f + .5f * go) + Rnd(3) + .19f * i)), pitch = gp + up * go * (3.5f + 10 * run) + stir, roll = gr + .8f * stir;
+                // Der Stoff ist rundum einer: Was vorn hinausgedrückt wird, fehlt hinten
+                pitch += front ? .22f * push[i == 0 ? 1 : 2] : -.22f * push[i == 1 ? 0 : 3]; int s = m + i * 4; if (fresh) { hang[s] = pitch; hang[s + 2] = roll; hang[s + 1] = hang[s + 3] = 0; }
+                for (int k = 0; k < 3; k++) { hang[s + 1] += (62 * (pitch - hang[s]) - 5.2f * hang[s + 1]) * h; hang[s] += hang[s + 1] * h; hang[s + 3] += (62 * (roll - hang[s + 2]) - 5.2f * hang[s + 3]) * h; hang[s + 2] += hang[s + 3] * h; }
+                float kp = front ? -push[i] : push[i]; if (front ? hang[s] > kp : hang[s] < kp) { float old = hang[s]; hang[s] = Lerp(old, kp, fresh ? 1 : 1 - MathF.Exp(-55 * Dt)); if (Dt > 0) hang[s + 1] = Lerp(hang[s + 1], (hang[s] - old) / Dt, .35f); }
+                float kr = side * push[i + 4]; if (push[i + 4] > 0 && side * hang[s + 2] < push[i + 4]) { hang[s + 2] = Lerp(hang[s + 2], kr, fresh ? 1 : 1 - MathF.Exp(-55 * Dt)); hang[s + 3] *= .6f; }
+                Skin[q + i] = root * hips * Xf.Rot(hang[s], 0, hang[s + 2]).Around(Rig.Hinge[i]);
+            }
         }
         void Arm(Rig r, int o, int side, in Xf chest, V3 grip, V3 dir, V3 up)
         {

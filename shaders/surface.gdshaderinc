@@ -30,6 +30,19 @@ void fragment() {
 			NORMAL_MAP = slope;
 			NORMAL_MAP_DEPTH = BUMP[id];
 		}
+#ifdef FOLDS
+		if (crease.x > 0.5) {
+			// Faltenwurf, Nähte und Gesichtszüge aus der Kleiderkammer liegen über dem Gewebe
+			vec3 at = vec3(fract(crease.x), crease.y, floor(crease.x));
+			vec4 r = texture(hue, at);
+			vec2 t = texture(form, at).rg * 2.0 - 1.0;
+			c *= r.rgb * r.rgb * 4.0;
+			gloss = clamp(gloss + (r.a - 0.5) * 1.6, 0.0, 1.0);
+			t += id > 0 ? (NORMAL_MAP.rg * 2.0 - 1.0) * BUMP[id] * 0.8 : vec2(0.0);
+			NORMAL_MAP = vec3(t / max(length(t), 1.0) * 0.5 + 0.5, 1.0);
+			NORMAL_MAP_DEPTH = 1.0;
+		}
+#endif
 		// Verwitterung in großen Flecken, Schmutz am Boden
 		float age = texture(detail, vec3(world.xz * 0.21 + world.y * 0.13, NOISE)).r;
 		c *= mix(vec3(0.70, 0.67, 0.62), vec3(1.10, 1.09, 1.06), smoothstep(0.22, 0.72, age));
@@ -61,7 +74,7 @@ void fragment() {
 		EMISSION = (lamplight(c, f.b, world, TIME) + shine) * seen;
 		bool steel = id == METAL || id == MAIL;
 		METALLIC = steel ? 0.82 * (1.0 - 0.6 * night) * seen : 0.0;
-		if (id == SKIN) BACKLIGHT = c * seen * vec3(0.22, 0.07, 0.04);
+		if (id == SKIN) BACKLIGHT = c * seen * vec3(0.10, 0.042, 0.028);
 		ROUGHNESS = steel ? 0.72 - 0.48 * gloss + 0.22 * (1.0 - age) : id == SILVER ? mix(0.9, 0.24, vein) : 0.96 - gloss * 0.5;
 		SPECULAR = (steel ? 0.7 : id == SILVER ? 0.28 + 0.6 * vein : 0.28) * seen;
 	}

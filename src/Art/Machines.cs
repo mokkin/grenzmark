@@ -13,14 +13,6 @@ namespace Grenzmark.Art
         {
             var g = m.Rig = new Rig(); g.Engine = g.Add(0, 0, 0); g.WheelRadius = r; foreach (var p in new[] { mover, winch, axleA, axleB, shot, bow ?? P(0, 0, 0), Flip(bow ?? P(0, 0, 0)) }) g.Add(p.X, p.Y, p.Z);
         }
-        static void Crew(Model m, Rgb team, int v)
-        {
-            for (int i = 0; i < 2; i++)
-            {
-                int w = v + 1 + i; int o = Person(m, i == 0 ? team : Cloth * .92f, i == 0 ? Leather : team, w, hat: i == 0 ? 1 : 0, sleeves: 0, arms: Linen); var b = m.Parts[0].Mesh; Trunked(b, o);
-                b.At(0, .37f, .1f).Box(.15f, .16f, .02f, Leather * 1.15f, .8f); b.At(0, .2f, .112f, 0, 5).Box(.17f, .15f, .012f, Leather * 1.15f, .92f); foreach (int s in new[] { -1, 1 }) b.At(0, 0, 0).Beam(P(s * .055f, .525f, .112f), P(s * .075f, .612f, .055f), .018f, .01f, Leather); Gear(b, o, w);
-            }
-        }
         static void Pair(MeshData b, int bone, float x, float y, float z, float r, float w) { b.Weigh = null; b.Bone = bone; foreach (int s in new[] { -1, 1 }) { Wheel(b, s * x, y, z, r, w); for (int i = 0; i < 8; i++) { float a = (i + .5f) * .785f; b.At(s * (x + w * .55f), y + MathF.Cos(a) * r * .9f, z + MathF.Sin(a) * r * .9f).Blob(.008f, .011f, .011f, Iron, 0, 0, 5); } b.At(s * (x + w), y, z).Blob(.018f, r * .2f, r * .2f, Iron * .7f, 0, 0, 8); } b.At(0, 0, 0).Limb(P(-x - w * .5f, y, z), P(x + w * .5f, y, z), .03f, .03f, DarkWood, 8); }
         static void Coil(MeshData b, V3 p, V3 q, float r, int n) { b.At(0, 0, 0); b.Limb(p, q, r * .88f, r * .88f, Rope * .8f, 9); for (int i = 0; i < n; i++) { float t = (i + .1f) / n, u = (i + .75f) / n; b.Limb(V3.Mix(p, q, t), V3.Mix(p, q, u), r, r, Rope * (i % 2 == 0 ? 1.05f : .92f), 9); } }
         /// <summary>Winde mit Trommel und Speichengriffen an beiden Enden.</summary>

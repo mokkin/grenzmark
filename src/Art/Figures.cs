@@ -165,21 +165,34 @@ namespace Grenzmark.Art
             // Saum der Kapuze, mit Faltenwurf
             V3 Rim(float a, float r) => P(MathF.Sin(a) * .083f * r, y + .004f + MathF.Cos(a) * (.1f + (MathF.Cos(a) < 0 ? .004f : 0)) * r, .05f + .024f * MathF.Cos(a)); for (int i = 0; i < 16; i++) { float a = i * .3927f, q = a + .3927f; b.At(0, 0, 0).Limb(Rim(a, 1), Rim(q, 1), .0125f, .0125f, c * .82f, 6); } b.At(0, 0, 0);
         }
-        /// <summary>Drachenschild am Unterarm: in Ruhe quer, denn der Arm liegt beim Tragen waagerecht hinter dem aufrechten Schild.</summary>
-        static void KiteShield(MeshData b, Rgb c)
+        /// <summary>
+        /// Drachenschild am Unterarm: in Ruhe quer, denn der Arm liegt beim Tragen waagerecht hinter dem aufrechten Schild.
+        /// Bemaltes Leinen auf gebogenen Brettern, Rand aus Rohhaut; charge: 0 Kreuz, 1 Balken mit Sparren, 2 Schrägbalken, 3 gespalten mit Kreuz im Haupt.
+        /// </summary>
+        static void KiteShield(MeshData b, Rgb c, int charge = 0, Rgb? second = null)
         {
-            V3 K(float x, float y, float z) => P(y, .055f - x, .035f + z); var pts = new[] { (0f, -.26f), (.075f, -.15f), (.12f, -.02f), (.15f, .1f), (.125f, .19f), (.06f, .222f), (0f, .23f), (-.06f, .222f), (-.125f, .19f), (-.15f, .1f), (-.12f, -.02f), (-.075f, -.15f) }; V3 mid = K(0, .03f, .045f), back = K(0, 0, -.1f);
-            for (int i = 0; i < pts.Length; i++)
+            const float Low = -.262f, Wide = .080f, Top = .232f, Half = .150f; bool fine = !MeshData.Coarse; c = c.As(Mat.Leather) * 1.04f; var ink = (second ?? Linen).As(Mat.Leather) * .94f;
+            float W(float y) => y > Wide ? Half * MathF.Pow(MathF.Max(0, 1 - MathF.Pow((y - Wide) / (Top - Wide), 2.7f)), .52f) : Half * (1 - MathF.Pow((Wide - y) / (Wide - Low), 1.62f)); float Y(float t) => t < .62f ? Low + (Wide - Low) * MathF.Pow(MathF.Sin(t / .62f * MathF.PI / 2), 1.12f) : Wide + (Top - Wide) * MathF.Sin((t - .62f) / .38f * MathF.PI / 2);
+            V3 At(float x, float y, float off = 0) { float q = x / .155f, k = y / .30f; return P(y, .055f - x, .035f + .046f * (1 - q * q) - .012f * k * k + off); } V3 Nor(float x, float y) => V3.Cross(At(x, y + .004f) - At(x, y - .004f), At(x - .004f, y) - At(x + .004f, y)).Normalized();
+            b.At(0, 0, 0).Shell(16, 8, (u, v) => { float y = Y(u); return At((1 - 2 * v) * W(y), y); }, (u, v) => c * (1 - .22f * MathF.Pow(MathF.Abs(1 - 2 * v), 6))); b.Shell(12, 6, (u, v) => { float y = Y(u); return At((1 - 2 * v) * W(y), y, -.010f); }, (u, v) => Wood * (.74f + .1f * MathF.Sin(v * 40)), true);
+            void Stroke(float x0, float y0, float x1, float y1, float w, Rgb k) { int n = fine ? 9 : 3; var p = new V3[n + 1]; var q = new V3[n + 1]; for (int i = 0; i <= n; i++) { float t = i / (float)n, x = Lerp(x0, x1, t), y = Lerp(y0, y1, t); p[i] = At(x, y, .0004f); q[i] = Nor(x, y); } b.Band(p, q, w, .0011f, k); }
+            switch (charge)
             {
-                var (a0, a1) = pts[i]; var (c0, c1) = pts[(i + 1) % pts.Length]; V3 p = K(a0, a1, 0), q = K(c0, c1, 0), pm = V3.Mix(p, mid, .5f) + P(0, 0, .008f), qm = V3.Mix(q, mid, .5f) + P(0, 0, .008f); b.At(0, 0, 0);
-                b.Triangle(p, q, pm, back, c); b.Triangle(q, qm, pm, back, c); b.Triangle(pm, qm, mid, back, c * 1.04f); b.Triangle(p, q, K(0, 0, -.012f), K(0, 0, .1f), DarkWood); b.Limb(p, q, .012f, .012f, Iron * .85f, 5); var n = K(a0 * .9f, a1 * .9f, .012f); b.At(n.X, n.Y, n.Z).Blob(.008f, .008f, .008f, Iron, 0, 0, 5);
+                case 1: Stroke(-.143f, .115f, .143f, .115f, .034f, ink); foreach (int s in new[] { -1, 1 }) Stroke(s * .112f, -.030f, 0, .055f, .030f, ink); break;
+                case 2: Stroke(-.112f, .185f, .088f, -.115f, .046f, ink); break;
+                case 3: Stroke(0, -.235f, 0, .222f, .008f, ink); foreach (int s in new[] { -1, 1 }) { Stroke(s * .072f, .075f, s * .072f, .165f, .017f, ink); Stroke(s * .072f - .033f, .125f, s * .072f + .033f, .125f, .017f, ink); } break;
+                default: Stroke(0, -.236f, 0, .226f, .030f, ink); Stroke(-.146f, .085f, .146f, .085f, .030f, ink); break;
             }
-            b.At(0, 0, 0).Beam(K(0, -.22f, .026f), K(0, .21f, .028f), .032f, .024f, Linen); b.Beam(K(-.125f, .08f, .022f), K(.125f, .08f, .022f), .032f, .044f, Linen); var h = K(0, .08f, .055f); b.At(h.X, h.Y, h.Z).Blob(.036f, .036f, .024f, Brass, 1, 0, 9); foreach (float d in new[] { -.05f, .05f }) b.At(0, 0, 0).Beam(K(d, -.05f, -.02f), K(d, .05f, -.02f), .02f, .01f, Leather * .8f); b.At(0, 0, 0);
+            // Rand, Nägel und Buckel; hinten Armriemen und Polster
+            int rim = fine ? 44 : 12; var edge = new Rgb(0x7E6547, Mat.Leather); V3 Rim(int i) { float t = (i % rim) / (float)rim * 2; bool right = t < 1; float y = Y(right ? t : 2 - t); return At((right ? -1 : 1) * W(y), y, -.004f); } b.At(0, 0, 0); for (int i = 0; i < rim; i++) b.Limb(Rim(i), Rim(i + 1), .0062f, .0062f, edge, 5);
+            var h = At(0, .085f); b.At(h.X, h.Y, h.Z - .002f, 0, 90).Lathe(14, Iron * .95f, 1, 1, (.036f, 0), (.036f, .0030f), (.026f, .0050f), (.024f, .014f), (.013f, .024f), (0, .027f)); if (!fine) { b.At(0, 0, 0); return; }
+            for (int i = 0; i < 14; i++) { float y = Y((i % 7 + .7f) / 7.4f), x = (i < 7 ? 1 : -1) * MathF.Max(0, W(y) - .013f); var n = At(x, y, .001f); b.At(n.X, n.Y, n.Z).Blob(.0034f, .0034f, .0026f, Iron * .72f, 0, 0, 5); }
+            b.At(0, 0, 0); foreach (float d in new[] { -.055f, .060f }) b.Beam(At(.036f, .055f + d, -.016f), At(-.036f, .055f + d, -.016f), .018f, .006f, Leather * .75f);
         }
         // ------------------------------------------------------------ Waffen, Griff im Ursprung, Schaft entlang +Z, Schneide nach unten
-        static void Haft(MeshData b, float z0, float z1, float r, Rgb c) => b.At(0, 0, 0).Limb(P(0, 0, z0), P(0, 0, z1), r, r * .92f, c, 7);
-        static void Wrap(MeshData b, float z0, float z1, float r, Rgb c, int n = 5) { for (int i = 0; i < n; i++) { float t = (i + .5f) / n, h = (z1 - z0) / n; b.At(0, 0, z0 + (z1 - z0) * t - h * .45f, 0, 90).Lathe(8, c * (i % 2 == 0 ? 1 : .85f), 1, 1, (r * .9f, 0), (r * 1.12f, h * .2f), (r * 1.12f, h * .7f), (r * .9f, h * .9f)); } b.At(0, 0, 0); }
-        static void Point(MeshData b, float z, float l, float w, Rgb c) { b.At(0, 0, z, 0, 90).Lathe(4, c, .35f, 1, (w * .5f, 0), (w, l * .32f), (w * .62f, l * .65f), (0, l)); b.At(0, 0, 0).Limb(P(0, 0, z - .06f), P(0, 0, z + .02f), w * .55f, w * .42f, Iron * .75f, 7); }
+        static void Haft(MeshData b, float z0, float z1, float r, Rgb c) { r *= .76f; var mid = P(r * .22f, r * .12f, z0 + (z1 - z0) * .52f); b.At(0, 0, 0).Limb(P(0, 0, z0), mid, r, r * 1.03f, c, 8); b.Limb(mid, P(0, 0, z1), r * 1.03f, r * .90f, c, 8); }
+        static void Wrap(MeshData b, float z0, float z1, float r, Rgb c, int n = 5) { r *= .78f; for (int i = 0; i < n; i++) { float t = (i + .5f) / n, h = (z1 - z0) / n; b.At(0, 0, z0 + (z1 - z0) * t - h * .45f, 0, 90).Lathe(8, c * (i % 2 == 0 ? 1 : .85f), 1, 1, (r * .9f, 0), (r * 1.12f, h * .2f), (r * 1.12f, h * .7f), (r * .9f, h * .9f)); } b.At(0, 0, 0); }
+        static void Point(MeshData b, float z, float l, float w, Rgb c) { w *= .80f; b.At(0, 0, z, 0, 90).Lathe(4, c, .35f, 1, (w * .5f, 0), (w, l * .32f), (w * .62f, l * .65f), (0, l)); b.At(0, 0, 0).Limb(P(0, 0, z - .06f), P(0, 0, z + .02f), w * .55f, w * .42f, Iron * .75f, 7); }
         static void Blade(MeshData b)
         {
             Haft(b, -.055f, .045f, .013f, Leather * .7f); Wrap(b, -.05f, .04f, .013f, Leather * .75f); b.At(0, 0, -.068f).Blob(.019f, .021f, .017f, Brass, 1, 0, 9); b.At(0, 0, 0).Limb(P(0, -.062f, .056f), P(0, 0, .05f), .009f, .013f, Brass, 7); b.Limb(P(0, .062f, .056f), P(0, 0, .05f), .009f, .013f, Brass, 7);
@@ -194,9 +207,9 @@ namespace Grenzmark.Art
         static void LongBow(Model m, int o, float r, Rgb wood)
         {
             var b = m.Parts[0].Mesh; const int n = 14; On(b, o + Bones.HandL); b.Group(GripL.X, GripL.Y, GripL.Z); V3 Q(int i) { float t = (i / (float)n * 2 - 1) * 1.25f; return P(0, (1 - MathF.Cos(t)) * r * .62f - (i == 0 || i == n ? .02f : 0), MathF.Sin(t) * r); }
-            for (int i = 0; i < n; i++) { float k = 1 - MathF.Abs(i + .5f - n / 2f) / n; b.At(0, 0, 0).Limb(Q(i), Q(i + 1), .009f + .010f * k, .009f + .010f * k, wood, 6); } b.Limb(P(0, 0, -.035f), P(0, 0, .035f), .0215f, .0215f, Leather, 8); foreach (int i in new[] { 0, n }) b.At(Q(i).X, Q(i).Y, Q(i).Z).Blob(.011f, .011f, .013f, Linen, 0, 0, 6);
+            for (int i = 0; i < n; i++) { float k = 1 - MathF.Abs(i + .5f - n / 2f) / n; b.At(0, 0, 0).Limb(Q(i), Q(i + 1), .0052f + .0072f * k, .0052f + .0072f * k, wood, 7); } b.Limb(P(0, 0, -.030f), P(0, 0, .030f), .0142f, .0142f, Leather, 8); foreach (int i in new[] { 0, n }) b.At(Q(i).X, Q(i).Y, Q(i).Z).Blob(.0068f, .0068f, .0085f, Bone, 0, 0, 6);
             var hook = P(0, Q(0).Y, 0); m.Rig.Joint[o + Bones.Extra] = GripL + hook; b.Weigh = p => (o + Bones.HandL, o + Bones.Extra, MathF.Abs(p.Z - GripL.Z) < .02f ? 1 : 0);
-            b.At(0, 0, 0).Beam(Q(0), hook + P(0, 0, -.003f), .005f, .005f, new Rgb(0xEFE8D4)); b.Beam(Q(n), hook + P(0, 0, .003f), .005f, .005f, new Rgb(0xEFE8D4)); b.Group();
+            b.At(0, 0, 0).Beam(Q(0), hook + P(0, 0, -.003f), .0030f, .0030f, new Rgb(0xD8CFB8)); b.Beam(Q(n), hook + P(0, 0, .003f), .0030f, .0030f, new Rgb(0xD8CFB8)); b.Group();
         }
         /// <summary>Pfeil auf der Sehne; wird zum Verstecken am Gelenk auf null geschrumpft.</summary>
         static void Nocked(Model m, int o, float len) { var b = m.Parts[0].Mesh; On(b, o + Bones.Extra); var h = m.Rig.Joint[o + Bones.Extra]; b.Group(h.X, h.Y, h.Z); Arrow(b, P(.013f, 0, 0), P(.013f, -len, 0)); b.Group(); }
@@ -204,11 +217,11 @@ namespace Grenzmark.Art
         {
             var b = m.Parts[0].Mesh; InHand(b, o, true, a =>
             {
-                a.At(0, 0, 0).Beam(P(0, .024f, -.2f), P(0, .034f, .02f), .03f, .046f, Wood); a.Beam(P(0, .036f, .0f), P(0, .046f, .3f), .028f, .034f, Wood * 1.05f); a.Beam(P(0, .066f, -.02f), P(0, .068f, .3f), .014f, .008f, Iron * .75f); a.Limb(P(0, .0f, .02f), P(0, -.024f, -.05f), .006f, .005f, Iron * .7f, 5); a.At(0, .062f, .01f).Blob(.014f, .016f, .016f, Brass, 0, 0, 7);
-                foreach (int s in new[] { -1, 1 }) { a.At(0, 0, 0).Limb(P(0, .05f, .29f), P(s * .09f, .052f, .284f), .018f, .0165f, DarkWood, 7); a.Limb(P(s * .09f, .052f, .284f), P(s * .17f, .054f, .245f), .0165f, .013f, DarkWood, 7); a.Limb(P(s * .17f, .054f, .245f), P(s * .215f, .055f, .19f), .013f, .008f, DarkWood, 6); for (int i = 0; i < 3; i++) a.Limb(P(s * (.03f + .014f * i), .05f, .289f), P(s * (.036f + .014f * i), .05f, .2885f), .021f, .021f, Rope, 7); }
-                for (int i = 0; i < 6; i++) { float q = i * 1.047f, w = (i + 1) * 1.047f; a.Limb(P(MathF.Cos(q) * .036f, .045f, .335f + MathF.Sin(q) * .036f), P(MathF.Cos(w) * .036f, .045f, .335f + MathF.Sin(w) * .036f), .006f, .006f, Iron * .8f, 5); } a.At(.021f, .035f, .14f, 90).Box(.07f, .022f, .004f, team.As(Mat.Planks));
+                a.At(0, 0, 0).Beam(P(0, .026f, -.2f), P(0, .036f, .02f), .0215f, .0360f, Wood); a.Beam(P(0, .040f, .0f), P(0, .049f, .3f), .0205f, .0270f, Wood * 1.05f); a.Beam(P(0, .060f, -.02f), P(0, .064f, .3f), .0100f, .0060f, Iron * .75f); a.Limb(P(0, .0f, .02f), P(0, -.024f, -.05f), .006f, .005f, Iron * .7f, 5); a.At(0, .062f, .01f).Blob(.014f, .016f, .016f, Brass, 0, 0, 7);
+                foreach (int s in new[] { -1, 1 }) { a.At(0, 0, 0).Limb(P(0, .05f, .29f), P(s * .09f, .052f, .284f), .0128f, .0118f, DarkWood, 7); a.Limb(P(s * .09f, .052f, .284f), P(s * .17f, .054f, .245f), .0118f, .0092f, DarkWood, 7); a.Limb(P(s * .17f, .054f, .245f), P(s * .215f, .055f, .19f), .0092f, .0055f, DarkWood, 6); for (int i = 0; i < 3; i++) a.Limb(P(s * (.03f + .014f * i), .05f, .289f), P(s * (.036f + .014f * i), .05f, .2885f), .0155f, .0155f, Rope, 7); }
+                for (int i = 0; i < 6; i++) { float q = i * 1.047f, w = (i + 1) * 1.047f; a.Limb(P(MathF.Cos(q) * .036f, .045f, .335f + MathF.Sin(q) * .036f), P(MathF.Cos(w) * .036f, .045f, .335f + MathF.Sin(w) * .036f), .0046f, .0046f, Iron * .8f, 6); } a.At(.021f, .035f, .14f, 90).Box(.07f, .022f, .004f, team.As(Mat.Planks));
             });
-            var hook = P(0, .07f, .19f); m.Rig.Joint[o + Bones.Extra] = GripR + hook; b.Group(GripR.X, GripR.Y, GripR.Z); b.Weigh = p => (o + Bones.HandR, o + Bones.Extra, MathF.Abs(p.X - GripR.X) < .02f ? 1 : 0); foreach (int s in new[] { -1, 1 }) b.At(0, 0, 0).Beam(P(s * .213f, .058f, .19f), P(s * .003f, .07f, .19f), .0055f, .0055f, new Rgb(0xEFE8D4)); b.Group();
+            var hook = P(0, .07f, .19f); m.Rig.Joint[o + Bones.Extra] = GripR + hook; b.Group(GripR.X, GripR.Y, GripR.Z); b.Weigh = p => (o + Bones.HandR, o + Bones.Extra, MathF.Abs(p.X - GripR.X) < .02f ? 1 : 0); foreach (int s in new[] { -1, 1 }) b.At(0, 0, 0).Beam(P(s * .213f, .058f, .19f), P(s * .003f, .07f, .19f), .0036f, .0036f, new Rgb(0xD8CFB8)); b.Group();
             On(b, o + Bones.Extra); b.Group(GripR.X, GripR.Y + .07f, GripR.Z + .19f); Arrow(b, P(0, .008f, 0), P(0, .008f, .25f)); b.Group();
         }
 
@@ -270,71 +283,33 @@ namespace Grenzmark.Art
         // ------------------------------------------------------------ Einheiten
         static void Unit(Model m, Kind k, Rgb team, int v)
         {
-            var b = m.Parts[0].Mesh; var paint = team.As(Mat.Planks); var mail = Iron * .72f; int o;
+            var b = m.Parts[0].Mesh; Folk.Astride = k == Kind.Scout || k == Kind.Rider || k == Kind.HorseArcher || k == Kind.Cataphract || k == Kind.Lancer;
             switch (k)
             {
-                case Kind.Settler:
-                    o = Person(m, Cloth * (.9f + .1f * v), team, v, hat: v == 2 ? 2 : 1, sleeves: 0, arms: Linen); Trunked(b, o); b.At(0, .2f, .112f, 0, 5).Box(.16f, .15f, .012f, Leather * 1.2f, .92f); b.At(0, .37f, .1f, 0, 0).Box(.14f, .15f, .02f, Leather * 1.2f, .8f); b.At(0, 0, 0); foreach (int s in new[] { -1, 1 }) b.Beam(P(s * .055f, .515f, .112f), P(s * .075f, .612f, .055f), .018f, .01f, Leather); b.At(.03f, .225f, .124f, 0, 5).Box(.055f, .05f, .01f, Leather, .95f); Gear(b, o, v); On(b, o + Bones.Chest); if (v == 1) { b.At(0, .6f, 0).Lathe(14, team, 1, .85f, (.09f, -.012f), (.108f, 0), (.09f, .03f), (.07f, .034f)); b.At(.02f, .565f, .098f, 0, 12).Box(.05f, .06f, .012f, team, .3f); }
-                    break;
-                case Kind.Spearman:
-                    o = Person(m, team, Leather, v, arms: Linen * .95f, bald: false); On(b, o + Bones.Head); Helmet(b, .797f, Leather * .95f, 0); Trunked(b, o); b.At(0, .52f, 0).Lathe(14, Leather, 1.05f, .78f, (.135f, -.11f), (.148f, -.05f), (.155f, 0), (.14f, .05f), (.1f, .09f)); for (int i = 0; i < 12; i++) { float a = i * .5236f; b.At(MathF.Cos(a) * .163f, .5f, MathF.Sin(a) * .12f).Blob(.009f, .009f, .009f, Iron, 0, 0, 5); }
-                    Gear(b, o, v); InHand(b, o, false, a => Shield(a, 0, .05f, .035f, .18f, paint)); InHand(b, o, true, a => Pike(a, -.52f, .62f, team, true)); break;
-                case Kind.Swordsman:
-                    o = Person(m, mail, team, v, sleeves: 2, plate: 1, beard: v == 1); MailRows(b, o, mail, .18f); Surcoat(b, o, team, .15f); Belted(b, o); Gear(b, o, v); On(b, o + Bones.Head); Helmet(b, .79f, Iron, 1); Coif(b, o, mail); Mantle(b, o, team * .85f, team * .5f, .36f, .24f);
-                    On(b, o + Bones.Hips); b.At(0, 0, 0).Limb(P(-.135f, .36f, .03f), P(-.165f, .04f, -.13f), .02f, .014f, Leather * .55f, 7); b.At(-.166f, .035f, -.133f).Blob(.017f, .02f, .017f, Brass, 0, 0, 7); InHand(b, o, false, a => KiteShield(a, paint)); InHand(b, o, true, Blade); break;
-                case Kind.Archer:
-                    o = Person(m, team * .92f, Leather, v, arms: Linen, bald: true); Hood(b, o, .755f, team * .72f, v); Gear(b, o, v); On(b, o + Bones.Chest); Quiver(b, .06f, .4f, -.13f, team); Strap(b, o, -1, .026f, Leather * .8f); LongBow(m, o, .34f, Wood); Nocked(m, o, .4f); break;
-                case Kind.Healer:
-                    o = Person(m, Linen, team, v, arms: Linen, hem: .02f, bald: true); Trunked(b, o); b.At(0, .0f, 0).Lathe(18, Linen * .97f, 1, .82f, (.2f, 0), (.18f, .1f), (.16f, .22f), (.14f, .32f)); b.At(0, 0, 0).Lathe(18, team, 1, .82f, (.196f, .0f), (.204f, .01f), (.196f, .045f), (.186f, .046f)); Hood(b, o, .755f, Linen * .93f, v); Mantle(b, o, team, Linen * .8f, .46f, .25f);
-                    On(b, o + Bones.Chest); Strap(b, o, -1, .028f, Leather * .85f); On(b, o + Bones.Hips); b.At(.16f, .24f, .03f, 60).Box(.12f, .11f, .06f, Leather, .9f); b.At(.165f, .33f, .03f, 60).Box(.125f, .03f, .066f, Leather * .8f, .95f); for (int i = 0; i < 4; i++) b.At(.14f + .02f * (i % 2), .355f, .005f + .018f * i, i * 60, 25).Blob(.014f, .034f, .008f, new Rgb(0x78B04E, Mat.Grass), i, .1f, 6); for (int i = 0; i < 3; i++) { b.At(-.12f + .012f * i, .27f, .07f + .028f * (i - 1) * .6f).Lathe(8, i == 1 ? new Rgb(0xB64A3A) : new Rgb(0x4F8F9C), 1, 1, (0, 0), (.015f, .002f), (.017f, .025f), (.007f, .038f), (.007f, .05f), (0, .05f)); }
-                    InHand(b, o, true, a => { Haft(a, -.5f, .52f, .0165f, Wood * 1.05f); Wrap(a, -.07f, .08f, .018f, Leather, 6); for (int i = 0; i < 9; i++) { float q = i * .9f; a.At(MathF.Cos(q) * .045f, MathF.Sin(q) * .045f, .5f + .03f * (i % 3), i * 50, 60).Blob(.022f, .05f, .012f, new Rgb(0x6FAE4E, Mat.Grass), i, .1f, 6); } a.At(0, 0, .57f).Blob(.036f, .036f, .036f, Glow, 1, 0, 9); foreach (int s in new[] { 0, 1, 2 }) { float q = s * 2.09f; a.At(0, 0, 0).Limb(P(MathF.Cos(q) * .02f, MathF.Sin(q) * .02f, .5f), P(MathF.Cos(q) * .046f, MathF.Sin(q) * .046f, .57f), .009f, .008f, Brass, 5); a.Limb(P(MathF.Cos(q) * .046f, MathF.Sin(q) * .046f, .57f), P(MathF.Cos(q) * .01f, MathF.Sin(q) * .01f, .63f), .008f, .003f, Brass, 5); } }); break;
-                case Kind.Thresher:
-                    o = Person(m, Cloth * .9f, team, v, hat: 2, sleeves: 0, arms: Linen); Trunked(b, o); b.At(0, .47f, 0).Lathe(14, team, 1.05f, .77f, (.13f, -.09f), (.137f, -.06f), (.142f, -.02f), (.13f, 0)); Strap(b, o, -1, .045f, team); Gear(b, o, v); foreach (int s in new[] { -1, 1 }) for (int i = 0; i < 3; i++) { On(b, o + (s > 0 ? Bones.ForeR : Bones.ForeL)); b.At(s * .1765f, .3f + .014f * i, 0).Lathe(9, Linen * (.9f + .05f * i), 1, 1, (.026f, 0), (.031f, .002f), (.031f, .01f), (.026f, .013f)); }
-                    InHand(b, o, true, a => { Haft(a, -.34f, .5f, .0175f, Wood); Wrap(a, -.24f, -.12f, .019f, Leather, 5); Wrap(a, -.05f, .06f, .019f, Leather, 5); a.At(0, 0, .5f).Blob(.026f, .026f, .03f, Iron * .8f, 0, 0, 8); });
-                    On(b, o + Bones.Extra); b.Group(0, .255f, 0); for (int i = 0; i < 4; i++) b.At(0, 0, 0).Limb(P(0, 0, .012f + .022f * i), P(0, .002f, .026f + .022f * i), .012f, .012f, Iron * (i % 2 == 0 ? .8f : 1), 6); b.Limb(P(0, 0, .1f), P(0, 0, .4f), .03f, .036f, DarkWood * 1.1f, 9); foreach (float z in new[] { .13f, .25f, .37f }) b.Limb(P(0, 0, z), P(0, 0, z + .018f), .04f, .04f, Iron * .8f, 9); for (int i = 0; i < 6; i++) { float q = i * 1.047f; b.Limb(P(MathF.Cos(q) * .03f, MathF.Sin(q) * .03f, .31f), P(MathF.Cos(q) * .058f, MathF.Sin(q) * .058f, .315f), .009f, .001f, Iron, 4); } b.Group(); break;
-                case Kind.Hammerer:
-                    o = Person(m, Iron * .62f, team, v, beard: true, sleeves: 2, plate: 1); MailRows(b, o, Iron * .62f, .18f); Trunked(b, o); b.At(0, .55f, 0).Lathe(16, Iron, 1.08f, .86f, (.128f, -.16f), (.142f, -.1f), (.152f, -.03f), (.15f, .02f), (.1f, .09f)); b.At(0, 0, 0).Beam(P(0, .59f, .115f), P(0, .4f, .118f), .014f, .014f, Iron * 1.15f); b.At(0, .17f, 0).Lathe(16, team, 1, .78f, (.172f, 0), (.156f, .1f), (.142f, .19f), (.134f, .22f)); b.At(0, .165f, 0).Lathe(16, Brass, 1, .78f, (.17f, 0), (.178f, .003f), (.176f, .016f), (.168f, .018f)); Belted(b, o);
-                    On(b, o + Bones.Head); Helmet(b, .79f, Iron * .9f, 2); Coif(b, o, Iron * .55f); Pauldrons(b, o, Iron * .9f, .07f, 3); Mantle(b, o, new Rgb(0x7A6654, Mat.Fur), Leather * .6f, .3f, .25f, true); InHand(b, o, true, a => { Haft(a, -.36f, .49f, .0145f, DarkWood * 1.1f); Wrap(a, -.27f, -.12f, .0165f, Leather, 6); Wrap(a, -.06f, .07f, .0165f, Leather, 6); a.At(0, -.085f, .465f).Block(.056f, .14f, .062f, Iron * .7f, 8, .02f); a.At(0, -.092f, .465f).Box(.066f, .024f, .072f, Iron * .9f); a.At(0, 0, 0).Limb(P(0, .05f, .465f), P(0, .125f, .445f), .024f, .003f, Iron * .85f, 6); foreach (int s in new[] { -1, 1 }) a.Beam(P(s * .02f, 0, .44f), P(s * .02f, 0, .3f), .012f, .006f, Iron * .6f); a.Limb(P(0, 0, .49f), P(0, 0, .56f), .014f, .002f, Iron, 6); a.At(0, 0, 0); }); break;
-                case Kind.Harpooner:
-                    var sea = new Rgb(0x5F7F8E, Mat.Cloth); o = Person(m, sea, team, v, beard: v == 1, arms: sea * .95f, bald: true); Hood(b, o, .757f, new Rgb(0x3E5F6C, Mat.Leather), v); Trunked(b, o); b.At(0, .46f, .0f).Lathe(16, team, 1.03f, .76f, (.132f, -.02f), (.138f, 0), (.15f, .07f), (.145f, .09f)); for (int i = 0; i < 9; i++) b.At(0, .43f - .012f * i, 0).Lathe(14, Rope * (.9f + .05f * (i % 2)), 1, .77f, (.133f, 0), (.139f, .002f), (.139f, .009f), (.133f, .011f)); Gear(b, o, v);
-                    On(b, o + Bones.Chest); for (int i = 0; i < 2; i++) { b.At(0, 0, 0).Limb(P(-.1f + i * .1f, .22f, -.14f), P(-.06f + i * .1f, 1.0f, -.2f), .013f, .012f, Wood, 6); b.Limb(P(-.06f + i * .1f, 1.0f, -.2f), P(-.055f + i * .1f, 1.12f, -.21f), .026f, .002f, Iron, 5); } b.At(0, .4f, -.15f).Box(.16f, .1f, .05f, Leather, .95f); On(b, o + Bones.Hips); b.At(-.15f, .27f, .04f, 0, 90).Lathe(12, Rope, 1, 1, (.04f, 0), (.065f, .01f), (.065f, .04f), (.04f, .05f));
-                    InHand(b, o, false, a => Shield(a, 0, .04f, .03f, .12f, paint)); On(b, o + Bones.Extra); b.Group(0, .255f, 0); Haft(b, -.4f, .5f, .015f, Wood); Wrap(b, -.05f, .06f, .017f, Rope, 6); b.Limb(P(0, 0, .5f), P(0, 0, .72f), .03f, .002f, Iron * 1.1f, 6); foreach (int s in new[] { -1, 1 }) b.Limb(P(0, 0, .6f), P(0, s * .062f, .5f), .012f, .002f, Iron, 5); b.Group(); break;
-                case Kind.Stalker:
-                    var moss = new Rgb(0x64803F, Mat.Cloth); o = Person(m, moss, team, v, arms: moss * .85f, bald: true); Hood(b, o, .755f, moss * .78f, v); Mantle(b, o, moss * .7f, moss * .45f, .42f, .27f); b.Weigh = p => p.Y > .43f ? (o + Bones.Chest, o + Bones.Cape, Step(.575f, .47f, p.Y)) : (o + Bones.Cape, o + Bones.Cape2, Step(.43f, .3f, p.Y)); for (int i = 0; i < 26; i++) { float u = (MeshData.Hash(i, 1) - .5f) * 2, t = MeshData.Hash(i, 2); b.At(u * .27f * (.5f + .3f * t), .57f - .37f * t, -.1f - .05f * t + .06f * u * u, i * 40, 60).Blob(.024f, .01f, .036f, new Rgb(i % 3 == 0 ? 0x8E9A46 : 0x6F9644, Mat.Grass), i, .15f, 6); }
-                    On(b, o + Bones.Chest); Strap(b, o, -1, .034f, team); Gear(b, o, v); CrossbowIn(m, o, team); break;
-                case Kind.Crossbow:
-                    o = Person(m, mail, team, v, sleeves: 2, plate: 1); MailRows(b, o, mail, .18f); Surcoat(b, o, team, .15f); Belted(b, o); Trunked(b, o); b.At(0, .56f, 0).Lathe(15, Leather * .85f, 1.05f, .88f, (.16f, -.05f), (.153f, 0), (.1f, .07f));
-                    On(b, o + Bones.Head); b.At(0, .802f, -.004f).Lathe(18, Iron, 1, 1.04f, (.088f, -.02f), (.142f, -.044f), (.144f, -.036f), (.095f, .0f), (.087f, .04f), (.056f, .085f), (0, .1f)); b.At(0, .802f, -.004f).Lathe(16, Iron * .7f, 1, 1.04f, (.09f, .0f), (.0985f, .002f), (.096f, .014f), (.085f, .016f)); Coif(b, o, mail); On(b, o + Bones.Head); b.At(0, 0, 0).Beam(P(0, .81f, .102f), P(0, .905f, .0f), .012f, .012f, Iron * 1.15f); b.Beam(P(0, .81f, -.11f), P(0, .905f, 0), .012f, .012f, Iron * 1.15f); for (int i = 0; i < 10; i++) { float a = i * .628f; b.At(MathF.Cos(a) * .126f, .774f, MathF.Sin(a) * .131f).Blob(.005f, .005f, .005f, Iron * 1.2f, 0, 0, 5); } b.At(0, 0, 0); foreach (int q in new[] { -1, 1 }) b.Beam(P(q * .088f, .772f, .02f), P(q * .04f, .665f, .06f), .012f, .008f, Leather);
-                    On(b, o + Bones.Chest); for (int i = 0; i < 5; i++) { float x = (i - 2) * .066f, dz = -.018f * MathF.Abs(i - 2); b.At(x, .2f + .012f * MathF.Abs(i - 2), -.155f - dz).Box(.064f, .47f - .03f * MathF.Abs(i - 2), .022f, i == 2 ? Linen.As(Mat.Planks) : paint); } b.At(0, .43f, -.172f).Blob(.03f, .03f, .015f, Brass, 1, 0, 8); foreach (float y in new[] { .25f, .6f }) b.At(0, y, -.17f).Box(.3f, .022f, .012f, Iron * .7f); On(b, o + Bones.Hips); Quiver(b, .13f, .3f, -.02f, team); CrossbowIn(m, o, team); break;
+                case Kind.Settler: Settler(m, team, v); break;
+                case Kind.Spearman: Spearman(m, team, v); break;
+                case Kind.Swordsman: Swordsman(m, team, v); break;
+                case Kind.Archer: Archer(m, team, v); break;
+                case Kind.Healer: Monk(m, team, v); break;
+                case Kind.Thresher: Thresher(m, team, v); break;
+                case Kind.Hammerer: Hammerer(m, team, v); break;
+                case Kind.Harpooner: Harpooner(m, team, v); break;
+                case Kind.Stalker: Stalker(m, team, v); break;
+                case Kind.Crossbow: Crossbowman(m, team, v); break;
 
-                case Kind.Sapper: Miner(m, b, team, v); break;
-                case Kind.Axeman: AxeThrower(m, b, team, v); break;
-                case Kind.Berserker: Berserk(m, b, team, v); break;
-                case Kind.Janissary: Janissary(m, b, team, v); break;
-                case Kind.Lord: Lord(m, b, team, v); break;
+                case Kind.Sapper: Miner(m, team, v); break;
+                case Kind.Axeman: AxeThrower(m, team, v); break;
+                case Kind.Berserker: Berserk(m, team, v); break;
+                case Kind.Janissary: Janissary(m, team, v); break;
+                case Kind.Lord: Lord(m, team, v); break;
                 case Kind.FishingBoat: case Kind.Ferry: case Kind.Cog: case Kind.FireShip: case Kind.ThunderCog: case Kind.Longship: case Kind.Dromon: case Kind.Drekkar: Ship(m, k, team, v); return;
 
                 // ---------------------------------------------------- Berittene
-                case Kind.Scout:
-                    o = Person(m, team, Leather, v, arms: Linen); On(b, o + Bones.Head); b.At(0, .795f, -.02f).Lathe(14, Leather, 1, 1, (.09f, -.004f), (.17f, 0), (.168f, .013f), (.1f, .025f), (.088f, .08f), (.05f, .1f), (0, .105f)); b.At(0, .815f, -.02f).Lathe(14, team, 1, 1, (.09f, 0), (.102f, .002f), (.1f, .018f), (.088f, .02f)); b.At(0, 0, 0).Limb(P(.09f, .83f, -.04f), P(.15f, .93f, -.14f), .012f, .004f, new Rgb(0xE8E2D4, Mat.Fur), 6); Mantle(b, o, team * .8f, team * .5f, .42f, .25f); Gear(b, o, v);
-                    InHand(b, o, true, a => { Haft(a, -.5f, .78f, .0145f, Wood); a.At(0, 0, .8f).Blob(.022f, .022f, .026f, Brass, 0, 0, 8); a.Group(GripR.X, GripR.Y, GripR.Z); FlagOn(a, .6f, .4f, .26f, team); }); Steed(m, new Rgb(0xB08A5E, Mat.Fur), new Rgb(0x4A3526, Mat.Fur), team, 0, v); m.Height = 1.62f; return;
-                case Kind.Rider:
-                    o = Person(m, mail, team, v, sleeves: 2, plate: 1); MailRows(b, o, mail, .18f); Surcoat(b, o, team, .17f); Belted(b, o); On(b, o + Bones.Head); Helmet(b, .79f, Iron, 1); Crest(b, .912f, team); Coif(b, o, mail); Mantle(b, o, team * .85f, team * .5f, .34f, .24f); InHand(b, o, false, a => Shield(a, 0, .05f, .035f, .16f, paint));
-                    InHand(b, o, true, a => { Haft(a, -.5f, .92f, .0185f, Wood); Wrap(a, -.06f, .07f, .02f, Leather, 6); Point(a, .92f, .24f, .036f, Iron * 1.12f); a.Group(GripR.X, GripR.Y, GripR.Z); FlagOn(a, .74f, .24f, .13f, team); }); Steed(m, new Rgb(v == 1 ? 0x8A5A3C : 0x6A4A38, Mat.Fur), new Rgb(0x241C18, Mat.Fur), team, 1, v); m.Height = 1.62f; return;
-                case Kind.HorseArcher:
-                    o = Person(m, team, Leather, v, arms: new Rgb(0xD8C49C, Mat.Cloth), beard: v == 1); On(b, o + Bones.Head); b.At(0, .8f, 0).Lathe(15, new Rgb(0x8A6444, Mat.Fur), 1, 1, (.1f, -.045f), (.128f, -.03f), (.13f, .02f), (.108f, .04f)); b.At(0, .82f, 0).Lathe(13, team, 1, 1, (.108f, 0), (.09f, .06f), (.045f, .115f), (0, .15f)); b.At(0, .975f, 0).Blob(.018f, .02f, .018f, Brass, 0, 0, 7); foreach (int s in new[] { -1, 1 }) b.At(s * .102f, .73f, .0f).Blob(.018f, .055f, .04f, new Rgb(0x8A6444, Mat.Fur), 2, .08f, 8);
-                    Trunked(b, o); b.At(0, .5f, 0).Lathe(15, Leather * 1.1f, 1.04f, .78f, (.138f, -.09f), (.15f, -.02f), (.158f, .03f), (.13f, .09f)); for (int k2 = 0; k2 < 3; k2++) for (int i = 0; i < 14; i++) { float a = i * .4488f + k2 * .22f; b.At(MathF.Cos(a) * (.146f + .006f * k2), .435f + .035f * k2, MathF.Sin(a) * (.108f + .005f * k2), 90 - a * 57.3f).Box(.05f, .034f, .008f, Iron * (.7f + .08f * (i % 2)), .9f); } Gear(b, o, v); On(b, o + Bones.Hips); Quiver(b, -.17f, .24f, -.1f, team); LongBow(m, o, .28f, DarkWood * 1.25f); Nocked(m, o, .36f); Steed(m, new Rgb(0xCDB48C, Mat.Fur), new Rgb(0x6A5238, Mat.Fur), team, 0, v); m.Height = 1.6f; return;
-                case Kind.Cataphract:
-                    var gold = new Rgb(0xE2B94E, Mat.Metal); o = Person(m, gold * .92f, team, v, sleeves: 3, arms: gold * .8f, plate: 2); Surcoat(b, o, team, .16f); Belted(b, o); Trunked(b, o); b.At(0, .55f, 0).Lathe(16, gold, 1.06f, .84f, (.14f, -.09f), (.152f, -.03f), (.15f, .02f), (.1f, .08f)); b.At(0, .5f, .128f, 0, 90).Lathe(12, Brass * 1.1f, 1, 1, (0, 0), (.035f, .002f), (.03f, .012f), (0, .018f)); On(b, o + Bones.Head); Helmet(b, .79f, gold, 1); Crest(b, .912f, team); Coif(b, o, mail);
-                    Pauldrons(b, o, gold * 1.05f, .07f, 3); Mantle(b, o, Linen, team * .7f, .4f, .27f); InHand(b, o, false, a => Shield(a, 0, .05f, .035f, .17f, paint)); InHand(b, o, true, a => { Haft(a, -.12f, .36f, .017f, Wood); Wrap(a, -.06f, .07f, .019f, Leather, 6); a.At(0, 0, .4f).Blob(.056f, .056f, .062f, Iron * .95f, 2, 0, 11); for (int i = 0; i < 8; i++) { float q = i * .785f; a.At(0, 0, 0).Beam(P(MathF.Cos(q) * .03f, MathF.Sin(q) * .03f, .35f), P(MathF.Cos(q) * .075f, MathF.Sin(q) * .075f, .4f), .012f, .03f, gold); a.Limb(P(MathF.Cos(q) * .05f, MathF.Sin(q) * .05f, .4f), P(MathF.Cos(q) * .1f, MathF.Sin(q) * .1f, .405f), .013f, .002f, Iron * 1.1f, 5); } a.At(0, 0, -.13f).Blob(.024f, .024f, .02f, Brass, 0, 0, 8); });
-                    Steed(m, new Rgb(0xEDE6D6, Mat.Fur), new Rgb(0xD9C08A, Mat.Fur), team, 1, v); m.Height = 1.7f; return;
-                case Kind.Lancer:
-                    o = Person(m, Iron, team, v, sleeves: 3, arms: Iron * .9f, plate: 2, bald: true); Surcoat(b, o, team, .17f); Belted(b, o); Trunked(b, o); b.At(0, .55f, 0).Lathe(16, Iron * 1.05f, 1.07f, .87f, (.138f, -.12f), (.152f, -.04f), (.15f, .02f), (.1f, .08f)); b.At(0, 0, 0).Beam(P(0, .6f, .112f), P(0, .43f, .124f), .014f, .014f, Iron * 1.2f);
-                    On(b, o + Bones.Head); b.At(0, .757f, 0).Lathe(16, Iron * 1.05f, 1, 1.06f, (.075f, -.115f), (.1f, -.085f), (.112f, .0f), (.108f, .06f), (.075f, .12f), (0, .15f)); b.At(0, .762f, .106f).Box(.15f, .014f, .03f, Dark); for (int i = 0; i < 9; i++) b.At(-.04f + .02f * (i % 5), .7f + .022f * (i / 5), .11f).Blob(.0055f, .0055f, .0055f, Dark, 0, 0, 5); b.At(0, .72f, .106f, 0, 8).Box(.02f, .14f, .03f, Brass); b.At(0, .748f, .1f).Box(.18f, .012f, .02f, Brass); foreach (int s in new[] { -1, 1 }) b.At(s * .11f, .765f, .01f).Blob(.014f, .024f, .024f, Brass, 0, 0, 8);
-                    b.At(0, 0, 0); for (int q = 0; q < 3; q++) for (int i = 0; i < 8; i++) { float t = i / 7f, x = (q - 1) * .022f * (1 + t); b.Limb(P(x, .895f + .075f * MathF.Sin(t * 2.4f), -.02f - .2f * t), P(x * 1.15f, .915f + .075f * MathF.Sin(t * 2.4f + .4f) - .05f * t, -.05f - .22f * t), .026f - .01f * t, .016f - .008f * t, Rgb.Mix(team, Linen, (i + q) % 2 * .5f).As(Mat.Fur), 6); }
-                    Pauldrons(b, o, Iron * 1.05f, .082f, 4); InHand(b, o, false, a => KiteShield(a, paint));
-                    InHand(b, o, true, a => { a.At(0, 0, 0).Limb(P(0, 0, -.5f), P(0, 0, .06f), .024f, .031f, paint, 9); a.At(0, 0, .055f, 0, 90).Lathe(13, Iron, 1, 1, (.03f, 0), (.078f, .012f), (.07f, .03f), (.026f, .1f)); for (int i = 0; i < 9; i++) { float t = i / 9f, t2 = (i + 1) / 9f; a.At(0, 0, 0).Limb(P(0, 0, .1f + 1.05f * t), P(0, 0, .1f + 1.05f * t2), .027f - .012f * t, .027f - .012f * t2, i % 2 == 0 ? paint : Linen.As(Mat.Planks), 9); } Point(a, 1.15f, .2f, .03f, Iron * 1.12f); a.Group(GripR.X, GripR.Y, GripR.Z); FlagOn(a, .92f, .34f, .18f, team); });
-                    m.Rig.FootX = .25f; int h = Steed(m, new Rgb(0x4E3C34, Mat.Fur), new Rgb(0x1E1816, Mat.Fur), team, 0, v); Barding(b, h, team, Iron * .97f); m.Height = 1.7f; return;
+                case Kind.Scout: Outrider(m, team, v); m.Height = 1.62f; return;
+                case Kind.Rider: Knight(m, team, v); m.Height = 1.62f; return;
+                case Kind.HorseArcher: SteppeArcher(m, team, v); m.Height = 1.6f; return;
+                case Kind.Cataphract: Cataphract(m, team, v); m.Height = 1.7f; return;
+                case Kind.Lancer: Lancer(m, team, v); m.Height = 1.7f; return;
 
                 case Kind.Catapult: Catapult(m, b, team, v); return;
                 case Kind.Ram: Ram(m, b, team, v); return;

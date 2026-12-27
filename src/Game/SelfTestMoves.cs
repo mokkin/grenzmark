@@ -26,7 +26,7 @@ namespace Grenzmark.Game
             string only = OS.GetEnvironment("NUR");
             async Task Sheet(string name, float gap, float yaw, params (Kind k, int seed, float from, float to, Action<Act, float> set)[] rows)
             {
-                if (only != "" && !name.Contains(only)) return; const int cols = 10; bool spin = name.EndsWith("rundum"); float high = MathF.Max(gap * 1.12f, spin ? 1.32f : 1.08f); var ground = new List<Node>();
+                if (only != "" && !name.Contains(only)) return; int cols = OS.GetEnvironment("SPALTEN") is string wantCols && wantCols != "" ? wantCols.ToInt() : 10; bool spin = name.EndsWith("rundum"); float high = MathF.Max(gap * 1.12f, spin ? 1.32f : 1.08f); var ground = new List<Node>();
                 for (int r = 0; r < rows.Length; r++)
                 {
                     var g = new MeshData(); g.At(0, -.02f, 0).Box(cols * gap + .6f, .02f, gap * .9f, new Rgb(0x86A552, Mat.Grass)); var n = new MeshInstance3D { Mesh = Util.ToMesh(g), MaterialOverride = Util.Lit(), Position = new Vector3((cols - 1) * gap / 2, -r * high, 0) }; vp.AddChild(n); ground.Add(n);
@@ -41,6 +41,16 @@ crowd.Draw(baked, new Transform3D(Basis.FromEuler(Util.Yaw(spin ? yaw + 36 * c :
                     crowd.Flush();
                 }
                 float mid = (cols - 1) * gap / 2, midY = -(rows.Length - 1) * high / 2 + high * .4f; cam.Size = Mathf.Max(rows.Length * high + .1f, (cols * gap + .3f) / 1.8f); cam.Position = new Vector3(mid, midY, 0) + new Vector3(0, .32f, 1).Normalized() * 20; cam.LookAt(new Vector3(mid, midY, 0)); Fill(); await Frames(2); Fill(); await Frames(2); await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); vp.GetTexture().GetImage().SavePng(Folder + "/" + name + ".png"); foreach (var n in ground) n.QueueFree(); await Frames(1);
+            }
+            // FOLGE=Art:Nummer:Ablauf:von:bis;… zeigt beliebige Abläufe aus der Richtung DREH im Abstand WEITE
+            if (OS.GetEnvironment("FOLGE") is string wish && wish != "")
+            {
+                float F(string s, float d) => string.IsNullOrEmpty(s) ? d : s.ToFloat(); var list = new List<(Kind, int, float, float, Action<Act, float>)>(); foreach (var one in wish.Split(';'))
+                {
+                    var q = one.Split(':'); string how = q.Length > 2 ? q[2] : "steh"; float pace = q.Length > 5 ? q[5].ToFloat() : 1.09f; Action<Act, float> set = how switch { "geh" => Walk(pace), "hieb" => Hit(2, .55f), "schuss" => Hit(2.1f, 0), "fall" => Fall(), "last" => (a, t) => { Walk(pace)(a, t); a.Loaded = true; }, "halt" => (a, t) => { a.Moving = t < 0; a.Speed = a.Moving ? pace : 0; }, "los" => (a, t) => { a.Moving = t > 0; a.Speed = a.Moving ? pace : 0; }, _ => Enum.TryParse<Models.Job>(how, out var job) ? Work(job, 1) : (a, t) => { } };
+                    list.Add((Enum.Parse<Kind>(q[0]), q.Length > 1 ? q[1].ToInt() : 1, q.Length > 3 ? q[3].ToFloat() : 0, q.Length > 4 ? q[4].ToFloat() : .6f, set));
+                }
+                only = ""; await Sheet("folge", F(OS.GetEnvironment("WEITE"), 1.05f), F(OS.GetEnvironment("DREH"), 125), list.ToArray()); Check(broken == 0, "alle Knochenlagen gültig"); return;
             }
             await Sheet("b13-nah", .56f, 150, (Kind.Settler, 1, 0, .6f, Walk(1.09f)), (Kind.Swordsman, 1, 0, .6f, Walk(1.05f)));
             await Sheet("b14-nah", .56f, 160, (Kind.Archer, 2, 0, 9, (a, t) => { }), (Kind.Hammerer, 1, 0, 9, (a, t) => { }));

@@ -43,14 +43,25 @@ namespace Grenzmark.Art
         public Rgb Dyed(Rgb by) => Team ? new Rgb(Math.Min(1, by.R * R / Full), Math.Min(1, by.G * G / Full), Math.Min(1, by.B * B / Full), M) : this;
     }
 
+    /// <summary>
+    /// Bildlage einer Ecke: u und v für den Stoff (NaN = aus der Fläche ableiten); f und g für die Faltenkarte, f = Stofflage + Lage darin (0 = keine).
+    /// Fit: Die Ecke stammt aus der Kleiderkammer und hat schon Menschenmaß.
+    /// </summary>
+    public readonly struct Lay
+    {
+        public readonly float u, v, f, g; public readonly bool Fit;
+        public Lay(float u, float v, float f = 0, float g = 0, bool fit = false) { this.u = u; this.v = v; this.f = f; this.g = g; Fit = fit; }
+        public static implicit operator Lay((float u, float v) p) => new Lay(p.u, p.v);
+    }
+
     /// <summary>Dreiecksnetz mit Farbe, Oberfläche und Texturlage je Ecke; alle Modelle des Spiels entstehen hieraus.</summary>
     public sealed class MeshData
     {
         public readonly List<V3> Pos = new List<V3>(), Nor = new List<V3>();
         public readonly List<Rgb> Col = new List<Rgb>();
         /// <summary>Texturlage; NaN = aus der Fläche ableiten (u waagerecht, v abwärts).</summary>
-        public readonly List<(float u, float v)> Uv = new List<(float, float)>();
-        static readonly (float, float) Auto = (float.NaN, float.NaN);
+        public readonly List<Lay> Uv = new List<Lay>();
+        static readonly Lay Auto = new Lay(float.NaN, float.NaN);
         /// <summary>Grobe Fassung für entfernte Figuren: weniger Segmente, winzige Teile entfallen.</summary>
         [ThreadStatic] public static bool Coarse;
         static int Seg(int n) => Coarse ? Math.Max(n < 5 ? 3 : 4, (n * 8 + 10) / 20) : n;
@@ -63,22 +74,24 @@ namespace Grenzmark.Art
         void Hold(V3 p) { if (Weigh == null) { Skin.Add(((byte)Bone, (byte)Bone, 0)); return; } var (a, b, w) = Weigh(p); Skin.Add(((byte)a, (byte)b, w < 0 ? 0 : w > 1 ? 1 : w)); }
 
         // Aktuelle Lage: erst um X kippen, dann um Y drehen, dann verschieben; danach die äußere Gruppe
-        V3 origin, gOrigin; float yaw, tilt, gYaw;
+        V3 origin, gOrigin; float yaw, tilt, gYaw, gSize = 1;
+        /// <summary>Alles Folgende hat schon Menschenmaß und wird nicht mehr umgeformt (siehe Natural.cs).</summary>
+        public bool Fitted;
         public MeshData At(float x, float y, float z, float yawDeg = 0, float tiltDeg = 0)
         { origin = new V3(x, y, z); yaw = yawDeg * MathF.PI / 180; tilt = tiltDeg * MathF.PI / 180; return this; }
-        /// <summary>Verschiebt und dreht alles Folgende als Gruppe.</summary>
-        public MeshData Group(float x = 0, float y = 0, float z = 0, float yawDeg = 0) { gOrigin = new V3(x, y, z); gYaw = yawDeg * MathF.PI / 180; return At(0, 0, 0); }
+        /// <summary>Verschiebt, dreht und vergrößert alles Folgende als Gruppe.</summary>
+        public MeshData Group(float x = 0, float y = 0, float z = 0, float yawDeg = 0, float size = 1) { gOrigin = new V3(x, y, z); gYaw = yawDeg * MathF.PI / 180; gSize = size; return At(0, 0, 0); }
         static V3 RotY(V3 p, float a) { if (a == 0) return p; float c = MathF.Cos(a), s = MathF.Sin(a); return new V3(p.X * c + p.Z * s, p.Y, -p.X * s + p.Z * c); }
         V3 Dir(V3 p)
         {
             if (tilt != 0) { float c = MathF.Cos(tilt), s = MathF.Sin(tilt); p = new V3(p.X, p.Y * c - p.Z * s, p.Y * s + p.Z * c); }
             return RotY(RotY(p, yaw), gYaw);
         }
-        V3 T(V3 p) => Dir(p) + RotY(origin, gYaw) + gOrigin;
+        V3 T(V3 p) => (Dir(p) + RotY(origin, gYaw)) * gSize + gOrigin;
 
         /// <summary>Dreieck, dessen Vorderseite von 'inside' wegzeigt (im Uhrzeigersinn, linkshändig).</summary>
         void Tri(V3 a, V3 b, V3 c, V3 inside, Rgb col) => Tri(a, b, c, inside, col, Auto, Auto, Auto);
-        void Tri(V3 a, V3 b, V3 c, V3 inside, Rgb col, (float, float) ua, (float, float) ub, (float, float) uc, V3? na = null, V3? nb = null, V3? nc = null)
+        void Tri(V3 a, V3 b, V3 c, V3 inside, Rgb col, Lay ua, Lay ub, Lay uc, V3? na = null, V3? nb = null, V3? nc = null)
         {
             a = T(a); b = T(b); c = T(c); inside = T(inside);
             var n = V3.Cross(b - a, c - a); if (V3.Dot(n, n) < 1e-14f) return;
@@ -86,9 +99,9 @@ namespace Grenzmark.Art
             V3 A = na.HasValue ? Dir(na.Value).Normalized() : n, B = nb.HasValue ? Dir(nb.Value).Normalized() : n, C = nc.HasValue ? Dir(nc.Value).Normalized() : n;
             if (flip) { Put(a, A, col, ua); Put(c, C, col, uc); Put(b, B, col, ub); } else { Put(a, A, col, ua); Put(b, B, col, ub); Put(c, C, col, uc); }
         }
-        void Put(V3 p, V3 n, Rgb c, (float, float) uv) { Pos.Add(p); Nor.Add(n); Col.Add(c); Uv.Add(uv); Hold(p); }
+        void Put(V3 p, V3 n, Rgb c, Lay uv) { Pos.Add(p); Nor.Add(n); Col.Add(c); Uv.Add(Fitted ? new Lay(uv.u, uv.v, uv.f, uv.g, true) : uv); Hold(p); }
         /// <summary>Übernimmt eine fertige Ecke samt Knochen, etwa aus einer eingefrorenen Haltung.</summary>
-        public void Set(V3 p, V3 n, Rgb c, (float, float) uv, int a, int b, float w) { Pos.Add(p); Nor.Add(n); Col.Add(c); Uv.Add(uv); Skin.Add(((byte)a, (byte)b, w)); }
+        public void Set(V3 p, V3 n, Rgb c, Lay uv, int a, int b, float w) { Pos.Add(p); Nor.Add(n); Col.Add(c); Uv.Add(uv); Skin.Add(((byte)a, (byte)b, w)); }
         public void Raw(V3 a, V3 b, V3 c, V3 n, Rgb ca, Rgb cb, Rgb cc) { Put(a, n, ca, Auto); Put(b, n, cb, Auto); Put(c, n, cc, Auto); }
         /// <summary>Weich schattiertes Höhenfeld über nx × nz Feldern; f und c mit u, v von 0 bis 1 liefern Lage und Farbe.</summary>
         public MeshData Relief(int nx, int nz, Func<float, float, V3> f, Func<float, float, Rgb> c)
@@ -301,6 +314,65 @@ namespace Grenzmark.Art
         /// <summary>Fügt ein Bauteil aus der Werkstatt an der aktuellen Lage ein, um size vergrößert; seine Bildlagen bleiben.</summary>
         public MeshData Shape(Piece p, Rgb c, float size = 1, float high = 1)
         { for (int k = 0; k < p.Tri.Length; k++) { int i = p.Tri[k]; var q = p.Pos[i]; var n = p.Nor[i]; Put(T(new V3(q.X * size, q.Y * size * high, q.Z * size)), Dir(high == 1 ? n : new V3(n.X, n.Y / high, n.Z).Normalized()), c, p.Uv[i]); } return this; }
+        /// <summary>
+        /// Zieht ein Stück aus der Kleiderkammer an: Es bringt Maße, Knochen (ab o) und Faltenkarte mit. dye färbt nach Bereich (0 Stoff, 1 Borte, 2 Gürtel …), null lässt ihn weg.
+        /// right spiegelt ein linkes Stück auf die rechte Seite; keep behält nur Dreiecke, deren Mitte es bejaht; bend verschiebt eine Ecke noch, bevor sie sitzt.
+        /// </summary>
+        public MeshData Wear(Piece p, int o, Func<int, Rgb?> dye, bool right = false, Func<V3, bool> keep = null, Func<V3, V3> bend = null)
+        {
+            if (Coarse && Shapes.Rough(p) is Piece far) p = far; static V3 Turn(V3 q) => new V3(-q.X, q.Y, q.Z);
+            for (int k = 0; k < p.Tri.Length; k += 3)
+            {
+                int t0 = p.Tri[k], t1 = p.Tri[right ? k + 2 : k + 1], t2 = p.Tri[right ? k + 1 : k + 2]; var mid = (p.Pos[t0] + p.Pos[t1] + p.Pos[t2]) * (1 / 3f); if (keep != null && !keep(right ? Turn(mid) : mid)) continue;
+                // Ein Dreieck gehört ganz zu dem Bereich, den die Mehrheit seiner Ecken nennt
+                int za = p.At(t0).r, zb = p.At(t1).r, zc = p.At(t2).r, zone = zb == zc ? zb : za; var dyed = dye(zone); if (dyed == null) continue;
+                Corner(t0); Corner(t1); Corner(t2);
+                void Corner(int i)
+                {
+                    V3 q = p.Pos[i], n = p.Nor[i]; if (right) { q = Turn(q); n = Turn(n); } if (bend != null) q = bend(q); var c = dyed.Value; int light = p.At(i).a; if (light < 255) c = c * (light / 255f);
+                    var (a, b, w) = p.Skin.Length > 0 ? p.Skin[i] : ((byte)Bone, (byte)Bone, 0f); int Side(int x) => !right ? x : x >= 3 && x < 6 || x >= 9 && x < 12 ? x + 3 : x >= 6 && x < 9 || x >= 12 && x < 15 ? x - 3 : x;
+                    var f = p.Fold.Length > 0 ? p.Fold[i] : (0, 0); Set(q, n, c, new Lay(p.Uv[i].u, p.Uv[i].v, f.f, f.g, true), o + Side(a), o + Side(b), w);
+                }
+            }
+            return this;
+        }
+        /// <summary>Futter: verdoppelt alles ab from nach innen gewendet, damit ein offenes Kleid oder ein Umhang auch von der anderen Seite zu sehen ist.</summary>
+        public MeshData Lining(int from, float dark, Func<V3, bool> keep = null)
+        {
+            if (Coarse) return this; int to = Pos.Count; for (int i = from; i + 2 < to; i += 3)
+            {
+                if (keep != null && !keep((Pos[i] + Pos[i + 1] + Pos[i + 2]) * (1 / 3f))) continue;
+                for (int k = 0; k < 3; k++) { int j = i + (3 - k) % 3; Set(Pos[j], Nor[j] * -1, Col[j] * dark, Uv[j], Skin[j].a, Skin[j].b, Skin[j].w); }
+            }
+            return this;
+        }
+        /// <summary>Runde Scheibe mit Blick nach +Z (back: nach −Z), Bretter senkrecht: high = Wölbung je Anteil des Halbmessers, c = Farbe je Feld (Sektor von 32, Ring), twist verdreht die Sektoren zum Rand hin.</summary>
+        public MeshData Disc(float r, int rings, Func<float, float> high, Func<int, int, Rgb> c, float grain, bool back = false, float twist = 0)
+        {
+            int n = Coarse ? 10 : 32; if (Coarse) rings = Math.Max(1, rings / 3); V3 Q(int i, int k) { float q = k / (float)rings, a = i * MathF.PI * 2 / n + twist * q; return new V3(MathF.Sin(a) * r * q, MathF.Cos(a) * r * q, high(q)); }
+            V3 N(int i, int k) { float q = k / (float)rings, a = i * MathF.PI * 2 / n + twist * q, s = (high(MathF.Min(1, q + .05f)) - high(MathF.Max(0, q - .05f))) / (r * (MathF.Min(1, q + .05f) - MathF.Max(0, q - .05f))); return new V3(-MathF.Sin(a) * s, -MathF.Cos(a) * s, 1).Normalized() * (back ? -1 : 1); }
+            for (int k = 0; k < rings; k++) for (int i = 0; i < n; i++)
+                {
+                    var col = c(i * 32 / n, k); void Face(int a, int x, int b, int y, int d, int z) { V3 A = Q(a, x), B = Q(b, y), D = Q(d, z); if (V3.Dot(V3.Cross(B - A, D - A), new V3(0, 0, back ? -1 : 1)) < 0) { var t = B; B = D; D = t; int u = b; b = d; d = u; u = y; y = z; z = u; } Put(T(A), Dir(N(a, x)), col, (A.Y * grain, A.X * grain)); Put(T(B), Dir(N(b, y)), col, (B.Y * grain, B.X * grain)); Put(T(D), Dir(N(d, z)), col, (D.Y * grain, D.X * grain)); }
+                    Face(i, k, i, k + 1, i + 1, k + 1); if (k > 0) Face(i, k, i + 1, k + 1, i + 1, k);
+                }
+            return this;
+        }
+        /// <summary>Band auf einer Oberfläche: p sind Punkte darauf, n ihre Normalen; w breit, t dick, mit Kanten. closed schließt es zum Ring.</summary>
+        public MeshData Band(V3[] p, V3[] n, float w, float t, Rgb c, bool closed = false)
+        {
+            int m = p.Length; var l = new V3[m]; var r = new V3[m]; var up = new V3[m]; var len = new float[m]; for (int i = 0; i < m; i++)
+            {
+                V3 a = p[closed ? (i + m - 1) % m : Math.Max(0, i - 1)], b = p[closed ? (i + 1) % m : Math.Min(m - 1, i + 1)]; up[i] = n[i].Normalized(); var s = V3.Cross(up[i], b - a).Normalized() * (w / 2); l[i] = p[i] - s; r[i] = p[i] + s; if (i > 0) len[i] = len[i - 1] + (p[i] - p[i - 1]).Length();
+            }
+            int step = Coarse ? 2 : 1; for (int i = 0; i < (closed ? m : m - 1); i += step)
+            {
+                int j = i + step; if (!closed) j = Math.Min(j, m - 1); else if (j > m) j = m; int k = j % m; float a = len[i], b = j < m ? len[j] : len[m - 1] + (p[0] - p[m - 1]).Length(); V3 A = l[i] + up[i] * t, B = l[k] + up[k] * t, C = r[k] + up[k] * t, D = r[i] + up[i] * t, ins = (A + C) * .5f - up[i] * .05f;
+                Tri(A, B, C, ins, c, (a, 0), (b, 0), (b, w), up[i], up[k], up[k]); Tri(A, C, D, ins, c, (a, 0), (b, w), (a, w), up[i], up[k], up[i]); if (Coarse) continue;
+                V3 core = (p[i] + p[k]) * .5f; Tri(l[i], l[k], B, core, c * .8f, (a, 0), (b, 0), (b, t)); Tri(l[i], B, A, core, c * .8f, (a, 0), (b, t), (a, t)); Tri(r[i], r[k], C, core, c * .8f, (a, 0), (b, 0), (b, t)); Tri(r[i], C, D, core, c * .8f, (a, 0), (b, t), (a, t));
+            }
+            return this;
+        }
         /// <summary>
         /// Zweigkarte: beginnt am Fuß, läuft in Richtung dir und hängt um droop ihrer Länge durch; die Ränder liegen um fold tiefer als die Mittelrippe.
         /// tile ist der Ausschnitt der Laublage (Stiel unten), light die Lichtrichtung und shade die Farbe an einem Punkt. Einseitig, foliage.gdshader zeichnet beide Seiten.

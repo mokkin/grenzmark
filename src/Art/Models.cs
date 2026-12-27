@@ -39,7 +39,15 @@ namespace Grenzmark.Art
             return m;
         }
 
-        static void Quiver(MeshData b, float x, float y, float z, Rgb team) { b.At(0, 0, 0).Limb(P(x + .06f, y - .06f, z), P(x - .05f, y + .22f, z - .01f), .042f, .05f, Leather, 9); b.Limb(P(x - .035f, y + .185f, z - .01f), P(x - .045f, y + .21f, z - .01f), .055f, .055f, team, 9); for (int i = 0; i < 5; i++) { float a = i * 1.3f; V3 o = P(MathF.Cos(a) * .024f, 0, MathF.Sin(a) * .024f); b.Limb(P(x - .05f, y + .22f, z - .01f) + o, P(x - .08f, y + .33f, z - .012f) + o * 1.3f, .006f, .006f, Wood, 4); b.Beam(P(x - .07f, y + .28f, z - .012f) + o * 1.2f, P(x - .087f, y + .35f, z - .012f) + o * 1.3f, .022f, .006f, Linen); } }
+        /// <summary>Lederköcher mit Zierband in der Farbe des Herrn und einem Bund befiederter Pfeile.</summary>
+        static void Quiver(MeshData b, float x, float y, float z, Rgb team)
+        {
+            V3 low = P(x + .06f, y - .06f, z), top = P(x - .05f, y + .22f, z - .01f), d = (top - low).Normalized(); b.At(0, 0, 0).Limb(low, top, .034f, .044f, Leather, 11); b.Limb(low - d * .006f, low + d * .020f, .036f, .037f, Leather * .6f, 11); b.Limb(top - d * .040f, top - d * .010f, .0455f, .0470f, team, 11); b.Limb(top - d * .008f, top + d * .004f, .0475f, .0475f, Leather * .6f, 11); b.Limb(top - d * .02f, top + d * .001f, .040f, .040f, new Rgb(0x1E1712), 9);
+            for (int i = 0; i < 9; i++)
+            {
+                float a = i * 2.4f, r = .030f * MathF.Sqrt((i + .3f) / 9), far = .062f + .022f * MeshData.Hash(i, 5); V3 o = P(MathF.Cos(a) * r, MathF.Cos(a) * r * .4f, MathF.Sin(a) * r), p = top + o, q = p + d * far + o * .35f; b.Limb(p - d * .02f, q, .0042f, .0042f, Wood, 4); var side = P(MathF.Cos(a * 1.7f), 0, MathF.Sin(a * 1.7f)); foreach (int s in new[] { 0, 1 }) { var w = s == 0 ? side : V3.Cross(side, d); b.Beam(q - d * .042f, q - d * .004f, .0016f, .0150f, (i % 3 == 0 ? new Rgb(0x9A8A74, Mat.Cloth) : new Rgb(0xE8E1D0, Mat.Cloth)) * (s == 0 ? 1 : .9f)); if (s == 0) b.Beam(q - d * .042f + w * .0045f, q - d * .004f + w * .0045f, .0140f, .0016f, new Rgb(0xDDD5C2, Mat.Cloth)); }
+            }
+        }
 
         // ------------------------------------------------------------ Gebäude
         static void House(Model m, Kind k, Rgb team, int faction, int v)

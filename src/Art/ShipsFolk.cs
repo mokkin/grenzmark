@@ -12,20 +12,7 @@ namespace Grenzmark.Art
 
         /// <summary>Bemalter Rundschild, Vorderseite nach +Z. pattern: 0 geviertelt, 1 Wirbel, 2 Ring mit Punkten, 3 Kreuz.</summary>
         static void Targe(MeshData b, float r, Rgb ground, Rgb mark, int pattern, bool rich = true)
-        {
-            if (MeshData.Coarse) { b.At(0, 0, 0, 0, 90).Cone(r, r * .62f, r * .3f, 7, ground); b.At(0, 0, 0); return; }
-            float Z(float q) => .006f + r * (.2f - .17f * q * q); V3 Q(float a, float q) => P(MathF.Sin(a) * r * q, MathF.Cos(a) * r * q, Z(q)); b.At(0, 0, 0, 0, 90).Lathe(16, ground, 1, 1, (0, -r * .05f), (r, -r * .05f), (r, r * .03f + .006f), (r * .7f, r * .117f + .006f), (r * .35f, r * .179f + .006f), (0, r * .2f + .006f)); b.At(0, 0, 0);
-            var lift = P(0, 0, .0022f + r * .012f); void Patch(float a0, float a1, float q0, float q1, float twist = 0) { int n = Math.Max(1, (int)((a1 - a0) * 2.4f)), k = twist == 0 ? 2 : 4; b.Shell(n, k, (u, t) => Q(a0 + (a1 - a0) * u + twist * t, q0 + (q1 - q0) * t) + lift, (u, t) => mark); }
-            switch (pattern)
-            {
-                case 0: Patch(0, 1.571f, .3f, .95f); Patch(3.142f, 4.712f, .3f, .95f); break;
-                case 1: for (int i = 0; i < 6; i++) Patch(i * 1.047f, i * 1.047f + .52f, .3f, .95f, .95f); break;
-                case 2: Patch(0, 6.283f, .66f, .8f); if (rich) for (int i = 0; i < 8; i++) { var p = Q(i * .785f, .5f); b.At(p.X, p.Y, p.Z + r * .02f).Blob(r * .06f, r * .06f, r * .03f, mark, 0, 0, 6); } b.At(0, 0, 0); break;
-                default: for (int i = 0; i < 4; i++) Patch(i * 1.571f - .2f, i * 1.571f + .2f, .28f, .95f); break;
-            }
-            // Randbeschlag aus Leder, Eisenbuckel, Nägel
-            b.At(0, 0, 0, 0, 90).Lathe(16, Leather * .8f, 1, 1, (r * .94f, -r * .07f), (r * 1.045f, -r * .06f), (r * 1.045f, r * .07f), (r * .94f, r * .1f)); b.At(0, 0, r * .19f, 0, 90).Lathe(9, Iron, 1, 1, (0, 0), (r * .32f, 0), (r * .32f, r * .03f), (r * .22f, r * .05f), (r * .19f, r * .14f), (r * .1f, r * .21f), (0, r * .23f)); if (rich) for (int i = 0; i < 6; i++) { float a = i * 1.047f; var p = Q(a, .27f); b.At(p.X, p.Y, p.Z + r * .045f).Blob(r * .035f, r * .035f, r * .02f, Iron * .7f, 0, 0, 5); } b.At(0, 0, 0);
-        }
+        { if (MeshData.Coarse || !rich) { b.At(0, 0, 0, 0, 90).Cone(r, r * .62f, r * .3f, 7, ground); b.At(0, 0, 0); return; } Shield(b, 0, 0, 0, r, ground, pattern, mark); }
         /// <summary>Aufgenähter Riemen auf beiden Seiten des Segels, von (u0, v0) nach (u1, v1).</summary>
         static void Webbing(MeshData b, Func<float, float, V3> at, Func<V3, (int, int, float)> weigh, float u0, float v0, float u1, float v1, float half, Rgb c, float off = .0085f)
         {
@@ -115,9 +102,7 @@ namespace Grenzmark.Art
             // Seitenruder an Steuerbord mit geschnitztem Kopf
             b.Bone = Spars.Rudder; b.At(0, 0, 0).Limb(P(.375f, .66f, -.92f), P(.43f, -.02f, -1.02f), .02f, .02f, Oak * .9f, 8); b.Slab(P(.42f, .08f, -.97f), P(.425f, .08f, -1.06f), P(.442f, -.23f, -1.17f), P(.437f, -.23f, -1.01f), .018f, P(0, 0, -1.05f), Oak * .95f, Oak * .7f); b.At(.374f, .675f, -.918f).Blob(.027f, .032f, .027f, gold, 0, 0, 8); b.At(0, 0, 0).Limb(P(.378f, .62f, -.926f), P(.14f, .64f, -.9f), .0125f, .0095f, Pine * 1.1f, 6); b.At(.136f, .64f, -.9f).Blob(.016f, .016f, .016f, gold, 0, 0, 7); b.Bone = Spars.Hull; b.At(.405f, .23f, -.985f).Blob(.036f, .04f, .04f, Hemp * .8f, 0, 0, 8); b.At(0, 0, 0);
             // Der Jarl steuert, am Bug steht ein Berserker im Wolfsfell mit dem Speer
-            int o = Person(m, team * .8f, Gilded, v, sleeves: 1, beard: true); Belted(b, o); Mantle(b, o, new Rgb(0x5E4A3A, Mat.Fur), Leather * .6f, .4f, .27f, true); Gear(b, o, v); On(b, o + Bones.Head); Spangen(b, .787f, Iron, Gilded); On(b, o + Bones.Chest); foreach (int s in Sides) b.At(s * .09f, .59f, .088f).Blob(.02f, .02f, .008f, Gilded, 0, 0, 8); b.At(0, 0, 0);
-            int c1 = AddMan(m.Rig); m.Rig.Mate = c1; var skin = Skins[1]; var fur = new Rgb(0x8C8880, Mat.Fur); Brawn(b, c1, skin, new Rgb(0x2F4C6B, Mat.Skin), 0); On(b, c1 + Bones.Head); Head(b, 0, v + 1, 3, team, true, .34f); Legs(b, c1, team * .9f, Leather * .75f); Arms(b, c1, skin, Gilded, v, 4); Trunked(b, c1); b.At(0, 0, 0).Lathe(16, fur * .85f, 1, .8f, (.13f, .235f), (.164f, .215f), (.159f, .28f), (.147f, .335f), (.132f, .352f)); b.At(0, 0, 0).Lathe(16, Leather * .62f, 1, .78f, (.126f, .328f), (.15f, .332f), (.1495f, .398f), (.126f, .404f)); b.At(0, .366f, .112f, 0, 90).Cone(.04f, .03f, .014f, 12, Gilded); Pelt(b, c1, fur, skin, v, true);
-            InHand(b, c1, false, a => { a.Group(0, .04f, .03f); Targe(a, .165f, black, ochre, 1); a.Group(); }); On(b, c1 + Bones.Extra); b.Group(0, .255f, 0); Haft(b, -.42f, .52f, .0145f, Pine); b.At(0, 0, 0).Limb(P(0, 0, .5f), P(0, 0, .56f), .02f, .034f, Iron * .9f, 6); b.Limb(P(0, 0, .56f), P(0, 0, .75f), .034f, .002f, Iron * 1.1f, 6); foreach (int s in Sides) b.Limb(P(0, 0, .52f), P(s * .045f, 0, .53f), .008f, .004f, Iron * .9f, 5); b.Group();
+            Jarl(m, team, v, black, ochre);
             m.Rig.Berth[0] = Xf.Move(.05f, .213f, -1.05f); m.Rig.Berth[1] = Xf.Move(.03f, .183f, .99f); m.Rig.Tiller = P(.155f, .64f, -.902f); m.Height = 1.75f;
         }
     }

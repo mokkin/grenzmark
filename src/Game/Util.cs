@@ -49,7 +49,8 @@ namespace Grenzmark.Game
             var arr = new GArray(); arr.Resize((int)Mesh.ArrayType.Max);
             arr[(int)Mesh.ArrayType.Vertex] = v; arr[(int)Mesh.ArrayType.Normal] = nn; arr[(int)Mesh.ArrayType.Color] = c; arr[(int)Mesh.ArrayType.TexUV] = uv; arr[(int)Mesh.ArrayType.Tangent] = tan;
             if (skinned) { var sk = new Vector2[n]; for (int i = 0; i < n; i++) { var (a, b, w) = d.Skin[i]; sk[i] = new Vector2(a + 64 * b, w); } arr[(int)Mesh.ArrayType.TexUV2] = sk; }
-            var r = new ArrayMesh(); r.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arr);
+            var kind = (Mesh.ArrayFormat)0; if (d.Uv.Exists(q => q.f > 0)) { var fold = new float[n * 2]; for (int i = 0; i < n; i++) { fold[i * 2] = d.Uv[i].f; fold[i * 2 + 1] = d.Uv[i].g; } arr[(int)Mesh.ArrayType.Custom0] = fold; kind = (Mesh.ArrayFormat)((long)Mesh.ArrayCustomFormat.RgFloat << (int)Mesh.ArrayFormat.FormatCustom0Shift); }
+            var r = new ArrayMesh(); r.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arr, null, null, kind);
             if (mat != null) r.SurfaceSetMaterial(0, mat);
             return r;
         }
@@ -127,7 +128,7 @@ namespace Grenzmark.Game
         public static void Prepare() => ahead ??= System.Threading.Tasks.Task.Run(() =>
         {
             System.Threading.Thread.CurrentThread.Priority = System.Threading.ThreadPriority.BelowNormal;
-            for (int v = 0; v < 9; v++) for (int k = (int)(v < 3 ? Kind.Settler : Kind.Sheep); k <= (int)Kind.Boar; k++) if (Moves((Kind)k) && System.Enum.IsDefined(typeof(Kind), (byte)k)) ready.TryAdd(k | v << 16, Shape((Kind)k, v));
+            for (int v = 0; v < 9; v++) for (int k = (int)Kind.Settler; k <= (int)Kind.Boar; k++) if (Moves((Kind)k) && System.Enum.IsDefined(typeof(Kind), (byte)k) && v < Models.Looks((Kind)k)) ready.TryAdd(k | v << 16, Shape((Kind)k, v));
             for (int v = 0; v <= Models.Warlord; v++) ready.TryAdd((int)Kind.Lord | v << 16, Shape(Kind.Lord, v));
             System.Threading.Thread.CurrentThread.Priority = System.Threading.ThreadPriority.Normal;
         });
@@ -146,7 +147,7 @@ namespace Grenzmark.Game
         public static readonly bool[] Raiding = new bool[GameSetup.MaxPlayers];
         public static Baked Get(Kind k, int owner, Faction f, int variant)
         {
-            bool moves = Moves(k); int var = k == Kind.Lord ? variant == Models.Warlord || owner >= 0 && Raiding[owner] ? Models.Warlord : (int)f : k.Scenery() || k.Beast() ? variant % 9 : Models.Fits(k) ? variant : k == Kind.Relic ? variant % 6 : moves || k == Kind.Hut || k == Kind.Mill || k.Structure() && Defs.Get(k).Tilled ? variant % 3 : 0; if (k == Kind.Relic || k == Kind.Wall || k == Kind.Palisade || k == Kind.Stair || k == Kind.Moat || k == Kind.Trap || k == Kind.Pitch || k == Kind.Brazier) { owner = -1; f = 0; } if (moves) { f = 0; if (k >= Kind.Sheep) owner = -1; }
+            bool moves = Moves(k); int var = k == Kind.Lord ? variant == Models.Warlord || owner >= 0 && Raiding[owner] ? Models.Warlord : (int)f : k.Scenery() ? variant % 9 : moves ? variant % Models.Looks(k) : Models.Fits(k) ? variant : k == Kind.Relic ? variant % 6 : k == Kind.Hut || k == Kind.Mill || k.Structure() && Defs.Get(k).Tilled ? variant % 3 : 0; if (k == Kind.Relic || k == Kind.Wall || k == Kind.Palisade || k == Kind.Stair || k == Kind.Moat || k == Kind.Trap || k == Kind.Pitch || k == Kind.Brazier) { owner = -1; f = 0; } if (moves) { f = 0; if (k >= Kind.Sheep) owner = -1; }
             int key = (int)k | (owner + 1) << 8 | (int)f << 12 | var << 16; if (cache.TryGetValue(key, out var b)) return b;
             if (moves)
             {

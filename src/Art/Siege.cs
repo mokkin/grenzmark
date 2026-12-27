@@ -109,21 +109,22 @@ namespace Grenzmark.Art
         }
 
         /// <summary>Mineur mit Gugel, Arschleder, Knieschützern, Grubenlampe und Keilhaue.</summary>
-        static void Miner(Model m, MeshData b, Rgb team, int v)
+        static void Miner(Model m, Rgb team, int v)
         {
-            var grime = new Rgb(0x8E7E68, Mat.Cloth) * (.86f + .07f * v); int o = Person(m, grime, team, v, beard: v != 1, arms: Linen * .78f, hose: Trousers * .72f, bald: true); Hood(b, o, .755f, team * .8f, v); Gear(b, o, v);
-            Trunked(b, o); b.At(0, .17f, -.112f, 0, -4).Box(.24f, .2f, .016f, Leather * .8f, .86f); b.At(0, 0, 0).Lathe(16, Leather * .75f, 1, .78f, (.13f, .352f), (.15f, .356f), (.149f, .39f), (.13f, .396f)); b.At(0, .356f, .115f).Box(.044f, .038f, .012f, Iron * .8f); Strap(b, o, 1, .03f, Leather * .8f, .008f);
+            var grime = new Rgb(0x8E7E68, Mat.Wool) * (.80f + .07f * v); var hide = Strapped * .9f; var f = new Folk(m, v + 1).Gown("kittelkurz", grime, grime * .75f, Strapped).Legs(Umber * .68f, "stiefel", Strapped * .8f).Sleeves("krempel", Linen * .70f).Cowl("kragen", team * .85f, team * .6f);
+            if (v == 1) f.Cast(team * .8f).Cap("bundhaube", Linen * .72f).Head(2, beard: "bart1", hue: 0); else f.Hood("kapuze", team * .82f, team * .6f).Head(v == 0 ? 1 : 3, beard: v == 0 ? "bart0" : "bart2", hue: v == 0 ? 3 : 4);
+            f.Flap(180, .345f, .150f, .115f, .135f, hide, hide * .7f, .005f, .012f).Buckle(Iron * .8f, Strapped, 0).Pouch(-116, 1.05f, Waxed * .85f);
             // Seilrolle über der Schulter
-            On(b, o + Bones.Chest); for (int q = 0; q < 3; q++) for (int i = 0; i < 12; i++) { float a = i * .5236f, c = a + .5236f, r = .1f + .008f * q; b.At(0, 0, 0).Limb(P(-.05f + MathF.Cos(a) * r, .4f + MathF.Sin(a) * r, -.135f - .017f * q), P(-.05f + MathF.Cos(c) * r, .4f + MathF.Sin(c) * r, -.135f - .017f * q), .0115f, .0115f, Rope * (.85f + .07f * q), 5); }
-            foreach (int s in new[] { -1, 1 }) { On(b, o + (s > 0 ? Bones.ShinR : Bones.ShinL)); b.At(s * .068f, .118f, .045f).Blob(.044f, .05f, .026f, Leather * 1.1f, 1, 0, 9); b.At(s * .068f, .085f, .012f).Lathe(9, Leather * .7f, 1, 1.1f, (.044f, 0), (.05f, .002f), (.05f, .014f), (.044f, .016f)); }
+            for (int i = 0; i < 4; i++) f.Strap(1, .0085f, Rope * (.80f + .07f * (i % 3)), .0030f + .0030f * (i % 2), .598f - .004f * i, .378f + .0075f * i);
+            // Knieschützer aus Leder
+            foreach (int s in new[] { 1, -1 }) f.At(s > 0 ? Bones.ShinR : Bones.ShinL, b => { b.At(s * .0505f, .126f, .0225f).Blob(.0285f, .0330f, .0180f, Waxed * .8f, 1, .02f, 11); foreach (float y in new[] { .108f, .143f }) b.At(s * .0500f, y, -.002f).Lathe(12, Strapped * .7f, 1, 1.05f, (.0300f, 0), (.0345f, .001f), (.0345f, .008f), (.0300f, .009f)); });
             // Lampe am Gürtel
-            float l = v % 2 == 0 ? -1 : 1; On(b, o + Bones.Hips); b.At(0, 0, 0).Limb(P(l * .13f, .37f, .06f), P(l * .15f, .315f, .075f), .006f, .006f, Iron * .6f, 5); b.At(l * .152f, .235f, .077f).Lathe(9, Iron * .5f, 1, 1, (0, 0), (.034f, .002f), (.034f, .012f), (.02f, .014f)); b.At(l * .152f, .247f, .077f).Lathe(8, new Rgb(0xFFC060, Mat.Glow), 1, 1, (.02f, 0), (.024f, .02f), (.017f, .045f)); b.At(l * .152f, .29f, .077f).Cone(.034f, .008f, .026f, 9, Iron * .55f);
-            for (int i = 0; i < 4; i++) { float a = i * 1.571f + .4f; b.At(0, 0, 0).Limb(P(l * .152f + MathF.Cos(a) * .03f, .245f, .077f + MathF.Sin(a) * .03f), P(l * .152f + MathF.Cos(a) * .03f, .293f, .077f + MathF.Sin(a) * .03f), .0035f, .0035f, Iron * .55f, 4); }
-            InHand(b, o, true, a =>
+            var h = f.Touch(v % 2 == 0 ? -76 : 76, .330f, out var n); var l = h + n * .022f; f.At(Bones.Hips, b => { b.Limb(P(h.X, .345f, h.Z), P(l.X, .312f, l.Z), .0032f, .0032f, Iron * .6f, 5); b.At(l.X, .252f, l.Z).Lathe(11, Iron * .5f, 1, 1, (0, 0), (.0215f, .0014f), (.0215f, .0080f), (.0130f, .0095f)); b.At(l.X, .260f, l.Z).Lathe(10, new Rgb(0xFFC060, Mat.Glow), 1, 1, (.0130f, 0), (.0155f, .013f), (.0110f, .030f)); b.At(l.X, .289f, l.Z).Cone(.0215f, .0050f, .018f, 11, Iron * .55f); for (int i = 0; i < 4; i++) { float a = i * 1.571f + .4f; b.At(0, 0, 0).Limb(P(l.X + MathF.Cos(a) * .0190f, .258f, l.Z + MathF.Sin(a) * .0190f), P(l.X + MathF.Cos(a) * .0190f, .291f, l.Z + MathF.Sin(a) * .0190f), .0022f, .0022f, Iron * .55f, 4); } });
+            f.Hold(true, a =>
             {
                 Haft(a, -.34f, .42f, .0165f, Wood * .95f); Wrap(a, -.27f, -.14f, .018f, Leather, 5); a.At(0, -.03f, .385f).Box(.046f, .062f, .056f, Iron * .62f); a.At(0, 0, 0); var steel = Iron * .95f;
                 a.Limb(P(0, .01f, .412f), P(0, -.1f, .405f), .024f, .018f, steel * .8f, 6); a.Limb(P(0, -.1f, .405f), P(0, -.215f, .355f), .018f, .002f, steel, 6); a.Limb(P(0, 0, .412f), P(0, .09f, .403f), .023f, .017f, steel * .8f, 6); a.Limb(P(0, .09f, .403f), P(0, .165f, .375f), .017f, .009f, steel, 6); a.At(0, .172f, .372f, 0, -20).Box(.05f, .012f, .02f, steel);
-            });
+            }, .80f);
         }
 
         /// <summary>Stolleneingang: ein Erdhügel mit verzimmertem Mundloch, davor Aushub, Körbe und Werkzeug. Gegraben wird nach +z, hinein geht es von hinten.</summary>

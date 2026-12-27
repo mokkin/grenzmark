@@ -187,10 +187,17 @@ namespace Grenzmark.Art
             for (int i = 0; i < nx; i++) for (int j = 0; j < nz; j++) { int k = seed * 101 + i * 17 + j; float o = (j % 2) * dx * .3f; b.At(MathF.Min(x1 - dx * .4f, x0 + (i + .5f) * dx + o), -.05f, z0 + (j + .5f) * dz, (MeshData.Hash(k, 1) - .5f) * 10).Block(dx * .95f, .1f + .025f * MeshData.Hash(k, 2), dz * .94f, Rock * (.92f + .16f * MeshData.Hash(k, 3)), k, .08f); }
             b.At(0, 0, 0);
         }
-        public static void Shield(MeshData b, float x, float y, float z, float r, Rgb c)
+        public static void Shield(MeshData b, float x, float y, float z, float r, Rgb c, int pattern = -1, Rgb? mark = null, Rgb? rim = null)
         {
-            b.At(x, y, z, 0, 90).Lathe(14, c, 1, 1, (0, -.01f), (r, -.01f), (r, .005f), (r * .6f, .035f), (0, .05f)); b.At(x, y, z, 0, 90).Lathe(14, Iron * .75f, 1, 1, (r * .93f, -.015f), (r * 1.04f, -.012f), (r * 1.04f, .018f), (r * .93f, .02f)); b.At(x, y, z + .045f).Blob(r * .27f, r * .27f, .035f, Iron, 1, 0, 9);
-            for (int i = 0; i < 6; i++) { float a = i * 1.047f; b.At(x + MathF.Cos(a) * r * .78f, y + MathF.Sin(a) * r * .78f, z + .024f).Blob(.012f, .012f, .012f, Iron, 1, 0, 5); } b.At(0, 0, 0);
+            bool fine = !MeshData.Coarse; var ink = mark ?? c * .42f; if (ink.M == Mat.Plain) ink = ink.As(c.M); float High(float q) => .006f + r * .17f * (1 - q * q);
+            Rgb Paint(int i, int k) => k == 5 && pattern < 0 ? ink : pattern switch { 0 => (i / 8) % 2 == 0 ? ink : c, 1 => i / 4 % 2 == 0 ? ink : c, 2 => k == 4 || k == 2 && i % 4 < 2 ? ink : c, 3 => (i + 2) % 8 < 4 ? ink : c, 4 => i / 2 % 2 == 0 ? ink : c, _ => c };
+            b.At(x, y, z).Disc(r, 6, High, Paint, 4.6f, false, pattern == 1 ? 1.15f : 0); b.Disc(r, 3, q => High(q) - .009f, (i, k) => Kit.Wood * .8f, 4.6f, true);
+            // Rand aus genähter Rohhaut, Buckel mit Flansch und Nägeln, hinten die Griffleiste
+            var hide = rim ?? new Rgb(0x8E7352, Mat.Leather); b.At(x, y, z, 0, 90).Lathe(32, hide, 1, 1, (r * .955f, -.0045f), (r * 1.005f, -.0062f), (r * 1.026f, .0015f), (r * 1.005f, .0092f), (r * .950f, .0105f + r * .010f));
+            b.At(x, y, z + High(0) - .002f - r * .012f, 0, 90).Lathe(18, Iron * .92f, 1, 1, (r * .315f, 0), (r * .315f, .0035f), (r * .215f, .0055f), (r * .200f, r * .075f), (r * .150f, r * .145f), (r * .070f, r * .180f), (0, r * .188f));
+            if (fine) for (int i = 0; i < 6; i++) { float a = i * 1.0472f + .26f, q = r * .268f; b.At(x + MathF.Cos(a) * q, y + MathF.Sin(a) * q, z + High(.268f) + .004f).Blob(r * .024f, r * .024f, r * .016f, Iron * .7f, 0, 0, 6); }
+            if (fine) for (int i = 0; i < 16; i++) { float a = i * .3927f, q = r * .905f; b.At(x + MathF.Cos(a) * q, y + MathF.Sin(a) * q, z + High(.905f)).Blob(r * .016f, r * .016f, r * .010f, Iron * .62f, 0, 0, 5); }
+            b.At(0, 0, 0).Beam(P(x, y - r * .72f, z - .004f), P(x, y + r * .72f, z - .004f), r * .11f, .008f, Kit.Wood * .7f);
         }
         /// <summary>Bogen samt Sehne und aufgelegtem Pfeil; Ebene YZ, Wölbung nach +Z.</summary>
         public static void Bow(MeshData a, float x, float y, float z, float r, Rgb wood)
@@ -199,7 +206,12 @@ namespace Grenzmark.Art
             for (int i = 0; i < n; i++) { float k = 1 - MathF.Abs(i + .5f - n / 2f) / n; a.Limb(Q(i), Q(i + 1), .010f + .010f * k, .010f + .010f * k, wood, 5); }
             a.Limb(Q(n / 2 - 1), Q(n / 2 + 1), .024f, .024f, Leather, 6); a.Beam(Q(0), P(x, y, z - .05f), .006f, .006f, new Rgb(0xEDE6D0)); a.Beam(Q(n), P(x, y, z - .05f), .006f, .006f, new Rgb(0xEDE6D0)); Arrow(a, P(x + .015f, y, z - .06f), P(x + .015f, y, z + r * .75f));
         }
-        public static void Arrow(MeshData a, V3 p, V3 q) { a.Limb(p, q, .007f, .007f, Wood * 1.2f, 4); var d = (q - p).Normalized(); a.Limb(q, q + d * .05f, .018f, .001f, Iron, 4); foreach (float s in new[] { -1f, 1f }) a.Beam(p + P(s * .012f, 0, 0), p + d * .08f + P(s * .012f, 0, 0), .016f, .004f, new Rgb(0xF0EBDC)); }
+        /// <summary>Pfeil mit Spitze und drei Federn; fat macht ihn für den Flug kräftiger.</summary>
+        public static void Arrow(MeshData a, V3 p, V3 q, float fat = 1)
+        {
+            a.Limb(p, q, .0034f * fat, .0032f * fat, Wood * 1.2f, 5); var d = (q - p).Normalized(); a.Limb(q - d * .004f, q + d * .014f, .0048f * fat, .0085f * fat, Iron, 5); a.Limb(q + d * .014f, q + d * .044f, .0085f * fat, .0006f, Iron * 1.15f, 5);
+            var u = V3.Cross(d, MathF.Abs(d.Y) > .9f ? P(1, 0, 0) : P(0, 1, 0)).Normalized(); var w = V3.Cross(d, u); for (int i = 0; i < 3; i++) { float k = i * 2.094f; var o = (u * MathF.Cos(k) + w * MathF.Sin(k)) * (.0072f * fat); a.Beam(p + d * .006f + o, p + d * .062f + o * .75f, .0012f, .0118f * fat, i == 0 ? new Rgb(0xB8A68A, Mat.Cloth) : new Rgb(0xE6DFCE, Mat.Cloth)); }
+        }
         public static void Spear(MeshData a, float y0, float y1, Rgb? pennon = null) { a.Limb(P(0, y0, 0), P(0, y1, 0), .017f, .015f, Wood, 6); a.At(0, y1, 0).Lathe(4, Iron * 1.1f, 1, .4f, (.016f, 0), (.045f, .07f), (.03f, .14f), (0, .24f)); if (pennon is Rgb c) a.At(0, 0, 0).FlagCloth(P(.01f, y1 - .1f, 0), .3f, .16f, c, Rgb.Mix(c, new Rgb(0xFFFFFF), .6f)); }
     }
 }

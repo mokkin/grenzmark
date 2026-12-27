@@ -154,13 +154,13 @@ namespace Grenzmark.Art
 
         // ------------------------------------------------------------ Leute an Bord
         /// <summary>Ein Mann in fester Haltung als Teil des Schiffs; weigh ordnet seine Ecken nach Körperteil den Knochen zu. In der Ferne nur angedeutet.</summary>
-        static void Hand(MeshData b, V3 at, float yaw, float size, Rgb tunic, Rgb trim, int v, int hat, Stance pose, Func<int, (int, int, float)> weigh = null, Action<Model, int> dress = null)
+        static void Hand(MeshData b, V3 at, float yaw, float size, Rgb tunic, Rgb trim, int v, bool plain, Stance pose, Func<int, (int, int, float)> weigh = null)
         {
             var root = Xf.Move(at) * Xf.Rot(0, yaw).Scaled(size); if (MeshData.Coarse)
             {
-                float low = pose.Hip.Y; b.Weigh = null; b.Bone = weigh == null ? Spars.Hull : weigh(Bones.Chest).Item1; V3 h = root.At(P(0, .42f + low, 0)), n = root.At(P(0, .66f + low, .02f)); b.At(0, 0, 0).Limb(h, n, .13f * size, .1f * size, tunic, 6); var k = root.At(P(0, .82f + low, .03f)); b.At(k.X, k.Y, k.Z).Blob(.066f * size, .08f * size, .066f * size, hat == 0 ? Hair[v % 5] : trim, 0, 0, 7); b.At(0, 0, 0); b.Bone = Spars.Hull; return;
+                float low = pose.Hip.Y; b.Weigh = null; b.Bone = weigh == null ? Spars.Hull : weigh(Bones.Chest).Item1; V3 h = root.At(P(0, .42f + low, 0)), n = root.At(P(0, .66f + low, .02f)); b.At(0, 0, 0).Limb(h, n, .13f * size, .1f * size, tunic, 6); var k = root.At(P(0, .82f + low, .03f)); b.At(k.X, k.Y, k.Z).Blob(.066f * size, .08f * size, .066f * size, plain ? Tresses[v % 6] : trim, 0, 0, 7); b.At(0, 0, 0); b.Bone = Spars.Hull; return;
             }
-            MeshData.Coarse = true; var m = new Model(); m.Parts.Add(new Part()); int o = Person(m, tunic, trim, v, hat, arms: v % 2 == 0 ? Linen : tunic * .9f, sleeves: v % 3 == 0 ? 0 : 1); dress?.Invoke(m, o); Natural(m); MeshData.Coarse = false; var skin = Act.Hold(m.Rig, pose); var d = m.Parts[0].Mesh;
+            MeshData.Coarse = true; var m = new Model(); m.Parts.Add(new Part()); Rower(m, v, tunic, trim, plain); Natural(m); MeshData.Coarse = false; var skin = Act.Hold(m.Rig, pose); var d = m.Parts[0].Mesh;
             for (int i = 0; i < d.Pos.Count; i++)
             {
                 var (x, y, w) = d.Skin[i]; var p = V3.Mix(skin[x].At(d.Pos[i]), skin[y].At(d.Pos[i]), w); var n = V3.Mix(skin[x].Dir(d.Nor[i]), skin[y].Dir(d.Nor[i]), w); var (a, c, q) = weigh == null ? (Spars.Hull, Spars.Hull, 0f) : weigh(w > .5f ? y : x); b.Set(root.At(p), root.Dir(n).Normalized(), d.Col[i], d.Uv[i], a, c, q);
@@ -223,7 +223,7 @@ namespace Grenzmark.Art
             b.Bone = Spars.Load; for (int i = 0; i < (fine ? 22 : 7); i++) { float q = MeshData.Hash(i, 61), w = MeshData.Hash(i, 62); int ring = i / 8; Fish(b, P((q - .5f) * (.34f - .07f * ring), floor + .018f + .024f * ring, -.13f + (w - .5f) * (.32f - .07f * ring)), .115f + .03f * w, 360 * MeshData.Hash(i, 63), 14 * (q - .5f), new Rgb(i % 3 == 0 ? 0x8FA0A8 : i % 3 == 1 ? 0xB8C0C0 : 0x9A9684, Mat.Metal)); }
             b.Bone = Spars.Gear; Netting(b, (u, w) => P(.31f + .09f * MathF.Sin(w * 2.6f) + .03f * MathF.Sin(u * 7 + w * 3), .2f - .42f * w, -.2f + .4f * u + .03f * MathF.Sin(w * 5)), 9, 8, .0032f, mesh * 1.1f); if (fine) for (int i = 0; i < 7; i++) b.At(.335f, .2f, -.19f + .063f * i).Blob(.017f, .015f, .017f, new Rgb(0xC89058, Mat.Bark), 0, 0, 6);
             for (int i = 0; i < 5; i++) Fish(b, P(.4f + .012f * (i % 2), .08f - .055f * i, -.12f + .07f * i), .1f, 80 + 30 * i, 20, new Rgb(0xC0C8C8, Mat.Metal)); b.Bone = Spars.Hull;
-            int o = Person(m, Rgb.Mix(Cloth, new Rgb(0x6F8794, Mat.Cloth), .55f), team, v, hat: v == 1 ? 1 : 2, beard: v != 1, sleeves: 0, arms: Linen); Trunked(b, o); b.At(0, .19f, .1f).Box(.17f, .2f, .014f, Leather * .95f, .85f); m.Rig.Berth[0] = Xf.Move(.0f, floor, -.42f); m.Rig.Berth[1] = Xf.Move(.05f, floor, -.03f) * Xf.Rot(0, 90); m.Height = 1.0f;
+            Fisher(m, team, v); m.Rig.Berth[0] = Xf.Move(.0f, floor, -.42f); m.Rig.Berth[1] = Xf.Move(.05f, floor, -.03f) * Xf.Rot(0, 90); m.Height = 1.0f;
         }
 
         // ------------------------------------------------------------ Lastkahn
@@ -250,7 +250,7 @@ namespace Grenzmark.Art
             b.Bone = Spars.Rudder; b.At(0, 0, 0).Limb(P(.24f, .54f, -.86f), P(.32f, .02f, -1.46f), .015f, .014f, Pine, 6); b.Slab(P(.31f, .1f, -1.36f), P(.3f, -.02f, -1.34f), P(.335f, -.17f, -1.62f), P(.345f, .0f, -1.66f), .016f, P(-1, 0, -1.4f), Pine * .95f, Pine * .7f); b.Bone = Spars.Hull; b.At(0, 0, 0).Beam(P(.28f, .2f, -1.08f), P(.28f, .37f, -1.08f), .04f, .04f, Oak * .8f);
             // Laterne am Heck
             b.At(0, 0, 0).Limb(P(-.3f, .28f, -1.05f), P(-.3f, .56f, -1.09f), .009f, .008f, Iron * .5f, 5); b.At(-.3f, .56f, -1.09f).Cone(.02f, .026f, .055f, 7, new Rgb(0xFFC86A, Mat.Glow)); b.At(-.3f, .615f, -1.09f).Cone(.034f, .006f, .026f, 7, Iron * .5f);
-            int a = Person(m, team, Leather, v, hat: 1, beard: true, sleeves: 0, arms: Linen); Gear(b, a, v); int c = Person(m, Cloth * .9f, team, v + 1, hat: 2, sleeves: 0, arms: Linen); InHand(b, c, true, d => { Haft(d, -.8f, .95f, .014f, Pine); d.At(0, 0, .95f).Blob(.018f, .018f, .03f, Iron * .7f, 0, 0, 6); });
+            Ferrymen(m, team, v);
             m.Rig.Berth[0] = Xf.Move(.12f, deck, -.98f); m.Rig.Berth[1] = Xf.Move(-.4f, deck, .5f) * Xf.Rot(0, -20); m.Height = 1.45f;
         }
 
@@ -286,7 +286,7 @@ namespace Grenzmark.Art
             Mast(b, mast, deck, 2.36f, .042f); Shrouds(b, l, P(0, 2.02f, mast), mast - .02f, .1f, 5, true); Line(b, P(0, 2.05f, mast), P(0, .9f, -1.2f), 0, .0065f, Tar); Nest(b, 2.0f, mast, .12f, Oak, paint);
             var f = Square(b, yard, 1.2f, 1.34f, 1.02f, .24f, 8, i => i == 0 || i == 7 ? SailWhite : team, .028f); var hold = Weight(yard, 1.2f, 1.34f, 1.02f); Mark(b, f, hold, .45f, .16f, .55f, .86f, SailWhite); Mark(b, f, hold, .27f, .38f, .73f, .52f, SailWhite); foreach (float u in new[] { .27f, .69f }) Mark(b, f, hold, u, .335f, u + .04f, .565f, SailWhite); foreach (float w in new[] { .13f, .84f }) Mark(b, f, hold, .41f, w, .59f, w + .05f, SailWhite); Sheets(m, b, yard, 1.2f, 1.34f, 1.02f, .04f, -.98f, .36f, .72f);
             Streamer(m, b, P(0, 2.4f, mast), .85f, .13f, team); SternRudder(b, P(0, .46f, -1.12f), .2f, .2f, .3f, Oak * .9f);
-            int a = Person(m, team, Leather, v, hat: 0, sleeves: 1); Quiver(b, -.1f, .47f, -.13f, team); LongBow(m, a, .4f, new Rgb(0x8E6238, Mat.Planks)); Nocked(m, a, .34f); int c = Person(m, Cloth, team, v + 1, hat: 1, sleeves: 1); On(b, c + Bones.Chest); Quiver(b, -.1f, .47f, -.13f, team); LongBow(m, c, .4f, new Rgb(0x8E6238, Mat.Planks)); Nocked(m, c, .34f);
+            Marksmen(m, team, v);
             m.Rig.Berth[0] = Xf.Move(0, .68f, -.8f); m.Rig.Berth[1] = Xf.Move(0, .72f, .9f); m.Height = 2.2f;
         }
         static Func<V3, (int, int, float)> Weight(V3 yard, float top, float foot, float drop) => p => { float v = (yard.Y - p.Y) / drop, u = 2 * p.X / (top + (foot - top) * v); return (Spars.Cloth, Spars.Belly, MathF.Max(0, 1 - u * u) * Math.Clamp(4 * v * (1.1f - v), 0, 1)); };

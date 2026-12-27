@@ -46,7 +46,7 @@ namespace Grenzmark.Art
             (int, int, float) W(int bone) => bone == Bones.Hips ? (Spars.Hull, Spars.Row, .5f) : bone >= Bones.LegR && bone <= Bones.FootL ? (Spars.Hull, Spars.Hull, 0f) : (Spars.Row, Spars.Row, 0f);
             foreach (int q in Sides) for (int i = 0; i < n; i++)
                 {
-                    float z = z0 + step * i; int look = v * 7 + i * 2 + (q > 0 ? 1 : 0); var c = tunic(look); Hand(b, P(q * grip, deck, z + .3f * size), 180, size, c, Leather, look, plain ? 0 : look % 3 == 0 ? 1 : 0, s, W);
+                    float z = z0 + step * i; int look = v * 7 + i * 2 + (q > 0 ? 1 : 0); var c = tunic(look); Hand(b, P(q * grip, deck, z + .3f * size), 180, size, c, Leather, look, plain, s, W);
                 }
             // Duchten quer durchs Schiff
             for (int i = 0; i < n; i++) b.At(0, deck + bank - .022f, z0 + step * i + .3f * size).Box(oar.X * 1.86f, .02f, .075f, Pine * (.8f + .1f * (i % 2)));
@@ -78,7 +78,7 @@ namespace Grenzmark.Art
             // Feuerkorb am Heck
             b.At(0, 0, 0).Limb(P(-.16f, .3f, -.72f), P(-.18f, .62f, -.78f), .011f, .01f, Iron * .5f, 6); b.At(-.18f, .62f, -.78f).Lathe(8, Iron * .5f, 1, 1, (.0f, 0), (.03f, 0), (.052f, .06f), (.044f, .06f), (.026f, .01f), (0, .01f)); b.At(-.18f, .65f, -.78f).Blob(.034f, .03f, .034f, new Rgb(0xFF9A3C, Mat.Glow), 3, .2f, 7); m.Fire.Add(P(-.18f, .7f, -.78f)); m.Smoke.Add(P(0, .44f, -.12f));
             b.Bone = Spars.Rudder; b.At(0, 0, 0).Limb(P(.15f, .5f, -.58f), P(.24f, .0f, -1.0f), .013f, .012f, Pine, 6); b.Beam(P(.235f, .02f, -.98f), P(.27f, -.15f, -1.12f), .075f, .014f, Pine * .9f); b.Bone = Spars.Hull;
-            int o = Person(m, new Rgb(0x5B4A3C, Mat.Cloth), team, v, hat: 1, beard: true, sleeves: 0, arms: Linen * .8f); Gear(b, o, v); int c0 = Person(m, new Rgb(0x6A5848, Mat.Cloth), team, v + 1, hat: 0, sleeves: 0); InHand(b, c0, true, d => { Haft(d, -.12f, .34f, .014f, DarkWood); d.At(0, 0, .37f).Blob(.04f, .04f, .06f, new Rgb(0x2A2018, Mat.Cloth), 2, .15f, 7); d.At(0, 0, .43f).Blob(.03f, .03f, .06f, new Rgb(0xFFB040, Mat.Glow), 4, .25f, 7); });
+            Firemen(m, team, v);
             m.Rig.Berth[0] = Xf.Move(.06f, floor, -.62f); m.Rig.Berth[1] = Xf.Move(.02f, floor + .02f, .3f); m.Rig.Tiller = P(.155f, .46f, -.6f); m.Height = 1.15f;
         }
 
@@ -115,8 +115,7 @@ namespace Grenzmark.Art
             Streamer(m, b, P(0, 2.76f, mast), 1.05f, .15f, team); SternRudder(b, P(0, .54f, -1.27f), .24f, .23f, .34f, dark * .85f);
             // Drehbare Lafette mit Donnerrohr
             b.Bone = Spars.Load; b.At(0, plat, 1.02f).Lathe(12, dark * .9f, 1, 1, (0, 0), (.15f, 0), (.14f, .05f), (.06f, .07f), (.05f, .16f), (0, .16f)); foreach (int s in Sides) b.At(0, 0, 0).Beam(P(s * .09f, plat + .14f, 1.02f), P(s * .1f, plat + .29f, 1.02f), .03f, .07f, Iron * .5f); b.At(0, plat + .13f, 1.02f).Box(.22f, .035f, .09f, Iron * .5f); b.Bone = Spars.Gun; Ordnance(b, P(0, plat + .27f, 1.02f), .78f, new Rgb(0xB98544, Mat.Metal), paint.As(Mat.Metal)); b.Bone = Spars.Hull;
-            int o = Person(m, team, Leather, v, hat: 1, sleeves: 0, arms: Linen, beard: true); Trunked(b, o); b.At(0, .37f, .1f).Box(.15f, .16f, .02f, Leather * 1.15f, .8f); Gear(b, o, v); InHand(b, o, true, d => { Haft(d, -.3f, .6f, .0135f, Pine); d.At(0, 0, 0).Limb(P(0, 0, .56f), P(0, 0, .67f), .045f, .042f, Cloth * .85f, 9); });
-            int c1 = Person(m, Cloth * .9f, team, v + 1, hat: 0, sleeves: 0, arms: Linen); InHand(b, c1, true, d => { Haft(d, -.2f, .42f, .012f, Pine); foreach (int s in Sides) d.At(0, 0, 0).Limb(P(0, 0, .41f), P(s * .04f, 0, .5f), .009f, .004f, Iron * .8f, 5); for (int i = 0; i < 5; i++) { float q = i * 1.3f; d.Limb(P(MathF.Cos(q) * .016f, MathF.Sin(q) * .016f, .18f + .05f * i), P(MathF.Cos(q + 1.3f) * .016f, MathF.Sin(q + 1.3f) * .016f, .23f + .05f * i), .007f, .007f, Hemp, 4); } d.At(0, 0, .47f).Blob(.016f, .016f, .022f, Glow, 0, 0, 6); d.At(0, 0, 0); });
+            Gunners(m, team, v);
             m.Rig.Berth[0] = Xf.Move(.24f, plat, .98f); m.Rig.Berth[1] = Xf.Move(-.2f, plat, .84f); m.Smoke.Add(P(0, plat + .3f, 1.0f)); m.Height = 2.5f;
         }
 
@@ -155,8 +154,7 @@ namespace Grenzmark.Art
             // Seitenruder an Steuerbord
             b.Bone = Spars.Rudder; b.At(0, 0, 0).Limb(P(.31f, .52f, -.76f), P(.36f, -.02f, -.86f), .017f, .017f, Pine, 7); b.Slab(P(.35f, .06f, -.82f), P(.355f, .06f, -.89f), P(.37f, -.2f, -.98f), P(.365f, -.2f, -.85f), .016f, P(0, 0, -.9f), Pine * .95f, Pine * .7f); b.Limb(P(.31f, .5f, -.76f), P(.1f, .52f, -.74f), .011f, .009f, Pine * 1.1f, 6); b.Bone = Spars.Hull; b.At(.335f, .2f, -.82f).Blob(.03f, .035f, .035f, Hemp * .8f, 0, 0, 8);
             Barrel(b, -.12f, deck, -.86f, .045f, .1f); Ring(b, P(.0f, deck + .012f, .84f), .06f, .01f, Hemp, 3); b.At(.1f, deck, .82f, 20).Box(.14f, .08f, .1f, wood); if (fine) for (int i = 0; i < 5; i++) b.At(0, 0, 0).Limb(P(-.06f + .012f * i, deck + .1f + .008f * i, -.8f), P(-.05f + .012f * i, deck + .11f, .0f), .006f, .005f, Pine * 1.15f, 4);
-            int o = Person(m, team, Leather, v, sleeves: 1, beard: true, hat: 0); Belted(b, o); Mantle(b, o, new Rgb(0x6E5A46, Mat.Fur), Leather * .6f, .36f, .25f, true); Gear(b, o, v); On(b, o + Bones.Head); Helmet(b, .79f, Iron, 1);
-            int c1 = Person(m, Iron * .7f, team, v + 1, sleeves: 2, plate: 1, beard: true); MailRows(b, c1, Iron * .7f, .18f); Belted(b, c1); On(b, c1 + Bones.Head); Helmet(b, .79f, Iron, 1); InHand(b, c1, false, a => Shield(a, 0, .04f, .03f, .16f, paint)); On(b, c1 + Bones.Extra); b.Group(0, .255f, 0); Haft(b, -.4f, .5f, .014f, Pine); b.Limb(P(0, 0, .5f), P(0, 0, .68f), .028f, .002f, Iron * 1.1f, 6); b.Group();
+            Norsemen(m, team, v, paint);
             m.Rig.Berth[0] = Xf.Move(.06f, deck, -.9f); m.Rig.Berth[1] = Xf.Move(0, deck + .02f, .8f); m.Rig.Tiller = P(.12f, .52f, -.74f); m.Height = 1.5f;
         }
 
@@ -187,7 +185,7 @@ namespace Grenzmark.Art
             Castle(b, .74f, 1.16f, .56f, .36f, .4f, .11f, wood * 1.05f, paint, 3, .28f, l); b.At(0, .4f, .84f).Lathe(12, bronze, 1, 1, (0, .03f), (.075f, .03f), (.095f, .08f), (.09f, .14f), (.05f, .18f), (.02f, .2f), (0, .2f)); b.At(0, .4f, .84f).Lathe(9, Iron * .5f, 1, 1, (.09f, 0), (.1f, .01f), (.085f, .05f), (.06f, .05f)); b.At(0, .405f, .84f).Cone(.07f, .06f, .02f, 8, new Rgb(0xFF7A2C, Mat.Glow)); b.At(0, 0, 0).Limb(P(0, .55f, .86f), P(0, .56f, .98f), .016f, .016f, bronze * .9f, 7);
             b.At(0, .42f, 1.1f).Lathe(9, Iron * .6f, 1, 1, (.05f, 0), (.03f, .03f), (.024f, .13f), (0, .13f)); b.Bone = Spars.Gun; b.At(0, 0, 0).Tube(bronze, 10, (P(0, .56f, .98f), .026f, .026f), (P(0, .565f, 1.14f), .03f, .03f), (P(0, .575f, 1.3f), .024f, .024f), (P(0, .585f, 1.42f), .03f, .03f), (P(0, .59f, 1.5f), .046f, .042f), (P(0, .592f, 1.545f), .036f, .03f)); foreach (float z in new[] { 1.06f, 1.22f, 1.36f }) b.Limb(P(0, .566f + (z - 1.1f) * .06f, z - .01f), P(0, .566f + (z - 1.1f) * .06f, z + .01f), .035f, .035f, gold, 9);
             for (int i = 0; i < (fine ? 9 : 0); i++) { float a = i * .698f; b.Limb(P(MathF.Cos(a) * .035f, .588f + MathF.Sin(a) * .035f, 1.44f), P(MathF.Cos(a) * .068f, .588f + MathF.Sin(a) * .068f, 1.41f), .013f, .005f, gold, 5); } foreach (int s in Sides) { b.At(s * .022f, .612f, 1.51f).Blob(.008f, .008f, .008f, Dark, 0, 0, 5); b.At(0, 0, 0).Limb(P(s * .02f, .57f, 1.0f), P(s * .09f, .6f, .94f), .009f, .009f, wood * .7f, 6); } b.At(0, .585f, 1.555f).Blob(.018f, .016f, .012f, new Rgb(0xFFA040, Mat.Glow), 1, .2f, 7); b.Bone = Spars.Hull; m.Fire.Add(P(0, .585f, 1.58f)); m.Smoke.Add(P(0, .6f, .84f));
-            int o = Person(m, Linen, team, v, sleeves: 0, arms: Linen, beard: true); Mantle(b, o, team, team * .5f, .4f, .26f); Belted(b, o); Gear(b, o, v); int c1 = Person(m, Leather * .9f, team, v + 1, sleeves: 1, plate: 1, hat: 0); Belted(b, c1); On(b, c1 + Bones.Head); Helmet(b, .79f, bronze, 0); Mantle(b, c1, team, team * .5f, .26f, .24f);
+            Marines(m, team, v, bronze);
             m.Rig.Berth[0] = Xf.Move(.08f, poop + .012f, -1.0f); m.Rig.Berth[1] = Xf.Move(0, .4f, .98f); m.Rig.Tiller = P(.16f, .64f, -.92f); m.Height = 1.6f;
         }
     }
