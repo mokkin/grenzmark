@@ -76,6 +76,12 @@ static partial class Program
             // Zwei auf einmal: Der Nächste merkt, dass auch die Zweite fort ist
             t.Until(() => bo.Successor == bo.Slot && bo.HostSlot == anna.Slot && cleo.Successor == bo.Slot, 3000); var dora = t.Watch(new GameClient("127.0.0.1", anna.Server.Port, "Dora") { Id = 9 }); Check(t.Until(() => Together(t) && dora.Slot == slot, 6000) && t.Until(() => dora.Successor == bo.Slot, 3000), "eine Neue kommt dazu"); at = Environment.TickCount; t.Crash(bo); t.Crash(anna); Check(t.Until(() => cleo.Server != null && Together(t), 9000) && t.Run(100) && t.Equal && cleo.Server != null && dora.Server == null, $"fallen zwei zugleich aus, ist die Dritte dran, nach {Environment.TickCount - at} ms " + cleo.Error + dora.Error + t.Odd);
         }
+        using (var t = new Table(Circle(4, 0), "Anna", "Bo", "Cleo"))
+        {
+            // Niemand findet rechtzeitig zur Nachfolgerin, dann doch noch einer
+            t.Start(); t.Run(100); t.Until(() => t.All.TrueForAll(c => c.HostSlot == 0), 3000); var anna = t["Anna"]; var bo = t["Bo"]; int cleo = t["Cleo"].Slot; t.All.Remove(bo); t.All.Remove(t["Cleo"]); t.Server.Kill(); t.Crash(t.Host); Check(t.Until(() => anna.Halted == Halt.Heir && anna.WaitsFor < 0 && anna.Server != null, 9000) && t.Still(), "kommt niemand, wartet Anna ohne Frist");
+            t.All.Add(bo); Check(t.Until(() => anna.Seats[bo.Slot] == Seat.Here && anna.WaitsFor > 0 && bo.WaitsFor > 0, 9000), "findet Bo doch noch hin, läuft für die Übrigen eine neue Frist"); Check(t.Until(() => Together(t), 9000) && t.Run(100) && t.Equal && t.Ai(cleo) && !t.Ai(bo.Slot), $"danach geht es von selbst weiter ({t.Compared} Vergleiche)" + t.Odd);
+        }
         // Das Kabel des Gastgebers: Er merkt selbst nichts und steckt es später wieder ein
         using (var t = new Table(Circle(3, 0), "Anna", "Bo"))
         {

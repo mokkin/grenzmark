@@ -17,7 +17,7 @@ namespace Grenzmark.Net
         /// <summary>So oft darf jeder eine freie Partie anhalten.</summary>
         public const int MostHalts = 5;
         /// <summary>Um so viele Runden hinkt ein Zuschauer hinterher, damit er niemandem etwas verraten kann.</summary>
-        internal const int Lag = 120 * Defs.TicksPerSecond / Protocol.TicksPerTurn;
+        internal static int Lag = 120 * Defs.TicksPerSecond / Protocol.TicksPerTurn;
 
         bool running, desync, decided;
         /// <summary>Womit die Partie begann, und was seither geschah.</summary>
@@ -158,8 +158,8 @@ namespace Grenzmark.Net
                     if (!started.Raid && halts[p.Slot] >= MostHalts) { Tell(p, $"Du hast die Partie schon {MostHalts}-mal angehalten. Öfter geht es nicht."); return; }
                     halts[p.Slot]++; why = Halt.Asked; by = p.Slot;
                 }
-                // Bei einem Abriss heißt das: länger warten, bis jemand anders entscheidet
-                else if (goAt == 0 && why != Halt.Lost) return; else if (why == Halt.Lost || why == Halt.Heir) { why = Halt.Asked; by = p.Slot; waitUntil = 0; }
+                // Bei einem Abriss heißt das: länger warten, bis jemand anders entscheidet; während des Countdowns: doch noch nicht
+                else if (goAt == 0 && why != Halt.Lost) return; else if (why != Halt.Gather) { why = Halt.Asked; by = p.Slot; waitUntil = 0; }
                 goAt = 0;
             }
             // Wo sich erst alle sammeln, entscheidet der Gastgeber
@@ -249,12 +249,12 @@ namespace Grenzmark.Net
             why = Halt.Heir; by = home; old = e.Old; parted = e.Parted; held = e.Held; Rank = e.Rank; waitUntil = Environment.TickCount64 + Gathering; Array.Copy(e.Dead, dead, dead.Length); Array.Clear(farewell, 0, farewell.Length); if (old >= 0 && parted) farewell[old] = 2;
             for (int i = 0; i < human.Length; i++) if (human[i] && !dead[i] && i != home && !(i == old && parted)) missing |= 1 << i; if (e.Gate != null) online = new Online(e.Gate, e.Router, e);
         }
-        /// <summary>So lange wartet ein neuer Gastgeber auf alle; danach genügt ihm einer. Ganz allein macht er nur weiter, wenn es der Spieler so will oder ohnehin niemand mehr fehlt.</summary>
+        /// <summary>So lange wartet ein neuer Gastgeber auf alle; danach genügt ihm einer. Ganz allein macht er nur weiter, wenn es der Spieler so will oder ohnehin niemand mehr fehlt. Kommt später doch noch jemand, läuft die Frist für die Übrigen von vorn.</summary>
         internal static int Gathering = 15000;
         bool Met(long now)
         {
             if (!peers.Exists(p => p.Host && p.Playing)) return false; bool some = peers.Exists(p => p.Playing && !p.Host); int left = missing; if (old >= 0) left &= ~(1 << old); if (left == 0 && (some || parted)) return true;
-            if (now < waitUntil || waitUntil == 0) return false; if (some) return true; waitUntil = 0; TellHalt(); return false;
+            if (waitUntil == 0) { if (some) { waitUntil = now + Gathering; TellHalt(); } return false; } if (now < waitUntil) return false; if (some) return true; waitUntil = 0; TellHalt(); return false;
         }
         /// <summary>Sagt jedem, wer die Partie weiterführt, falls dieser Gastgeber ausfällt, und wie er alle anderen erreicht. Vorn stehen die, zu denen die Wege kurz und sicher sind.</summary>
         void TellHeirs()

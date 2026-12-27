@@ -301,6 +301,8 @@ namespace Grenzmark.Game
             if (Ui.Btn(new Rect(r.x + 24, r.yMax - 60, 180, 42), "Zurück")) Go(Page.Main);
             Tell(peek, "Zusehen statt mitspielen: in den Partien der Liste, mit einer Einladung und über eine Adresse. Ob und wie bald Zuschauer etwas sehen, bestimmt der Gastgeber.");
         }
+        /// <summary>Die wievielte Partie der Liste läuft unter diesem Port? -1: keine. Nur für Probeläufe.</summary>
+        internal int Listed(int port) => browser?.Games.FindIndex(g => g.Port == port) ?? -1;
         bool onlooker; string addresses;
         /// <summary>Wo Gäste im eigenen Netz diese Partie finden.</summary>
         public string Whereabouts => Server == null ? "" : $"Im eigenen Netz: {Addresses()}   Port {Server.Port}";

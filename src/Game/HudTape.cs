@@ -25,7 +25,7 @@ namespace Grenzmark.Game
             Ui.Panel(Bottom); Roster(); if (!leap) Info(); Minimap();
             float under = ReelBox.yMax + 6; if (note != null) { reelNote = note; reelX = noteX; if (noteY > 40) under = noteY; note = null; noteY = 40; }
             float drop = 0; if (reelNote != null) { var part = reelNote.Split('\n'); float w = 0; foreach (string s in part) w = Mathf.Max(w, Ui.Width(s, Ui.Text)); w = Mathf.Min(400, w + 4); float h = Ui.Height(reelNote, Ui.Text, w) + 16; var r = new Rect(Mathf.Clamp(reelX, 8, Ui.W - w - 30), under, w + 22, h); Ui.Panel(r); Ui.Label(new Rect(r.x + 11, r.y + 8, w, h), reelNote, Ui.Text); drop = h + 6; }
-            Chat(); if (m.Live) { if (m.Client.CatchingUp) Banner("Dein Spiel holt auf …", drop); else if (W.Over && !ShowEnd) Banner(Verdict(), drop); }
+            Chat(); if (m.Live) { if (m.Client.Adrift) Banner(Stranded, drop); else if (m.Client.CatchingUp && !m.Standing) Banner("Dein Spiel holt auf …", drop); else if (W.Over && !ShowEnd) Banner(Verdict(), drop); else if (W.Tick == 0 && m.Client.Eyes == Net.Eyes.Later && !Raid && !m.Standing) Banner("Du siehst alles zwei Minuten später. Gleich geht es los …", drop); }
             else if (leap) { if (App.Now - leapAt > .25f) Banner($"Springe zu {When(m.Client.Goal)} …", drop); } else if (m.Client.Ended) Banner(W.Over ? Verdict() : "Hier endet die Aufzeichnung.", drop); else if (!W.Over) overAt = App.Now; else if (App.Now - overAt < 7) Banner(Verdict(), drop);
             Ui.Live = true; if (ask != Question.None) Ask(); else if (ShowHelp) Help(() => { ShowHelp = false; Halt(); }); else if (options || menu) Menu(); else if (Gathering) Gather(); else if (ShowEnd) End();
         }

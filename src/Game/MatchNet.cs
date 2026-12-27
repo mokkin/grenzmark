@@ -72,8 +72,8 @@ namespace Grenzmark.Game
             foreach (var b in W.Buildings) if (!b.Def.Line) Try(b); foreach (var b in W.Markers) Try(b); Mark(g, best);
         }
 
-        /// <summary>Zeichen, die noch zu sehen sind: Ort, wer es gab, was es sagt, seit wann.</summary>
-        public readonly List<(Vector2 At, int By, Plea What, float Since)> Flares = new List<(Vector2, int, Plea, float)>(); public const float FlareTime = 9;
+        /// <summary>Zeichen, die noch zu sehen sind: Ort, wer es gab, was es sagt, seit wann, und wie hoch über dem Boden der Name steht.</summary>
+        public readonly List<(Vector2 At, int By, Plea What, float Since, float High)> Flares = new List<(Vector2, int, Plea, float, float)>(); public const float FlareTime = 9;
         static readonly Color[] pleaInk = { new Color(1, .95f, .72f), new Color(1, .5f, .32f), new Color(.6f, .85f, 1) };
         /// <summary>Farbe eines Zeichens: hell für „Seht her“, rot für Angriff, blau für Hilfe.</summary>
         public static Color InkOf(Plea p) => pleaInk[(int)p];
@@ -82,7 +82,7 @@ namespace Grenzmark.Game
         {
             bool own = e.Player == Me && !Watching; if (!Watching && W.TeamOf(e.Player) != P.Team || Watching && !AllSeeing && W.TeamOf(e.Player) != P.Team) return; string who = NameOf(e.Player);
             if (e.Type == Ev.Answer) { Note($"{who} (Team): {e.Text}", Util.Team(e.Player)); if (!Watching) Sound.I.Play(Sfx.Chat, .8f); return; }
-            var what = (Plea)e.Other; Flares.RemoveAll(f => f.By == e.Player); Flares.Add((new Vector2(x, z), e.Player, what, App.Now)); View.Flare(new Vector2(x, z), InkOf(what)); Sound.I.Play(Sfx.Signal, own ? .55f : .9f, side * .5f);
+            var what = (Plea)e.Other; Flares.RemoveAll(f => f.By == e.Player); var house = W.Buildings.Find(b => b.X == e.X && b.Y == e.Y); Flares.Add((new Vector2(x, z), e.Player, what, App.Now, house == null ? 3.1f : Mathf.Max(3.1f, ModelCache.Height(house, W) + .5f))); View.Flare(new Vector2(x, z), InkOf(what)); Sound.I.Play(Sfx.Signal, own ? .55f : .9f, side * .5f);
             string on = e.Text == null ? "." : ": " + e.Text + "."; if (own) { Note((what == Plea.Strike ? "Du rufst zum Angriff" : what == Plea.Aid ? "Du bittest um Hilfe" : "Du zeigst deinen Verbündeten eine Stelle") + on, InkOf(what)); return; }
             Note(who + (what == Plea.Strike ? " will hier angreifen" : what == Plea.Aid ? " bittet hier um Hilfe" : Watching ? " zeigt eine Stelle" : " zeigt dir eine Stelle") + on + " (Leertaste)", InkOf(what)); alarmTime = App.Now; Point(x, z);
         }

@@ -44,6 +44,8 @@ namespace Grenzmark.Game
             for (int i = 1; i < 5; i++) Ui.Fill_(new Rect(r.x - i * 1.5f, r.yMax, r.width + i * 3, i * 1.5f), new Color(0, 0, 0, .07f)); Ui.Panel(r); Ui.Label(new Rect(r.x + 12, r.y + 10, w - 24, 32), title, Ui.Width(title, Ui.CenterHead) > w - 30 ? Ui.Center : Ui.CenterHead, ink); if (text != "") Ui.Label(new Rect(r.x + 24, r.y + 44, w - 48, th), text, Ui.Center);
             float all = -14; foreach (var (s, _) in keys) all += KeyW(s) + 14; float x = r.x + (w - all) / 2; foreach (var (s, go) in keys) { if (Ui.Btn(new Rect(x, r.yMax - 48, KeyW(s), 36), s)) go(); x += KeyW(s) + 14; }
         }
+        /// <summary>Nach dem Ende führt niemand die Partie weiter, wenn der Gastgeber geht.</summary>
+        const string Stranded = "Der Gastgeber ist gegangen. Die Partie steht hier still.";
         static float KeyW(string s) => Mathf.Max(190, Ui.Width(s, Ui.Text) + 34);
         static int Lacks(int bits) => System.Numerics.BitOperations.PopCount((uint)bits);
         /// <summary>Wer fehlt und wer schon wieder lädt. absent: auch die nennen, von denen noch nichts zu hören ist.</summary>
@@ -170,7 +172,7 @@ namespace Grenzmark.Game
             m.Flares.RemoveAll(f => App.Now - f.Since > Match.FlareTime); foreach (var f in m.Flares)
             {
                 float t = App.Now - f.Since, a = Util.Clamp01((Match.FlareTime - t) * .8f); var c = Match.InkOf(f.What); bool front = m.Rig.Project(m.View.Over(f.At.X, f.At.Y, .2f), out var foot); foot /= Ui.Scale; float top = 60 + Below, low = Bottom.y - 30; string what = f.What == Plea.Strike ? ": Angriff!" : f.What == Plea.Aid ? ": Hilfe!" : "", s = (f.By == m.Me && !m.Watching ? "Du" : m.NameOf(f.By)) + what;
-                if (front && foot.X > 0 && foot.X < Ui.W && foot.Y > 36 && foot.Y < Bottom.y) { if (!m.Rig.Project(m.View.Over(f.At.X, f.At.Y, 3.1f), out var up)) continue; up /= Ui.Scale; Ui.Shadow(new Rect(up.X - 150, Mathf.Max(top - 18, up.Y - 26), 300, 22), s, Ui.Center, c with { A = a }); continue; }
+                if (front && foot.X > 0 && foot.X < Ui.W && foot.Y > 36 && foot.Y < Bottom.y) { if (!m.Rig.Project(m.View.Over(f.At.X, f.At.Y, f.High), out var up)) continue; up /= Ui.Scale; Ui.Shadow(new Rect(up.X - 150, Mathf.Max(top - 18, up.Y - 26), 300, 22), s, Ui.Center, c with { A = a }); continue; }
                 // Richtung vom Bildmittelpunkt aus; hinter der Kamera kehrt sie sich um
                 var mid = new Vector2(Ui.W / 2, (top + low) / 2); var way = front ? foot - mid : mid - foot; if (way.Length() < 1) way = Vector2.Down; float hx = Ui.W / 2 - 34, hy = (low - top) / 2, k = Mathf.Min(hx / Mathf.Max(.01f, Mathf.Abs(way.X)), hy / Mathf.Max(.01f, Mathf.Abs(way.Y))); var at = mid + way * k; var d = way.Normalized(); float beat = .5f + .5f * Mathf.Sin(t * 7);
                 Ui.Invader(at + d * (8 + 6 * beat), 13, Mathf.RadToDeg(Mathf.Atan2(d.X, -d.Y)), c with { A = a }); float w = Ui.Width(s, Ui.Text) + 8; Ui.Shadow(new Rect(Mathf.Clamp(at.X - d.X * 34 - w / 2, 10, Ui.W - w - 10), at.Y - d.Y * 34 - 11, w, 22), s, Ui.Center, c with { A = a });
