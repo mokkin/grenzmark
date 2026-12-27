@@ -13,6 +13,8 @@ namespace Grenzmark.Sim
         public Vision(World w, int team) { this.w = w; this.team = team; State = new byte[w.Size * w.Size]; }
         /// <summary>Wechselt die Seite. since: was sie wann schon erkundet hatte.</summary>
         public void Take(int side, ushort[] since) { team = side; known = since; Array.Clear(State, 0, State.Length); Update(); }
+        /// <summary>Kennt von nun an auch, was hier schon einmal zu sehen war.</summary>
+        public void Learn(ushort[] since) { for (int i = 0; i < State.Length; i++) if (State[i] == 0 && since[i] != 0) State[i] = 1; }
         /// <summary>Hält fest, welche Felder jetzt zum ersten Mal zu sehen sind.</summary>
         public void Note(ushort[] since) { ushort now = (ushort)Math.Min(ushort.MaxValue, w.Tick / Span + 1); for (int i = 0; i < State.Length; i++) if (State[i] == 2 && since[i] == 0) since[i] = now; }
 

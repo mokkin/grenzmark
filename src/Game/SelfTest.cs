@@ -87,6 +87,9 @@ namespace Grenzmark.Game
                 case "ausgang": await Outcome(); break;
                 case "bekehren": await Start(cx); await Conversion(); break;
                 case "glocke": await Start(cx); await Tocsin(); break;
+                case "netzspiel": await Together(cx); break;
+                case "netzgast": await Guest(); break;
+                case "netzzuschauer": await Onlooker(cx); break;
                 case "gastgeber": case "gast": case "nachzuegler": case "einladen": case "eingeladen": case "spaetgast": await Online(cx); break;
                 default: Check(false, "unbekannter Abschnitt " + Part); break;
             }

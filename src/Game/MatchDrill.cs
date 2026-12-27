@@ -12,8 +12,8 @@ namespace Grenzmark.Game
         public bool PatrolMode;
         /// <summary>Im Angriffsmarsch oder auf Patrouille wurde schon mit Umschalt geklickt: Loslassen der Taste beendet die Wahl.</summary>
         bool chained;
-        /// <summary>Beendet jede begonnene Wahl: Bauplatz, Angriffsziel, Patrouille, Gebiet, Aufstellung.</summary>
-        void Drop() { Placing = Kind.None; AttackMode = GuardMode = PatrolMode = Warding = wallDrag = holding = chained = aligning = false; }
+        /// <summary>Beendet jede begonnene Wahl: Bauplatz, Angriffsziel, Patrouille, Gebiet, Aufstellung, Zeichen.</summary>
+        void Drop() { Placing = Kind.None; AttackMode = GuardMode = PatrolMode = Marking = Warding = wallDrag = holding = chained = aligning = false; }
         /// <summary>Wartet die Maus gerade auf ein Ziel oder einen Bauplatz?</summary>
         bool Choosing => Placing != Kind.None || AttackMode || PatrolMode;
         public void BeginAttack() { Drop(); AttackMode = true; Sound.I.Play(Sfx.Click); }

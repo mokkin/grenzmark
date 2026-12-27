@@ -48,7 +48,7 @@ namespace Grenzmark.Sim
             Array.Clear(press, 0, 4); raiders.Clear(); intruders.Clear();
             foreach (var b in w.Bands) foreach (var u in b.Men) { press[b.Side] += World.Worth(u.Kind); if (u.Inside != 0) continue; raiders.Add(u); if (Within(u) || u.Up) intruders.Add(u); }
             if (w.Threats.Count > 0 && w.WaveAt > 0 && w.WaveAt - w.Tick < World.Notice * 20) foreach (var t in w.Threats) press[t.Side] += w.Bands.Count > 0 ? t.Worth / 3 : t.Worth;
-            danger = intruders.Count > 0; if (danger) alarm = w.Tick; foes = 0; foreach (int v in press) foes += v / 60;
+            danger = intruders.Count > 0; if (danger) alarm = w.Tick; foes = 0; foreach (int v in press) foes += v / 60; Lean();
         }
         /// <summary>Ist dort in nächster Zeit mit Feinden zu rechnen? Wer auf der Seite des Angriffs steht, bekommt sie eher zu Gesicht.</summary>
         bool Perilous(int x, int y)
@@ -170,7 +170,7 @@ namespace Grenzmark.Sim
                 {
                     if (b.Phase != Phase.Storm || goal != null && b.Id != sally) continue; int them = 0, us = 0, x = 0, y = 0, k = 0; foreach (var u in b.Men) { if (u.Inside != 0) { them += Power(u); continue; } x += (u.X - w.KeepX * One) / 16; y += (u.Y - w.KeepY * One) / 16; k++; them += (u.Def.Tags & Tag.Siege) != 0 && u.Kind != Kind.Sapper ? Power(u) / 5 : Power(u); }
                     if (k == 0) continue; int cx = w.KeepX * One + x / k * 16, cy = w.KeepY * One + y / k * 16; foreach (var u in men) if (u.Kind != Kind.Healer && FMath.Dist(u.X, u.Y, cx, cy) < 20 * One) us += Power(u);
-                    if (us * 10 > them * (b.Id == sally ? 9 : 17)) { goal = b; sx = cx; sy = cy; }
+                    if (us * 10 > them * (b.Id == sally ? 9 : b.Id == dare ? 11 : 17)) { goal = b; sx = cx; sy = cy; }
                 }
             sally = goal == null ? 0 : goal.Id;
             if (goal != null) { foreach (var u in men) if (u.Order != Order.Attack && FMath.Dist(u.X, u.Y, sx, sy) < 24 * One && !(u.Order == Order.AttackMove && FMath.Dist(u.DestX, u.DestY, sx, sy) < 5 * One) && !(FMath.Dist(u.X, u.Y, sx, sy) < 3 * One)) Do(Cmd.AttackMove, u, 0, sx, sy); men.RemoveAll(u => u.Watch == Sim.Watch.None); }

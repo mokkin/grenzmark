@@ -17,7 +17,7 @@ static partial class Program
         {
             var who = mine.OrderBy(_ => d.Next()).Take(1 + d.Next(12)).Select(u => u.Id).ToArray(); int x = d.Next(w.Size * 1024), y = d.Next(w.Size * 1024); if (d.Next(3) > 0) { x = Math.Clamp(mine[0].X + d.Next(-20480, 20480), 0, w.Size * 1024 - 1); y = Math.Clamp(mine[0].Y + d.Next(-20480, 20480), 0, w.Size * 1024 - 1); }
             var c = new Command { Player = (byte)player, Ids = who, X = x, Y = y, Append = d.Next(3) == 0 }; var near = w.Nodes.OrderBy(e => Math.Abs(e.X - x) + (long)Math.Abs(e.Y - y)).First();
-            switch (d.Next(12))
+            switch (d.Next(13))
             {
                 case 0: case 1: c.Type = Cmd.Gather; c.Target = near.Id; break;
                 case 2: c.Type = Cmd.AttackMove; if (d.Next(2) == 0) c.Target = 1 + d.Next(1024); break;
@@ -27,6 +27,7 @@ static partial class Program
                 case 7: case 8: c.Type = Cmd.Train; c.Arg = (byte)(d.Next(2) == 0 ? Kind.Settler : Kind.Spearman); c.Ids = homes.Select(b => b.Id).ToArray(); break;
                 case 9: c.Type = Cmd.Hold; c.Arg = (byte)d.Next(2); break;
                 case 10: c.Type = Cmd.Stop; break;
+                case 11: c.Type = Cmd.Signal; c.Ids = new int[0]; if (d.Next(2) == 0) c.Target = w.Buildings[d.Next(w.Buildings.Count)].Id; break;
                 default: c.Type = Cmd.Move; break;
             }
             l.Add(c);
@@ -79,9 +80,9 @@ static partial class Program
             // Ab hier selbst weiterspielen, erst als der alte Spieler, dann als ein anderer
             foreach (int slot in new[] { 0, 1 })
             {
-                To(20000, "zur Abzweigung"); var g = c.Branch(slot); Check(g.Turns.Count >= 10000 && g.Slot == slot && tape.Turns.Count == all.Count, $"Abzweigung als {g.Setup.Slots[slot].Name}"); using (var server = new GameServer(g.Setup, "", false, 0, g.Turns.Count, slot)) using (var me = new GameClient("127.0.0.1", server.Port, "Ich", server.HostToken, g))
+                To(20000, "zur Abzweigung"); var g = c.Branch(slot); Check(g.Turns.Count >= 10000 && g.Slot == slot && tape.Turns.Count == all.Count, $"Abzweigung als {g.Setup.Slots[slot].Name}"); using (var server = new GameServer(g, "", false, 0)) using (var me = new GameClient("127.0.0.1", server.Port, "Ich", server.HostToken, g))
                 {
-                    var limit = Stopwatch.StartNew(); bool asked = false; while (me.State != ClientState.Running && me.State != ClientState.Failed && limit.Elapsed.TotalSeconds < 30) { me.Update(.01); if (me.State == ClientState.Lobby && !asked) { asked = true; me.StartGame(); } Thread.Sleep(1); }
+                    var limit = Stopwatch.StartNew(); while ((me.State != ClientState.Running || me.CatchingUp) && me.State != ClientState.Failed && limit.Elapsed.TotalSeconds < 60) { me.Update(0); Thread.Sleep(1); }
                     Check(me.State == ClientState.Running && me.Slot == slot && !me.World.Players[slot].IsAi && me.World.Players[1 - slot].IsAi && me.World.Tick == g.Turns.Count * 2, "die Partie geht von dort weiter " + me.Error); int from = me.World.Tick; while (me.World.Tick < from + 40 && limit.Elapsed.TotalSeconds < 30) { me.Update(.05); Thread.Sleep(1); } Check(me.World.Tick >= from + 40, "und läuft");
                 }
             }

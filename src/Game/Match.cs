@@ -21,21 +21,35 @@ namespace Grenzmark.Game
         Vector2 alarmAt; bool hasAlarm; float lastClick = -1; int lastClickId, lastGroup = -1; float lastGroupAt;
         int idleIndex, hallIndex, chatSeen; bool wasOver, wasDefeated, desyncTold;
 
-        /// <param name="old">Wiedergabe: die Darstellung vor dem Sprung in der Zeit.</param>
+        /// <param name="old">Die Darstellung, die diese ablöst: nach einem Sprung in der Zeit, im Netz auch, wenn die Welt neu aufgebaut oder der eigene Platz ein anderer ist.</param>
         public void Init(GameClient c, bool solo, Camera3D cam, Match old = null)
         {
-            Client = c; W = c.World; Me = old?.Me ?? c.Slot; Solo = solo; foreach (var p in W.Players) ModelCache.Raiding[p.Id] = p.Raider; before = Options.Best(W.Setup.Fury);
+            Client = c; W = c.World; Solo = solo; bool same = old != null && old.Watching && Watching; Me = same ? old.Me : c.Slot >= 0 ? c.Slot : Array.Find(W.Players, p => p.Active && !p.Raider).Id; foreach (var p in W.Players) ModelCache.Raiding[p.Id] = p.Raider; before = Options.Best(W.Setup.Fury);
+            if (!Replay) { witness = new Witness(W.Setup, W.Size, Watching ? -1 : W.TeamOf(Me)); witness.Look(W); }
             View = new WorldView(); AddChild(View); View.Init(c, Me);
-            Rig = new CameraRig { Cam = cam }; Rig.Limit = W.Size; Rig.JumpTo(P.StartX, P.StartY);
+            Rig = new CameraRig { Cam = cam }; Rig.Limit = W.Size; Rig.JumpTo(P.StartX, P.StartY); if (old != null && !same) { if (old.Me == Me) Rig = old.Rig; Log.AddRange(old.Log); }
             Hud = new Hud(this);
             ghostOk = Util.Lit(new Color(.6f, 1.4f, .75f)); ghostBad = Util.Lit(new Color(1.6f, .3f, .25f));
             for (int i = 0; i < 10; i++) groups[i] = new List<int>();
-            c.Ticked += OnTick; if (Watching) { if (old != null) Inherit(old); wasOver = wasDefeated = true; chatSeen = c.Chat.Count; View.Regard(Me, AllSeeing, c.Past); if (old == null) Note("Wiederholung: Die Leiste oben führt durch die Partie. F1 zeigt die Tasten.", Colors.White); return; }
+            chatSeen = old == null && !Replay ? 0 : c.Chat.Count; renewed = old != null; c.Ticked += OnTick; if (!Watching) return;
+            if (same) Inherit(old); wasDefeated = true; wasOver = Replay; View.Regard(Me, AllSeeing, Eyes); if (Replay && old == null) Note("Wiederholung: Die Leiste oben führt durch die Partie. F1 zeigt die Tasten.", Colors.White);
+        }
+        /// <summary>Diese Darstellung löst eine andere derselben Partie ab.</summary>
+        bool renewed;
+        /// <summary>Der Verlauf ist nachgerechnet: Jetzt erst ist zu sehen, wie es steht.</summary>
+        void Arrive()
+        {
+            Arrived = true; if (Replay) return; View.Caught(Watching ? null : witness); if (Watching) { View.Regard(Me, AllSeeing, Eyes); wasOver = W.Over; if (!renewed) Note("Du siehst zu. Ein Klick in die Tabelle unten links zeigt, wie es einem Spieler geht. F1 zeigt die Tasten.", Colors.White); return; }
+            witness = null;
             // Spielstand einer schon entschiedenen Partie: gleich weiterspielen oder zusehen
-            if (W.Over || P.Defeated) { wasOver = W.Over; wasDefeated = P.Defeated; View.Vision.RevealAll = true; }
-            Note("Willkommen in der Grenzmark! F1 zeigt die Steuerung.", Colors.White); if (W.Setup.Raid && !W.Over && !P.Defeated) Briefing();
+            if (W.Over || P.Defeated) { wasOver = W.Over; wasDefeated = P.Defeated; View.Vision.RevealAll = true; } if (renewed) return;
+            Note(W.Tick < 200 ? "Willkommen in der Grenzmark! F1 zeigt die Steuerung." : "Willkommen zurück in der Grenzmark!", Colors.White); if (W.Setup.Raid && !W.Over && !P.Defeated) Briefing();
             if (W.Setup.Maritime && !W.Over && !P.Defeated && !W.Buildings.Exists(b => b.Owner == Me && b.Kind == Kind.Harbor)) Note(W.Setup.Map == MapType.Inseln ? "Jeder lebt auf seiner eigenen Insel. Ein Hafen am Ufer baut Kähne und Schiffe." : "Im Meer gibt es reiche Fischgründe. Ein Hafen am Ufer baut die Kähne dazu.", new Color(.75f, .9f, 1));
         }
+        /// <summary>Der bisherige Verlauf ist einmal nachgerechnet, die Partie also zu sehen.</summary>
+        public bool Arrived { get; private set; } Witness witness;
+        /// <summary>Beim Zusehen: was jede Seite schon gesehen hat.</summary>
+        public Witness Eyes => Replay ? Client.Past.Eyes : witness;
         public override void _ExitTree() { if (Client != null) Client.Ticked -= OnTick; }
         public void Note(string s, Color c)
         {
@@ -60,7 +74,7 @@ namespace Grenzmark.Game
 
         void OnTick()
         {
-            if (Client.CatchingUp) return;
+            if (witness != null && W.Tick % Witness.Glance == 0) witness.Look(W); if (Client.CatchingUp) return;
             // Räder knarren, im Stollen wird gegraben
             foreach (var u in W.Units) if (u.Moving && (u.Def.Tags & Tag.Siege) != 0 && (W.Tick + u.Id * 17) % 46 == 0 && View.Vision.Visible(u.X, u.Y)) From(u.X, u.Y, Sfx.Creak, u.Kind == Kind.SiegeTower ? .55f : .3f);
             // Halbtot geschlagen gerät der Berserker in Raserei
@@ -114,7 +128,7 @@ namespace Grenzmark.Game
                     case Ev.Leave: if (mine) { if (App.Now - leaveAt > 20) { leaveAt = App.Now; Note("Unzufriedene Siedler verlassen dich. (L)", new Color(1, .6f, .45f)); Sound.I.Play(Sfx.Gloom, .7f); } } break;
                     case Ev.Arrive: if (mine) { Note(newcomers++ == 0 ? "Ein Siedler zieht zu: Es hat sich herumgesprochen, wie gut es sich hier lebt." : "Ein Siedler zieht zu.", new Color(.75f, 1, .7f)); Sound.I.Play(Sfx.Bell, .5f); } break;
                     case Ev.Attacked:
-                        if (mine) Music.I.Fight(e.Kind == Kind.Settler ? .06f : .15f);
+                        if (mine) Music.I.Fight(e.Kind == Kind.Settler ? .06f : .15f); if (Live && Fray(new Vector2(x, z))) { alarmTime = App.Now; Point(x, z); }
                         if (!mine || Mathf.Abs(x - Rig.Focus.X) < 14 && Mathf.Abs(z - Rig.Focus.Y) < 14) break;
                         if (Fray(new Vector2(x, z))) { Note((Defs.Get(e.Kind).IsBuilding ? "Deine Siedlung wird" : "Deine Leute werden") + " angegriffen! (Leertaste)", new Color(1, .5f, .35f)); Sound.I.Play(Sfx.Alarm, .7f); alarmTime = App.Now; Point(x, z); }
                         break;
@@ -147,16 +161,16 @@ namespace Grenzmark.Game
             Selection.RemoveAll(e => e.Dead || !View.Shown(e));
             if (Client.Chat.Count > chatSeen)
                 for (; chatSeen < Client.Chat.Count; chatSeen++)
-                { var (s, t) = Client.Chat[chatSeen]; if (s < 8) { Note(W.Players[s].Name + ": " + t, Util.Team(s)); Sound.I.Play(Sfx.Chat); } }
+                { Note(App.Spoken(Client.Chat[chatSeen], q => W.Players[q].Name, out var ink), ink); Sound.I.Play(Sfx.Chat); }
             if (Client.Desync && !desyncTold) { desyncTold = true; Note("Die Spielstände weichen voneinander ab. Diese Partie ist nicht mehr zuverlässig.", new Color(1, .35f, .3f)); }
-            if (W.Over && !wasOver) { wasOver = true; View.Vision.RevealAll = true; Hud.ShowEnd = true; bool won = W.WinnerTeam == P.Team; if ((won || !wasDefeated) && !Music.I.Finale(won)) Sound.I.Play(won ? Sfx.Win : Sfx.Lose); }
-            if (P.Defeated && !wasDefeated && !W.Over) { wasDefeated = true; View.Vision.RevealAll = true; Hud.ShowEnd = true; if (!Music.I.Finale(false)) Sound.I.Play(Sfx.Lose); }
+            if (Client.CatchingUp && !Arrived) { } else if (W.Over && !wasOver) { wasOver = true; View.Vision.RevealAll = true; Hud.ShowEnd = true; if (Watching) AllSeeing = true; bool won = Watching || W.WinnerTeam == P.Team; if ((won || !wasDefeated) && !Music.I.Finale(won)) Sound.I.Play(won ? Sfx.Win : Sfx.Lose); }
+            if (Arrived && P.Defeated && !wasDefeated && !W.Over) { wasDefeated = true; View.Vision.RevealAll = true; Hud.ShowEnd = true; if (!Music.I.Finale(false)) Sound.I.Play(Sfx.Lose); }
 
-            if (Client.CatchingUp) { if (!Watching) View.Vision.Update(); return; }
+            if (Client.CatchingUp && (!Arrived || Replay)) return; if (!Arrived) Arrive(); News();
             bool typing = Hud.Typing, over = Hud.MouseOver, modal = Hud.Modal;
             Rig.Tick(dt, !typing && !modal, !over && !modal);
             if (!typing) Keys(modal);
-            if (!modal) if (Watching) WatchMouse(over); else Mouse(over);
+            if (!modal) if (Marking) Pointing(over); else if (Watching) WatchMouse(over); else Mouse(over);
             Ghost(over || modal); Foreshow(); View.Planned = GuardMode && !modal && (Warding || !over) ? new Vector3(wardAt.X, wardAt.Y, Warding ? WardSize : World.GuardUsual) : null;
             ulong began = Time.GetTicksUsec(); View.Focus = Rig.Focus; View.Distance = Rig.Distance; View.Tick(dt, Client.Alpha, Selection); Coast(dt); Sound.I.Nature(dt, Rig.Distance, shore, shoreSide); App.ViewMs += (Time.GetTicksUsec() - began) / 1000.0;
         }
@@ -207,17 +221,16 @@ namespace Grenzmark.Game
 
         void Keys(bool modal)
         {
-            if (In.Pressed(Key.Escape)) { if (GuardMode || Choosing || aligning) Drop(); else if (Hud.ShowAid && !modal) Hud.ShowAid = false; else if (Hud.ShowMood && !modal) Hud.ShowMood = false; else Hud.ToggleMenu(); return; }
+            if (In.Pressed(Key.Escape)) { if (Marking) Marking = false; else if (GuardMode || Choosing || aligning) Drop(); else if (Hud.ShowAid && !modal) Hud.ShowAid = false; else if (Hud.ShowMood && !modal) Hud.ShowMood = false; else Hud.ToggleMenu(); return; }
             if (In.Pressed(Key.F1)) Hud.ShowHelp = !Hud.ShowHelp;
-            if (modal) return; if (Watching) { WatchKeys(); return; }
-            if (In.Pressed(Key.Enter) || In.Pressed(Key.KpEnter)) { Hud.OpenChat(); return; }
+            if (modal) return; if (!Replay && (In.Pressed(Key.Enter) || In.Pressed(Key.KpEnter))) { Hud.OpenChat(Shift); return; } if (Watching) { WatchKeys(); return; }
+            if (In.Pressed(Key.P) || In.Pressed(Key.Pause)) Hold();
             if (Solo)
             {
-                if (In.Pressed(Key.P) || In.Pressed(Key.Pause)) Client.Paused = !Client.Paused;
                 if (In.Pressed(Key.KpAdd) || In.Pressed(Key.Plus)) Client.Speed = Mathf.Min(4, Client.Speed * 2);
                 if (In.Pressed(Key.KpSubtract) || In.Pressed(Key.Minus)) Client.Speed = Mathf.Max(.5f, Client.Speed / 2);
-                if (In.Pressed(Key.F5)) App.I.SaveGame();
             }
+            if (In.Pressed(Key.F5)) App.I.SaveGame(); if (In.Pressed(Key.M)) BeginMark();
             if (In.Pressed(Key.Space) && hasAlarm) { Onward(); Rig.JumpTo(alarmAt.X, alarmAt.Y); }
             if (In.Pressed(Key.Backtab) || In.Pressed(Key.Tab) && Shift) Hud.ShowVacant(); else if (In.Pressed(Key.Tab)) SelectIdle(); if (In.Pressed(Key.L)) { Hud.ShowMood = !Hud.ShowMood; Sound.I.Play(Sfx.Click); }
             if (In.Pressed(Key.H)) if (Shift && W.Lord != null) SeekLord(); else Cycle(W.Buildings.FindAll(b => b.Owner == Me && b.Kind == Kind.Hall), ref hallIndex); if (In.Pressed(Key.O)) Toll();

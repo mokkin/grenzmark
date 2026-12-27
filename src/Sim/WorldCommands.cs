@@ -17,11 +17,11 @@ namespace Grenzmark.Sim
                 case Cmd.Resign: Retire(p); return;
                 case Cmd.ToAi:
                     p.IsAi = true;
-                    Raise(Ev.Info, 0, 0, p.Id, Kind.None, c.Arg == 1 ? "Ab hier führt der Computer die Leute von " + p.Name + "." : p.Name + " hat die Verbindung verloren. Der Computer übernimmt.");
+                    Raise(Ev.Info, 0, 0, p.Id, Kind.None, c.Arg == 1 ? "Ab hier führt der Computer die Leute von " + p.Name + "." : p.Name + (c.Arg == 2 ? " ist gegangen" : " hat die Verbindung verloren") + ". Der Computer übernimmt.");
                     return;
                 case Cmd.ToHuman:
                     p.IsAi = false;
-                    Raise(Ev.Info, 0, 0, p.Id, Kind.None, c.Arg == 1 ? p.Name + " spielt ab hier selbst." : p.Name + " steigt in die Partie ein.");
+                    Raise(Ev.Info, 0, 0, p.Id, Kind.None, p.Name + (c.Arg == 1 ? " spielt ab hier selbst." : c.Arg == 2 ? " ist zurück." : " steigt in die Partie ein."));
                     return;
                 case Cmd.Build: DoBuild(c, p); return;
                 case Cmd.Tax: if (c.Arg < TaxHalves.Length) p.Tax = c.Arg; return;
@@ -29,8 +29,10 @@ namespace Grenzmark.Sim
                 case Cmd.Tribute: if (Setup.Rules > 4) Tribute(p, c.Target, c.Arg, c.X); return;
                 case Cmd.Bell: if (Setup.Rules > 6 && !p.Raider) Toll(p, c.Arg == 1); return;
                 case Cmd.Summon: if (Setup.Raid && !p.Raider) p.Eager = c.Arg == 1 && !fighting; return;
+                case Cmd.Signal: if (Setup.Rules > 7 && !p.Raider) Point(p, FMath.Clamp(c.X, 0, max), FMath.Clamp(c.Y, 0, max), c.Target); return;
             }
-            if (c.Type != Cmd.Build) { c.X = FMath.Clamp(c.X, 0, max); c.Y = FMath.Clamp(c.Y, 0, max); }
+            // Der Befehl selbst bleibt, wie er kam: Am Verlauf erkennen Rechner, ob sie dasselbe erlebt haben
+            int cx = FMath.Clamp(c.X, 0, max), cy = FMath.Clamp(c.Y, 0, max); if (cx != c.X || cy != c.Y) c = new Command { Type = c.Type, Player = c.Player, Ids = c.Ids, X = cx, Y = cy, Target = c.Target, Arg = c.Arg, Append = c.Append };
             var group = new List<Entity>();
             foreach (int id in c.Ids) { var e = Get(id); if (e != null && !e.Dead && e.Inside == 0 && e.Order != Order.Leave && (Commands(p.Id, e) || c.Type == Cmd.Unload && Lodged(p.Id, e)) && !group.Contains(e)) group.Add(e); }
             if (group.Count == 0) return;

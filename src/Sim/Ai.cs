@@ -28,8 +28,8 @@ namespace Grenzmark.Sim
             indoors = 0; bool late = w.Setup.Rules > 6;
             foreach (var b in w.Buildings) if (b.Owner == P.Id && !b.Dead) { mine.Add(b); if (b.Crew != null) if (!late) army.AddRange(b.Crew); else foreach (var c in b.Crew) if (c.Kind == Kind.Settler) indoors += c.Owner == P.Id ? 1 : 0; else if (c.Owner == P.Id && c.Kind != Kind.Lord) army.Add(c); }
             if (P.Alarm) w.Execute(new Command { Type = Cmd.Bell, Player = (byte)P.Id, Ids = new int[0] });      // Hier hat vorher ein Mensch geläutet; der Computer bringt seine Leute selbst in Sicherheit
-            if (Raid) { Omens(); Defend(); return; }
-            Watch(); Omens();
+            if (Raid) { Omens(); Heed(); Defend(); return; }
+            Watch(); Omens(); Heed();
             if (S.Clever) Scan();
             Economy();
             Govern();
@@ -351,6 +351,7 @@ namespace Grenzmark.Sim
             if (burrow != null) { danger = true; foreach (var u in army) if (!Train(u) && u.Order != Order.Attack && FMath.Dist(u.X, u.Y, burrow.X, burrow.Y) < 40 * One) Do(Cmd.Attack, u, burrow.Id); attacking = false; return; }
             if (threat != null)
             {
+                Plead(threat);
                 foreach (var u in army) if (u.Kind == Kind.SiegeTower && u.Crew.Count > 0 && u.Order == Order.Idle) Do(Cmd.Unload, u);
                 ManTowers(threat);
                 foreach (var u in army) if (u.Kind != Kind.SiegeTower && u.Inside == 0 && !(u.Order == Order.Board && w.Get(u.Target) is Entity post && World.Manned(post.Kind)) && (u.Order == Order.Idle || u.Order == Order.Move || u.Order == Order.Board || u.Order == Order.AttackMove && FMath.Dist(u.X, u.Y, threat.X, threat.Y) > 12 * One)) Do(Cmd.AttackMove, u, 0, threat.X, threat.Y);
@@ -358,9 +359,10 @@ namespace Grenzmark.Sim
                 return;
             }
 
+            if (Follow()) return;
             // Auf der eigenen Insel ist nichts zu holen: Dann geht es nur übers Wasser weiter, siehe Expedition
             if (Naval && PickGoal() == null) { attacking = false; Gather(); return; }
-            int need = Math.Min(S.Wave + wave * S.Growth, Math.Min(40, S.Army - 2)); if (urgent) need = Math.Min(need, Math.Max(6, need / 2));
+            int need = Strength(urgent);
             // Das eigene Wunder oder alle Reliquien beisammen: Jetzt wird nur noch gehütet, was da ist
             if (treasure != null && !urgent) { attacking = false; Gather(); return; }
             if (!attacking && army.Count >= need && (urgent || w.Tick >= nextAttack && w.Tick >= S.Calm * 1200) && (!S.Clever || urgent || army.Count >= foes || army.Count >= S.Army * 3 / 4))

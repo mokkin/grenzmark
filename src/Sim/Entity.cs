@@ -140,6 +140,8 @@ namespace Grenzmark.Sim
         public bool Raider, Eager;
         /// <summary>Die Sturmglocke hat geläutet: Die Siedler sind in Deckung.</summary>
         public bool Alarm;
+        /// <summary>Tick, in dem er zuletzt ein Zeichen auf der Karte gab; 0 = noch nie.</summary>
+        public int Pointed;
         public int AiLevel;
         public int[] Stock = new int[Defs.Goods];
         public bool[] Techs = new bool[48];
@@ -177,7 +179,9 @@ namespace Grenzmark.Sim
         /// <summary>Überfallmodus, für alle: Eine Welle sammelt sich, kommt heran, ist abgewehrt; der Burgherr ist in Gefahr.</summary>
         Herald, Onset, Repelled, Lord,
         /// <summary>Jemand läuft über (Player: zu wem); die Sturmglocke läutet oder gibt Entwarnung (Kind: Settler = Sturm, sonst Entwarnung); ein Heilkundiger beginnt, auf jemanden einzureden (Player: auf wessen Mann).</summary>
-        Convert, Bell, Sermon }
+        Convert, Bell, Sermon,
+        /// <summary>Jemand zeigt seiner Seite eine Stelle (Player: wer; Kind und Text: worauf; Other: was er meint, siehe Plea); ein Computer antwortet darauf (Player: er; Other: wem).</summary>
+        Signal, Answer }
     /// <summary>Wodurch die Partie entschieden wurde.</summary>
     public enum Triumph : byte { None, Conquest, Points, Wonder, Relics,
         /// <summary>Überfallmodus: alle Wellen überstanden; der Burgherr ist gefallen.</summary>

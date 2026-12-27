@@ -25,7 +25,7 @@ namespace Grenzmark.Game
         public static bool MouseInside { get; private set; }
         enum Page { Main, Solo, Multi, Lobby, Load, Options, Help, Match, Tapes }
         Page page; string error = "", joinHost, joinPort = Protocol.DefaultPort.ToString(), chat = "";
-        GameServer server; GameClient client; public GameClient Client => client; public Match Match => match; LanBrowser browser; Match match; Camera3D cam; Ui.Canvas canvas; Backdrop scene; bool solo, starting; float scroll;
+        GameClient client; public GameClient Client => client; public Match Match => match; LanBrowser browser; Match match; Camera3D cam; Ui.Canvas canvas; Backdrop scene; bool solo, starting; float scroll;
         /// <summary>Völkertafel: für welchen Platz sie offen ist (−1 = zu) und was darauf angeklickt wurde.</summary>
         int choosing = -1; (int slot, Faction folk)? picked; bool greeted;
         GameSetup setup = Fresh(false);
@@ -91,7 +91,7 @@ namespace Grenzmark.Game
         static Faction Liked(Faction other) { int f = Options.Folk; return f >= 0 && f < Defs.FactionNames.Length || f == (int)GameSetup.Lot ? (Faction)f : other; }
         static GameSetup Copy(GameSetup s) { var ms = new MemoryStream(); s.Write(new BinaryWriter(ms)); ms.Position = 0; return GameSetup.Read(new BinaryReader(ms)); }
 
-        void Shutdown() { Inviting = false; StopTape(); replaced = null; client?.Dispose(); client = null; server?.Dispose(); server = null; browser?.Dispose(); browser = null; }
+        void Shutdown() { Inviting = false; StopTape(); client?.Dispose(); client = null; browser?.Dispose(); browser = null; }
         public void Leave()
         {
             match?.QueueFree(); match = null; Array.Clear(ModelCache.Raiding);
@@ -107,33 +107,35 @@ namespace Grenzmark.Game
         // ------------------------------------------------------------ Spielstart
         internal void StartSolo(GameSetup s, SaveGame save = null)
         {
-            try { server = new GameServer(Copy(s), "", false, 0, save == null ? 0 : save.Turns.Count, save == null ? -1 : save.Slot); }
+            GameServer own; try { own = save == null ? new GameServer(Copy(s), "", false, 0) : new GameServer(save, "", false, 0); }
             catch (SocketException e) { error = "Lokaler Server startet nicht: " + e.Message; return; }
-            client = new GameClient("127.0.0.1", server.Port, Options.Name, server.HostToken, save); solo = true; starting = false; page = Page.Lobby;
+            Join(new GameClient("127.0.0.1", own.Port, Options.Name, own.HostToken, save) { Server = own }, true, save);
         }
-        void Host()
+        /// <summary>Eröffnet eine Partie im Netz oder setzt dort eine gesicherte fort.</summary>
+        internal void Host(SaveGame save = null)
         {
-            try { server = new GameServer(Fresh(true), Options.Name + "s Partie", true, Protocol.DefaultPort); }
-            catch (SocketException) { error = $"Port {Protocol.DefaultPort} ist belegt. Läuft bereits eine Partie auf diesem Rechner?"; return; }
-            Connect("127.0.0.1", server.Port, server.HostToken);
+            GameServer own = null; string title = Options.Name + "s Partie"; foreach (int port in Protocol.Doors) try { own = save == null ? new GameServer(Fresh(true), title, true, port) : new GameServer(save, title, true, port); break; } catch (SocketException) { }
+            if (own == null) { error = "Auf diesem Rechner ist kein Anschluss frei."; return; } Join(new GameClient("127.0.0.1", own.Port, Options.Name, own.HostToken, save) { Server = own }, false, save);
         }
-        void Connect(string host, int port, string token = "")
+        /// <param name="look">Nur zusehen.</param>
+        internal void Connect(string host, int port, bool look = false) => Join(new GameClient(host, port, Options.Name) { Watch = look }, false);
+        /// <summary>Von hier an läuft alles über diese Verbindung: Warteraum, Laden und Partie.</summary>
+        void Join(GameClient c, bool alone, SaveGame save = null)
         {
-            browser?.Dispose(); browser = null;
-            client = new GameClient(host, port, Options.Name, token); solo = false; page = Page.Lobby; error = ""; choosing = -1; picked = null; greeted = false;
+            browser?.Dispose(); browser = null; client = c; c.Id = Options.Id; solo = alone; starting = false; page = Page.Lobby; error = copied = ""; choosing = -1; picked = null; greeted = false; loaded = save?.Turns.Count ?? 0; spoken.Clear(); if (save != null) spoken.AddRange(save.Lines);
         }
 
         /// <summary>Läuft die Partie auf diesem Rechner, und spielen andere mit?</summary>
-        public bool Hosting => server != null && !solo;
+        public bool Hosting => Server != null && !solo; GameServer Server => client?.Server;
         /// <summary>Sichert die laufende Partie. false, wenn das nicht geklappt hat.</summary>
         public bool SaveGame()
         {
-            if (match == null || !solo || match.Watching) return false;
+            if (match == null || match.Watching || client.CatchingUp) return false;
             try
             {
                 // Erst ganz schreiben, dann umbenennen: Ein halber Spielstand kommt so nie in die Liste
                 string file = Records.Fresh(Records.Saves, ".gmsave"), draft = file + ".neu"; using (var f = File.Create(draft)) client.Save().Write(f); File.Move(draft, file); tape?.Saved();
-                match.Note("Spiel gespeichert.", Colors.White); return true;
+                match.Note(solo ? "Spiel gespeichert." : "Partie gespeichert. Unter „Spiel laden“ geht sie weiter, auch wieder gemeinsam.", Colors.White); return true;
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { match.Denied("Speichern fehlgeschlagen: " + e.Message); return false; }
         }
@@ -158,14 +160,14 @@ namespace Grenzmark.Game
             client.Update(delta);
             if (client.State == ClientState.Failed)
             {
-                string why = client.Error; bool multi = !solo; Leave(); if (multi) Go(Page.Multi); error = why; return;
+                string why = client.Error; bool multi = !solo; if (match != null && !match.Watching && Worth && !client.World.Over && !match.P.Defeated) why += " Der Stand ist unter „Spiel laden“ gesichert."; Leave(); if (multi) Go(Page.Multi); error = why; return;
             }
             if (solo && !starting && client.State == ClientState.Lobby) { starting = true; client.StartGame(); }
             if (client.State == ClientState.Running && match == null)
             {
-                match = new Match(); AddChild(match); match.Init(client, solo, cam); page = Page.Match; if (client.Tape == null) Tape();
+                match = new Match(); AddChild(match); leaps = client.Leaps; match.Init(client, solo, cam); page = Page.Match; Inviting = false; if (client.Tape == null) Tape();
             }
-            else if (match != null && client.Leaps != leaps) { leaps = client.Leaps; var old = match; match = new Match(); AddChild(match); match.Init(client, solo, cam, old); old.Retire(); }
+            else if (match != null && client.Leaps != leaps) { leaps = client.Leaps; var old = match; match = new Match(); AddChild(match); match.Init(client, solo, cam, old); old.Retire(); if (client.Tape == null) Retape(); }
             Follow();
         }
 
@@ -222,9 +224,16 @@ namespace Grenzmark.Game
             if (Ui.Btn(new Rect(r.x + 492, yy, 200, 34), "Karte Nr. " + s.Seed % 100000, host)) { s.Seed = (uint)GD.RandRange(1, int.MaxValue); changed = true; }
             changed |= Strengths(new Rect(r.x + 30, yy + 42, 250, 34), s, host, "Alle Gegner: ", "Gegner: gemischt", "Gemischte Stufen: Jeder Gegner spielt mit der Stärke, die in seiner Zeile steht.", Skill.Infos);
             if (Ui.Btn(new Rect(r.x + 30, yy + 84, 250, 34), "Wunder und Reliquien: " + (s.Glory ? "an" : "aus"), host)) { s.Glory = !s.Glory; changed = true; }
-            Ui.Label(new Rect(r.x + 292, yy + 83, 510, 40), s.Glory ? "Auch wer ein Wunder sechs Minuten lang hält oder alle Reliquien acht Minuten lang hütet, gewinnt die Partie." : "Reliquien bringen nur Silber und gute Stimmung, Wunder lassen sich nicht bauen.", Ui.Small);
+            string glory = s.Glory ? "Auch wer ein Wunder sechs Minuten lang hält oder alle Reliquien acht Minuten lang hütet, gewinnt die Partie." : "Reliquien bringen nur Silber und gute Stimmung, Wunder lassen sich nicht bauen."; if (!lobby) Ui.Label(new Rect(r.x + 292, yy + 83, 510, 40), glory, Ui.Small);
+            else
+            {
+                int e = Ui.Next(new Rect(r.x + 292, yy + 84, 250, 34), EyeNames, (int)eyes, host); if (e != (int)eyes) { eyes = Options.Eyes = (Eyes)e; changed = true; }
+                Ui.Label(new Rect(r.x + 554, yy + 82, 256, 48), EyeInfos[(int)eyes], Ui.Small); Tell(new Rect(r.x + 30, yy + 84, 250, 34), glory);
+            }
             Tell(where, MapInfos[(int)s.Map]); return changed;
         }
+        /// <summary>Freie Partien im Netz: ob jemand zusehen darf und wie bald er alles sieht.</summary>
+        Eyes eyes; static readonly string[] EyeNames = { "Zuschauer: keine", "Zuschauer: 2 Minuten später", "Zuschauer: sofort" }, EyeInfos = { "Niemand darf zusehen.", "Wer zusieht, sieht alles, aber zwei Minuten später. Verraten kann er so nichts.", "Wer zusieht, sieht alles sofort und könnte davon erzählen." };
         /// <summary>Erklärung über einem Feld, solange der Mauszeiger darauf steht.</summary>
         static void Tell(Rect where, string t) { if (!Ui.Hover(where)) return; float h = Ui.Height(t, Ui.Text, 340) + 18; var q = new Rect(where.x, where.y - h - 6, 360, h); Ui.Panel(q); Ui.Label(new Rect(q.x + 10, q.y + 8, 340, h), t, Ui.Text); }
         /// <summary>Stärke aller Computer auf einmal; einzeln geht es oben in der Zeile.</summary>
@@ -272,7 +281,7 @@ namespace Grenzmark.Game
         {
             var r = Box(cx, 860, 554); Ui.Label(new Rect(r.x + 24, r.y + 14, 400, 30), "Mehrspieler", Ui.Head);
             Ui.Label(new Rect(r.x + 24, r.y + 64, 120, 26), "Dein Name", Ui.Text); string n = Ui.TextField(new Rect(r.x + 150, r.y + 58, 240, 32), "Options.Name", Options.Name, 20, out _, true); if (n != Options.Name) Options.Name = n;
-            if (Ui.Btn(new Rect(r.x + 560, r.y + 56, 276, 38), "Partie eröffnen")) { Host(); return; }
+            var peek = new Rect(r.x + 404, r.y + 57, 160, 34); onlooker = Ui.Toggle(peek, "Nur zusehen", onlooker); if (Ui.Btn(new Rect(r.x + 578, r.y + 56, 258, 36), "Partie eröffnen")) { Host(); return; }
             // Einladung aus dem Internet: Ein Klick holt sie aus der Zwischenablage, wer lieber tippt oder Strg+V drückt, kann auch das
             Ui.Label(new Rect(r.x + 24, r.y + 116, 120, 26), "Einladung", Ui.Text); invitation = Ui.TextField(new Rect(r.x + 150, r.y + 110, 490, 32), "invitation", invitation, 1500, out bool enter, true); bool some = invitation.Trim() != "";
             if (Ui.Btn(new Rect(r.x + 660, r.y + 108, 176, 36), some ? "Beitreten" : "Einfügen") || enter && some) { string s = some ? invitation : DisplayServer.ClipboardGet(); if (Accept(s)) { invitation = Net.Invite.Find(s).ToString(); return; } }
@@ -280,18 +289,21 @@ namespace Grenzmark.Game
             if (browser == null || browser.Games.Count == 0) Ui.Label(new Rect(r.x + 24, y, 600, 26), "Suche läuft …", Ui.Small);
             else foreach (var g in browser.Games.ToArray())
                 {
-                    if (y > r.y + 384) break; Ui.Label(new Rect(r.x + 24, y + 6, 560, 26), $"{g.Name}  ({g.Host}, {g.Open} frei{(g.Running ? ", läuft – Einstieg möglich" : "")})", Ui.Text);
-                    if (Ui.Btn(new Rect(r.x + 660, y, 176, 32), "Beitreten", g.Open > 0)) { Connect(g.Host, g.Port); return; }
+                    if (y > r.y + 384) break; bool look = onlooker || g.Open == 0; Ui.Label(new Rect(r.x + 24, y + 6, 620, 26), $"{g.Name}  ({g.Host}{(g.Waiting ? ", wird fortgesetzt" : g.Running ? ", läuft schon" : "")}, {(g.Open == 0 ? "kein Platz" : g.Open == 1 ? "ein Platz" : g.Open + " Plätze")} frei)", Ui.Text);
+                    if (Ui.Btn(new Rect(r.x + 660, y, 176, 32), look ? "Zusehen" : "Beitreten", !look || g.Eyes != Eyes.None)) { Connect(g.Host, g.Port, look); return; }
                     y += 38;
                 }
             Ui.Label(new Rect(r.x + 24, r.y + 434, 170, 26), "Adresse und Port", Ui.Text); joinHost = Ui.TextField(new Rect(r.x + 190, r.y + 428, 300, 32), "joinHost", joinHost, 80, out _, true); joinPort = Ui.TextField(new Rect(r.x + 500, r.y + 428, 90, 32), "joinPort", joinPort, 5, out _, true);
             if (Ui.Btn(new Rect(r.x + 660, r.y + 426, 176, 36), "Verbinden", joinHost.Trim() != ""))
             {
-                if (!int.TryParse(joinPort, out int port) || port < 1 || port > 65535) error = "Ungültiger Port."; else { Options.LastHost = joinHost.Trim(); Connect(joinHost.Trim(), port); return; }
+                if (!int.TryParse(joinPort, out int port) || port < 1 || port > 65535) error = "Ungültiger Port."; else { Options.LastHost = joinHost.Trim(); Connect(joinHost.Trim(), port, onlooker); return; }
             }
             if (Ui.Btn(new Rect(r.x + 24, r.yMax - 60, 180, 42), "Zurück")) Go(Page.Main);
+            Tell(peek, "Zusehen statt mitspielen: in den Partien der Liste, mit einer Einladung und über eine Adresse. Ob und wie bald Zuschauer etwas sehen, bestimmt der Gastgeber.");
         }
-        string addresses;
+        bool onlooker; string addresses;
+        /// <summary>Wo Gäste im eigenen Netz diese Partie finden.</summary>
+        public string Whereabouts => Server == null ? "" : $"Im eigenen Netz: {Addresses()}   Port {Server.Port}";
         string Addresses()
         {
             if (addresses != null) return addresses;
@@ -305,12 +317,13 @@ namespace Grenzmark.Game
             var r = Box(cx, 860, 692);
             if (client == null || client.State == ClientState.Connecting || client.Setup == null || solo) { if (Visit != null) Knocking(r); else Ui.Label(new Rect(r.x, r.y + 200, r.width, 40), solo ? "Welt wird erzeugt …" : "Verbinde …", Ui.Center); if (Ui.Btn(new Rect(cx - 90, r.yMax - 60, 180, 42), "Abbrechen")) Leave(); return; }
             Ui.Label(new Rect(r.x + 24, r.y + 14, 500, 30), "Warteraum", Ui.Head);
-            if (client.IsHost) { Ui.Label(new Rect(r.x + 24, r.y + 609, 810, 20), $"Im eigenen Netz: {Addresses()}   Port {server.Port}", Ui.Small); if (Ui.Btn(new Rect(r.xMax - 264, r.y + 14, 240, 34), "Übers Internet einladen")) Invite(); }
-            var s = Copy(client.Setup); int mode = s.Raid ? 1 : 0; if (!client.IsHost) Ui.Label(new Rect(r.x + 200, r.y + 20, 390, 24), Modes[mode], Ui.Text, Ui.Gold); else if (Ui.Choice(new Rect(r.x + 200, r.y + 14, 310, 34), Modes, mode) is int now && now != mode) { Convene(s, now == 1); client.Configure(s); } if (!greeted) { greeted = true; var like = Liked(s.Slots[client.Slot].Faction); if (!client.IsHost && like != s.Slots[client.Slot].Faction) client.SetSlot(like, s.Slots[client.Slot].Team); }
+            bool guest = !client.IsHost, looks = client.Slot < 0; string foot = Whereabouts; if (client.Audience.Length > 0) foot += (foot == "" ? "" : "   ·   ") + "Es sehen zu: " + string.Join(", ", client.Audience); Ui.Label(new Rect(r.x + 24, r.y + 609, 810, 20), foot, Ui.Small);
+            if (!guest) { if (Ui.Btn(new Rect(r.xMax - 264, r.y + 14, 240, 34), "Übers Internet einladen")) Invite(); } else if (!looks && (client.Setup.Raid || client.Eyes != Eyes.None) && Ui.Btn(new Rect(r.xMax - 204, r.y + 14, 180, 34), "Nur zusehen")) client.Switch(true);
+            var s = Copy(client.Setup); eyes = client.Eyes; int mode = s.Raid ? 1 : 0; if (!client.IsHost) Ui.Label(new Rect(r.x + 200, r.y + 20, 390, 24), Modes[mode], Ui.Text, Ui.Gold); else if (Ui.Choice(new Rect(r.x + 200, r.y + 14, 310, 34), Modes, mode) is int now && now != mode) { Convene(s, now == 1); client.Configure(s); } if (!greeted && !looks) { greeted = true; var like = Liked(s.Slots[client.Slot].Faction); if (!client.IsHost && like != s.Slots[client.Slot].Faction) client.SetSlot(like, s.Slots[client.Slot].Team); }
             if (Slots(new Rect(r.x + 24, r.y + 60, 810, 250), s, client.Slot, client.IsHost, true))
-            { if (client.IsHost) client.Configure(s); else client.SetSlot(s.Slots[client.Slot].Faction, s.Slots[client.Slot].Team); }
+            { if (client.IsHost) client.Configure(s, eyes); else client.SetSlot(s.Slots[client.Slot].Faction, s.Slots[client.Slot].Team); }
             float y = r.y + 500;
-            for (int i = Mathf.Max(0, client.Chat.Count - 3); i < client.Chat.Count; i++) { var (sl, t) = client.Chat[i]; Ui.Shadow(new Rect(r.x + 24, y, 810, 22), (sl < 8 ? client.Setup.Slots[sl].Name + ": " : "") + t, Ui.Text, sl < 8 ? Util.Team(sl) : Ui.Gold); y += 22; }
+            for (int i = Mathf.Max(0, client.Chat.Count - 3); i < client.Chat.Count; i++) { Ui.Shadow(new Rect(r.x + 24, y, 810, 22), Spoken(client.Chat[i], q => client.Setup.Slots[q].Name, out var ink), Ui.Text, ink); y += 22; }
             chat = Ui.TextField(new Rect(r.x + 24, r.y + 574, 640, 32), "lobbychat", chat, 160, out bool send);
             if ((Ui.Btn(new Rect(r.x + 676, r.y + 574, 160, 32), "Senden") || send) && chat.Trim() != "") { client.Say(chat); chat = ""; }
             if (Ui.Btn(new Rect(r.x + 24, r.yMax - 60, 180, 42), "Verlassen")) { Leave(); return; }
@@ -321,7 +334,14 @@ namespace Grenzmark.Game
                 client.Configure(s);
             }
             if (client.IsHost) { if (Ui.Btn(new Rect(r.xMax - 234, r.yMax - 60, 210, 42), "Spiel starten")) client.StartGame(); }
+            else if (looks) { bool room = Array.Exists(client.Setup.Slots, p => p.Type == SlotType.Open); if (Ui.Btn(new Rect(r.xMax - 234, r.yMax - 60, 210, 42), "Mitspielen", room)) client.Switch(false); Ui.Label(new Rect(r.x + 230, r.yMax - 52, 380, 26), room ? "Du siehst nur zu." : "Du siehst zu. Zurzeit ist kein Platz frei.", Ui.Text); }
             else { bool rd = client.Ready[client.Slot]; if (Ui.Btn(new Rect(r.xMax - 234, r.yMax - 60, 210, 42), rd ? "Bereit – zurücknehmen" : "Bereit melden")) client.SetReady(!rd); }
+        }
+        /// <summary>Eine Nachricht, wie sie dasteht, mit Absender und Farbe.</summary>
+        public static string Spoken((int slot, string text, int to, string name) c, Func<int, string> name, out Color ink)
+        {
+            if (c.slot < GameSetup.MaxPlayers) { ink = Util.Team(c.slot); return name(c.slot) + (c.to == 1 ? " (Team): " : ": ") + c.text; }
+            ink = c.slot == GameServer.Watcher ? new Color(.86f, .84f, .78f) : Ui.Gold; return c.name == "" ? c.text : c.name + " (Zuschauer): " + c.text;
         }
         public static void DrawOptions(Rect r)
         {

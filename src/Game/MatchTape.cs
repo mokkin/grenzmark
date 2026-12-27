@@ -7,18 +7,19 @@ using Godot;
 
 namespace Grenzmark.Game
 {
-    /// <summary>Wiedergabe einer Aufzeichnung: zusehen, springen, die Seite wechseln. Befehle gibt es hier keine.</summary>
+    /// <summary>Zusehen: eine Aufzeichnung ansehen, darin springen, oder einer laufenden Netzpartie zuschauen; die Seite wechseln. Befehle gibt es hier keine.</summary>
     sealed partial class Match
     {
-        public bool Watching => Client.Tape != null;
-        /// <summary>Wiedergabe: Nichts bleibt verborgen. Sonst zeigt sie nur, was die Seite von Me gerade sieht und schon kennt.</summary>
+        /// <summary>Hier läuft eine Aufzeichnung; oder eine Partie, die andere gerade im Netz spielen. Watching: eines von beiden.</summary>
+        public bool Replay => Client.Tape != null; public bool Live => Client.Spectating; public bool Watching => Replay || Live;
+        /// <summary>Nichts bleibt verborgen. Sonst zeigt sie nur, was die Seite von Me gerade sieht und schon kennt.</summary>
         public bool AllSeeing { get; private set; } = true;
         public static readonly float[] Paces = { .5f, 1, 2, 4, 8 }; float toldAt = -99;
 
         /// <summary>Aus der Sicht dieses Spielers.</summary>
         public void Regard(int player, bool all)
         {
-            Me = player; AllSeeing = all; View.Regard(player, all, Client.Past); Selection.RemoveAll(e => e.Owner >= 0 && e.Owner != Me);
+            Me = player; AllSeeing = all; View.Regard(player, all, Eyes); Selection.RemoveAll(e => e.Owner >= 0 && e.Owner != Me);
         }
         /// <summary>Klick in die Spielertabelle: seine Werte zeigen; wer schon gewählt ist, zu dem springt die Karte.</summary>
         public void Follow(int player)
@@ -53,9 +54,13 @@ namespace Grenzmark.Game
 
         void WatchKeys()
         {
-            if (In.Pressed(Key.Space) || In.Pressed(Key.P) || In.Pressed(Key.Pause)) PlayPause();
-            if (In.Pressed(Key.KpAdd) || In.Pressed(Key.Plus)) Pace(1); if (In.Pressed(Key.KpSubtract) || In.Pressed(Key.Minus)) Pace(-1);
-            if (In.Pressed(Key.Pagedown)) Wind(30); if (In.Pressed(Key.Pageup)) Wind(-30); if (In.Pressed(Key.N)) ToFight(Shift);
+            if (Live) { if ((In.Pressed(Key.Space) || In.Pressed(Key.N)) && hasAlarm) { Onward(); Rig.JumpTo(alarmAt.X, alarmAt.Y); } }
+            else
+            {
+                if (In.Pressed(Key.Space) || In.Pressed(Key.P) || In.Pressed(Key.Pause)) PlayPause();
+                if (In.Pressed(Key.KpAdd) || In.Pressed(Key.Plus)) Pace(1); if (In.Pressed(Key.KpSubtract) || In.Pressed(Key.Minus)) Pace(-1);
+                if (In.Pressed(Key.Pagedown)) Wind(30); if (In.Pressed(Key.Pageup)) Wind(-30); if (In.Pressed(Key.N)) ToFight(Shift);
+            }
             if (In.Pressed(Key.V)) { Regard(Me, !AllSeeing); Sound.I.Play(Sfx.Click); } if (In.Pressed(Key.L)) { Hud.ShowMood = !Hud.ShowMood; Sound.I.Play(Sfx.Click); }
             if (In.Pressed(Key.H)) if (Shift && W.Lord != null) SeekLord(); else Follow(Me);
             for (int i = 0; i < W.Players.Length; i++) if (In.Pressed(Key.Key1 + i) && W.Players[i].Active && !W.Players[i].Raider) Follow(i);
@@ -65,7 +70,7 @@ namespace Grenzmark.Game
         {
             if (Rig.Spinning) return; var m = In.Mouse; if (In.Down(MouseButton.Left) && !over) { Dragging = true; DragStart = m; }
             if (Dragging && In.Up(MouseButton.Left)) { Dragging = false; if ((m - DragStart).Length() > 8) Gather(Rect.MinMax(DragStart, m)); else { ClickSelect(m); if (Selection.Count == 1 && Selection[0].Owner >= 0) Swap(Selection[0].Owner); } }
-            if (In.Down(MouseButton.Right) && !over && App.Now - toldAt > 12) { toldAt = App.Now; Note("Hier siehst du nur zu. „Ab hier spielen“ übernimmt die Partie an dieser Stelle.", Hint); }
+            if (In.Down(MouseButton.Right) && !over && App.Now - toldAt > 12) { toldAt = App.Now; Note(Live ? "Du siehst nur zu. Mit „Mitspielen“ übernimmst du einen Platz, den der Computer führt." : "Hier siehst du nur zu. „Ab hier spielen“ übernimmt die Partie an dieser Stelle.", Hint); }
         }
         /// <summary>Wer eine fremde Einheit anklickt, sieht auch deren Befehle. Aus der Sicht eines Spielers bleibt es bei seinem Wissen.</summary>
         void Swap(int owner) { if (!AllSeeing || owner == Me || W.Players[owner].Raider) return; var keep = new List<Entity>(Selection); Regard(owner, true); Selection.Clear(); Selection.AddRange(keep); }

@@ -36,8 +36,8 @@ namespace Grenzmark.Game
             var team = Models.SignalColor(Me); lance = Util.ToMesh(Models.RallyMark(team, false)); buoy = Util.ToMesh(Models.RallyMark(team, true)); var c = Util.Team(Me).Lerp(Colors.White, .3f); target.AlbedoColor = c with { A = .85f };
             trailNear?.SetShaderParameter("paint", c with { A = .95f }); trailBehind?.SetShaderParameter("paint", c with { A = .2f }); foreach (var p in pennons.Values) { p.Go.QueueFree(); p.Ring.QueueFree(); } pennons.Clear();
         }
-        /// <summary>Wiedergabe: zeigt die Partie aus der Sicht dieses Spielers. all: Nichts bleibt verborgen; sonst nur, was seine Seite in diesem Augenblick sah und kannte.</summary>
-        public void Regard(int player, bool all, Chronicle past)
+        /// <summary>Beim Zusehen: zeigt die Partie aus der Sicht dieses Spielers. all: Nichts bleibt verborgen; sonst nur, was seine Seite in diesem Augenblick sah und kannte.</summary>
+        public void Regard(int player, bool all, Witness past)
         {
             if (player != Me) { Me = player; Dye(); } int team = W.TeamOf(Me); Vision.RevealAll = all; Vision.Take(team, past.Known(team)); lastVision = W.Tick; foreach (var v in visuals.Values) if (v.E.IsBuilding) v.Seen = all || W.TeamOf(v.E.Owner) == team || past.Spotted(team, v.E.Id, W.Tick);
         }

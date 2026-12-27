@@ -33,10 +33,10 @@ namespace Grenzmark.Sim
         public MapType Map;
         public int PointLimit = 1000;      // 0 = nur Eroberung
         /// <summary>
-        /// Stand der Spielregeln: 1 = Fassung 0.9, 2 = 0.9.1 (Gebäude lassen sich drehen, Wachen bleiben oben), 3 = 0.9.2 (Besatzung in Türmen und Festen, wehrhafte Siedler, Stellung halten, Gebiet bewachen), 4 = 0.10 (Reliquien, Handelskarren, Wunder), 5 = 0.11 (Formationen, angestellte Befehle, Patrouille, Hilfslieferungen), 6 = 0.12 (Franken, Wikinger, Osmanen), 7 = 0.14 (Überfallmodus, Bekehren, Sturmglocke). Geht nicht übers Netz, dort spielen alle nach dem neuesten;
+        /// Stand der Spielregeln: 1 = Fassung 0.9, 2 = 0.9.1 (Gebäude lassen sich drehen, Wachen bleiben oben), 3 = 0.9.2 (Besatzung in Türmen und Festen, wehrhafte Siedler, Stellung halten, Gebiet bewachen), 4 = 0.10 (Reliquien, Handelskarren, Wunder), 5 = 0.11 (Formationen, angestellte Befehle, Patrouille, Hilfslieferungen), 6 = 0.12 (Franken, Wikinger, Osmanen), 7 = 0.14 (Überfallmodus, Bekehren, Sturmglocke), 8 = 0.15 (Computer folgen den Zeichen ihrer Mitstreiter). Neue Partien spielen alle nach dem neuesten;
         /// nur ein älterer Spielstand setzt ihn herab, damit er sich beim Laden genauso wiederholt, wie er gespielt wurde.
         /// </summary>
-        public const int Latest = 7; public int Rules = Latest;
+        public const int Latest = 8; public int Rules = Latest;
         /// <summary>Wunder und der Besitz aller Reliquien entscheiden die Partie, wenn sie lange genug währen.</summary>
         public bool Glory = true;
         /// <summary>Überfallmodus: So viele Angriffswellen sind zu überstehen, 0 = freies Spiel, <see cref="Endless"/> = bis der Burgherr fällt. Fury: Stärke der Angreifer, 0 leicht bis 3 meisterlich.</summary>
@@ -99,7 +99,9 @@ namespace Grenzmark.Sim
         /// <summary>Formation einnehmen: Arg = Ranks. Patrouille zwischen hier und X, Y. Rohstoffe an Verbündete: Arg = Rohstoff, Target = Spieler, X = Menge, ohne Ids.</summary>
         Form, Patrol, Tribute,
         /// <summary>Sturmglocke: Arg 1 = läuten, 0 = Entwarnung, ohne Ids. Überfallmodus: Arg 1 = die nächste Welle darf kommen, 0 = doch nicht, ohne Ids.</summary>
-        Bell, Summon
+        Bell, Summon,
+        /// <summary>Zeichen auf der Karte für die eigene Seite: X, Y = wohin, Target = worauf gezeigt wurde oder 0, ohne Ids. Siehe World.Point.</summary>
+        Signal
     }
 
     public sealed class Command
@@ -122,7 +124,7 @@ namespace Grenzmark.Sim
         {
             var c = new Command { Type = (Cmd)r.ReadByte(), Player = r.ReadByte() };
             int n = r.ReadUInt16();
-            if (c.Type > Cmd.Summon || n > 400) throw new InvalidDataException("Ungültiger Befehl");
+            if (c.Type > Cmd.Signal || n > 400) throw new InvalidDataException("Ungültiger Befehl");
             c.Ids = new int[n];
             for (int i = 0; i < n; i++) c.Ids[i] = r.ReadInt32();
             c.X = r.ReadInt32(); c.Y = r.ReadInt32(); c.Target = r.ReadInt32(); c.Arg = r.ReadByte(); c.Append = r.ReadBoolean();

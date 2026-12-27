@@ -105,7 +105,7 @@ static partial class Program
         cs[2].World.Players[0].Stock[0] += 1;
         Check(Until(() => cs[0].Desync && cs[2].Desync, rest, 8000, 0.05), "Abweichung wird erkannt");
         server.Dispose();
-        Check(Until(() => rest.TrueForAll(c => c.State == ClientState.Failed), rest), "Ende des Gastgebers wird gemeldet");
+        rest.RemoveAll(c => c.IsHost); Check(rest.Count > 0 && Until(() => rest.TrueForAll(c => c.Halted == Halt.Heir) || rest.Exists(c => c.Server != null), rest), "geht der Gastgeber, führt ein anderer die Partie weiter");
         foreach (var c in cs) c.Dispose();
 
         Console.WriteLine("Einzelspieler: Speichern und Laden");
@@ -121,11 +121,10 @@ static partial class Program
         want = one[0].World.Checksum();
         one[0].Dispose(); sv.Dispose();
         var save = SaveGame.Read(ms);
-        var sv2 = new GameServer(save.Setup, "", false, 0, save.Turns.Count);
+        var sv2 = new GameServer(save, "", false, 0);
         var two = new List<GameClient> { new GameClient("127.0.0.1", sv2.Port, "Ich", sv2.HostToken, save) };
-        Until(() => two[0].State == ClientState.Lobby, two); two[0].StartGame();
-        Until(() => two[0].State != ClientState.Lobby, two, 20000, 0);
-        Check(two[0].State == ClientState.Running && two[0].World.Tick == tick && two[0].World.Checksum() == want, "geladener Stand entspricht dem gespeicherten");
+        Until(() => two[0].State == ClientState.Running && !two[0].CatchingUp, two, 20000, 0);
+        Check(two[0].State == ClientState.Running && !two[0].CatchingUp && two[0].World.Tick == tick && two[0].World.Checksum() == want, "geladener Stand entspricht dem gespeicherten");
         Check(Until(() => two[0].World.Tick > tick + 100, two, 10000, 0.05), "geladene Partie läuft weiter");
         two[0].Dispose(); sv2.Dispose();
     }

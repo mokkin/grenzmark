@@ -5,7 +5,9 @@ using Grenzmark.Sim;
 static partial class Program
 {
     static int failed;
-    static void Check(bool ok, string what) { Console.WriteLine((ok ? "  ok      " : "  FEHLER  ") + what); if (!ok) failed++; }
+    static void Check(bool ok, string what) { Console.WriteLine((ok ? "  ok      " : "  FEHLER  ") + what + (ok || Hint == null ? "" : Hint())); if (!ok) failed++; }
+    /// <summary>Was bei einem Fehler zusätzlich gemeldet wird.</summary>
+    static Func<string> Hint;
 
     public static GameSetup Setup(int players, uint seed, MapType map, byte level = 3)
     {
@@ -20,6 +22,12 @@ static partial class Program
         if (only == "" || only == "net") NetTests();
         if (only == "" || only == "netzsee") SeaNetTests();
         if (only == "" || only == "netzburg") RaidNetTests();
+        if (only == "" || only == "anhalten") HaltTests();
+        if (only == "" || only == "fortsetzen") ResumeTests();
+        if (only == "" || only == "zuschauer") WatchTests();
+        if (only == "" || only == "nachfolge") HeirTests();
+        if (only == "" || only == "ausfall") LossTests();
+        if (only == "" || only == "ferne nachfolge") FarHeirTests();
         if (only == "" || only == "strecke") StrandTests();
         if (only == "" || only == "einladung") InviteTests();
         if (only == "" || only == "ferne") FarTests();
@@ -48,6 +56,7 @@ static partial class Program
         if (only == "" || only == "burgband") RaidTapeTests();
         if (only == "" || only == "bekehren") FaithTests();
         if (only == "" || only == "glocke") BellTests();
+        if (only == "" || only == "zeichen") SignalTests();
         if (only == "" || only == "formation") SquadTests();
         if (only == "" || only == "kette") ErrandTests();
         if (only == "" || only == "band") SnapshotTests();

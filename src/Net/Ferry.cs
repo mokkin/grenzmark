@@ -17,7 +17,7 @@ namespace Grenzmark.Net
         readonly ClientWebSocket ws; readonly CancellationTokenSource stop = new CancellationTokenSource(); readonly Channel<(byte[] d, bool word)> outgoing = Channel.CreateUnbounded<(byte[], bool)>(); readonly Queue<byte[]> ready = new Queue<byte[]>(); int taken; long backlog; volatile bool ended;
         /// <summary>Die Antwort des Gastes, sobald sie da ist, und ob schon etwas zur Partie kam.</summary>
         public volatile string Hello; public volatile bool Begun;
-        public override string Remote { get; } public override bool Relayed => true;
+        public override string Remote { get; } public override bool Relayed => true; public override bool Ready => Interlocked.Read(ref backlog) < 1 << 20;
         Ferry(ClientWebSocket ws, string remote) { this.ws = ws; Remote = remote; _ = Task.Run(Send); _ = Task.Run(Receive); }
 
         /// <summary>„spiel.example.org“, „example.org:47812“ und „ws://192.168.1.5:47812/geheim“ führen alle zum Ziel. Ohne Angabe gilt die verschlüsselte Verbindung, mit Port die einfache.</summary>
@@ -75,7 +75,9 @@ namespace Grenzmark.Net
         public string Broker => broker; public string Code => code; /// <summary>Die Verbindung zum Vermittler steht.</summary>
         public bool Here => here; /// <summary>Warum es nicht geht; leer, solange alles gut ist.</summary>
         public string Trouble => trouble;
-        public Room(string broker) { this.broker = broker.Trim(); _ = Task.Run(Run); }
+        /// <param name="code">Ein Raum, den schon ein anderer gemietet hat, samt dem Geheimnis dazu: So geht er auf einen neuen Gastgeber über.</param>
+        public Room(string broker, string code = "", string secret = "") { this.broker = broker.Trim(); this.code = code; this.secret = secret; _ = Task.Run(Run); }
+        public string Secret => secret ?? "";
         public bool Accept(out Ferry f) { lock (came) return came.TryDequeue(out f); }
 
         async Task Run()
@@ -83,7 +85,7 @@ namespace Grenzmark.Net
             int pause = 1000;
             while (!stop.IsCancellationRequested)
             {
-                try
+                long since = Environment.TickCount64; try
                 {
                     using (var ws = await Ferry.Dial(broker, code == "" ? "/host" : $"/host/{code}/{secret}", stop.Token))
                     {
@@ -91,20 +93,22 @@ namespace Grenzmark.Net
                         while (true)
                         {
                             var got = await ws.ReceiveAsync(new ArraySegment<byte>(b), stop.Token); if (got.MessageType == WebSocketMessageType.Close) break; var w = Encoding.ASCII.GetString(b, 0, got.Count).Split(' ');
-                            if (w[0] == "raum" && w.Length == 3) { secret = w[2]; code = w[1]; here = true; trouble = ""; pause = 1000; }
+                            if (w[0] == "raum" && w.Length == 3) { secret = w[2]; code = w[1]; here = true; trouble = ""; }
                             else if (w[0] == "gast" && w.Length == 2) _ = Task.Run(async () => { try { var f = await Ferry.Meet(broker, w[1], stop.Token); lock (came) came.Enqueue(f); } catch (Exception e) when (Ferry.Harmless(e)) { } });
                             else if (w[0] == "fort") { code = ""; break; } else if (w[0] == "voll") { trouble = "Der Vermittler hat keinen Raum mehr frei."; break; }
                         }
                     }
                 }
                 catch (Exception e) when (Ferry.Harmless(e)) { if (!stop.IsCancellationRequested) trouble = Ferry.Address(broker, "") == null ? "Die Adresse des Vermittlers ist ungültig." : "Der Vermittler ist nicht erreichbar."; }
-                here = false; try { await Task.Delay(pause, stop.Token); } catch (OperationCanceledException) { } pause = Math.Min(15000, pause * 2);
+                // Streiten sich zwei Gastgeber um denselben Raum, werden beide nach und nach geduldiger
+                here = false; if (Environment.TickCount64 - since > 30000) pause = 1000; try { await Task.Delay(pause, stop.Token); } catch (OperationCanceledException) { } pause = Math.Min(15000, pause * 2);
             }
         }
-        /// <summary>Gibt den Raum zurück. Ohne diesen Abschied hielte ihn der Vermittler noch eine Weile frei.</summary>
-        public void Dispose()
+        /// <summary>Gibt den Raum zurück. Ohne diesen Abschied hält ihn der Vermittler noch eine Weile frei: Geht nur der Gastgeber, holt ihn sich der nächste.</summary>
+        public void Dispose() => Leave(false);
+        public void Leave(bool keep)
         {
-            var ws = desk; if (here && ws != null) try { ws.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "", stop.Token).Wait(400); } catch (Exception e) when (e is AggregateException || Ferry.Harmless(e)) { }
+            var ws = desk; if (here && ws != null && !keep) try { ws.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "", stop.Token).Wait(400); } catch (Exception e) when (e is AggregateException || Ferry.Harmless(e)) { }
             stop.Cancel(); lock (came) while (came.TryDequeue(out var f)) f.Dispose();
         }
     }

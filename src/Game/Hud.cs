@@ -9,9 +9,9 @@ namespace Grenzmark.Game
     {
         readonly Match m; World W => m.W;
         public bool ShowHelp, ShowEnd; bool menu, options, chat, focusChat; string chatText = "";
-        public bool Typing => chat; public bool Modal => menu || App.I.Inviting || ShowHelp || ShowEnd || ask != Question.None;
+        public bool Typing => chat || Gathering && Ui.Focused; public bool Modal => menu || App.I.Inviting || ShowHelp || ShowEnd || Gathering || ask != Question.None;
         ImageTexture map; Image mapImg; byte[] px; float mapAt = -9;
-        const float BottomH = 178, MapR = 118;
+        internal const float BottomH = 178, MapR = 118;
         static readonly Key[] Slots = { Key.Q, Key.E, Key.R, Key.T, Key.Z, Key.F, Key.G, Key.J, Key.K, Key.U, Key.Y, Key.X, Key.C, Key.V, Key.B };
         sealed class Card { public string Label, Info; public Kind Icon; public Tech Tech; public Cost Cost; public bool HasCost, Enabled = true, On; public Watch Sign; public Action<Rect, Color> Art; public Action Do; }
         readonly List<Card> cards = new List<Card>();
@@ -28,7 +28,7 @@ namespace Grenzmark.Game
             get
             {
                 var p = Ui.Mouse;
-                return p.Y < 36 || Bottom.Contains(p) || ShowMood && MoodBox.Contains(p) || ShowAid && AidBox.Contains(p) || (p - MapCenter).Length() < MapR + 6 || !m.Watching && new Rect(Ui.W - 196, 40, 196, 34).Contains(p) || wide > 0 && VacantBox.Contains(p) || OverTerms || m.Watching && ReelBox.Contains(p);
+                return p.Y < 36 || Bottom.Contains(p) || ShowMood && MoodBox.Contains(p) || ShowAid && AidBox.Contains(p) || (p - MapCenter).Length() < MapR + 6 || !m.Watching && new Rect(Ui.W - 196, 40, 196, 34).Contains(p) || wide > 0 && VacantBox.Contains(p) || OverTerms || m.Watching && ReelBox.Contains(p) || haltBox.Contains(p) || m.Allied && MarkBox.Contains(p);
             }
         }
         public void ToggleMenu()
@@ -39,7 +39,6 @@ namespace Grenzmark.Game
             if (ShowHelp) { ShowHelp = false; Halt(); return; }
             menu = !menu; Halt();
         }
-        public void OpenChat() { chat = true; focusChat = true; chatText = ""; }
 
         /// <summary>Seiten des Baumenüs; das letzte Feld schaltet weiter.</summary>
         static readonly (string name, Kind icon, string info, Kind[] list)[] pages =
@@ -140,31 +139,25 @@ namespace Grenzmark.Game
         public void Draw()
         {
             if (m.Watching) { if (!App.Clean) Viewing(); return; }
-            if (m.Client.CatchingUp)
-            {
-                Ui.Fill_(new Rect(0, 0, Ui.W, Ui.H), new Color(.05f, .06f, .07f)); int t = W.Tick / 20;
-                Ui.Label(new Rect(0, Ui.H / 2 - 60, Ui.W, 40), "Du steigst in eine laufende Partie ein …", Ui.CenterHead);
-                Ui.Label(new Rect(0, Ui.H / 2 - 10, Ui.W, 30), $"Spielzeit {t / 60:00}:{t % 60:00} nachgeholt, noch {m.Client.BehindTurns / 10} Sekunden Spielzeit", Ui.Center);
-                if (Ui.Btn(new Rect(Ui.W / 2 - 90, Ui.H / 2 + 50, 180, 40), "Abbrechen")) App.I.Leave();
-                return;
-            }
+            if (!m.Arrived) { Loading(); return; }
             if (App.Clean) return;
             Ui.Live = !Modal;
-            Vacancies(); HealthBars(); Heads(); Steps(); DragBox(); Herald(); TopBar(); Terms(); Floats(); LogLines(); MoodPanel(); AidPanel();
+            Vacancies(); HealthBars(); Heads(); Steps(); DragBox(); Beacons(); Herald(); TopBar(); Terms(); Floats(); LogLines(); MoodPanel(); AidPanel(); Standstill();
             Ui.Panel(Bottom);
             BuildCards(); string tip = CardGrid(); Info(); Minimap(); Points();
             if (tip != null) { float h = Ui.Height(tip, Ui.Text, 340) + 18; var r = new Rect(8, Bottom.y - h - 6, 360, h); Ui.Panel(r); Ui.Label(new Rect(r.x + 10, r.y + 8, 340, h), tip, Ui.Text); }
             Chat();
-            if (!m.Solo && m.Client.WaitingFor != "") Banner("Warte auf " + m.Client.WaitingFor + " …");
+            if (m.Marking) Banner("Was willst du deinen Verbündeten zeigen? Rechtsklick bricht ab");
+            else if (!m.Solo && m.Client.CatchingUp) Banner("Dein Spiel holt auf …"); else if (!m.Solo && m.Client.WaitingFor != "" && !m.Standing) Banner("Warte auf " + m.Client.WaitingFor + " …");
             else if (m.Client.Paused && !held) Banner("Pause (P)");
             else if (m.Aligning) Banner("Loslassen: So tritt die Truppe an"); else if (m.AttackMode) Banner(m.Selection.Count > 0 && m.Selection.TrueForAll(e => e.Kind == Kind.Healer) ? "Wen sollen sie bekehren?" : "Ziel für den Angriffsmarsch wählen"); else if (m.PatrolMode) Banner("Wohin soll die Patrouille gehen? Mit Umschalt mehrere Punkte"); else if (m.GuardMode) Banner(m.Warding ? $"Umkreis {m.WardSize} Felder – loslassen zum Bestätigen" : "Gebiet wählen: Klick setzt die Mitte, Ziehen den Umkreis");
             else if (m.Lining && m.Planning > 0) { var c = W.CostOf(m.Me, m.Placing); string k = ""; for (int j = 0; j < 4; j++) if (c[j] > 0) k += (k == "" ? ": " : ", ") + c[j] * m.Planning + " " + Defs.ResNames[j]; Banner(m.Planning + " × " + Defs.Get(m.Placing).Name + k); }
             else if (m.Placing != Kind.None && Defs.Get(m.Placing).Line) Banner(Defs.Get(m.Placing).Name + ": mit gedrückter Maustaste eine Linie ziehen"); else if (m.TurnHint is string turn) Banner(turn);
             if (note != null) { float w = Mathf.Min(noteW, Ui.Width(note.Split('\n')[0].Length > note.Split('\n')[1].Length ? note.Split('\n')[0] : note.Split('\n')[1], Ui.Text) + 4), h = Ui.Height(note, Ui.Text, w) + 16; var r = new Rect(Mathf.Min(noteX, Ui.W - w - 30), noteY, w + 22, h); Ui.Panel(r); Ui.Label(new Rect(r.x + 11, r.y + 8, w, h), note, Ui.Text); note = null; noteY = 40; noteW = 330; }
             Ui.Live = true;
-            if (App.I.Inviting) App.I.InviteBoard(); else if (ask != Question.None) Ask(); else if (ShowHelp) Help(() => ShowHelp = false); else if (menu) Menu(); else if (ShowEnd) End(); Halt();
+            if (App.I.Inviting) App.I.InviteBoard(); else if (ask != Question.None) Ask(); else if (ShowHelp) Help(() => ShowHelp = false); else if (menu) Menu(); else if (Gathering) Gather(); else if (ShowEnd) End(); Halt();
         }
-        void Banner(string s, float drop = 0) => Ui.Shadow(new Rect(Ui.W / 2 - 300, Mathf.Max(120, 50 + Below + Crest) + drop, 600, 40), s, Ui.Center, Ui.Gold);
+        void Banner(string s, float drop = 0) => Ui.Shadow(new Rect(Ui.W / 2 - 300, Mathf.Max(120, 50 + Below + Crest + (haltBox.height > 0 ? haltBox.height + 4 : 0)) + drop, 600, 40), s, Ui.Center, Ui.Gold);
 
         void TopBar()
         {
@@ -211,7 +204,7 @@ namespace Grenzmark.Game
             for (int i = m.Log.Count - 1; i >= 0; i--)
             {
                 var (t, at, c) = m.Log[i]; float age = App.Now - at; if (age > 10) break;
-                c.A = Util.Clamp01(10 - age); float w = Mathf.Min(900, Ui.W - 480), h = Ui.Height(t, Ui.Center, w); y -= Mathf.Max(22, h + 2); float wide = Mathf.Min(w, Ui.Width(t, Ui.Center)) + 24; Ui.Fill_(new Rect((Ui.W - wide) / 2, y, wide, Mathf.Max(22, h + 2)), new Color(.04f, .03f, .02f, .42f * c.A)); Ui.Shadow(new Rect((Ui.W - w) / 2, y, w, Mathf.Max(22, h)), t, Ui.Center, c);
+                c.A = Util.Clamp01(10 - age); float w = Mathf.Min(900, Ui.W - 540), h = Ui.Height(t, Ui.Center, w); y -= Mathf.Max(22, h + 2); float wide = Mathf.Min(w, Ui.Width(t, Ui.Center)) + 24; Ui.Fill_(new Rect((Ui.W - wide) / 2, y, wide, Mathf.Max(22, h + 2)), new Color(.04f, .03f, .02f, .42f * c.A)); Ui.Shadow(new Rect((Ui.W - w) / 2, y, w, Mathf.Max(22, h)), t, Ui.Center, c);
             }
         }
         void HealthBars()
@@ -377,17 +370,17 @@ namespace Grenzmark.Game
             // Sammelpunkte der ausgewählten Gebäude
             foreach (var b in m.Selection) if (b.IsBuilding && b.Owner == m.Me && b.HasRally && m.W.TrainsOf(b.Kind).Length > 0) Ui.Pennon(Spin(new Vector2(b.RallyX * Util.F / W.Size - .5f, .5f - b.RallyY * Util.F / W.Size) * side, -m.Rig.Yaw) + c, 13, Util.Team(m.Me).Lerp(Colors.White, .15f));
 
-            Vector2 On(Vector2 p) => Spin(new Vector2(p.X / W.Size - .5f, .5f - p.Y / W.Size) * side, -m.Rig.Yaw) + c; Tracks(On); Invaders(On);
+            Vector2 On(Vector2 p) => Spin(new Vector2(p.X / W.Size - .5f, .5f - p.Y / W.Size) * side, -m.Rig.Yaw) + c; Tracks(On); Invaders(On); Flares(On);
             // Gebiete, die die Auswahl bewacht
             seenWards.Clear(); foreach (var e in m.Selection) if (e.Watch == Watch.Guard && W.Commands(m.Me, e) && seenWards.Add((e.WardX, e.WardY))) Ui.Circle(Spin(new Vector2(e.WardX * Util.F / W.Size - .5f, .5f - e.WardY * Util.F / W.Size) * side, -m.Rig.Yaw) + c, e.WardR * Util.F / W.Size * side, 1.6f, Util.Team(m.Me).Lerp(Colors.White, .5f));
 
-            bool compass = Compass(c, side); if (mapNote != null) { float tw = 0; foreach (var line in mapNote.Split('\n')) tw = Mathf.Max(tw, Ui.Width(line, Ui.Text)); tw += 4; float high = Ui.Height(mapNote, Ui.Text, tw) + 16; var box = new Rect(Ui.W - tw - 30, Ui.H - MapR * 2 - 24 - high, tw + 22, high); Ui.Panel(box); Ui.Label(new Rect(box.x + 11, box.y + 8, tw, high), mapNote, Ui.Text); mapNote = null; }
+            bool compass = Compass(c, side); Beckon(); if (mapNote != null) { float tw = 0; foreach (var line in mapNote.Split('\n')) tw = Mathf.Max(tw, Ui.Width(line, Ui.Text)); tw += 4; float high = Ui.Height(mapNote, Ui.Text, tw) + 16; var box = new Rect(Ui.W - tw - 30, Ui.H - MapR * 2 - 24 - high, tw + 22, high); Ui.Panel(box); Ui.Label(new Rect(box.x + 11, box.y + 8, tw, high), mapNote, Ui.Text); mapNote = null; }
             if (In.Down(MouseButton.Left)) mapDrag = false; if (compass) return;
             bool left = In.Down(MouseButton.Left), right = In.Down(MouseButton.Right);
             if (Modal || !(left || right || mapDrag && In.Hold(MouseButton.Left))) return;
             var q = Spin(Ui.Mouse - c, m.Rig.Yaw) / side; if (Mathf.Abs(q.X) > .5f || Mathf.Abs(q.Y) > .5f) return;
             var spot = new Vector2((q.X + .5f) * W.Size, (.5f - q.Y) * W.Size);
-            if (left && m.GuardMode) { m.Assign(spot, World.GuardUsual); return; } if (right && m.GuardMode) { m.GuardMode = false; return; }
+            if (m.Marking && (left || right)) { if (left) m.MarkNear(spot); else m.Marking = false; return; } if (left && m.GuardMode) { m.Assign(spot, World.GuardUsual); return; } if (right && m.GuardMode) { m.GuardMode = false; return; }
             if (left && (m.AttackMode || m.PatrolMode)) { m.Strike(spot, null); return; } if (right && (m.AttackMode || m.PatrolMode)) { m.AttackMode = m.PatrolMode = false; return; } if (right) m.Context(spot, null); else { mapDrag = true; m.Rig.JumpTo(spot.X, spot.Y); }
         }
         bool mapDrag;
@@ -420,18 +413,11 @@ namespace Grenzmark.Game
         }
 
         // ------------------------------------------------------------ Fenster
-        void Chat()
-        {
-            if (!chat) return;
-            if (focusChat) { focusChat = false; Ui.Focus("chat"); In.Typed.Clear(); }
-            chatText = Ui.TextField(new Rect(Ui.W / 2 - 250, Bottom.y - 250, 500, 30), "chat", chatText, 160, out bool enter);
-            if (enter && chatText.Trim() != "") m.Client.Say(chatText);
-            if (enter || In.Pressed(Key.Escape) || !Ui.Focused) { chat = false; Ui.Unfocus(); }
-        }
 
         static Rect Window(float w, float h) { Ui.Fill_(new Rect(0, 0, Ui.W, Ui.H), new Color(0, 0, 0, .5f)); var r = new Rect((Ui.W - w) / 2, (Ui.H - h) / 2, w, h); Ui.Panel(r); return r; }
         void Menu()
         {
+            if (!m.Solo && !m.Replay && !options) { NetMenu(); return; }
             if (m.Watching && !options)
             {
                 var q = Window(340, 280); Ui.Label(new Rect(q.x, q.y + 14, q.width, 34), "Wiederholung", Ui.CenterHead); float at = q.y + 62; bool P(string s) { bool h = Ui.Btn(new Rect(q.x + 40, at, 260, 40), s); at += 50; return h; }
@@ -441,7 +427,7 @@ namespace Grenzmark.Game
             var r = Window(340, 380); Ui.Label(new Rect(r.x, r.y + 14, r.width, 34), "Pause", Ui.CenterHead); float y = r.y + 62;
             bool B(string s, bool on = true) { bool h = Ui.Btn(new Rect(r.x + 40, y, 260, 40), s, on); y += 50; return h; }
             if (B("Weiterspielen")) Resume();
-            if (App.I.Hosting) { if (B("Übers Internet einladen")) App.I.Invite(); } else if (B("Spiel speichern", m.Solo)) App.I.SaveGame();
+            if (B("Spiel speichern (F5)")) App.I.SaveGame();
             if (B("Optionen")) options = true;
             if (B("Steuerung")) ShowHelp = true;
             if (B("Aufgeben", !m.P.Defeated && !W.Over)) ask = Question.Resign;
@@ -449,12 +435,12 @@ namespace Grenzmark.Game
         }
         void End()
         {
-            var r = Window(760, 540); bool won = W.Over && W.WinnerTeam == m.P.Team;
-            Ui.Label(new Rect(r.x, r.y + 16, r.width, 60), Raid ? won ? "Die Burg hat gehalten!" : W.Over ? "Die Burg ist gefallen" : "Du bist ausgeschieden" : won ? "Sieg!" : W.Over ? "Niederlage" : "Du bist besiegt", Ui.Big); Ui.Label(new Rect(r.x + 20, r.y + 74, r.width - 40, 24), Verdict(), Ui.Center); float y = r.y + 112;
+            var r = Window(760, 540); bool won = W.Over && (m.Live && Raid ? W.WonBy == Triumph.Held : W.WinnerTeam == m.P.Team);
+            Ui.Label(new Rect(r.x, r.y + 16, r.width, 60), m.Live && !Raid ? "Die Partie ist entschieden" : Raid ? won ? "Die Burg hat gehalten!" : W.Over ? "Die Burg ist gefallen" : "Du bist ausgeschieden" : won ? "Sieg!" : W.Over ? "Niederlage" : "Du bist besiegt", Ui.Big); Ui.Label(new Rect(r.x + 20, r.y + 74, r.width - 40, 24), Verdict(), Ui.Center); float y = r.y + 112;
             void Row(string a, string b, string c, string d, string e, Color col) { Ui.Shadow(new Rect(r.x + 30, y, 230, 24), a, Ui.Text, col); Ui.Label(new Rect(r.x + 270, y, 130, 24), b, Ui.Text); Ui.Label(new Rect(r.x + 400, y, 100, 24), c, Ui.Text); Ui.Label(new Rect(r.x + 500, y, 100, 24), d, Ui.Text); Ui.Label(new Rect(r.x + 600, y, 130, 24), e, Ui.Text); y += 32; }
             if (Raid) { string sum = RaidTable(Row); Ui.Label(new Rect(r.x + 20, r.yMax - 90, r.width - 40, 22), sum, Ui.Center, Ui.Gold); } else Row("Spieler", "Epoche", "Besiegt", "Verluste", "Siegpunkte", Ui.Gold);
             if (!Raid) foreach (var p in W.Players) if (p.Active) Row(p.Name + (p.Defeated ? " (besiegt)" : ""), Defs.EraNames[p.Era], p.Kills.ToString(), p.Losses.ToString(), W.TeamPoints[p.Team].ToString(), Util.Ink(p.Id));
-            if (Ui.Btn(new Rect(r.x + 30, r.yMax - 60, 220, 40), m.P.Defeated || Raid && W.Over && !won ? "Weiter zusehen" : "Weiterspielen")) ShowEnd = false; if (Ui.Btn(new Rect(r.x + 510, r.yMax - 60, 220, 40), "Zum Hauptmenü")) { if (W.Over || m.Solo) App.I.Leave(); else AskToQuit(); return; }
+            if (Ui.Btn(new Rect(r.x + 30, r.yMax - 60, 220, 40), m.Live || m.P.Defeated || Raid && W.Over && !won ? "Weiter zusehen" : "Weiterspielen")) ShowEnd = false; if (Ui.Btn(new Rect(r.x + 510, r.yMax - 60, 220, 40), "Zum Hauptmenü")) { if (W.Over || m.Solo) App.I.Leave(); else AskToQuit(); return; }
             if (Ui.Btn(new Rect(r.x + 270, r.yMax - 60, 220, 40), "Wiederholung ansehen", App.I.Worth && (W.Over || m.Solo))) App.I.Rewatch();
         }
         static readonly string[] helpTabs = { "Steuerung", "Regeln", "Versorgung", "Burgbau", "Wachen", "Truppen", "Belagerung", "Seefahrt", "Wunder", "Überfälle", "Völker", "Wiederholung", "Im Netz" }; static int helpPage;

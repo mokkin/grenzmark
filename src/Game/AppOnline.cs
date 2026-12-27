@@ -14,10 +14,10 @@ namespace Grenzmark.Game
         public bool Inviting { get; private set; }
         string invitation = "", reply = "", replyNote = "", broker = "", copied = ""; bool replyBad;
         /// <summary>Der Verbindungsaufbau mit einer Einladung, solange er läuft.</summary>
-        public Visit Visit => client?.State == ClientState.Connecting ? client.Visit : null; public Online Guests => server?.Online;
+        public Visit Visit => client?.State == ClientState.Connecting ? client.Visit : null; public Online Guests => Server?.Online;
 
         /// <summary>Öffnet die Tafel und beim ersten Mal den Weg ins Internet.</summary>
-        public void Invite() { if (!Hosting) return; if (server.Online == null) { broker = Options.Broker; server.GoOnline(broker); } Inviting = true; reply = replyNote = ""; }
+        public void Invite() { if (!Hosting) return; if (Server.Online == null) { broker = Options.Broker; Server.GoOnline(broker); } else broker = Server.Online.BrokerName; Inviting = true; reply = replyNote = ""; }
         static string Letter(string code) => "Komm in meine Grenzmark-Partie! Im Spiel „Mehrspieler“ öffnen und diese Einladung einfügen:\n" + code;
         static string Reply(string code) => "Meine Antwort auf deine Grenzmark-Einladung. Im Spiel unter „Übers Internet einladen“ einfügen:\n" + code;
         void Copy(string code, string text) { DisplayServer.ClipboardSet(text); copied = code; }
@@ -25,7 +25,7 @@ namespace Grenzmark.Game
         bool Accept(string text)
         {
             var g = Net.Invite.Find(text); if (g == null || g.Answer) { error = g != null ? "Das ist eine Antwort. Sie gehört zum Gastgeber, unter „Übers Internet einladen“." : text.Trim() == "" ? "Die Zwischenablage ist leer. Kopiere zuerst die Einladung, die dir der Gastgeber geschickt hat." : "Darin steht keine Einladung. Sie beginnt mit GME."; return false; }
-            browser?.Dispose(); browser = null; var visit = new Visit(g, Options.Door); Options.Door = visit.Port; client = new GameClient(visit, Options.Name); solo = false; page = Page.Lobby; error = copied = ""; choosing = -1; picked = null; greeted = false; return true;
+            var visit = new Visit(g, Options.Door); Options.Door = visit.Port; Join(new GameClient(visit, Options.Name) { Watch = onlooker }, false); return true;
         }
 
         /// <summary>Zeile mit einem langen Wort und dem Knopf, der es in die Zwischenablage legt.</summary>
@@ -72,7 +72,7 @@ namespace Grenzmark.Game
             if (free == 0 || match != null) Ui.Label(new Rect(x + 8, y + 2, wide, 22), free == 0 ? match != null ? "Zurzeit führt der Computer keinen Platz, den ein Gast übernehmen könnte." : "Kein Platz ist frei. Stell im Warteraum einen auf „offen“." : "Wer jetzt noch kommt, übernimmt einen Platz, den gerade der Computer führt.", Ui.Small, free == 0 ? Bad : null);
 
             y = r.yMax - 138; Ui.Label(new Rect(x, y + 6, 180, 26), "Vermittler (freiwillig)", Ui.Text); broker = Ui.TextField(new Rect(x + 186, y, wide - 186 - 186, 34), "vermittler", broker, 120, out bool set, true);
-            if (Ui.Btn(new Rect(r.xMax - 26 - 176, y, 176, 34), broker.Trim() == "" && on.BrokerName != "" ? "Ohne Vermittler" : "Übernehmen", broker.Trim() != on.BrokerName) || set && broker.Trim() != on.BrokerName) { broker = broker.Trim(); Options.Broker = broker; server.GoOnline(broker); }
+            if (Ui.Btn(new Rect(r.xMax - 26 - 176, y, 176, 34), broker.Trim() == "" && on.BrokerName != "" ? "Ohne Vermittler" : "Übernehmen", broker.Trim() != on.BrokerName) || set && broker.Trim() != on.BrokerName) { broker = broker.Trim(); Options.Broker = broker; Server.GoOnline(broker); }
             Ui.Label(new Rect(x + 186, y + 38, wide - 186, 40), on.BrokerTrouble != "" ? on.BrokerTrouble : "Adresse eines eigenen Vermittlers, etwa beispiel.de:47812/geheim. Damit klappt es immer, auch ohne Antworten. Das Programm dafür gibt es als eigenes Paket.", Ui.Small, on.BrokerTrouble != "" ? Bad : null);
             Ui.Label(new Rect(x, r.yMax - 44, wide - 200, 36), "Um deine Adresse zu erfahren, fragt das Spiel STUN-Server von Cloudflare, Google, sipgate und Nextcloud. Sie sehen dabei nur deine IP-Adresse.", Ui.Small);
             if (Ui.Btn(new Rect(r.xMax - 26 - 176, r.yMax - 52, 176, 38), "Fertig")) Inviting = false;

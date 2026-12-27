@@ -20,11 +20,11 @@ namespace Grenzmark.Game
         /// <summary>Was in der Liste von einer Partie zu sehen ist.</summary>
         public sealed class Entry
         {
-            public string File, Fault; public bool Tape, Kept, Solo, Saved, Lost; public DateTime When, Began; public int Seconds, Slot, Winner = -1; public MapType Map; public (string Name, int Id, int Team, bool Human)[] Players = Array.Empty<(string, int, int, bool)>();
+            public string File, Fault; public bool Tape, Kept, Net, Guest, Saved, Lost; public DateTime When, Began; public int Seconds, Slot, Winner = -1; public MapType Map; public (string Name, int Id, int Team, bool Human)[] Players = Array.Empty<(string, int, int, bool)>();
             /// <summary>Der Inhalt ist gelesen.</summary>
             public volatile bool Read;
-            /// <summary>Abgebrochene Einzelpartie, die sich fortsetzen lässt und nicht ohnehin zuletzt von Hand gespeichert wurde.</summary>
-            public bool Open => Tape && Solo && Winner < 0 && !Lost && !Saved && Seconds >= 30 && Fault == null;
+            /// <summary>Abgebrochene Partie, die sich fortsetzen lässt und nicht ohnehin zuletzt von Hand gespeichert wurde.</summary>
+            public bool Open => Tape && !Guest && Winner < 0 && !Lost && !Saved && Seconds >= 30 && Fault == null;
             public bool Won => Winner >= 0 && Array.Exists(Players, p => p.Id == Slot && p.Team == Winner);
         }
 
@@ -47,7 +47,7 @@ namespace Grenzmark.Game
         {
             try
             {
-                var s = Read(e.File); e.Seconds = s.Seconds; e.Slot = s.Slot; e.Winner = s.Winner; e.Lost = s.Winner == Fallen; if (e.Lost) e.Winner = -1; e.Solo = s.Solo || !s.Recorded; e.Saved = s.Recorded && s.Kept > 0 && s.Turns.Count - s.Kept < 100; e.Map = s.Setup.Map; if (s.Recorded) e.Began = s.Began; var who = new List<(string, int, int, bool)>();
+                var s = Read(e.File); e.Seconds = s.Seconds; e.Slot = s.Slot; e.Winner = s.Winner; e.Lost = s.Winner == Fallen; if (e.Lost) e.Winner = -1; e.Net = s.Net; e.Guest = s.Guest; e.Saved = s.Recorded && s.Kept > 0 && s.Turns.Count - s.Kept < 100; e.Map = s.Setup.Map; if (s.Recorded) e.Began = s.Began; var who = new List<(string, int, int, bool)>();
                 for (int i = 0; i < GameSetup.MaxPlayers; i++) { var p = s.Setup.Slots[i]; if (p.Type == SlotType.Human || p.Type == SlotType.Ai) who.Add((p.Name == "" ? "Spieler " + (i + 1) : p.Name, i, p.Team, p.Type == SlotType.Human)); } e.Players = who.ToArray();
             }
             catch (Exception x) when (x is IOException || x is UnauthorizedAccessException || x is ArgumentException) { e.Fault = x is EndOfStreamException ? "Die Datei ist unvollständig." : x.Message; }

@@ -452,6 +452,7 @@ namespace Grenzmark.Sim
                 foreach (var e in Units) { M(e.Owner); if (e.Devout > Tick) M(e.Devout); if (e.Sway != 0) M(e.Sway * 16 + e.SwayBy); if (e.Fled) M((int)e.Job * 100000 + e.JobAt % 100000); }
                 if (Setup.Raid) { M(Wave); M(WaveAt); M(Survived); M(LordId); M((int)dice.State); foreach (var t in Threats) M(t.Spot * 1000 + t.Count); foreach (var b in Bands) M(b.Id * 10000 + (int)b.Phase * 1000 + b.Men.Count); }
             }
+            if (Setup.Rules > 7) { M(beacons); foreach (var p in Players) M(p.Pointed); }
             return h;
         }
     }

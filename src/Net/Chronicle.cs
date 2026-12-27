@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Threading;
 using Grenzmark.Sim;
@@ -19,7 +18,7 @@ namespace Grenzmark.Net
         public sealed class Fight { public int From, To, Dead; public float X, Y; public readonly int[] Lost = new int[GameSetup.MaxPlayers]; internal long SX, SY; internal int Last; }
 
         /// <summary>Takte je Säule der Zeitleiste.</summary>
-        public const int Span = 100; const int Most = 24, Near = 22, Lull = 500, Least = 6, Glance = 20;
+        public const int Span = 100; const int Most = 24, Near = 22, Lull = 500, Least = 6;
         public readonly int Length;
         /// <summary>Verluste je Säule; Gebäude zählen dreifach.</summary>
         public readonly int[] Heat;
@@ -31,11 +30,8 @@ namespace Grenzmark.Net
         /// <summary>Sie passt nicht zu diesen Regeln oder ist beschädigt.</summary>
         public string Fault { get; private set; }
 
-        readonly ushort[][] known = new ushort[GameSetup.MaxPlayers][]; readonly ConcurrentDictionary<int, int> spotted = new ConcurrentDictionary<int, int>();
-        /// <summary>Seit welchem Zeitabschnitt eine Seite jedes Feld der Karte kannte; siehe <see cref="Vision.Take"/>.</summary>
-        public ushort[] Known(int team) => known[team];
-        /// <summary>Hatte diese Seite das Gebäude bis dahin schon gesehen?</summary>
-        public bool Spotted(int team, int building, int tick) => spotted.TryGetValue(building * GameSetup.MaxPlayers + team, out int t) && t <= tick;
+        /// <summary>Was jede Seite bis zu welchem Takt gesehen hatte.</summary>
+        public readonly Witness Eyes;
 
         readonly SaveGame tape; readonly Thread thread; readonly List<Snapshot> stops = new List<Snapshot>(); World world;
         volatile int tick; volatile bool stop, ready; volatile Note[] notes = Array.Empty<Note>(); volatile Fight[] fights = Array.Empty<Fight>();
@@ -43,7 +39,7 @@ namespace Grenzmark.Net
         /// <param name="size">Kantenlänge der Karte.</param>
         public Chronicle(SaveGame tape, int size)
         {
-            this.tape = tape; Length = tape.Turns.Count * Protocol.TicksPerTurn; Heat = new int[Length / Span + 1]; foreach (var s in tape.Setup.Slots) if (s.Type != SlotType.Closed && s.Type != SlotType.Open) known[s.Team] ??= new ushort[size * size];
+            this.tape = tape; Length = tape.Turns.Count * Protocol.TicksPerTurn; Heat = new int[Length / Span + 1]; Eyes = new Witness(tape.Setup, size);
             thread = new Thread(Run) { IsBackground = true, Name = "Grenzmark-Chronik", Priority = ThreadPriority.BelowNormal }; thread.Start();
         }
         void Run()
@@ -51,10 +47,10 @@ namespace Grenzmark.Net
             try
             {
                 var w = new World(tape.Setup); var log = new List<Note>(); var open = new List<Fight>(); var all = new List<Fight>(); int every = 1200, next = 0; var era = new int[GameSetup.MaxPlayers]; var out_ = new bool[GameSetup.MaxPlayers]; bool over = false;
-                foreach (var p in w.Players) { era[p.Id] = p.Era; out_[p.Id] = p.Defeated; } var eyes = new List<(int Team, Vision Vision)>(); for (int t = 0; t < known.Length; t++) if (known[t] != null) eyes.Add((t, new Vision(w, t))); var seen = new List<byte>();
+                foreach (var p in w.Players) { era[p.Id] = p.Era; out_[p.Id] = p.Defeated; }
                 foreach (var turn in tape.Turns)
                 {
-                    if (stop) return; if (w.Tick % Glance == 0) Look();
+                    if (stop) return; if (w.Tick % Witness.Glance == 0) Eyes.Look(w);
                     if (w.Tick >= next) { stops.Add(new Snapshot(w)); if (stops.Count > Most) { every *= 2; for (int i = stops.Count - 1; i > 0; i--) if (stops[i].Tick % every != 0) stops.RemoveAt(i); } next = w.Tick - w.Tick % every + every; }
                     for (int i = 0; i < Protocol.TicksPerTurn; i++) { w.Step(i == 0 ? turn : null); foreach (var e in w.Events) See(e); w.Events.Clear(); }
                     foreach (var p in w.Players)
@@ -66,13 +62,7 @@ namespace Grenzmark.Net
                     if (w.Tick % Span < Protocol.TicksPerTurn) for (int i = open.Count - 1; i >= 0; i--) if (w.Tick - open[i].Last > Lull) { Close(open[i]); open.RemoveAt(i); }
                     tick = w.Tick;
                 }
-                foreach (var f in open) Close(f); Look(); world = w; ready = !stop;
-
-                void Look()
-                {
-                    foreach (var (_, v) in eyes) v.Update(); foreach (var (t, v) in eyes) v.Note(known[t]);
-                    foreach (var b in w.Buildings) { while (seen.Count <= b.Id) seen.Add(0); foreach (var (t, v) in eyes) if ((seen[b.Id] >> t & 1) == 0 && (w.TeamOf(b.Owner) == t || v.Visible(b))) { seen[b.Id] |= (byte)(1 << t); spotted[b.Id * GameSetup.MaxPlayers + t] = w.Tick; } }
-                }
+                foreach (var f in open) Close(f); Eyes.Look(w); world = w; ready = !stop;
 
                 void Add(What what, int player, string text, int x = -1, int y = -1) { log.Add(new Note { Tick = w.Tick, Player = player, What = what, Text = text, X = x < 0 ? -1 : x / (float)Defs.One, Y = y < 0 ? -1 : y / (float)Defs.One }); notes = log.ToArray(); }
                 void See(SimEvent e)

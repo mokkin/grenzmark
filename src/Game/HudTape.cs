@@ -6,10 +6,10 @@ using Godot;
 
 namespace Grenzmark.Game
 {
-    /// <summary>Anzeige beim Ansehen einer Aufzeichnung: Zeitleiste mit Gefechten und Wendepunkten, Tabelle der Spieler, Einstieg ins eigene Spiel.</summary>
+    /// <summary>Anzeige beim Zusehen: Tabelle der Spieler; in Aufzeichnungen dazu die Zeitleiste mit Gefechten und Wendepunkten und der Einstieg ins eigene Spiel. Die Leiste der Zuschauer im Netz steht in HudNet.cs.</summary>
     sealed partial class Hud
     {
-        const float ReelW = 880, ReelH = 86; Rect ReelBox => new Rect((Ui.W - ReelW) / 2, 42, ReelW, ReelH);
+        float ReelW => m.Live ? 690 : 880; float ReelH => m.Live ? 44 : 86; Rect ReelBox => new Rect((Ui.W - ReelW) / 2, 42, ReelW, ReelH);
         Rect ReelBar { get { var b = ReelBox; return new Rect(b.x + 12, b.y + 46, b.width - 24, 30); } }
         /// <summary>So viel weiter unten beginnt alles andere, wenn oben die Zeitleiste liegt.</summary>
         float Below => m.Watching ? ReelH + 8 : 0;
@@ -20,13 +20,14 @@ namespace Grenzmark.Game
         /// <summary>Alles, was beim Zusehen über dem Bild liegt.</summary>
         void Viewing()
         {
-            bool leap = m.Client.CatchingUp; if (!leap) leapAt = App.Now; Ui.Live = !Modal; reelNote = null; Shadowed(); if (!leap) { HealthBars(); Heads(); Steps(); DragBox(); }
-            TopBar(); if (!leap) { Terms(); Floats(); LogLines(); MoodPanel(); } Points(); Reel();
+            if (!m.Arrived && m.Live) { Loading(); return; } bool leap = m.Client.CatchingUp && m.Replay; if (!leap) leapAt = App.Now; Ui.Live = !Modal; reelNote = null; Shadowed(); if (!leap) { HealthBars(); Heads(); Steps(); DragBox(); Beacons(); }
+            TopBar(); if (!leap) { Terms(); Floats(); LogLines(); MoodPanel(); } Points(); if (m.Live) Gallery(); else Reel(); Standstill();
             Ui.Panel(Bottom); Roster(); if (!leap) Info(); Minimap();
             float under = ReelBox.yMax + 6; if (note != null) { reelNote = note; reelX = noteX; if (noteY > 40) under = noteY; note = null; noteY = 40; }
             float drop = 0; if (reelNote != null) { var part = reelNote.Split('\n'); float w = 0; foreach (string s in part) w = Mathf.Max(w, Ui.Width(s, Ui.Text)); w = Mathf.Min(400, w + 4); float h = Ui.Height(reelNote, Ui.Text, w) + 16; var r = new Rect(Mathf.Clamp(reelX, 8, Ui.W - w - 30), under, w + 22, h); Ui.Panel(r); Ui.Label(new Rect(r.x + 11, r.y + 8, w, h), reelNote, Ui.Text); drop = h + 6; }
-            if (leap) { if (App.Now - leapAt > .25f) Banner($"Springe zu {When(m.Client.Goal)} …", drop); } else if (m.Client.Ended) Banner(W.Over ? Verdict() : "Hier endet die Aufzeichnung.", drop); else if (!W.Over) overAt = App.Now; else if (App.Now - overAt < 7) Banner(Verdict(), drop);
-            Ui.Live = true; if (options || menu) Menu(); if (ShowHelp) Help(() => { ShowHelp = false; Halt(); }); if (ask != Question.None) Ask();
+            Chat(); if (m.Live) { if (m.Client.CatchingUp) Banner("Dein Spiel holt auf …", drop); else if (W.Over && !ShowEnd) Banner(Verdict(), drop); }
+            else if (leap) { if (App.Now - leapAt > .25f) Banner($"Springe zu {When(m.Client.Goal)} …", drop); } else if (m.Client.Ended) Banner(W.Over ? Verdict() : "Hier endet die Aufzeichnung.", drop); else if (!W.Over) overAt = App.Now; else if (App.Now - overAt < 7) Banner(Verdict(), drop);
+            Ui.Live = true; if (ask != Question.None) Ask(); else if (ShowHelp) Help(() => { ShowHelp = false; Halt(); }); else if (options || menu) Menu(); else if (Gathering) Gather(); else if (ShowEnd) End();
         }
         /// <summary>Leichter Schatten hinter der Leiste, damit sie sich auch vor hellem Boden abhebt.</summary>
         void Shadowed() { var b = ReelBox; for (int i = 1; i < 5; i++) Ui.Fill_(new Rect(b.x - i * 1.5f, b.yMax, b.width + i * 3, i * 1.5f), new Color(0, 0, 0, .07f)); }
@@ -44,8 +45,7 @@ namespace Grenzmark.Game
             foreach (float p in Match.Paces) { var r = Next(p < 1 ? 38 : 32, p == 8 ? 12 : 3); if (Ui.SlotBtn(r, on: Mathf.IsEqualApprox(c.Speed, p))) { c.Speed = p; Sound.I.Play(Art.Sfx.Click); } Ui.Label(r, p < 1 ? "½×" : $"{p:0}×", Ui.Middle); Hint(r, p < 1 ? "Halbes Tempo\nTasten Plus und Minus" : p == 1 ? "Wie damals gespielt\nTasten Plus und Minus" : $"{p:0}-faches Tempo\nTasten Plus und Minus"); }
             Ui.Label(Next(128, 8), $"{When(W.Tick)} / {When(c.Length)}", Ui.Label16, Ui.Gold);
             var fight = Next(44); if (Ui.SlotBtn(fight, c.Past.Fights.Count > 0)) m.ToFight(In.Shift); Ui.Swords(new Vector2(fight.x + 22, fight.y + 14), 8, new Color(.95f, .9f, .8f, c.Past.Fights.Count > 0 ? 1 : .35f)); Hint(fight, "Zum nächsten Gefecht springen\nTaste N, mit Umschalt zum vorigen");
-            var play = new Rect(b.xMax - 12 - 138, y, 138, H); var view = new Rect(play.x - 6 - 184, y, 184, H);
-            if (Ui.Btn(view, "")) m.Regard(m.Me, !m.AllSeeing); Ui.Eye(new Vector2(view.x + 18, view.y + 14), 8, m.AllSeeing ? new Color(.96f, .93f, .82f) : Util.Team(m.Me).Lerp(Colors.White, .4f)); Ui.Label(new Rect(view.x + 34, view.y, view.width - 40, H), m.AllSeeing ? "Alles sichtbar" : Clip("Sicht: " + m.P.Name, Ui.Entry, view.width - 42), Ui.Entry); Hint(view, m.AllSeeing ? $"Jetzt ist die ganze Karte aufgedeckt.\nKlick zeigt nur, was {m.P.Name} gerade sieht. Taste V" : $"Zu sehen ist nur, was {m.P.Name} sah und kannte.\nKlick deckt alles auf. Taste V");
+            var play = new Rect(b.xMax - 12 - 138, y, 138, H); Sight(new Rect(play.x - 6 - 184, y, 184, H), "sah und kannte");
             if (Ui.Btn(play, "Ab hier spielen", CanFork)) { heir = m.P.Defeated ? W.Players[Array.FindIndex(W.Players, Heirs)].Id : m.Me; ask = Question.Fork; Halt(); } Hint(play, CanFork ? "Die Partie an dieser Stelle selbst übernehmen\nDie Aufzeichnung bleibt erhalten." : "Die Partie ist hier schon entschieden.");
             Bar(ReelBar);
         }

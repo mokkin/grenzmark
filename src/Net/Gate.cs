@@ -13,7 +13,7 @@ namespace Grenzmark.Net
     {
         internal readonly uint Guest; internal IPEndPoint Way; internal readonly Strand Strand; internal volatile bool Leaving, Gone; internal long LeftAt;
         internal UdpPipe(uint guest, IPEndPoint way, Action<UdpPipe, byte[], int> send) { Guest = guest; Way = way; Strand = new Strand(Gate.Head, (d, n) => send(this, d, n)); }
-        public override string Remote => Way.ToString();
+        public override string Remote => Way.ToString(); public override IPEndPoint At => Way; public override bool Udp => true; public override bool Ready => Strand.Backlog < 1 << 20;
         public override int Read(byte[] into, int at, int most) { int n = Strand.Read(into, at, most); return n == 0 && Gone ? -1 : n; }
         public override int Rtt => Strand.Rtt;
         public override void Write(byte[] data) { if (Gone || Strand.Backlog > 32 << 20) throw new IOException("Die Gegenseite ist fort."); Strand.Write(data); }
@@ -23,7 +23,7 @@ namespace Grenzmark.Net
     /// <summary>
     /// Der UDP-Anschluss eines Rechners für Partien über das Internet. Er erfragt bei STUN-Servern, unter welcher Adresse ihn die Welt sieht, und klopft an:
     /// Schickt jede Seite der anderen ein Paket, halten beide Router die Antwort für erwünscht und lassen sie durch. Der Gast nimmt den ersten Weg, auf dem ihn jemand hört.
-    /// Alles trägt den Schlüssel der Einladung; was ihn nicht hat, bleibt unbeantwortet. Läuft in einem eigenen Thread.
+    /// Alles trägt den Schlüssel der Einladung; was ihn nicht hat, bleibt unbeantwortet. Fällt der Gastgeber aus, wird einer der Gäste zum Gastgeber, am selben Anschluss und mit demselben Schlüssel. Läuft in einem eigenen Thread.
     /// </summary>
     sealed class Gate : IDisposable
     {
@@ -32,25 +32,21 @@ namespace Grenzmark.Net
         /// <summary>Wer uns sagt, wie wir von außen aussehen. Die Umgebungsvariable GRENZMARK_STUN ersetzt die Liste, getrennt durch Kommas.</summary>
         internal static string[] Mirrors = (Environment.GetEnvironmentVariable("GRENZMARK_STUN") ?? "stun.cloudflare.com:3478,stun.l.google.com:19302,stun.sipgate.net:3478,stun.nextcloud.com:443").Split(',', StringSplitOptions.RemoveEmptyEntries);
         sealed class Mirror { public Task<IPAddress[]> Name; public int Port, Tries; public IPEndPoint At, Seen; public long Asked = -100000; public readonly byte[] Id = Guid.NewGuid().ToByteArray().AsSpan(0, 12).ToArray(); }
-        /// <summary>Ein Gast, dessen Antwort vorliegt: Wir klopfen bei ihm an, damit unser Router seine Pakete einlässt.</summary>
+        /// <summary>Jemand sucht einen Gastgeber: wo er anklopft und wer ihn dort hört. Me ist die Kennung, unter der er sich meldet.</summary>
+        internal sealed class Errand { public readonly uint Me = (uint)Invite.Dice() | 1; public readonly List<IPEndPoint> Goals = new List<IPEndPoint>(); public long Last = -100000; public readonly long Since = Environment.TickCount64; public readonly TaskCompletionSource<Pipe> Found = new TaskCompletionSource<Pipe>(TaskCreationOptions.RunContinuationsAsynchronously); public Task<Pipe> Met => Found.Task; }
+        /// <summary>Ein Gast, dessen Wege bekannt sind: Wir klopfen bei ihm an, damit unser Router seine Pakete einlässt. Guest 0 = wer immer dort sitzt.</summary>
         internal sealed class Call { public uint Guest; public List<IPEndPoint> Ways; public long Since, Last = -100000; public UdpPipe Pipe; }
 
-        readonly bool host; readonly ulong key; readonly byte[] sign = new byte[Head]; readonly Socket four, six; readonly Thread thread; readonly object gate = new object(); volatile bool closing;
+        volatile bool host; readonly ulong key; readonly byte[] sign = new byte[Head]; readonly Socket four, six; readonly Thread thread; readonly object gate = new object(); volatile bool closing;
         readonly List<Mirror> mirrors = new List<Mirror>(); readonly Dictionary<uint, UdpPipe> pipes = new Dictionary<uint, UdpPipe>(); readonly Dictionary<uint, long> past = new Dictionary<uint, long>();
-        readonly Queue<UdpPipe> arrivals = new Queue<UdpPipe>(); readonly List<Call> calls = new List<Call>(); readonly List<IPEndPoint> goals = new List<IPEndPoint>(); readonly long begun = Environment.TickCount64; long knocked = -100000;
-        readonly TaskCompletionSource<Pipe> met = new TaskCompletionSource<Pipe>(TaskCreationOptions.RunContinuationsAsynchronously);
-        /// <summary>Kennung dieses Gastes.</summary>
-        public uint Me { get; } public int Port { get; } public bool HasSix => six != null;
-        /// <summary>Beim Gast: fertig, sobald ihn der Gastgeber hört.</summary>
-        public Task<Pipe> Met => met.Task;
+        readonly Queue<UdpPipe> arrivals = new Queue<UdpPipe>(); readonly List<Call> calls = new List<Call>(); readonly List<Errand> errands = new List<Errand>(); readonly long begun = Environment.TickCount64;
+        public int Port { get; } public ulong Key => key;
 
-        /// <summary>Gastgeber: wartet auf Gäste, möglichst am gewünschten Anschluss.</summary>
-        public Gate(ulong key, int port) : this(key, port, true, 0) { }
-        /// <summary>Gast: klopft auf allen Wegen der Einladung an.</summary>
-        public Gate(Invite invite, int port) : this(invite.Key, port, false, (uint)Invite.Dice() | 1) { lock (gate) goals.AddRange(invite.Ways); }
-        Gate(ulong key, int port, bool host, uint me)
+        /// <param name="host">Wartet auf Gäste. Sonst antwortet er niemandem, bis <see cref="Host"/> ihn dazu macht.</param>
+        /// <param name="port">Möglichst dieser Anschluss, sonst irgendeiner.</param>
+        public Gate(ulong key, int port, bool host)
         {
-            this.key = key; this.host = host; Me = me; BitConverter.TryWriteBytes(new Span<byte>(sign, 1, 8), key);
+            this.key = key; this.host = host; BitConverter.TryWriteBytes(new Span<byte>(sign, 1, 8), key);
             four = Open(AddressFamily.InterNetwork, port) ?? Open(AddressFamily.InterNetwork, 0) ?? throw new SocketException((int)SocketError.AddressAlreadyInUse); Port = ((IPEndPoint)four.LocalEndPoint).Port; six = Open(AddressFamily.InterNetworkV6, Port);
             foreach (string s in Mirrors) { int i = s.LastIndexOf(':'); if (i < 1 || !int.TryParse(s.AsSpan(i + 1), out int p)) continue; string name = s.Substring(0, i).Trim(); mirrors.Add(new Mirror { Port = p, Name = Task.Run(() => Dns.GetHostAddresses(name)) }); }
             thread = new Thread(Run) { IsBackground = true, Name = "Grenzmark-Internet" }; thread.Start();
@@ -67,6 +63,13 @@ namespace Grenzmark.Net
             }
             catch (Exception e) when (e is SocketException || e is NotSupportedException) { s?.Dispose(); return null; }
         }
+
+        /// <summary>Klopft auf allen diesen Wegen an, bis ein Gastgeber hört. Mehrere Suchen laufen nebeneinander.</summary>
+        public Errand Seek(IEnumerable<IPEndPoint> ways) { var e = new Errand(); e.Goals.AddRange(ways); lock (gate) { if (closing) e.Found.TrySetException(new IOException("Abgebrochen.")); else errands.Add(e); } return e; }
+        /// <summary>Gibt eine Suche auf. Ein Weg, der schon gefunden ist, bleibt.</summary>
+        public void Drop(Errand e) { lock (gate) errands.Remove(e); e.Found.TrySetException(new IOException("Abgebrochen.")); }
+        /// <summary>Ab jetzt führt dieser Rechner die Partie: Er lässt Gäste ein und klopft bei allen an, die zu ihm finden sollen.</summary>
+        public void Host(IEnumerable<IPEndPoint> ways) { lock (gate) { host = true; var c = new Call { Ways = new List<IPEndPoint>(ways), Since = Environment.TickCount64 }; if (calls.Count > 40) calls.RemoveAt(0); if (c.Ways.Count > 0) calls.Add(c); } }
 
         // ------------------------------------------------------------ Von außen
         /// <summary>Adressen, unter denen uns die STUN-Server sehen; ohne Doppelte.</summary>
@@ -95,7 +98,7 @@ namespace Grenzmark.Net
             var buf = new byte[2048]; var read = new List<Socket>(); long end = long.MaxValue;
             while (true)
             {
-                long now = Environment.TickCount64; if (closing && end == long.MaxValue) { end = now + 700; lock (gate) foreach (var p in pipes.Values) p.Dispose(); }
+                long now = Environment.TickCount64; if (closing && end == long.MaxValue) { end = now + 700; lock (gate) { foreach (var p in pipes.Values) p.Dispose(); foreach (var e in errands) e.Found.TrySetException(new IOException("Abgebrochen.")); errands.Clear(); } }
                 read.Clear(); read.Add(four); if (six != null) read.Add(six);
                 try { Socket.Select(read, null, null, 2000); } catch (SocketException) { Thread.Sleep(2); }
                 lock (gate)
@@ -107,13 +110,14 @@ namespace Grenzmark.Net
                             try { if (i > 0 && s.Available == 0) break; n = s.ReceiveFrom(buf, ref from); } catch (SocketException e) { if (e.SocketErrorCode == SocketError.WouldBlock) break; continue; }
                             Handle(buf, n, (IPEndPoint)from, Environment.TickCount64);
                         }
-                    now = Environment.TickCount64; if (!closing) { Look(now); if (host) Hailing(now); else Knocking(now); }
+                    now = Environment.TickCount64; if (!closing) { Look(now); if (host) Hailing(now); Knocking(now); }
                     List<UdpPipe> done = null; foreach (var p in pipes.Values) { p.Strand.Step(now); if (p.Leaving) { if (p.LeftAt == 0) p.LeftAt = now; if (p.Strand.Settled || p.Gone || now - p.LeftAt > 3000) (done ??= new List<UdpPipe>()).Add(p); } }
                     if (done != null) foreach (var p in done) { pipes.Remove(p.Guest); past[p.Guest] = now; for (int i = 0; i < 2; i++) Say(Over, p.Guest, p.Way); }
+                    if (past.Count > 400) { var old = new List<uint>(); foreach (var (g, t) in past) if (now - t > 60000) old.Add(g); foreach (uint g in old) past.Remove(g); }
                     if (closing && (pipes.Count == 0 || now > end)) break;
                 }
             }
-            four.Dispose(); six?.Dispose(); met.TrySetException(new IOException("Abgebrochen."));
+            four.Dispose(); six?.Dispose();
         }
 
         void Handle(byte[] d, int n, IPEndPoint from, long now)
@@ -125,9 +129,9 @@ namespace Grenzmark.Net
                 case Knock: if (host && !closing) Say(past.ContainsKey(guest) ? Over : Welcome, guest, from); break;
                 case Hail:
                     // Hier hat der Gastgeber angeklopft: Dieser Weg führt also zu ihm, auch wenn er nicht in der Einladung stand
-                    if (host || guest != Me || met.Task.IsCompleted) break; if (!goals.Contains(from) && goals.Count < 16) goals.Add(from); Say(Knock, Me, from); break;
+                    foreach (var q in errands) if ((guest == 0 || q.Me == guest) && !q.Met.IsCompleted) { if (!q.Goals.Contains(from) && q.Goals.Count < 16) q.Goals.Add(from); Say(Knock, q.Me, from); } break;
                 case Welcome:
-                    if (host || guest != Me || p != null || met.Task.IsCompleted) break; pipes[Me] = p = new UdpPipe(Me, from, Ship); met.TrySetResult(p); break;
+                    if (p != null || !(errands.Find(q => q.Me == guest) is Errand e) || e.Met.IsCompleted) break; pipes[guest] = p = new UdpPipe(guest, from, Ship); if (!e.Found.TrySetResult(p)) p.Dispose(); break;
                 case Data:
                     if (p == null)
                     {
@@ -135,7 +139,7 @@ namespace Grenzmark.Net
                         pipes[guest] = p = new UdpPipe(guest, from, Ship); arrivals.Enqueue(p); var c = calls.Find(q => q.Guest == guest); if (c != null) c.Pipe = p;
                     }
                     if (!p.Way.Equals(from)) p.Way = from; p.Strand.Receive(d, Head, n - Head, now); break;
-                case Over: if (p != null) p.Gone = true; else if (!host && guest == Me) met.TrySetException(new IOException("Der Gastgeber hat aufgelegt.")); break;
+                case Over: if (p != null) p.Gone = true; else errands.Find(q => q.Me == guest)?.Found.TrySetException(new IOException("Der Gastgeber hat aufgelegt.")); break;
             }
         }
         void Say(byte what, uint guest, IPEndPoint to) { var d = new byte[Head]; Buffer.BlockCopy(sign, 0, d, 0, Head); d[0] = what; BitConverter.TryWriteBytes(new Span<byte>(d, 9, 4), guest); Throw(d, Head, to); }
@@ -157,7 +161,7 @@ namespace Grenzmark.Net
         }
         void Knocking(long now)
         {
-            if (met.Task.IsCompleted) return; long age = now - begun; if (now - knocked < (age < 20000 ? 200 : 500)) return; knocked = now; foreach (var w in goals) Say(Knock, Me, w);
+            foreach (var e in errands) if (!e.Met.IsCompleted && now - e.Last >= (now - e.Since < 20000 ? 200 : 500)) { e.Last = now; foreach (var w in e.Goals) Say(Knock, e.Me, w); }
         }
 
         // ------------------------------------------------------------ STUN (RFC 5389)

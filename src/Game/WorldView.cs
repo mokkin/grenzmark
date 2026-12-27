@@ -69,7 +69,7 @@ namespace Grenzmark.Game
             critters = new Critters(W, Land, Vision, lit); AddChild(critters);
             // Zeichenvorschrift für Baustellen schon beim Laden übersetzen, unter der Erde und nur kurz: Sonst stockt das Bild beim ersten Hausbau
             var home = W.Players[Me]; var early = new MeshInstance3D { Mesh = stone, MaterialOverride = Foggy(Util.Shaded("site")), Position = Util.At(home.StartX, -.5f, home.StartY) }; AddChild(early); GetTree().CreateTimer(3).Timeout += () => { if (IsInstanceValid(early)) early.QueueFree(); };
-            ping = Flat(pingMat); Muster();
+            ping = Flat(pingMat); Muster(); Kindle();
 
             var groups = new Dictionary<int, Herd>();
             foreach (var e in W.Nodes)
@@ -114,6 +114,14 @@ namespace Grenzmark.Game
             || e.IsBuilding && visuals.TryGetValue(e.Id, out var v) && v.Seen);
         public void Ping(Vector2 p, bool hostile) { ping.Position = Util.At(p.X, Top(p.X, p.Y) + .06f, p.Y); pingAt = now; pingMat.AlbedoColor = hostile ? new Color(1, .35f, .2f, .9f) : new Color(.5f, 1, .5f, .9f); }
 
+        /// <summary>Das Nachrechnen ist fertig: Alles steht gleich dort, wo es hingehört, und die eigene Seite kennt, was sie bis dahin gesehen hat.</summary>
+        public void Caught(Witness past)
+        {
+            swift = true; Refresh(); swift = false; lastVision = W.Tick; Vision.Update(); if (past == null) return; int team = W.TeamOf(Me);
+            Vision.Learn(past.Known(team)); foreach (var v in visuals.Values) if (v.E.IsBuilding && (W.TeamOf(v.E.Owner) == team || past.Spotted(team, v.E.Id, W.Tick))) v.Seen = true;
+        }
+        /// <summary>Was inzwischen verschwunden ist, verschwindet ohne Aufhebens.</summary>
+        bool swift;
         void Refresh()
         {
             if (W.Nodes.Count != nodeCount)
@@ -128,7 +136,7 @@ namespace Grenzmark.Game
                             {
                                 // Der Baum kippt um und hinterlässt einen Stumpf
                                 var pose = NodePose(cut); stumps.Mesh.SetInstanceTransform(stumps.Items.Count, new Transform3D(new Basis(Vector3.Up, cut.Id), pose.Origin)); stumps.Items.Add(cut); stumps.Mesh.VisibleInstanceCount = stumps.Items.Count;
-                                if (Vision.Visible(cut.X, cut.Y) && falling.Count < 12) { var go = new MeshInstance3D { Mesh = h.Mesh.Mesh, MaterialOverride = leaf, Transform = pose }; AddChild(go); falling.Add((go, now, MeshData.Hash(cut.Id, 8) * 6.28f)); }
+                                if (!swift && Vision.Visible(cut.X, cut.Y) && falling.Count < 12) { var go = new MeshInstance3D { Mesh = h.Mesh.Mesh, MaterialOverride = leaf, Transform = pose }; AddChild(go); falling.Add((go, now, MeshData.Hash(cut.Id, 8) * 6.28f)); }
                             }
                             // Letzten Eintrag in die Lücke ziehen
                             int last = h.Items.Count - 1; h.Items[i] = h.Items[last]; h.Items.RemoveAt(last);
@@ -138,7 +146,7 @@ namespace Grenzmark.Game
             }
             alive.Clear(); Sync(W.Markers); Sync(W.Buildings); Sync(W.Units); Sync(W.Animals); Shrines(); foreach (var u in W.Units) if (u.Crew != null && u.Crew.Count > 0) Sync(u.Crew); foreach (var b in W.Buildings) if (b.Crew != null && b.Crew.Count > 0) Sync(b.Crew);
             gone.Clear(); foreach (var kv in visuals) if (!alive.Contains(kv.Key)) gone.Add(kv.Key);
-            foreach (int id in gone) { var v = visuals[id]; visuals.Remove(id); if (v.E.Kind == Kind.Relic) { v.Go.QueueFree(); continue; } if (v.E.IsAnimal || v.E.Left) continue; if (v.Go != null ? v.Go.Visible : v.Shown) { v.DeadAt = now; v.Beat = v.E.IsUnit ? 0 : v.Beat; dying.Add(v); if (v.Go != null) { if (v.E.Kind != Kind.Weir) Dust(v); Strew(v.E); if (v.E.Kind == Kind.Harbor || v.E.Kind == Kind.Weir) Wreck(v.E.X * Util.F, v.E.Y * Util.F, v.E.Size * .55f, v.Yaw, v.E.Size * 6, v.E.Id, true); } } else { v.Go?.QueueFree(); v.Deck?.QueueFree(); } }
+            foreach (int id in gone) { var v = visuals[id]; visuals.Remove(id); if (v.E.Kind == Kind.Relic || swift) { v.Go?.QueueFree(); v.Scaffold?.QueueFree(); v.Deck?.QueueFree(); continue; } if (v.E.IsAnimal || v.E.Left) continue; if (v.Go != null ? v.Go.Visible : v.Shown) { v.DeadAt = now; v.Beat = v.E.IsUnit ? 0 : v.Beat; dying.Add(v); if (v.Go != null) { if (v.E.Kind != Kind.Weir) Dust(v); Strew(v.E); if (v.E.Kind == Kind.Harbor || v.E.Kind == Kind.Weir) Wreck(v.E.X * Util.F, v.E.Y * Util.F, v.E.Size * .55f, v.Yaw, v.E.Size * 6, v.E.Id, true); } } else { v.Go?.QueueFree(); v.Deck?.QueueFree(); } }
         }
         ModelCache.Baked Attire(Entity e) => ModelCache.Get(e.Kind, e.Owner, e.Owner < 0 ? Faction.Boehmen : W.Players[e.Owner].Faction, e.Kind == Kind.Lord ? 0 : e.Kind == Kind.Relic ? e.Id % 3 + 3 * e.Term : e.Id);
         void Sync(List<Entity> list)
@@ -379,7 +387,7 @@ namespace Grenzmark.Game
             Seep(); Ruins(); critters.Tick(dt, Focus, Distance); AtSea();
             foreach (var b in batches.Values) b.Flush(); crowd.Flush();
             if (planted != Options.Detail) { planted = Options.Detail; scape.Plant(lit, leaf, planted == 0 ? 0 : planted == 1 ? 5 : 12); }
-            Shots(alpha); Rings(alpha, selection); Routes(selection); Marches(selection, alpha); Rallies(dt, selection); Zones(selection); Lineup();
+            Shots(alpha); Rings(alpha, selection); Routes(selection); Marches(selection, alpha); Rallies(dt, selection); Zones(selection); Lineup(); Flares();
         }
 
         /// <summary>Wachen auf dem Wehrgang blicken ins Vorfeld: zu den Seiten ohne Anschluss, die von den eigenen Häusern wegführen.</summary>

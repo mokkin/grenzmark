@@ -11,7 +11,9 @@ namespace Grenzmark.Art
         // Truppen der Franken, Wikinger und Osmanen
         Musket, Hurl, Roar,
         // Überfälle, Sturmglocke, Bekehrung
-        Horn, Fanfare, Tocsin, Knell, Sermon }
+        Horn, Fanfare, Tocsin, Knell, Sermon,
+        // Zeichen eines Verbündeten
+        Signal }
 
     /// <summary>Eine Eigenschwingung eines Körpers: Frequenz, Nachklingzeit bis -60 dB, Stärke.</summary>
     struct Mode { public float F, T60, A; public Mode(float f, float t60, float a) { F = f; T60 = t60; A = a; } }
@@ -521,7 +523,7 @@ namespace Grenzmark.Art
                 // ------------------------------------------------ Völkertruppen, siehe TonesFolk.cs
                 case Sfx.Musket: return Musket(new Track(2.4f, seed)); case Sfx.Hurl: return Hurl(new Track(1.1f, seed)); case Sfx.Roar: return Roar(new Track(2.3f, seed), v);
                 // ------------------------------------------------ Überfälle, siehe TonesRaid.cs
-                case Sfx.Tocsin: return Tocsin(new Track(8, seed), v); case Sfx.Knell: return Knell(new Track(6.5f, seed)); case Sfx.Sermon: return Sermon(new Track(3.2f, seed), v);
+                case Sfx.Tocsin: return Tocsin(new Track(8, seed), v); case Sfx.Knell: return Knell(new Track(6.5f, seed)); case Sfx.Sermon: return Sermon(new Track(3.2f, seed), v); case Sfx.Signal: return Signal(new Track(3, seed));
 
                 // ------------------------------------------------ Tiere
                 case Sfx.Bleat:

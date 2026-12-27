@@ -53,6 +53,7 @@ namespace Grenzmark.Game
                 case Ev.WonderDone: Note(e.Text + " (Leertaste)", Golden); Point(x, z); Sound.I.Play(Sfx.Peal, .9f); View.Glory(x, z, 4.5f, 60); View.Glory(x, z, 2.5f, 40); break;
                 case Ev.WonderLost: Note(e.Text + " (Leertaste)", Golden); Point(x, z); Sound.I.Play(ally ? Sfx.Gloom : Sfx.Capture, .9f); if (vol > 0) { Hear(Sfx.Collapse, vol); Hear(Sfx.CaveIn, vol); Rig.Shake(vol); } View.Billow(x, z, 3.2f); View.Billow(x + 1.4f, z - .9f, 2.4f); View.Billow(x - 1.3f, z + .8f, 2.4f); break;
                 case Ev.Herald: case Ev.Onset: case Ev.Repelled: case Ev.Lord: case Ev.Convert: case Ev.Sermon: case Ev.Bell: Alarum(e, x, z, seen, mine, vol, side); break;
+                case Ev.Signal: case Ev.Answer: Signalled(e, x, z, side); break;
                 case Ev.Aid: if (!mine) break; Note(e.Text, Golden); Sound.I.Play(Sfx.Coins, .8f); break;
                 case Ev.Coins: if (!mine) break; Hud.Float(View.Over(x, z, 1.5f), e.Text, new Color(.93f, .95f, 1)); if (vol > 0) Hear(Sfx.Coins, vol * .8f); break;
             }

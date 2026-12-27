@@ -2,7 +2,7 @@ using System;
 
 namespace Grenzmark.Art
 {
-    /// <summary>Sturmglocke und die Stimme des Heilkundigen, der jemanden bekehren will.</summary>
+    /// <summary>Sturmglocke, das Zeichen eines Verbündeten und die Stimme des Heilkundigen, der jemanden bekehren will.</summary>
     public static partial class Tones
     {
         /// <summary>Sturmläuten: eine einzige Glocke, hart und hastig geschlagen, Schlag und Gegenschlag nicht ganz gleich lang.</summary>
@@ -13,6 +13,12 @@ namespace Grenzmark.Art
                 float g = (i % 2 == 0 ? 1 : .76f) * MathF.Min(1, .72f + at) * MathF.Min(1, (5.8f - at) / 1.5f) * t.Between(.86f, 1); t.Pan = i % 2 == 0 ? -.08f : .08f; t.Strike(at, g, .95f, .25f, bell); t.Strike(at, g * .15f, .4f, .4f, t.Iron(1050, 8, .06f)); t.Boom(at, 210, 150, .03f, .12f * g); at += (i % 2 == 0 ? .29f : .36f) * t.Between(.96f, 1.05f);
             }
             t.Pan = 0; t.Dull(6000); t.Space(1.9f, .42f, 3000); return t.Finish(-18);
+        }
+        /// <summary>Ein Verbündeter gibt ein Zeichen: zwei kurze Trommelschläge, dann hell zwei kleine Glocken, die zweite eine Quinte höher.</summary>
+        static float[] Signal(Track t)
+        {
+            foreach (var (at, g) in new[] { (.005f, .75f), (.135f, 1f) }) { t.Boom(at, 200, 122, .07f, .62f * g, .03f); t.Hiss(at, .12f, .45f * g, Fall(.028f, .0006f), At(260), At(3600)); }
+            var low = Bell(t, 784, 1.3f, .45f); var high = Bell(t, 1174.7f, 1.6f, .45f); t.Pan = -.15f; t.Strike(.275f, .7f, .5f, .2f, low); t.Pan = .15f; t.Strike(.41f, .95f, .5f, .2f, high); t.Pan = 0; t.Dull(6500); t.Space(1.4f, .4f, 3400); return t.Finish(-21);
         }
         /// <summary>Entwarnung: dieselbe Glocke, drei ruhige Schläge.</summary>
         static float[] Knell(Track t)

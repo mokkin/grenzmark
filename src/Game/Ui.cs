@@ -86,7 +86,7 @@ namespace Grenzmark.Game
                 font = ThemeDB.FallbackFont;
                 bold = new FontVariation { BaseFont = font, VariationEmbolden = .7f };
             }
-            screen = size; Scale = size.Y / 900f * Options.UiScale; cmds.Clear(); Live = true; blink++;
+            screen = size; Scale = size.Y / 900f * Options.UiScale; cmds.Clear(); Live = true; blink++; Keys?.Clear();
             if (In.Down(MouseButton.Left)) { press = Mouse; focusBefore = focus; focus = null; }
         }
         static Rect2 S(Rect r) => new Rect2(r.x * Scale, r.y * Scale, r.width * Scale, r.height * Scale);
@@ -164,10 +164,12 @@ namespace Grenzmark.Game
         }
         public static bool Btn(Rect r, string s, bool enabled = true)
         {
-            bool hit = Face(r, enabled); Label(r, s, Label16, enabled ? Text.Color : new Color(.55f, .52f, .47f));
+            bool hit = Face(r, enabled); Label(r, s, Label16, enabled ? Text.Color : new Color(.55f, .52f, .47f)); if (Keys != null && Live) Keys[s] = (r, enabled);
             if (hit) Sound.I.Play(Sfx.Click);
             return hit;
         }
+        /// <summary>Für Probeläufe: wo die Knöpfe dieses Bildes stehen und ob sie sich drücken lassen.</summary>
+        internal static Dictionary<string, (Rect At, bool On)> Keys;
         public static bool SlotBtn(Rect r, bool enabled = true, bool on = false) => Face(r, enabled, on);
         /// <summary>Reiter; der offene ist eingerastet.</summary>
         public static bool Tab(Rect r, string s, bool on) { bool hit = Face(r, true, on) && !on; if (hit) Sound.I.Play(Sfx.Click); Label(r, s, Middle, on ? Colors.White : Text.Color); return hit; }

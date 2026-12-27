@@ -232,6 +232,10 @@ namespace Grenzmark.Game
         public static string Broker { get => Get("vermittler", ""); set => Set("vermittler", value); }
         /// <summary>Der UDP-Anschluss, mit dem dieser Rechner zuletzt zu Gast war. Mit demselben findet er nach einem Abbruch leichter zurück.</summary>
         public static int Door { get => Get("anschluss", 0); set => Set("anschluss", value); }
+        /// <summary>Zufällige Kennung dieses Rechners. Daran erkennt eine Partie im Netz, wer nach einem Abbruch auf seinen Platz zurückkommt.</summary>
+        public static ulong Id { get { if (ulong.TryParse(Get("kennung", ""), out ulong id) && id != 0) return id; id = Net.Invite.Dice(); Set("kennung", id.ToString()); return id; } }
+        /// <summary>Wen der Gastgeber zuletzt zusehen ließ.</summary>
+        public static Net.Eyes Eyes { get => (Net.Eyes)Mathf.Clamp(Get("zuschauer", (int)Net.Eyes.Later), 0, 2); set => Set("zuschauer", (int)value); }
         public static float Volume { get => Get("vol", .6f); set => Set("vol", value); }
         public static float Music { get => Get("music", .55f); set => Set("music", value); }
         public static float UiScale { get => Get("ui", 1f); set => Set("ui", value); }
