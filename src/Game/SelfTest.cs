@@ -278,8 +278,8 @@ namespace Grenzmark.Game
             }
             var other = new Vector2(w.Size * .5f, w.Size * .5f); await Gui(Ui.W - 131, Ui.H - 126); Check((m.Rig.Focus - other).Length() < w.Size * .12f, "Klick auf die Übersichtskarte springt zur Mitte");
             await Tap(Key.F5); int saved = w.Tick; await Tap(Key.Escape); Check(m.Hud.Modal, "Esc öffnet das Menü"); await Shot("09-menue"); App.I.Leave(); await Frames(10); Check(App.I.Match == null, "zurück im Hauptmenü");
-            await Gui(cx, 253 + 58 * 2); await Frames(20); await Shot("10-laden"); await Gui(cx + 426 - 8 - 88 - 6 - 100 - 6 - 70, 195 + 56 + 30);
-            Check(await Until(() => App.I.Match != null && App.I.Match.W.Tick > saved, 30), "Spielstand geladen und läuft weiter");
+            await Gui(cx, 253 + 58 * 2); await Frames(20); await Shot("10-laden"); await Press("Weiterspielen");
+            Check(await Until(() => App.I.Match != null && App.I.Match.Solo && App.I.Match.W.Tick > saved + 20, 30), "Spielstand geladen und läuft weiter");
         }
         /// <summary>Partie im Schnelldurchlauf ohne Bildausgabe, danach entwickelte Siedlungen ansehen.</summary>
         async Task Late()

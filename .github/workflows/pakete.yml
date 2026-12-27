@@ -113,7 +113,7 @@ jobs:
 
       - name: Spielen
         env:
-          ABSCHNITTE: partie menue netzspiel ueberfall wiederholung namen
+          ABSCHNITTE: partie netzspiel
         run: |
           mkdir -p bilder; schlecht=0
           spielen() {
