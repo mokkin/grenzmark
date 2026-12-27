@@ -386,7 +386,7 @@ namespace Grenzmark.Game
             }
             Seep(); Ruins(); critters.Tick(dt, Focus, Distance); AtSea();
             foreach (var b in batches.Values) b.Flush(); crowd.Flush();
-            if (planted != Options.Detail) { planted = Options.Detail; scape.Plant(lit, leaf, planted == 0 ? 0 : planted == 1 ? 5 : 12); }
+            if (planted != Options.Detail) { planted = Options.Detail; scape.Plant(lit, leaf, planted == 0 ? 0 : planted == 1 ? 8 : 18); }
             Shots(alpha); Rings(alpha, selection); Routes(selection); Marches(selection, alpha); Rallies(dt, selection); Zones(selection); Lineup(); Flares();
         }
 

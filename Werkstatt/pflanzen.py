@@ -1,0 +1,223 @@
+"""
+Setzt aus einzelnen Blatt-, Nadel- und Halmaufnahmen (CC0) ganze Zweige, Kräuter und Grasbüschel zusammen und zeichnet sie mit Blender als Kacheln
+für die Laubkarten des Spiels. Je Lage 1024 × 1024 Bildpunkte: <nr>-<name>.farbe (Farbe im Verhältnis zur mittleren) und .form (Neigung, Deckkraft).
+Aufruf: python pflanzen.py [name…]
+"""
+import math, os, sys, tempfile
+import bpy, numpy as np
+from PIL import Image
+from scipy import ndimage as nd
+import quellen as q
+
+N = 1024; ZIEL = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'stoffe'); rnd = np.random.default_rng(5)
+def zuf(a, b): return float(rnd.uniform(a, b))
+def einheit(v): return v / max(1e-9, np.linalg.norm(v))
+
+class Vorlage:
+    """Eine Aufnahme mit mehreren Blättern: Ausschnitte in Bildkoordinaten (0 bis 1, v nach oben) und wo der Stiel sitzt."""
+    alle = {}
+    def __init__(s, name, stiel='u', kaesten=None, teil='', wahl=None, hell=1.0, satt=1.0, ton=(1, 1, 1), weg=(), mind=.05):
+        k = q.ambientcg(name) if name[0].isupper() else q.blattwerk(name, teil); s.name = name; s.stiel = stiel
+        f = np.asarray(Image.open(k['farbe']).convert('RGB').resize((2048, 2048)), np.float32) / 255; m = np.asarray(Image.open(k['deckung']).convert('L').resize((2048, 2048)), np.float32) / 255
+        if kaesten is None:
+            l, _ = nd.label(m > .4); kaesten = [(b[1].start / 2048, 1 - b[0].stop / 2048, b[1].stop / 2048, 1 - b[0].start / 2048) for b in nd.find_objects(l) if max(b[0].stop - b[0].start, b[1].stop - b[1].start) > 2048 * mind]
+        if len(weg):   # Fremdes, das in die Ausschnitte ragt
+            l, _ = nd.label(m > .4); teile = [i + 1 for i, b in enumerate(nd.find_objects(l)) if max(b[0].stop - b[0].start, b[1].stop - b[1].start) > 100]
+            for i in weg: m = np.where(nd.binary_dilation(l == teile[i], iterations=4), 0, m)
+        l, _ = nd.label(m > .4); duenn = [i + 1 for i, b in enumerate(nd.find_objects(l)) if min(b[0].stop - b[0].start, b[1].stop - b[1].start) < 16]; m = np.where(nd.binary_dilation(np.isin(l, duenn), iterations=2), 0, m)
+        s.kaesten = [kaesten[i] for i in wahl] if wahl else kaesten
+        f = np.where(f <= .04045, f / 12.92, ((f + .055) / 1.055) ** 2.4); g = f.mean(-1, keepdims=True); f = np.clip((g + (f - g) * satt) * hell * np.array(ton, np.float32), 0, 1)
+        # Farbe über den Rand hinausziehen, damit kein Hintergrund durchschimmert
+        weit = nd.distance_transform_edt(m < .6, return_distances=False, return_indices=True); f = f[weit[0], weit[1]]
+        n = np.asarray(Image.open(k['form']).convert('RGB').resize((2048, 2048)), np.float32) / 255
+        def bild(a, b): i = bpy.data.images.new(name + b, 2048, 2048, alpha=True, float_buffer=True); i.colorspace_settings.name = 'Non-Color'; i.pixels.foreach_set(a[::-1].ravel()); i.pack(); return i
+        s.farbe = bild(np.dstack([f, m]).astype(np.float32), '-f'); s.form = bild(np.dstack([n, np.ones_like(m)]).astype(np.float32), '-n'); s.stoff = s.mach()
+    def mach(s):
+        """Zwei Stoffe: beleuchtet für die Farbe, leuchtend mit der Neigung zur Kamera hin."""
+        r = []
+        for art in ('farbe', 'form'):
+            m = bpy.data.materials.new(s.name + art); m.use_nodes = True; t = m.node_tree; t.nodes.clear(); L = t.links.new; k = lambda n, **w: (lambda x: ([setattr(x, a, b) for a, b in w.items()], x)[1])(t.nodes.new(n))
+            f = k('ShaderNodeTexImage', image=s.farbe); aus = k('ShaderNodeOutputMaterial'); mix = k('ShaderNodeMixShader'); durch = k('ShaderNodeBsdfTransparent'); L(f.outputs['Alpha'], mix.inputs[0]); L(durch.outputs[0], mix.inputs[1])
+            if art == 'farbe':
+                ton = k('ShaderNodeAttribute', attribute_name='ton'); mal = k('ShaderNodeMix', data_type='RGBA', blend_type='MULTIPLY'); mal.inputs['Factor'].default_value = 1; L(f.outputs['Color'], mal.inputs['A']); L(ton.outputs['Color'], mal.inputs['B'])
+                b = k('ShaderNodeBsdfDiffuse'); L(mal.outputs['Result'], b.inputs['Color']); L(b.outputs[0], mix.inputs[2])
+            else:
+                n = k('ShaderNodeTexImage', image=s.form); nm = k('ShaderNodeNormalMap'); nm.inputs['Strength'].default_value = .8; L(n.outputs['Color'], nm.inputs['Color']); geo = k('ShaderNodeNewGeometry')
+                # Rückseiten zur Kamera drehen
+                v = k('ShaderNodeVectorTransform', vector_type='NORMAL', convert_from='WORLD', convert_to='CAMERA'); L(nm.outputs[0], v.inputs[0]); mu = k('ShaderNodeVectorMath', operation='MULTIPLY_ADD'); mu.inputs[1].default_value = (.5, .5, -.5); mu.inputs[2].default_value = (.5, .5, .5); L(v.outputs[0], mu.inputs[0])
+                e = k('ShaderNodeEmission'); L(mu.outputs[0], e.inputs['Color']); L(e.outputs[0], mix.inputs[2])
+            L(mix.outputs[0], aus.inputs[0]); r.append(m)
+        return r
+
+class Stiel:
+    """Einfarbiger Stoff für Äste und Stängel."""
+    def __init__(s, farbe):
+        s.stoff = []
+        for art in ('farbe', 'form'):
+            m = bpy.data.materials.new('stiel' + art); m.use_nodes = True; t = m.node_tree; t.nodes.clear(); L = t.links.new; aus = t.nodes.new('ShaderNodeOutputMaterial')
+            if art == 'farbe': b = t.nodes.new('ShaderNodeBsdfDiffuse'); b.inputs['Color'].default_value = (*farbe, 1); L(b.outputs[0], aus.inputs[0])
+            else:
+                geo = t.nodes.new('ShaderNodeNewGeometry'); v = t.nodes.new('ShaderNodeVectorTransform'); v.vector_type = 'NORMAL'; v.convert_from = 'WORLD'; v.convert_to = 'CAMERA'; L(geo.outputs['Normal'], v.inputs[0])
+                mu = t.nodes.new('ShaderNodeVectorMath'); mu.operation = 'MULTIPLY_ADD'; mu.inputs[1].default_value = (.5, .5, -.5); mu.inputs[2].default_value = (.5, .5, .5); L(v.outputs[0], mu.inputs[0]); e = t.nodes.new('ShaderNodeEmission'); L(mu.outputs[0], e.inputs['Color']); L(e.outputs[0], aus.inputs[0])
+            s.stoff.append(m)
+
+class Netz:
+    """Sammelt Blätter und Stiele für eine Kachel."""
+    def __init__(s): s.v, s.f, s.uv, s.m, s.ton, s.stoffe = [], [], [], [], [], []
+    def nr(s, stoff):
+        if stoff not in s.stoffe: s.stoffe.append(stoff)
+        return s.stoffe.index(stoff)
+    def gitter(s, p, uv, stoff, ton=(1, 1, 1)):
+        """p und uv als Felder [längs, quer]."""
+        a, b = p.shape[:2]; o = len(s.v); s.v += [tuple(x) for x in p.reshape(-1, 3)]; m = s.nr(stoff)
+        for i in range(a - 1):
+            for j in range(b - 1):
+                e = [(i, j), (i, j + 1), (i + 1, j + 1), (i + 1, j)]; s.f.append([o + x * b + y for x, y in e]); s.uv += [tuple(uv[x, y]) for x, y in e]; s.m.append(m); s.ton += [(*ton, 1)] * 4
+    def blatt(s, vor, i, fuss, dir, oben, laenge, biegung=0.5, falz=0.12, ton=(1, 1, 1), breit=1.0, dreh=0.0, stufen=5):
+        """Ein Blatt aus der Vorlage: vom Fuß in Richtung dir, Oberseite nach oben; es biegt sich über seine Länge nach unten."""
+        x0, y0, x1, y1 = vor.kaesten[i % len(vor.kaesten)]; w, h = x1 - x0, y1 - y0
+        if vor.stiel in 'lr': w, h = h, w
+        d = einheit(np.asarray(dir, float)); o = np.asarray(oben, float); o = einheit(o - d * (o @ d)); quer = np.cross(d, o)
+        if dreh: quer, o = quer * math.cos(dreh) + o * math.sin(dreh), o * math.cos(dreh) - quer * math.sin(dreh)
+        b = laenge * w / h * breit; t = np.linspace(0, 1, stufen); wink = biegung * t; dt = laenge / (stufen - 1); mitte = [np.asarray(fuss, float)]
+        for k in range(1, stufen): a = (wink[k] + wink[k - 1]) / 2; mitte.append(mitte[-1] + (d * math.cos(a) - o * math.sin(a)) * dt)
+        p = np.zeros((stufen, 3, 3)); uv = np.zeros((stufen, 3, 2))
+        for k in range(stufen):
+            hoch = o * math.cos(wink[k]) + d * math.sin(wink[k])
+            for j, e in enumerate((-1, 0, 1)):
+                p[k, j] = mitte[k] + quer * (e * b / 2) + hoch * (falz * b * abs(e))
+                u, v = (e + 1) / 2, t[k]; uv[k, j] = {'u': (x0 + u * (x1 - x0), y0 + v * (y1 - y0)), 'o': (x1 - u * (x1 - x0), y1 - v * (y1 - y0)), 'r': (x1 - v * (x1 - x0), y0 + u * (y1 - y0)), 'l': (x0 + v * (x1 - x0), y1 - u * (y1 - y0))}[vor.stiel]
+        s.gitter(p, uv, vor, ton); return mitte[-1]
+    def rohr(s, punkte, r0, r1, stoff, ecken=6):
+        punkte = [np.asarray(p, float) for p in punkte]; n = len(punkte); p = np.zeros((n, ecken + 1, 3))
+        for k in range(n):
+            t = einheit(punkte[min(n - 1, k + 1)] - punkte[max(0, k - 1)]); a = einheit(np.cross(t, (0, 0, 1) if abs(t[2]) < .9 else (1, 0, 0))); b = np.cross(t, a); r = r0 + (r1 - r0) * k / (n - 1)
+            for j in range(ecken + 1): w = 2 * math.pi * j / ecken; p[k, j] = punkte[k] + (a * math.cos(w) + b * math.sin(w)) * r
+        s.gitter(p, np.zeros((n, ecken + 1, 2)), stoff)
+
+def szene():
+    bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; sc.render.engine = 'CYCLES'; c = sc.cycles; c.device = 'CPU'; c.max_bounces = 1; c.diffuse_bounces = 1; c.transparent_max_bounces = 48; c.use_denoising = False; c.pixel_filter_type = 'BLACKMAN_HARRIS'; c.filter_width = 1.2
+    sc.render.threads_mode = 'FIXED'; sc.render.threads = int(os.environ.get('KERNE', 4)); sc.render.film_transparent = True; sc.view_settings.view_transform = 'Raw'; sc.render.image_settings.file_format = 'OPEN_EXR'; sc.render.image_settings.color_depth = '32'; sc.render.image_settings.color_mode = 'RGBA'
+    w = bpy.data.worlds.new('Welt'); sc.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (1, 1, 1, 1)
+    k = bpy.data.cameras.new('Kamera'); k.type = 'ORTHO'; o = bpy.data.objects.new('Kamera', k); sc.collection.objects.link(o); sc.camera = o; o.location = (0, 0, 20); k.clip_end = 60; return sc
+
+def kachel(sc, netz, hoch, breit, px, py, proben=40, hub=0.0):
+    """Zeichnet, was zwischen ±breit/2 und ±hoch/2 (um hub nach oben versetzt) liegt; gibt Farbe (geradezu), Neigung und Deckkraft."""
+    sc.camera.location = (0, hub, 20)
+    me = bpy.data.meshes.new('n'); me.from_pydata(netz.v, [], netz.f); uv = me.uv_layers.new(name='uv'); uv.data.foreach_set('uv', np.asarray(netz.uv, np.float32).ravel()); ton = me.color_attributes.new('ton', 'FLOAT_COLOR', 'CORNER'); ton.data.foreach_set('color', np.asarray(netz.ton, np.float32).ravel())
+    ob = bpy.data.objects.new('n', me); sc.collection.objects.link(ob); me.polygons.foreach_set('use_smooth', np.ones(len(netz.f), bool)); r = []; sc.camera.data.ortho_scale = max(hoch, breit); sc.render.resolution_x, sc.render.resolution_y = px, py; pfad = tempfile.mktemp('.exr')
+    for art in (0, 1):
+        me.materials.clear(); [me.materials.append(x.stoff[art]) for x in netz.stoffe]; me.polygons.foreach_set('material_index', np.asarray(netz.m, np.int32)); me.update(); sc.cycles.samples = proben if art == 0 else 24; sc.render.filepath = pfad; bpy.ops.render.render(write_still=True)
+        im = bpy.data.images.load(pfad); a = np.zeros(px * py * 4, np.float32); im.pixels.foreach_get(a); r.append(a.reshape(py, px, 4)[::-1].copy()); bpy.data.images.remove(im); os.remove(pfad)
+    bpy.data.objects.remove(ob); bpy.data.meshes.remove(me); d = r[0][..., 3]; w = np.maximum(d, 1e-4)[..., None]; f = r[0][..., :3] / w; n = r[1][..., :3] / np.maximum(r[1][..., 3:], 1e-4) * 2 - 1; hinten = n[..., 2] < 0; n[hinten] *= -1
+    return f, n, d
+
+def schreibe(nr, name, teile, mittel=None):
+    """teile: (x, y, Farbe, Neigung, Deckkraft) in Bildpunkten."""
+    f = np.zeros((N, N, 3), np.float32); n = np.zeros((N, N, 3), np.float32); d = np.zeros((N, N), np.float32)
+    for x, y, a, b, c in teile: h, w = c.shape; f[y:y + h, x:x + w] = a; n[y:y + h, x:x + w] = b; d[y:y + h, x:x + w] = c
+    voll = d > .5; m = f[voll].mean(0); weit = nd.distance_transform_edt(~voll, return_distances=False, return_indices=True); f = f[weit[0], weit[1]]; n = n[weit[0], weit[1]]; g = np.clip(np.sqrt(np.clip(f / m, 0, 4) / 4), 0, 1); weich = nd.gaussian_filter((~voll).astype(np.float32), 6)[..., None]; g = g * (1 - weich) + .5 * weich * 1.0
+    n = n / np.maximum(np.linalg.norm(n, axis=-1, keepdims=True), 1e-4); b = lambda v: np.clip(v * 255 + .5, 0, 255).astype(np.uint8)
+    Image.fromarray(b(g)).save(f'{ZIEL}/{nr:02}-{name}.farbe', 'WEBP', quality=86, method=6); Image.fromarray(np.vstack([b(n[..., 0] * .5 + .5), b(n[..., 1] * .5 + .5), b(d)])).save(f'{ZIEL}/{nr:02}-{name}.form', 'WEBP', quality=84, method=6)
+    print(f'{nr} {name:9} {(os.path.getsize(f"{ZIEL}/{nr:02}-{name}.farbe") + os.path.getsize(f"{ZIEL}/{nr:02}-{name}.form")) // 1024:5} KB  mittlere Farbe linear ({m[0]:.3f}, {m[1]:.3f}, {m[2]:.3f})  gedeckt {voll.mean():.2f}', flush=True)
+
+# ---------------------------------------------------------------- Zweige
+def bogen(a, ziel, hub=0.0, n=8, wirr=0.0):
+    """Leicht gekrümmter Weg von a nach ziel."""
+    a, z = np.asarray(a, float), np.asarray(ziel, float); quer = np.cross(einheit(z - a), (0, 0, 1)); w = zuf(-wirr, wirr); return [a + (z - a) * t + quer * (w * math.sin(t * math.pi)) + np.array((0, 0, hub * math.sin(t * math.pi))) for t in np.linspace(0, 1, n)]
+def entlang(weg, t): x = t * (len(weg) - 1); i = min(len(weg) - 2, int(x)); return weg[i] + (weg[i + 1] - weg[i]) * (x - i), einheit(weg[i + 1] - weg[i])
+def spross(netz, vor, weg, r, stiel, laub, abstand, winkel, streu, ton, ende=1, hang=0.0):
+    """Blätter wechselständig an einem Zweig, eins oder mehrere an der Spitze."""
+    netz.rohr(weg, r, r * .35, stiel); lang = sum(np.linalg.norm(b - a) for a, b in zip(weg, weg[1:])); n = max(2, int(lang / abstand))
+    for i in range(n + ende):
+        t = min(1, (i + .6) / n); p, d = entlang(weg, t); seite = (1 if i % 2 else -1) if i < n else zuf(-.5, .5); w = math.radians(winkel) * seite * (1 - .45 * t) + zuf(-streu, streu); quer = einheit(np.cross(d, (0, 0, 1))); ri = d * math.cos(w) + quer * math.sin(w) + np.array((0, 0, zuf(-.35, .35) - hang)); l = laub * zuf(.72, 1.12) * (1 - .25 * abs(t - .45)); h = zuf(.72, 1.18); fb = (ton[0] * h * zuf(.92, 1.1), ton[1] * h, ton[2] * h * zuf(.8, 1.1))
+        netz.blatt(vor, int(rnd.integers(0, 99)), p, ri, np.array((zuf(-.45, .45), zuf(-.45, .45), 1)), l, zuf(.15, .75), zuf(.02, .16), fb, dreh=zuf(-.35, .35))
+
+def laubzweig(vor, stiel, laub, dicht, winkel=42, buschel=False, hang=0.0, ton=(1, 1, 1), rund=.86):
+    """Belaubter Ast in der Aufsicht: Hauptast von unten nach oben, Seitenäste in Fächern, in zwei Schichten übereinander."""
+    k = Netz(); achse = bogen((zuf(-.05, .05), -1.0, -.25), (zuf(-.08, .08), .62, .05), .06, 10, .07); k.rohr(achse, .022, .008, stiel); aeste = 11
+    for schicht in range(3):
+        for i in range(aeste):
+            t = .10 + .86 * (i + zuf(0, .7)) / aeste; p, d = entlang(achse, min(1, t)); seite = 1 if (i + schicht) % 2 else -1; w = math.radians(zuf(40, 68) * (1 - .55 * max(0, t - .5))) * seite; ri = np.array((d[0] * math.cos(w) + d[1] * math.sin(w), d[1] * math.cos(w) - d[0] * math.sin(w), 0)); weit = rund * math.sqrt(max(.06, 1 - ((t - .52) / .62) ** 2)) * zuf(.72, 1.02); hoehe = (schicht - 1) * .16 + zuf(-.05, .05)
+            ziel = p + ri * weit + np.array((0, 0, hoehe)); weg = bogen(p, ziel, .05, 7, .06); spross(k, vor, weg, .009, stiel, laub, laub * dicht, winkel, .35, ton, 3 if buschel else 1, hang)
+            for j in range(2): 
+                a, e = entlang(weg, zuf(.3, .75)); w2 = math.radians(zuf(30, 60)) * (1 if j else -1); r2 = np.array((e[0] * math.cos(w2) + e[1] * math.sin(w2), e[1] * math.cos(w2) - e[0] * math.sin(w2), zuf(-.15, .15))); spross(k, vor, bogen(a, a + r2 * weit * zuf(.3, .5), .02, 4, .03), .006, stiel, laub, laub * dicht, winkel, .35, ton, 3 if buschel else 1, hang)
+    return k
+def nadelast(vor, stiel, wahl):
+    """Fichtenast in der Aufsicht: dreieckiger Wedel, Seitenzweige gegenständig, Spitze oben. 1 breit, 2 hoch."""
+    k = Netz(); achse = bogen((0, -1.0, -.02), (zuf(-.03, .03), .72, 0), .05, 12, .03); k.rohr(achse, .020, .006, stiel); n = 15
+    for schicht in range(2):
+        for i in range(n):
+            t = .06 + .90 * i / (n - 1); p, d = entlang(achse, t); l = (.50 * (1 - t) ** .72 + .13) * zuf(.86, 1.08) * (1 if schicht == 0 else .72)
+            for seite in (-1, 1):
+                w = math.radians(zuf(50, 62) - 14 * t) * seite; ri = np.array((d[0] * math.cos(w) + d[1] * math.sin(w), d[1] * math.cos(w) - d[0] * math.sin(w), zuf(-.18, .05) + .28 * schicht)); h = zuf(.78, 1.16); j = wahl[int(rnd.integers(0, len(wahl)))]; k.blatt(vor, j, p + np.array((0, 0, .012 * i * (.3 + schicht))), ri, (0, 0, 1), l, zuf(.05, .30), .0, (h * zuf(.9, 1.08), h, h * zuf(.85, 1.05)), zuf(.85, 1.05), zuf(-.3, .3))
+    k.blatt(vor, wahl[0], entlang(achse, .95)[0] + np.array((0, 0, .2)), (0, 1, .1), (0, 0, 1), .34, .1, 0); return k
+def kiefernast(vor, stiel):
+    """Kiefernzweig: Nadelbüschel an den Enden kurzer, aufstrebender Triebe."""
+    k = Netz(); achse = bogen((0, -1.0, -.3), (zuf(-.1, .1), .35, 0), .1, 9, .10); k.rohr(achse, .030, .012, stiel)
+    for i in range(30):
+        t = .22 + .78 * (i / 29) ** .8; p, d = entlang(achse, t); a = i * 2.4 + zuf(-.4, .4); weit = zuf(.12, .62) * (1.15 - .4 * t); ziel = p + np.array((math.cos(a) * weit, math.sin(a) * weit * .8 + .10, zuf(.0, .35))); ziel[1] = min(ziel[1], .62); weg = bogen(p, ziel, .03, 5, .05); k.rohr(weg, .011, .007, stiel); e = entlang(weg, 1)[1]
+        for j in range(4):
+            h = zuf(.72, 1.2); ri = e * .7 + np.array((zuf(-.7, .7), zuf(-.7, .7), zuf(.0, .8))); k.blatt(vor, j, ziel - e * .06, ri, (zuf(-.4, .4), zuf(-.4, .4), 1), zuf(.36, .50), zuf(-.3, .3), .0, (h * .95, h, h * .9), 1.05, zuf(-.9, .9))
+    return k
+def bueschel(halme, n, hoch, weit, ton, dicht=.10, aehren=None, zahl=0, blumen=None, blumenzahl=0, breite=1.0, stiel=None, kippen=.55):
+    """Grasbüschel von der Seite, Fuß in der Mitte unten: Kachel 1 × 1, Boden bei y = -0,5. Gezeichnet wird in der x-y-Ebene, z zeigt zum Betrachter."""
+    k = Netz()
+    for i in range(n):
+        a = zuf(0, 2 * math.pi); r = dicht * math.sqrt(zuf(0, 1)); fuss = np.array((math.cos(a) * r, -.52, math.sin(a) * r * .8)); s = zuf(.55, 1) * hoch * (1 - .25 * r / dicht); aus = np.array((math.cos(a) * zuf(.4, 1) + zuf(-.4, .4), 0, math.sin(a) * .8)); ri = np.array((0, 1, 0)) + aus * weit * zuf(.25, .8); h = zuf(.62, 1.22); t = ton[int(rnd.integers(0, len(ton)))]
+        oben = np.array((0, .4, 1.0)) - aus * .8; k.blatt(halme, int(rnd.integers(0, 99)), fuss, ri, oben, s, zuf(.2, 1.5) * kippen, .1, (t[0] * h, t[1] * h, t[2] * h), breite, zuf(-.7, .7), 7)
+    for i in range(zahl): a = zuf(-1, 1); h = zuf(.8, 1.15); k.blatt(aehren, i + int(rnd.integers(0, 4)), (a * dicht, -.5, zuf(-.05, .1)), (a * weit * .8 + zuf(-.1, .1), 1, zuf(-.1, .2)), (0, 0, 1), hoch * zuf(1.0, 1.22), zuf(-.25, .25), 0, (h, h, h), 1, 0, 7)
+    for i in range(blumenzahl):
+        a = zuf(-1, 1); fuss = np.array((a * dicht, -.5, zuf(-.05, .1))); ende = np.array((a * weit * .62 + zuf(-.05, .05), -.5 + hoch * zuf(.70, 1.05), zuf(.0, .15))); k.rohr(bogen(fuss, ende, 0, 5, .03), .005, .004, stiel, 4); g = zuf(.085, .125); o = np.array((zuf(-.5, .5), zuf(.25, 1.0), 1.0)); d = einheit(np.cross(o, (1, .2, 0))); k.blatt(blumen, int(rnd.integers(0, 99)), ende - d * g / 2 + np.array((0, 0, .03)), d, o, g, 0, .04, (1, 1, 1), 1, 0, 3)
+    return k
+
+def lage(name):
+    sc = szene(); braun, gruen, rinde = Stiel((.11, .075, .045)), Stiel((.13, .19, .05)), Stiel((.075, .055, .042)); t = []; vier = [(0, 0), (512, 0), (0, 512), (512, 512)]
+    def zweige(mach, breit=2.36):
+        for x, y in vier: t.append((x, y, *kachel(sc, mach(), breit, breit, 512, 512, hub=breit / 2 - 1)))
+    if name == 'eiche': v = Vorlage('LeafSet016', hell=.62, satt=.95, ton=(.86, 1, .80)); zweige(lambda: laubzweig(v, braun, .165, .62, 48, True)); schreibe(33, name, t)
+    if name == 'buche': v = Vorlage('LeafSet024', hell=1.0, satt=1.0); zweige(lambda: laubzweig(v, braun, .125, .60, 46)); schreibe(34, name, t)
+    if name == 'birkenlaub': v = Vorlage('LeafSet014', hell=.72, satt=.95, ton=(1, 1, .8)); zweige(lambda: laubzweig(v, braun, .100, .50, 50, False, .25, rund=.84)); schreibe(35, name, t)
+    if name == 'ahorn': v = Vorlage('LeafSet010', hell=.95, satt=.92); zweige(lambda: laubzweig(v, braun, .175, .70, 55, True)); schreibe(36, name, t)
+    if name == 'fichte':
+        v = Vorlage('fir_tree_01', 'u', teil='twig_', wahl=[1, 2, 4, 6, 7], hell=1.5, satt=1.0, weg=[8]); 
+        for x in (0, 512): t.append((x, 0, *kachel(sc, nadelast(v, rinde, [0, 3, 4, 1, 3]), 2.0, 1.0, 512, 1024)))
+        schreibe(37, name, t)
+    if name == 'kiefernadeln': v = Vorlage('pine_tree_01', 'u', teil='twig_', wahl=[1], hell=1.7, satt=1.0, ton=(.92, 1, .95)); zweige(lambda: kiefernast(v, rinde)); schreibe(38, name, t)
+    if name == 'strauch':
+        v, w = Vorlage('LeafSet025', hell=.80, satt=.95), Vorlage('LeafSet014', hell=.62, satt=.95, ton=(.85, 1, .85)); zweige(lambda: laubzweig(v if len(t) < 2 else w, braun, .19 if len(t) < 2 else .17, .75, 60 if len(t) < 2 else 46, True)); schreibe(39, name, t)
+    if name == 'halme':
+        a, b, c = Vorlage('Foliage001', wahl=[0, 1, 2, 3, 5, 6, 7], hell=1.5, satt=.95, ton=(1.05, 1, .7)), Vorlage('Foliage002', mind=.6), Vorlage('Foliage003', hell=.9, mind=.5); bl = Vorlage('FlowerSet001', hell=.9); ge = Vorlage('celandine_01', 'u', [(.284, .129, .408, .258), (.458, .076, .562, .184), (.067, .044, .188, .174)], hell=1.1); gr = [(1, 1, 1), (.85, .95, .9), (1.2, 1.08, .9), (1.05, 1, .8)]; st = [(2.6, 1.9, 1.7), (2.1, 1.6, 1.4), (1.5, 1.35, 1.1), (3.0, 2.2, 2.0)]
+        for i in range(16):
+            r, s = divmod(i, 4)
+            if r == 0: k = bueschel(a, 170, .50 + .06 * s, .80, gr, .33, breite=.9)
+            elif r == 1: k = bueschel(a, 70, .66, .85, gr, .12, *((c, 7) if s < 2 else (None, 0)), blumen=bl if s == 2 else ge if s == 3 else None, blumenzahl=7 if s > 1 else 0, stiel=gruen)
+            elif r == 2: k = bueschel(a, 75, .70 + .05 * s, .9, st if s % 2 else st + gr, .12, b if s % 2 else c, 5)
+            else: k = bueschel(a, 46, .92, .45, gr, .10, b, 5, breite=1.35, kippen=.35)
+            t.append((s * 256, r * 256, *kachel(sc, k, 1.0, 1.0, 256, 256, 64)))
+        schreibe(40, name, t)
+    if name == 'kraut':
+        fa = Vorlage('fern_02', 'u', [(.313, .237, .456, .976), (.508, .500, .660, .974), (.714, .103, .837, .892), (.087, .050, .235, .889), (.511, .034, .629, .490)], hell=1.25); ne = Vorlage('LeafSet014', hell=.46, ton=(.8, 1, .8)); am = Vorlage('LeafSet024', hell=.8, ton=(.9, 1, .95)); bl = Vorlage('FlowerSet001', hell=.95); ge = Vorlage('celandine_01', 'u', [(.284, .129, .408, .258), (.458, .076, .562, .184), (.067, .044, .188, .174)], hell=1.15); sc_ = lambda k, w, h, px, py: kachel(sc, k, h, w, px, py, 64)
+        # Farnwedel: vier Spielarten zu 256 × 512
+        for i in range(4):
+            k = Netz(); k.blatt(fa, [0, 3, 2, 4][i], (0, -.98, 0), (0, 1, .1), (0, 0, 1), 1.92, .35, .05, (1, 1, 1), 1.75, 0, 12); t.append((i * 256, 0, *sc_(k, 1.0, 2.0, 256, 512)))
+        # Brennnesseln von der Seite, zwei zu 256 × 512
+        for i in range(2):
+            k = Netz(); weg = bogen((0, -1, 0), (zuf(-.06, .06), .72, 0), 0, 10, .05); k.rohr(weg, .014, .007, gruen)
+            for j in range(13):
+                u = .10 + .88 * j / 12; p, d = entlang(weg, u); l = .50 * (1 - .60 * u) + .06
+                for s in (0, 1): a = j * math.pi / 2 + s * math.pi + .55 + zuf(-.3, .3); h = zuf(.75, 1.25); k.blatt(ne, int(rnd.integers(0, 9)), p, (math.cos(a), .10 + .55 * u + zuf(-.1, .1), math.sin(a) * .8 + .25), (0, .8, .8), l * zuf(.85, 1.15), zuf(.5, 1.1), .12, (h, h, h), 1.1)
+            t.append((i * 256, 512, *sc_(k, 1.0, 2.0, 256, 512)))
+        # Blattrosette (Ampfer) in der Aufsicht, zwei zu 256 × 256
+        for i in range(2):
+            k = Netz()
+            for j in range(13): a = j * 2.4 + i; h = zuf(.8, 1.15); k.blatt(am, j, (0, 0, .02 * j), (math.cos(a), math.sin(a), .5), (0, 0, 1), .50 * (1 - .045 * j), .9, .08, (h, h, h), .62 if i else .8)
+            t.append((512 + i * 256, 512, *sc_(k, 1.0, 1.0, 256, 256)))
+        # Blüten von oben: Kamille, Scharbockskraut, dazu weiß eingefärbte für Mohn und Kornblume, je 128 × 128
+        for i, (v, n, g) in enumerate([(bl, 0, 1), (bl, 3, 1), (ge, 0, 1), (ge, 1, 1), (bl, 1, .9), (bl, 4, .9), (bl, 2, 1), (bl, 5, 1)]):
+            k = Netz(); k.blatt(v, n, (0, -.47, 0), (0, 1, 0), (0, 0, 1), .94, 0, .02, (g, g, g), 1, 0, 4); t.append((512 + i % 4 * 128, 768 + i // 4 * 128, *sc_(k, 1.0, 1.0, 128, 128)))
+        schreibe(41, name, t)
+
+ALLE = ['eiche', 'buche', 'birkenlaub', 'ahorn', 'fichte', 'kiefernadeln', 'strauch', 'halme', 'kraut']
+if __name__ == '__main__':
+    for x in sys.argv[1:] or ALLE: rnd = np.random.default_rng(5 + ALLE.index(x)); lage(x)

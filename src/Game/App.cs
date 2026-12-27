@@ -41,7 +41,7 @@ namespace Grenzmark.Game
         {
             var german = (System.Globalization.CultureInfo)System.Globalization.CultureInfo.InvariantCulture.Clone(); german.NumberFormat.NumberDecimalSeparator = ","; System.Globalization.CultureInfo.CurrentCulture = german;     // „4,2 Felder“, auf jedem Rechner
             I = this; joinHost = Options.LastHost; Icons.Host = this; Icons.Clear();
-            AddChild(new Sound()); AddChild(new Music()); ModelCache.Prepare();
+            Fabrics.Prepare(); AddChild(new Sound()); AddChild(new Music()); ModelCache.Prepare();
             cam = new Camera3D { Fov = 35, Near = .5f, Far = 260 }; AddChild(cam); cam.Current = true;
             Sun = Light(this, out Env);
             var layer = new CanvasLayer(); AddChild(layer);

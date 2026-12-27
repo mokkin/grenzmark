@@ -18,8 +18,8 @@ void vertex() {
 void fragment() {
 	vec2 p = world.xz;
 	float age = UV2.y, a = 0.0;
-	vec4 n1 = texture(detail, vec3(p * 0.62 + vec2(TIME * 0.021, -TIME * 0.013), float(WATER))), n2 = texture(detail, vec3(p.yx * 1.35 - vec2(TIME * 0.03, TIME * 0.017), float(WATER)));
-	float n3 = texture(detail, vec3(p * 2.7 + vec2(-TIME * 0.05, TIME * 0.04), float(WATER))).a;
+	vec4 n1 = texture(detail, vec3(p * 0.62 + vec2(TIME * 0.021, -TIME * 0.013), WAVES)), n2 = texture(detail, vec3(p.yx * 1.35 - vec2(TIME * 0.03, TIME * 0.017), WAVES));
+	float n3 = texture(detail, vec3(p * 2.7 + vec2(-TIME * 0.05, TIME * 0.04), WAVES)).a;
 	float torn = n1.a * 0.55 + n2.a * 0.45, soft = n1.r;
 	// Schaumnetz: feine Adern, die beim Altern übrig bleiben
 	float lace = max(smoothstep(0.76, 0.97, n1.a), 0.85 * smoothstep(0.82, 0.985, n2.a));

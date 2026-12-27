@@ -17,7 +17,7 @@ void vertex() {
 void fragment() {
 	vec3 f = fog_at(world);
 	float seen = f.r * f.r, u = abs(UV.y);
-	float dapple = texture(detail, vec3(world.xz * 0.9 + vec2(clock * 0.03, 0.0), float(WATER))).a;
+	float dapple = texture(detail, vec3(world.xz * 0.9 + vec2(clock * 0.03, 0.0), WAVES)).a;
 	vec3 c = mix(vec3(0.020, 0.060, 0.075), vec3(0.055, 0.150, 0.170), smoothstep(0.15, 0.95, u));
 	// Dreht sich der Fisch auf die Seite, glänzt die Flanke
 	float flash = pow(max(0.0, sin(clock * (0.55 + 0.05 * own.z) + own.x * 2.3)), 26.0) * smoothstep(1.0, 0.2, u) * (1.0 - UV.x);

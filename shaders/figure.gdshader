@@ -8,11 +8,11 @@ varying float foot;
 uniform sampler2D bones : filter_nearest, repeat_disable;
 
 void vertex() {
-	id = int(COLOR.a * 255.0 / 8.0 + 0.5);
+	id = int(COLOR.a * 255.0 / 4.0 + 0.25);
 	vec3 base = MODEL_MATRIX[3].xyz;
 	if (id == FLAG) VERTEX.x += (sin(TIME * 6.0 - UV.x * 6.5 + base.x * 1.7 + UV.y) * 0.05 + sin(TIME * 3.7 - UV.x * 4.0 + base.z) * 0.02) * UV.x;
 	// Stoffe in Spielerfarbe tragen im Netz nur ihre Helligkeit
-	if ((int(COLOR.a * 255.0 + 0.5) & 7) == 1) COLOR.rgb = min(COLOR.rgb / 0.75 * INSTANCE_CUSTOM.yzw, vec3(1.0));
+	if ((int(COLOR.a * 255.0 + 0.5) & 3) == 1) COLOR.rgb = min(COLOR.rgb / 0.75 * INSTANCE_CUSTOM.yzw, vec3(1.0));
 	int row = int(INSTANCE_CUSTOM.x + 0.5), both = int(UV2.x + 0.5), a = (both & 63) * 3, b = (both >> 6) * 3;
 	float w = UV2.y;
 	vec4 x = mix(texelFetch(bones, ivec2(a, row), 0), texelFetch(bones, ivec2(b, row), 0), w);

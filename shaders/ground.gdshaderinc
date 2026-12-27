@@ -1,15 +1,18 @@
-// Wald: Anteil im Kanal A des Rasters
 // Bodenarten, von Gelände und Gras gemeinsam genutzt.
-uniform sampler2D splat : filter_linear, repeat_disable;     // R Wiese, G Erde, B Nähe zum Meer, A Wald
+uniform sampler2D splat : filter_linear, repeat_disable;     // R trockene Wiese, G Erde, B Nähe zum Meer, A Wald
 uniform float map_size = 64.0;
-const vec3 GRASS_A = vec3(0.245, 0.29, 0.13);
-const vec3 GRASS_B = vec3(0.345, 0.335, 0.175);
-const vec3 DIRT_A = vec3(0.43, 0.335, 0.225);
-const vec3 SAND_A = vec3(0.60, 0.52, 0.38);
+const vec3 LUSH = vec3(0.198, 0.228, 0.086);
+const vec3 PALE = vec3(0.350, 0.322, 0.158);
 
 // x = Anteil trockene Wiese, y = Anteil Erde, z = Strand, w = Wald
 vec4 ground_mix(vec2 p, float n, float worn) {
 	vec2 q = p + vec2(sin(p.y * 1.7 + n * 5.0), cos(p.x * 1.9 + n * 4.0)) * 0.35 + (n - 0.45) * 1.6;
 	vec4 s = texture(splat, q / map_size);
 	return vec4(smoothstep(0.15, 0.85, s.r), max(s.g * (0.8 + 0.5 * n), worn * 1.05), s.b, s.a);
+}
+// Farbe der Wiese an dieser Stelle; danach färben sich auch die Halme. Großflächig wechseln satte Senken mit ausgeblichenen Kuppen.
+vec3 meadow(vec2 p, float dry) {
+	float wide = textureLod(detail, vec3(p * 0.017 + 0.2, NOISE), 3.0).r, near = textureLod(detail, vec3(p.yx * 0.071 + 0.6, NOISE), 2.0).r;
+	vec3 c = mix(LUSH, PALE, clamp(dry + (near - 0.45) * 0.9, 0.0, 1.0));
+	return c * mix(vec3(0.74, 0.84, 0.86), vec3(1.20, 1.10, 1.0), smoothstep(0.38, 0.58, wide));
 }

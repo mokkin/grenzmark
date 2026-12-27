@@ -1,39 +1,54 @@
 shader_type spatial;
-render_mode diffuse_lambert, specular_disabled, cull_disabled;
+render_mode diffuse_lambert, specular_disabled, cull_disabled, alpha_to_coverage;
 #include "common.gdshaderinc"
 #include "ground.gdshaderinc"
 uniform float dune = 0.0;                             // 1 = Strandhafer: steht im Sand, blassgrün mit strohigen Spitzen
-varying vec3 tone;
+const float HALME = 40.0;                             // Lage der Grasbüschel, 4 × 4 Kacheln
+varying vec3 soil;                                    // Farbe der Wiese an dieser Stelle
+varying vec4 look;                                    // Kachel (x, y), Höhe im Büschel, Licht
 varying float lamp;
 
 void vertex() {
 	vec3 root = MODEL_MATRIX[3].xyz;
 	vec2 p = vec2(root.x, -root.z);
 	vec3 f = fog_at(root);
-	float n = textureLod(detail, vec3(p.yx * 0.113, float(GRASS)), 2.0).r;
+	float n = textureLod(detail, vec3(p.yx * 0.113, NOISE), 2.0).r;
 	vec4 w = ground_mix(p, n, f.g);
-	float keep = 1.0 - smoothstep(0.22, 0.5, w.y);
+	float v = fract(sin(dot(p, vec2(12.9, 78.2))) * 43758.5), q = fract(v * 91.7);
+	float keep = 1.0 - smoothstep(0.30, 0.95, w.y + (v - 0.5) * 0.6);   // zur Erde hin werden die Büschel kleiner und seltener
 	keep = mix(keep, 1.0, dune);
 	keep *= 1.0 - smoothstep(0.02, 0.12, f.g);
 	keep *= 1.0 - 0.6 * smoothstep(0.3, 0.7, w.w);
-	float k = UV.x;                                   // 0 Wurzel, 1 Spitze
+	float k = 1.0 - UV.y;                             // 0 Wurzel, 1 Spitze
 	VERTEX *= keep;
 	vec3 at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float g = gust(at, TIME);
-	at.x += g * 0.05 * k * k; at.z += g * 0.03 * k * k;
+	at.x += g * 0.085 * k * k; at.z += g * 0.05 * k * k;
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
-	NORMAL = normalize(inverse(mat3(MODEL_MATRIX)) * vec3(0.0, 1.0, 0.0));
-	float v = fract(sin(dot(p, vec2(12.9, 78.2))) * 43758.5);
-	tone = mix(GRASS_A, GRASS_B, clamp(w.x + (v - 0.5) * 0.5, 0.0, 1.0)) * (0.74 + 0.52 * k + 0.5 * (n - 0.45)) * (0.9 + 0.25 * v) * f.r * f.r * clouds(root, TIME);
-	float wide = textureLod(detail, vec3(p * 0.017 + 0.2, float(GRASS)), 3.0).r;
-	tone *= mix(vec3(0.80, 0.86, 0.84), vec3(1.14, 1.08, 1.0), smoothstep(0.38, 0.58, wide));
-	tone = mix(tone, mix(vec3(0.27, 0.30, 0.15), vec3(0.56, 0.50, 0.30), k * 0.85 + (v - 0.5) * 0.4) * (0.62 + 0.55 * k) * f.r * f.r * clouds(root, TIME), dune);
+	NORMAL = normalize(inverse(mat3(MODEL_MATRIX)) * mix(normalize(mat3(MODEL_MATRIX) * NORMAL), vec3(0.0, 1.0, 0.0), 0.88));
+	look = vec4(COLOR.r * 4.0 + floor(q * COLOR.g * 3.999), COLOR.b * 4.0, k, (0.86 + 0.32 * v) * f.r * f.r * clouds(root, TIME));
+	soil = mix(meadow(p, clamp(w.x + (v - 0.5) * 0.5, 0.0, 1.0)), vec3(0.42, 0.40, 0.22), dune);
 	lamp = f.b;
 }
 
 void fragment() {
+	vec3 at = vec3((look.xy + vec2(clamp(UV.x, 0.01, 0.99), clamp(UV.y, 0.01, 0.99))) * 0.25, HALME);
+	vec4 t = texture(hue, at);
+	float cover = clamp((t.a - 0.41) / max(fwidth(t.a), 0.02) + 0.5, 0.0, 1.0);
+	if (cover < 0.05) discard;
+	vec3 c = t.rgb * t.rgb * 4.0;
+	// Grüne Halme nehmen die Farbe der Wiese an, Ähren und Blüten behalten ihre
+	float green = smoothstep(0.02, 0.22, (c.g * 0.170 - max(c.r * 0.148, c.b * 0.049 * 2.0)) / max(c.g * 0.170, 0.01));
+	vec3 own = c * vec3(0.148, 0.170, 0.049) * 1.5;
+	c = mix(own, soil * mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 0.35) * 1.18, green);
+	c *= look.w * mix(0.70, 1.14, smoothstep(0.0, 0.55, look.z));
 	if (!FRONT_FACING) NORMAL = -NORMAL;               // Halme von beiden Seiten gleich hell
-	ALBEDO = tone;
-	EMISSION = lamplight(tone, lamp, vec3(0.0), TIME);
+	ALBEDO = c;
+	EMISSION = lamplight(c, lamp, vec3(0.0), TIME);
+	BACKLIGHT = c * vec3(0.45, 0.5, 0.2);
 	ROUGHNESS = 1.0;
+	ALPHA = cover;
+	ALPHA_SCISSOR_THRESHOLD = 0.05;
+	ALPHA_ANTIALIASING_EDGE = 0.0;
+	ALPHA_TEXTURE_COORDINATE = vec2(0.0);
 }

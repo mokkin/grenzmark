@@ -76,6 +76,7 @@ namespace Grenzmark.Game
                 case "schau": case "nacht": await Start(cx); await Scene(Part == "nacht"); break;
                 case "burg": case "sturm": case "leitern": await Start(cx); await CastleScene(); break;
                 case "ufer": await Start(cx); await Shore(); break;
+                case "land": await Views(); break;
                 case "turm": await Start(cx); await SiegeScene(false); break;
                 case "mineure": await Start(cx); await SiegeScene(true); break;
                 case "siedlung": await Start(cx); await Town(); break;

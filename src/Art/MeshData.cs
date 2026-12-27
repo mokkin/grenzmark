@@ -17,8 +17,8 @@ namespace Grenzmark.Art
         public static V3 Mix(V3 a, V3 b, float t) => a + (b - a) * t;
     }
 
-    /// <summary>Oberfläche; bestimmt Textur und Glanz. Reihenfolge = Ebene in <see cref="Textures"/>.</summary>
-    public enum Mat : byte { Plain, Thatch, Shingle, Tile, Planks, Masonry, Plaster, Cloth, Metal, Skin, Leather, Bark, Rock, Straw, Leaf, Needle, Glow, Fur, Flag, Grass, Dirt, Water, Silver, Hewn }
+    /// <summary>Oberfläche; bestimmt Textur und Glanz. Reihenfolge wie die Felder in common.gdshaderinc, höchstens 63.</summary>
+    public enum Mat : byte { Plain, Thatch, Shingle, Tile, Planks, Masonry, Plaster, Cloth, Metal, Skin, Leather, Bark, Rock, Straw, Leaf, Needle, Glow, Fur, Flag, Grass, Dirt, Water, Silver, Hewn, Timber, Wool, Mail, Hair, Wicker, Quilt, Pine, Birch, Fleece, Oak, Beech, BirchLeaf, Maple, Spruce, PineLeaf, Shrub, Blades, Herb, Boulder }
 
     /// <summary>Farbe samt Oberfläche.</summary>
     public struct Rgb
@@ -29,7 +29,11 @@ namespace Grenzmark.Art
         public Rgb(float r, float g, float b, Mat m = Mat.Plain) { R = r; G = g; B = b; M = m; Team = false; }
         public Rgb(int hex, Mat m = Mat.Plain) { R = (hex >> 16 & 255) / 255f; G = (hex >> 8 & 255) / 255f; B = (hex & 255) / 255f; M = m; Team = false;
             // Naturstoffe: weniger bunt und dunkler, als man sie mischt; (Entsättigung, Helligkeit)
-            var (mute, dim) = m == Mat.Leaf || m == Mat.Needle || m == Mat.Grass ? (.24f, .70f) : m == Mat.Thatch || m == Mat.Straw ? (.42f, .74f) : m == Mat.Tile || m == Mat.Shingle ? (.34f, .84f) : m == Mat.Masonry || m == Mat.Rock ? (.15f, .74f) : m == Mat.Plaster || m == Mat.Hewn ? (.22f, .84f) : m == Mat.Planks || m == Mat.Bark ? (.2f, .88f) : m == Mat.Fur || m == Mat.Leather ? (.18f, .92f) : m == Mat.Cloth ? (.12f, .92f) : m == Mat.Metal ? (.2f, .94f) : (0f, 1f);
+            var (mute, dim) = m switch
+            {
+                Mat.Leaf or Mat.Needle or Mat.Grass => (.24f, .70f), Mat.Thatch or Mat.Straw => (.42f, .74f), Mat.Tile or Mat.Shingle => (.34f, .84f), Mat.Masonry or Mat.Rock => (.15f, .74f), Mat.Plaster or Mat.Hewn => (.22f, .84f),
+                Mat.Planks or Mat.Timber or Mat.Bark or Mat.Pine or Mat.Birch or Mat.Wicker => (.2f, .88f), Mat.Fur or Mat.Fleece or Mat.Hair or Mat.Leather => (.18f, .92f), Mat.Cloth or Mat.Wool or Mat.Quilt => (.12f, .92f), Mat.Metal or Mat.Mail => (.2f, .94f), _ => (0f, 1f)
+            };
             float l = .3f * R + .55f * G + .15f * B; R = (R + (l - R) * mute) * dim; G = (G + (l - G) * mute) * dim; B = (B + (l - B) * mute) * dim;
         }
         public readonly Rgb As(Mat m) { var c = this; c.M = m; return c; }
@@ -124,6 +128,7 @@ namespace Grenzmark.Art
         /// <summary>Balken von p nach q mit Querschnitt w × t; Maserung läuft längs.</summary>
         public MeshData Beam(V3 p, V3 q, float w, float t, Rgb c)
         {
+            if (c.M == Mat.Planks) c.M = Mat.Timber;   // Balken haben Maserung, aber keine Fugen
             var ax = q - p; float len = ax.Length(); if (len < 1e-5f) return this; ax = ax * (1 / len);
             var side = MathF.Abs(ax.Y) > .95f ? new V3(1, 0, 0) : V3.Cross(new V3(0, 1, 0), ax).Normalized(); var up = V3.Cross(ax, side).Normalized();
             V3 s = side * (w / 2), u = up * (t / 2), m = (p + q) * .5f; var k = new[] { u * -1 - s, u * -1 + s, u + s, u - s }; float v = 0;
@@ -210,6 +215,7 @@ namespace Grenzmark.Art
         /// <summary>Runder, sich verjüngender Arm/Ast/Stab zwischen zwei Punkten.</summary>
         public MeshData Limb(V3 p, V3 q, float r0, float r1, Rgb c, int n = 7)
         {
+            if (c.M == Mat.Planks) c.M = Mat.Timber;
             var ax = q - p; float len = ax.Length(); if (len < 1e-5f || Coarse && MathF.Max(r0, r1) < .0125f && len < .12f) return this; ax = ax * (1 / len); n = Seg(n);
             var s = MathF.Abs(ax.Y) > .95f ? new V3(1, 0, 0) : V3.Cross(new V3(0, 1, 0), ax).Normalized(); var t = V3.Cross(ax, s).Normalized(); float per = MathF.PI * 2 * MathF.Max(r0, r1);
             for (int i = 0; i < n; i++)
@@ -290,6 +296,24 @@ namespace Grenzmark.Art
         {
             V3 a = center - right - up, b = center - right + up, d = center + right + up, e = center + right - up; var f = V3.Cross(right, up).Normalized() * .01f;
             foreach (int s in new[] { 1, -1 }) { var ins = center + f * s; Tri(a, b, d, ins, c, (0, 1), (0, 0), (1, 0), n, n, n); Tri(a, d, e, ins, c, (0, 1), (1, 0), (1, 1), n, n, n); }
+            return this;
+        }
+        /// <summary>Fügt ein Bauteil aus der Werkstatt an der aktuellen Lage ein, um size vergrößert; seine Bildlagen bleiben.</summary>
+        public MeshData Shape(Piece p, Rgb c, float size = 1, float high = 1)
+        { for (int k = 0; k < p.Tri.Length; k++) { int i = p.Tri[k]; var q = p.Pos[i]; var n = p.Nor[i]; Put(T(new V3(q.X * size, q.Y * size * high, q.Z * size)), Dir(high == 1 ? n : new V3(n.X, n.Y / high, n.Z).Normalized()), c, p.Uv[i]); } return this; }
+        /// <summary>
+        /// Zweigkarte: beginnt am Fuß, läuft in Richtung dir und hängt um droop ihrer Länge durch; die Ränder liegen um fold tiefer als die Mittelrippe.
+        /// tile ist der Ausschnitt der Laublage (Stiel unten), light die Lichtrichtung und shade die Farbe an einem Punkt. Einseitig, foliage.gdshader zeichnet beide Seiten.
+        /// </summary>
+        public MeshData Spray(V3 foot, V3 dir, V3 side, float len, float wide, (float u, float v, float w, float h) tile, Func<V3, V3> light, Func<V3, Rgb> shade, float droop = 0, float fold = 0, int seg = 1)
+        {
+            var up = V3.Cross(side, dir).Normalized(); if (up.Y < 0) up = up * -1; int cols = fold > 0 ? 2 : 1; var p = new V3[(seg + 1) * (cols + 1)]; var uv = new (float, float)[p.Length];
+            for (int i = 0; i <= seg; i++) for (int j = 0; j <= cols; j++)
+                {
+                    float t = i / (float)seg, e = j * 2f / cols - 1; int k = i * (cols + 1) + j; p[k] = foot + dir * (len * t * (1 - .25f * droop * t)) - up * (droop * len * t * t * .6f + fold * wide * .5f * MathF.Abs(e)) + side * (e * wide * .5f); uv[k] = (tile.u + tile.w * (e + 1) * .5f, tile.v + tile.h * (1 - t));
+                }
+            void Corner(int k) { var q = p[k]; Put(T(q), Dir(light(q)).Normalized(), shade(q), uv[k]); }
+            for (int i = 0; i < seg; i++) for (int j = 0; j < cols; j++) { int a = i * (cols + 1) + j, b = a + 1, c = b + cols + 1, d = a + cols + 1; Corner(a); Corner(b); Corner(c); Corner(a); Corner(c); Corner(d); }
             return this;
         }
         /// <summary>Tuch, das im Wind weht: Aufhängung bei u = 0, Länge entlang +X (oder abwärts, wenn hängend). Freie Tücher drehen sich um ihren Mast in den Wind (common.gdshaderinc).</summary>

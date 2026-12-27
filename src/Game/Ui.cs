@@ -113,9 +113,7 @@ namespace Grenzmark.Game
         {
             get
             {
-                if (wood != null) return wood; const int n = Art.Textures.Size; var t = Art.Textures.All()[(int)Art.Mat.Planks]; var px = new byte[n * n * 4];
-                for (int i = 0; i < n * n; i++) { float v = t[i * 4] / 255f * .75f + .08f + (t[i * 4 + 2] / 255f - .5f) * .25f; px[i * 4] = (byte)(Mathf.Clamp(v * .47f, 0, 1) * 255); px[i * 4 + 1] = (byte)(Mathf.Clamp(v * .345f, 0, 1) * 255); px[i * 4 + 2] = (byte)(Mathf.Clamp(v * .25f, 0, 1) * 255); px[i * 4 + 3] = 255; }
-                return wood = ImageTexture.CreateFromImage(Godot.Image.CreateFromData(n, n, false, Godot.Image.Format.Rgba8, px));
+                return wood ??= ImageTexture.CreateFromImage(Fabrics.Picture("bretter", new Color(.27f, .20f, .145f)));
             }
         }
         public static void Image(Rect r, Texture2D t, Color? tint = null) { var q = S(r); var c = tint ?? Colors.White; cmds.Add(k => k.DrawTextureRect(t, q, false, c)); }

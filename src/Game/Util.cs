@@ -26,7 +26,7 @@ namespace Grenzmark.Game
         {
             int n = d.Pos.Count; if (n == 0) return new ArrayMesh();
             var v = new Vector3[n]; var nn = new Vector3[n]; var c = new Color[n]; var uv = new Vector2[n]; var tan = new float[n * 4];
-            for (int i = 0; i < n; i++) { v[i] = V(d.Pos[i]); nn[i] = V(d.Nor[i]); var q = d.Col[i]; c[i] = new Color(q.R, q.G, q.B, ((int)q.M * 8 + (q.Team ? 1 : 0)) / 255f); uv[i] = new Vector2(d.Uv[i].u, d.Uv[i].v); }
+            for (int i = 0; i < n; i++) { v[i] = V(d.Pos[i]); nn[i] = V(d.Nor[i]); var q = d.Col[i]; c[i] = new Color(q.R, q.G, q.B, ((int)q.M * 4 + (q.Team ? 1 : 0)) / 255f); uv[i] = new Vector2(d.Uv[i].u, d.Uv[i].v); }
             for (int i = 0; i < n; i += 3)
             {
                 Vector3 e1 = v[i + 1] - v[i], e2 = v[i + 2] - v[i], t, up;
@@ -55,7 +55,7 @@ namespace Grenzmark.Game
         }
 
         static Texture2DArray detail;
-        /// <summary>Alle Oberflächentexturen als Ebenen eines Bildstapels; einmal beim Start berechnet.</summary>
+        /// <summary>Rauschen, Wasser und Laub als Ebenen eines Bildstapels; einmal beim Start berechnet.</summary>
         public static Texture2DArray Detail
         {
             get
@@ -70,7 +70,7 @@ namespace Grenzmark.Game
         public static ShaderMaterial Shaded(string name)
         {
             var m = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/" + name + ".gdshader") };
-            m.SetShaderParameter("detail", Detail);
+            m.SetShaderParameter("detail", Detail); Fabrics.Give(m);
             return m;
         }
         /// <summary>Bewuchs: wie weit er sich im Wind neigt und in welcher Höhe er ganz im Licht steht.</summary>

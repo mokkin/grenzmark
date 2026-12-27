@@ -104,44 +104,51 @@ namespace Grenzmark.Game
         }
 
         // ------------------------------------------------------------ Bewuchs
-        static ArrayMesh tuft, flower, pebble, reed, lily, fern, log, marram, drift, shell; static readonly ArrayMesh[] reef = new ArrayMesh[3];
+        static ArrayMesh sward, meadow, daisy, crowfoot, straw, sedge, blossom, rosette, nettle, sapling, hazel, pebble, reed, lily, fern, log, marram, drift, shell; static readonly ArrayMesh[] reef = new ArrayMesh[3];
         /// <summary>Felsen in der Brandung, für den Schaum rundherum.</summary>
         public readonly List<Vector3> Skerries = new List<Vector3>();
-        static ArrayMesh Blades(int blades, float height, float spread, float width)
+        /// <summary>
+        /// Grasbüschel aus leicht nach außen geneigten Karten der Lage „halme“. size: Kantenlänge einer Kachel, row: Zeile, first und many: Spalten, unter denen jedes Büschel nach seinem Standort wählt.
+        /// </summary>
+        static ArrayMesh Tuft(float size, int row, int first, int many, int cards = 3, float lean = .34f, float spread = .10f)
         {
-            var v = new List<Vector3>(); var u = new List<Vector2>(); var nn = new List<Vector3>();
-            for (int i = 0; i < blades; i++)
+            var v = new List<Vector3>(); var u = new List<Vector2>(); var nn = new List<Vector3>(); var c = new List<Color>(); var which = new Color(first / 4f, many / 4f, row / 4f, 1);
+            for (int i = 0; i < cards; i++)
             {
-                float a = i * 2.4f, r = spread * Mathf.Sqrt(MeshData.Hash(i, 71)), lean = .35f + .5f * MeshData.Hash(i, 72), h = height * (.6f + .5f * MeshData.Hash(i, 73)); var root = new Vector3(Mathf.Cos(a) * r, -.02f, Mathf.Sin(a) * r); var o = new Vector3(Mathf.Cos(a + .8f), 0, Mathf.Sin(a + .8f)); var s = new Vector3(-o.Z, 0, o.X) * width;
-                Vector3 mid = root + o * (lean * h * .25f) + Vector3.Up * h * .6f, tip = root + o * (lean * h * .8f) + Vector3.Up * h;
-                void P(Vector3 p, float k) { v.Add(p); u.Add(new Vector2(k, 0)); nn.Add(Vector3.Up); }
-                P(root - s, 0); P(mid - s * .7f, .6f); P(root + s, 0); P(root + s, 0); P(mid - s * .7f, .6f); P(mid + s * .7f, .6f); P(mid - s * .7f, .6f); P(tip, 1); P(mid + s * .7f, .6f);
+                float a = i * Mathf.Tau / cards + .3f; var o = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)); var side = new Vector3(-o.Z, 0, o.X) * (size * .5f); var up = (Vector3.Up + o * lean).Normalized() * size; var root = o * (spread * size) + Vector3.Down * (.02f * size);
+                void P(float x, float y) { v.Add(root + side * x + up * y); u.Add(new Vector2(x * .5f + .5f, 1 - y)); nn.Add((Vector3.Up + o * .35f).Normalized()); c.Add(which); }
+                P(-1, 0); P(-1, 1); P(1, 1); P(-1, 0); P(1, 1); P(1, 0);
             }
-            var arr = new GArray(); arr.Resize((int)Mesh.ArrayType.Max); arr[(int)Mesh.ArrayType.Vertex] = v.ToArray(); arr[(int)Mesh.ArrayType.TexUV] = u.ToArray(); arr[(int)Mesh.ArrayType.Normal] = nn.ToArray();
+            var arr = new GArray(); arr.Resize((int)Mesh.ArrayType.Max); arr[(int)Mesh.ArrayType.Vertex] = v.ToArray(); arr[(int)Mesh.ArrayType.TexUV] = u.ToArray(); arr[(int)Mesh.ArrayType.Normal] = nn.ToArray(); arr[(int)Mesh.ArrayType.Color] = c.ToArray();
             var m = new ArrayMesh(); m.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arr); return m;
         }
         /// <summary>Verteilt Gras, Blumen, Steinchen und Schilf. density: Büschel je Feld.</summary>
         public void Plant(ShaderMaterial lit, ShaderMaterial leaf, int density)
         {
             foreach (var p in plants) p.QueueFree(); plants.Clear(); Skerries.Clear(); if (density <= 0 && !w.Setup.Maritime) return;
-            tuft ??= Blades(7, .14f, .14f, .013f);
-            if (flower == null)
+            if (sward == null)
             {
-                var f = new MeshData(); var white = new Rgb(1, 1, 1); for (int i = 0; i < 3; i++) { float x = -.05f + .05f * i, z = .04f * (i % 2), h = .1f + .035f * i; f.At(0, 0, 0).Limb(new V3(x, -.02f, z), new V3(x, h, z), .005f, .004f, new Rgb(0x5E8A3C), 3); for (int j = 0; j < 5; j++) { float a = j * 1.257f; f.At(x + MathF.Cos(a) * .017f, h + .004f, z + MathF.Sin(a) * .017f).Blob(.014f, .006f, .014f, white, 0, 0, 5); } f.At(x, h + .008f, z).Blob(.009f, .008f, .009f, new Rgb(0xF2C840), 0, 0, 5); }
-                flower = Util.ToMesh(f); var st = new MeshData(); st.At(0, -.012f, 0).Block(.09f, .055f, .07f, new Rgb(0xB0A998, Mat.Rock), 4, .25f); st.At(.08f, -.01f, .03f, 40).Block(.05f, .035f, .045f, new Rgb(0xA39C8C, Mat.Rock), 7, .25f); pebble = Util.ToMesh(st);
-                var rd = new MeshData(); for (int i = 0; i < 9; i++) { float a = i * 2.4f, r = .13f * MathF.Sqrt(MeshData.Hash(i, 81)), h = .34f + .22f * MeshData.Hash(i, 82); V3 p = new V3(MathF.Cos(a) * r, -.1f, MathF.Sin(a) * r), q = new V3(p.X * 1.5f, h, p.Z * 1.5f); rd.At(0, 0, 0).Limb(p, q, .009f, .005f, new Rgb(0x8EA34E), 4); if (i % 3 == 0) rd.Limb(V3.Mix(p, q, .82f), V3.Mix(p, q, .98f), .016f, .014f, new Rgb(0x6E4A30), 5); }
+                sward = Tuft(.30f, 0, 0, 4); meadow = Tuft(.36f, 1, 0, 2); daisy = Tuft(.32f, 1, 2, 1); crowfoot = Tuft(.32f, 1, 3, 1); straw = Tuft(.34f, 2, 0, 4); sedge = Tuft(.66f, 3, 0, 4, 3, .16f, .06f);
+                // Mohn und Kornblumen: Blüten auf dünnen Stängeln, gefärbt werden sie beim Zeichnen
+                var f = new MeshData(); for (int i = 0; i < 5; i++) { float a = i * 2.4f, r = .03f + .05f * i * .5f, x = MathF.Cos(a) * r, z = MathF.Sin(a) * r, h = .15f + .10f * MeshData.Hash(i, 61); f.Limb(new V3(x, -.02f, z), new V3(x * 1.4f, h, z * 1.4f), .0035f, .003f, new Rgb(.12f, .17f, .06f), 3); var o = new V3(MathF.Cos(a * 1.7f), 0, MathF.Sin(a * 1.7f)); f.Spray(new V3(x * 1.4f, h, z * 1.4f) - o * .024f, (o + new V3(0, .35f, 0)).Normalized(), new V3(-o.Z, 0, o.X), .052f, .052f, Flora.Plot(2 + i % 4 * .5f, 3.5f, .5f, .5f), p => new V3(0, 1, 0), p => new Rgb(1, 1, 1, Mat.Herb)); }
+                blossom = Util.ToMesh(f);
+                var ro = new MeshData(); ro.Spray(new V3(0, .025f, -.13f), new V3(0, .06f, 1).Normalized(), new V3(1, 0, 0), .26f, .26f, Flora.Plot(2, 2), p => new V3(0, 1, 0), p => Flora.Herb * .8f); ro.Spray(new V3(.15f, .02f, .05f), new V3(-.6f, .05f, .8f).Normalized(), new V3(.8f, 0, .6f), .2f, .2f, Flora.Plot(3, 2), p => new V3(0, 1, 0), p => Flora.Herb * .9f); rosette = Util.ToMesh(ro);
+                var ne = new MeshData(); Flora.Nettle(ne, new V3(0, 0, 0), .34f, 0); Flora.Nettle(ne, new V3(.14f, 0, .06f), .28f, 1); nettle = Util.ToMesh(ne);
+                var sa = new MeshData(); Flora.Sapling(sa, 3); sapling = Util.ToMesh(sa); var ha = new MeshData(); Flora.Coppice(ha, 2); hazel = Util.ToMesh(ha);
+                var st = new MeshData(); st.At(0, -.012f, 0).Block(.09f, .055f, .07f, new Rgb(0xB0A998, Mat.Rock), 4, .25f); st.At(.08f, -.01f, .03f, 40).Block(.05f, .035f, .045f, new Rgb(0xA39C8C, Mat.Rock), 7, .25f); pebble = Util.ToMesh(st);
+                var rd = new MeshData(); for (int i = 0; i < 9; i++) { float a = i * 2.4f, r = .13f * MathF.Sqrt(MeshData.Hash(i, 81)), h = .34f + .22f * MeshData.Hash(i, 82); V3 p = new V3(MathF.Cos(a) * r, -.1f, MathF.Sin(a) * r), q = new V3(p.X * 1.5f, h, p.Z * 1.5f); rd.At(0, 0, 0).Limb(p, q, .0055f, .0035f, new Rgb(.21f, .25f, .09f), 4); if (i % 3 == 0) rd.Limb(V3.Mix(p, q, .82f), V3.Mix(p, q, .98f), .013f, .012f, new Rgb(.13f, .075f, .04f, Mat.Fur), 6); }
                 reed = Util.ToMesh(rd);
                 var ly = new MeshData(); var pad = new Rgb(0x4F8A44, Mat.Plaster); for (int i = 0; i < 5; i++) { float a = i * 2.4f, r = .06f + .055f * i, q = .055f + .03f * MeshData.Hash(i, 91); V3 c = new V3(MathF.Cos(a) * r, .004f + .001f * i, MathF.Sin(a) * r); for (int j = 0; j < 11; j++) { float b0 = a + .35f + j * .507f, b1 = b0 + .507f; ly.At(0, 0, 0).Triangle(c, c + new V3(MathF.Cos(b0) * q, .004f, MathF.Sin(b0) * q), c + new V3(MathF.Cos(b1) * q, .004f, MathF.Sin(b1) * q), c + new V3(0, -1, 0), pad * (.9f + .2f * MeshData.Hash(i, 92))); } }
                 for (int j = 0; j < 12; j++) { float a = j * .5236f, up = j % 2 * .5f + .35f; ly.At(0, 0, 0).Limb(new V3(.08f, .01f, .03f), new V3(.08f + MathF.Cos(a) * .042f, .01f + .05f * up, .03f + MathF.Sin(a) * .042f), .012f, .002f, new Rgb(j % 2 == 0 ? 0xF6D3E2 : 0xFFF2F6), 5); } ly.At(.08f, .022f, .03f).Blob(.011f, .012f, .011f, new Rgb(0xF2C43A), 0, 0, 6); lily = Util.ToMesh(ly);
-                var fe = new MeshData(); for (int i = 0; i < 8; i++) { float a = i * .7854f; V3 o = new V3(MathF.Cos(a), 0, MathF.Sin(a)), side = new V3(-o.Z, 0, o.X), dir = (o + new V3(0, .7f + .3f * (i % 2), 0)).Normalized(); fe.Card(dir * .13f, dir * .14f, side * .07f, new V3(0, 1, 0), new Rgb(0x5E9044, Mat.Needle) * (.85f + .3f * MeshData.Hash(i, 95))); } fern = Util.ToMesh(fe);
-                var lo = new MeshData(); var bk = new Rgb(0x6A503A, Mat.Bark); lo.Limb(new V3(-.42f, .055f, 0), new V3(.4f, .05f, .08f), .07f, .055f, bk, 10); lo.At(-.425f, .055f, 0, 0, 0).Blob(.006f, .064f, .064f, new Rgb(0xD2A872), 0, 0, 10); lo.At(0, 0, 0).Limb(new V3(.05f, .08f, .03f), new V3(.12f, .2f, -.06f), .02f, .008f, bk, 6); for (int i = 0; i < 6; i++) lo.At(-.3f + .11f * i, .105f, .01f * i).Blob(.06f, .018f, .04f, new Rgb(0x7F9E48, Mat.Grass), i, .3f, 7); for (int i = 0; i < 3; i++) lo.At(-.12f + .07f * i, .07f + .012f * i, .075f, 0, 0).Blob(.035f, .009f, .028f, new Rgb(0xD9A860), 0, 0, 8); log = Util.ToMesh(lo);
+                var fe = new MeshData(); Flora.Fern(fe, new V3(0, 0, 0), .34f, 3); fern = Util.ToMesh(fe);
+                var lo = new MeshData(); var bk = new Rgb(.215f, .175f, .125f, Mat.Bark); lo.Limb(new V3(-.42f, .055f, 0), new V3(.4f, .05f, .08f), .07f, .055f, bk, 10); lo.At(-.425f, .055f, 0, 0, 0).Blob(.006f, .064f, .064f, new Rgb(0xD2A872), 0, 0, 10); lo.At(0, 0, 0).Limb(new V3(.05f, .08f, .03f), new V3(.12f, .2f, -.06f), .02f, .008f, bk, 6); for (int i = 0; i < 6; i++) lo.At(-.3f + .11f * i, .105f, .01f * i).Blob(.06f, .018f, .04f, new Rgb(0x7F9E48, Mat.Grass), i, .3f, 7); for (int i = 0; i < 3; i++) lo.At(-.12f + .07f * i, .07f + .012f * i, .075f, 0, 0).Blob(.035f, .009f, .028f, new Rgb(0xD9A860), 0, 0, 8); log = Util.ToMesh(lo);
             }
-            bool sea = w.Setup.Maritime; if (sea && marram == null) { marram = Blades(18, .3f, .1f, .0075f); drift = Util.ToMesh(Models.Driftwood()); shell = Util.ToMesh(Models.Shells()); for (int i = 0; i < reef.Length; i++) reef[i] = Util.ToMesh(Models.Skerry(i)); }
+            bool sea = w.Setup.Maritime; if (sea && marram == null) { marram = Tuft(.52f, 2, 0, 4, 3, .5f); drift = Util.ToMesh(Models.Driftwood()); shell = Util.ToMesh(Models.Shells()); for (int i = 0; i < reef.Length; i++) reef[i] = Util.ToMesh(Models.Skerry(i)); }
             if (sea && Dune == null) { Dune = (ShaderMaterial)Grass.Duplicate(); Dune.SetShaderParameter("dune", 1f); }
             var rng = new Random(7); float Rnd() => (float)rng.NextDouble();
             for (int cy = 0; cy < n; cy += Chunk) for (int cx = 0; cx < n; cx += Chunk)
                 {
-                    var g = new List<Transform3D>(); var fl = new[] { new List<Transform3D>(), new List<Transform3D>(), new List<Transform3D>() }; var pb = new List<Transform3D>(); var rs = new List<Transform3D>(); var li = new List<Transform3D>(); var fe = new List<Transform3D>(); var lg = new List<Transform3D>(); var ma = new List<Transform3D>(); var dr = new List<Transform3D>(); var sh = new List<Transform3D>(); var re = new[] { new List<Transform3D>(), new List<Transform3D>(), new List<Transform3D>() };
+                    var g = new List<Transform3D>(); List<Transform3D> me = new(), da = new(), cr = new(), sw = new(), se = new(), ro = new(), ne = new(), sa = new(), ha = new(); var fl = new[] { new List<Transform3D>(), new List<Transform3D>(), new List<Transform3D>() }; var pb = new List<Transform3D>(); var rs = new List<Transform3D>(); var li = new List<Transform3D>(); var fe = new List<Transform3D>(); var lg = new List<Transform3D>(); var ma = new List<Transform3D>(); var dr = new List<Transform3D>(); var sh = new List<Transform3D>(); var re = new[] { new List<Transform3D>(), new List<Transform3D>(), new List<Transform3D>() };
                     var origin = Util.At(cx, 0, cy);
                     for (int y = cy; y < Math.Min(n, cy + Chunk); y++) for (int x = cx; x < Math.Min(n, cx + Chunk); x++)
                         {
@@ -156,16 +163,25 @@ namespace Grenzmark.Game
                                     if (shore && w.Occ[y * n + x] == 0 && MeshData.Hash(x / 5 + 7, y / 5) > .72f && Rnd() < .3f) { float px = x + .25f + .5f * Rnd(), py = y + .25f + .5f * Rnd(), s = .7f + .7f * Rnd(); if (land.Height(px, py) < -.2f) { re[(int)(Rnd() * 2.99f)].Add(new Transform3D(new Basis(Vector3.Up, Rnd() * 6.28f).Scaled(Vector3.One * s), Util.At(px, Terrain.WaterLevel, py))); Skerries.Add(new Vector3(px, py, .42f * s)); } }
                                     continue;
                                 }
-                                if (shore && MeshData.Hash(x / 2, y / 2) > .5f) for (int i = 0; i < 3; i++) { var t = At(.8f + .5f * Rnd()); if (t.Origin.Y > -.27f && t.Origin.Y < -.08f) rs.Add(t); }
+                                if (shore && MeshData.Hash(x / 2, y / 2) > .5f) for (int i = 0; i < 3; i++) { var t = At(.8f + .5f * Rnd()); if (t.Origin.Y > -.27f && t.Origin.Y < -.08f) { rs.Add(t); if (i > 0) se.Add(t); } }
                                 if (MeshData.Hash(x / 3 + 40, y / 3) > .62f) for (int i = 0; i < 2; i++) { var t = At(.9f + .7f * Rnd()); if (t.Origin.Y < Terrain.WaterLevel - .05f && t.Origin.Y > -.75f) { t.Origin.Y = Terrain.WaterLevel + .004f; li.Add(t); } }
                                 continue;
                             }
-                            int num = kind == Sim.Ground.Dirt ? density / 3 : density;
-                            for (int i = 0; i < num; i++) { var t = At(.75f + .6f * Rnd()); if (t.Origin.Y > -.06f) g.Add(t); }
+                            int num = kind == Sim.Ground.Dirt ? density / 3 : density; float lush = MeshData.Hash(x / 4 + 31, y / 4 + 3), patch = MeshData.Hash(x / 3 + 90, y / 3); bool free = w.Occ[y * n + x] == 0;
+                            for (int i = 0; i < num; i++)
+                            {
+                                var t = At(.62f + .75f * Rnd()); if (t.Origin.Y < -.06f) { if (t.Origin.Y > -.13f && !sea && Rnd() < .4f) se.Add(t); continue; }
+                                float q = Rnd(); if (kind != Sim.Ground.Dirt && patch > .74f && q < .34f) (patch < .87f ? da : cr).Add(t); else if (q < .10f + .30f * lush) me.Add(t); else if (q > .90f) sw.Add(t); else g.Add(t);
+                            }
                             int wood = 0; for (int b = -1; b <= 1; b++) for (int a = -1; a <= 1; a++) { if (!w.InMap(x + a, y + b)) continue; var o = w.Get(w.Occ[(y + b) * n + x + a]); if (o != null && o.Kind == Kind.Tree) wood++; }
-                            if (wood > 0 && kind != Sim.Ground.Dirt) { for (int i = 0; i < 1 + wood / 3; i++) if (Rnd() < .7f) { var t = At(.7f + .7f * Rnd()); if (t.Origin.Y > -.05f) fe.Add(t); } if (wood < 7 && w.Occ[y * n + x] == 0 && Rnd() < .06f) lg.Add(At(.8f + .4f * Rnd())); }
-                            // Blumen wachsen in Gruppen
-                            float patch = MeshData.Hash(x / 3 + 90, y / 3); if (kind != Sim.Ground.Dirt && patch > .72f && Rnd() < .75f) { for (int i = 0; i < 2; i++) { var t = At(.6f + .4f * Rnd()); if (t.Origin.Y > -.05f && w.Occ[y * n + x] == 0) fl[(int)(patch * 97) % 3].Add(t); } }
+                            if (wood > 0 && kind != Sim.Ground.Dirt)
+                            {
+                                for (int i = 0; i < 1 + wood / 3; i++) { var t = At(.7f + .7f * Rnd()); if (t.Origin.Y < -.05f) continue; float q = Rnd(); if (q < .45f) fe.Add(t); else if (q < .62f) ne.Add(t); else if (q < .72f && free) sa.Add(t); else if (q < .80f && free && wood < 6) ha.Add(t); }
+                                if (wood < 7 && free && Rnd() < .06f) lg.Add(At(.8f + .4f * Rnd()));
+                            }
+                            else if (kind != Sim.Ground.Dirt && Rnd() < .10f) { var t = At(.7f + .6f * Rnd()); if (t.Origin.Y > -.03f) ro.Add(t); }
+                            // Mohn und Kornblumen wachsen in Gruppen
+                            if (kind != Sim.Ground.Dirt && patch > .58f && patch < .74f && Rnd() < .6f) for (int i = 0; i < 2; i++) { var t = At(.7f + .5f * Rnd()); if (t.Origin.Y > -.05f && free) fl[(int)(patch * 97) % 3].Add(t); }
                             bool strand = sea && kind == Sim.Ground.Dirt && w.Occ[y * n + x] == 0 && Strand(x, y);
                             if (strand)
                             {
@@ -180,7 +196,8 @@ namespace Grenzmark.Game
                         for (int i = 0; i < l.Count; i++) Batch.Write(buf, i * 12, new Transform3D(l[i].Basis, l[i].Origin - origin)); mm.Buffer = buf;
                         var node = new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = mat, Position = origin, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeEnd = range, VisibilityRangeEndMargin = 4 }; AddChild(node); plants.Add(node);
                     }
-                    Emit(g, tuft, Grass, 52); for (int i = 0; i < 3; i++) Emit(fl[i], flower, petals[i] ??= Petal(leaf, i), 48); Emit(pb, pebble, litDecor ??= Decor(lit), 48); Emit(rs, reed, leaf, 70); Emit(li, lily, lit, 70); Emit(fe, fern, leafDecor ??= Decor(leaf), 60); Emit(lg, log, litDecor, 70);
+                    if (density > 0) { Emit(g, sward, Grass, 56); Emit(me, meadow, Grass, 56); Emit(da, daisy, Grass, 56); Emit(cr, crowfoot, Grass, 56); Emit(sw, straw, Grass, 56); Emit(se, sedge, Grass, 70); Emit(ro, rosette, leafDecor ??= Decor(leaf), 40); Emit(ne, nettle, leafDecor, 56); Emit(sa, sapling, leafDecor, 90); Emit(ha, hazel, leafDecor, 90); }
+                    for (int i = 0; i < 3; i++) Emit(fl[i], blossom, petals[i] ??= Petal(leaf, i), 48); Emit(pb, pebble, litDecor ??= Decor(lit), 48); Emit(rs, reed, leaf, 70); Emit(li, lily, lit, 70); Emit(fe, fern, leafDecor ??= Decor(leaf), 60); Emit(lg, log, litDecor, 70);
                     if (sea) { if (density > 0) Emit(ma, marram, Dune, 60); Emit(dr, drift, litDecor, 80); Emit(sh, shell, litDecor, 26); for (int i = 0; i < re.Length; i++) Emit(re[i], reef[i], litDecor, 200); }
                 }
         }
@@ -189,7 +206,7 @@ namespace Grenzmark.Game
         public ShaderMaterial Dune; ShaderMaterial litDecor, leafDecor;
         static ShaderMaterial Decor(ShaderMaterial m) { m = (ShaderMaterial)m.Duplicate(); m.SetShaderParameter("decor", 1f); return m; }
         readonly ShaderMaterial[] petals = new ShaderMaterial[3];
-        static ShaderMaterial Petal(ShaderMaterial leaf, int i) { var m = Decor(leaf); m.SetShaderParameter("tint", i == 0 ? new Vector3(.86f, .84f, .78f) : i == 1 ? new Vector3(.78f, .58f, .22f) : new Vector3(.50f, .42f, .66f)); return m; }
+        static ShaderMaterial Petal(ShaderMaterial leaf, int i) { var m = Decor(leaf); m.SetShaderParameter("tint", i == 0 ? new Vector3(.52f, .045f, .030f) : i == 1 ? new Vector3(.10f, .13f, .46f) : new Vector3(.34f, .17f, .40f)); return m; }
     }
 
     /// <summary>Zeichnet viele gleiche Netze in einem Aufruf; Lagen werden jedes Bild neu gesammelt.</summary>

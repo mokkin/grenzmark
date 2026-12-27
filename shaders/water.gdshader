@@ -23,8 +23,8 @@ void vertex() {
 void fragment() {
 	vec2 p = world.xz;
 	float seen = fog_at(world).r; seen *= seen;
-	vec4 a = texture(detail, vec3(p * 0.16 + vec2(TIME * 0.016, TIME * 0.011), float(WATER)));
-	vec4 b = texture(detail, vec3(p.yx * 0.31 + vec2(-TIME * 0.021, TIME * 0.017), float(WATER)));
+	vec4 a = texture(detail, vec3(p * 0.16 + vec2(TIME * 0.016, TIME * 0.011), WAVES));
+	vec4 b = texture(detail, vec3(p.yx * 0.31 + vec2(-TIME * 0.021, TIME * 0.017), WAVES));
 	float d = clamp(depth / 0.24, 0.0, 1.0), wide = clamp(depth / 0.62, 0.0, 1.0);
 	float sea = smoothstep(0.40, 1.45, depth);
 	vec3 c = mix(vec3(0.24, 0.31, 0.25), vec3(0.035, 0.105, 0.13), smoothstep(0.1, 1.0, d + (a.r - 0.5) * 0.25));
@@ -38,17 +38,17 @@ void fragment() {
 	float wave = sin(depth * 95.0 - TIME * 1.5 + a.r * 5.0) * 0.5 + 0.5;
 	float foam = smoothstep(0.075, 0.0, depth) * smoothstep(0.35, 0.75, wave * 0.6 + b.r * 0.6) + smoothstep(0.022, 0.0, depth);
 	// Mondlicht auf dem Meer: nur feine Glitzerstreifen auf den Wellenkämmen
-	float g1 = texture(detail, vec3(vec2(p.x * 0.55 + p.y * 0.2, p.y * 1.5) + vec2(TIME * 0.03, -TIME * 0.02), float(WATER))).a, g2 = texture(detail, vec3(vec2(p.x * 0.9, p.y * 2.1 - p.x * 0.3) - vec2(TIME * 0.035, TIME * 0.02), float(WATER))).a;
+	float g1 = texture(detail, vec3(vec2(p.x * 0.55 + p.y * 0.2, p.y * 1.5) + vec2(TIME * 0.03, -TIME * 0.02), WAVES)).a, g2 = texture(detail, vec3(vec2(p.x * 0.9, p.y * 2.1 - p.x * 0.3) - vec2(TIME * 0.035, TIME * 0.02), WAVES)).a;
 	float glint = pow(g1 * g2, 9.0) * (0.30 + 0.45 * clamp(high + 0.4, 0.0, 1.0)) * smoothstep(0.05, 0.6, depth);
 	if (salt > 0.5) {
 		// Zerrissenes Schaumnetz aus zwei Lagen
-		float n1 = texture(detail, vec3(p * 0.52 + vec2(TIME * 0.012, -TIME * 0.008), float(WATER))).a, n2 = texture(detail, vec3(p.yx * 0.83 + vec2(-TIME * 0.010, TIME * 0.014), float(WATER))).a;
+		float n1 = texture(detail, vec3(p * 0.52 + vec2(TIME * 0.012, -TIME * 0.008), WAVES)).a, n2 = texture(detail, vec3(p.yx * 0.83 + vec2(-TIME * 0.010, TIME * 0.014), WAVES)).a;
 		float lace = smoothstep(0.80, 0.985, n1) * 0.75 + smoothstep(0.86, 0.99, n2) * 0.55;
 		// Brandung: Schaumlinien laufen aufs Ufer zu und werden dort breiter
 		float roll = fract(depth * 5.2 + TIME * 0.085 + (b.r - 0.5) * 0.55), shallow = smoothstep(0.33, 0.03, depth);
 		foam += shallow * (smoothstep(0.16, 0.03, roll) * (0.35 + 0.65 * smoothstep(0.55, 0.95, n1)) * 0.75 + smoothstep(0.75, 0.0, roll) * lace * 0.42);
 		// Schaumkronen: nur wo der Wind gerade zupackt, und nur auf den höchsten Kämmen
-		float squall = smoothstep(0.50, 0.63, texture(detail, vec3(p * 0.047 + vec2(-TIME * 0.004, TIME * 0.005), float(WATER))).r);
+		float squall = smoothstep(0.50, 0.63, texture(detail, vec3(p * 0.047 + vec2(-TIME * 0.004, TIME * 0.005), WAVES)).r);
 		float crest = smoothstep(0.60, 0.98, high + (b.r - 0.5) * 0.7);
 		foam += crest * squall * lace * sea * 0.55;
 	}

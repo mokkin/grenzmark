@@ -1,15 +1,25 @@
 // Gemeinsame Teile: Oberflächentexturen, Kriegsnebel, Wind, Wolken, Lampenschein.
-uniform sampler2DArray detail : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2DArray detail : filter_linear_mipmap_anisotropic, repeat_enable;   // im Code erzeugt: Rauschen und Wasser
+uniform sampler2DArray hue : filter_linear_mipmap_anisotropic, repeat_enable;      // Aufnahmen: Farbe im Verhältnis zur mittleren (Wurzel aus einem Viertel), A = Glanz, bei Böden die Höhe
+uniform sampler2DArray form : filter_linear_mipmap_anisotropic, repeat_enable;     // dazu die Neigung
 uniform sampler2D fog_map : filter_linear, repeat_disable;   // R = Sicht, G = bebaut/ausgetreten, B = Lampenschein
 uniform float fog_scale = 0.0;                               // 0 = ohne Kriegsnebel (Symbole)
 uniform vec3 tint = vec3(1.0);
 global uniform float night;
 global uniform vec3 wind;   // xy = wohin er weht (Welt x, z), z = Stärke von 0 bis 1
 
-const int THATCH = 1; const int PLANKS = 4; const int MASONRY = 5; const int CLOTH = 7; const int METAL = 8; const int SKIN = 9; const int ROCK = 12; const int LEAF = 14; const int NEEDLE = 15; const int GLOW = 16; const int FLAG = 18; const int GRASS = 19; const int DIRT = 20; const int WATER = 21; const int SILVER = 22; const int HEWN = 23;
-//                                 Plain Thatch Shingle Tile Planks Masonry Plaster Cloth Metal Skin Leather Bark Rock Straw Leaf Needle Glow Fur Flag Grass Dirt Water Silver Hewn
-const float SCALE[24] = float[24](1.0, 0.95, 0.75, 0.75, 1.15, 0.85, 0.80, 2.2, 1.6, 3.0, 2.6, 1.8, 1.1, 1.8, 1.0, 1.0, 1.0, 4.5, 1.0, 1.5, 1.4, 1.0, 0.9, 1.05);
-const float BUMP[24]  = float[24](0.0, 1.00, 1.00, 1.00, 0.80, 1.00, 0.60, 0.6, 0.5, 0.2, 0.6, 1.0, 1.0, 0.9, 0.5, 0.5, 0.0, 0.5, 0.4, 0.8, 0.8, 0.0, 0.9, 0.9);
+// Ebenen in „detail“
+const float NOISE = 0.0; const float WAVES = 1.0;
+// Böden in „hue“ und „form“
+const float WIESE = 0.0; const float TRIFT = 1.0; const float ERDE = 2.0; const float HOF = 3.0; const float WALD = 4.0; const float MATSCH = 5.0; const float SAND = 6.0; const float KIESEL = 7.0; const float ADERN = 21.0;
+// Stoffe, Nummern wie Art.Mat
+const int PLAIN = 0; const int THATCH = 1; const int PLANKS = 4; const int MASONRY = 5; const int CLOTH = 7; const int METAL = 8; const int SKIN = 9; const int ROCK = 12; const int LEAF = 14; const int NEEDLE = 15; const int GLOW = 16; const int FLAG = 18; const int GRASS = 19; const int DIRT = 20; const int WATER = 21; const int SILVER = 22; const int HEWN = 23; const int TIMBER = 24; const int MAIL = 26; const int HAIR = 27; const int OAK = 33; const int SPRUCE = 37; const int HERB = 41; const int BOULDER = 42;
+//                                Plain Thatch Shingle Tile Planks Masonry Plaster Cloth Metal Skin Leather Bark Rock Straw Leaf Needle Glow Fur Flag Grass Dirt Water Silver Hewn Timber Wool Mail Hair Wicker Quilt Pine Birch Fleece, dann Laub: Oak Beech BirchLeaf Maple Spruce PineLeaf Shrub Blades Herb, zuletzt Boulder
+const float LAYER[43] = float[43](0.0, 8.0, 9.0, 10.0, 11.0, 13.0, 15.0, 23.0, 28.0, 29.0, 26.0, 17.0, 20.0, 16.0, 0.0, 0.0, 0.0, 31.0, 23.0, 0.0, 2.0, 0.0, 42.0, 14.0, 12.0, 24.0, 27.0, 30.0, 22.0, 25.0, 18.0, 19.0, 32.0, 33.0, 34.0, 35.0, 36.0, 37.0, 38.0, 39.0, 40.0, 41.0, 42.0);
+const float SCALE[43] = float[43](1.0, 0.70, 0.42, 0.95, 0.62, 0.62, 0.55, 2.4, 1.4, 3.0, 2.2, 1.4, 0.55, 1.1, 1.0, 1.0, 1.0, 2.4, 1.0, 0.8, 0.8, 1.0, 1.0, 1.15, 1.3, 2.2, 5.0, 3.0, 2.4, 2.8, 1.4, 1.2, 3.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0);
+const float BUMP[43] = float[43](0.0, 1.00, 1.00, 1.00, 1.00, 1.00, 0.80, 0.9, 0.5, 0.4, 0.8, 1.2, 1.00, 1.0, 0.5, 0.5, 0.0, 0.8, 0.5, 0.8, 1.0, 0.0, 1.00, 1.00, 1.0, 0.9, 1.0, 0.9, 1.0, 1.0, 1.2, 0.9, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0);
+// Wie viel von der Buntheit der Aufnahme bleibt; gefärbte Stoffe behalten die Farbe des Modells
+const float VIVID[43] = float[43](0.0, 0.70, 0.80, 0.90, 0.80, 0.90, 0.60, 0.1, 0.2, 0.5, 0.5, 0.9, 0.80, 0.8, 0.0, 0.0, 0.0, 0.2, 0.1, 0.8, 0.9, 0.0, 0.35, 0.90, 0.6, 0.1, 0.2, 0.2, 0.8, 0.1, 0.9, 0.8, 0.3, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.8);
 const vec3 LAMP = vec3(1.0, 0.60, 0.27);
 
 vec3 fog_at(vec3 w) {
@@ -37,11 +47,20 @@ void flutter(inout vec3 v, inout vec3 n, inout vec3 t, inout vec3 bi, vec2 uv, m
 	t = w * dot(t, a) + ws * dot(t, as) + vec3(0.0, t.y, 0.0);
 	bi = w * dot(bi, a) + ws * dot(bi, as) + vec3(0.0, bi.y, 0.0);
 }
+// Stoff aus der Aufnahme: Farbe als Verhältnis zur mittleren, Neigung (für NORMAL_MAP) und Glanz
+vec3 fabric(int id, vec2 uv, out vec3 slope, out float gloss) {
+	vec3 at = vec3(uv * SCALE[id], LAYER[id]);
+	vec4 t = texture(hue, at);
+	slope = vec3(texture(form, at).rg, 1.0);
+	gloss = t.a;
+	vec3 c = t.rgb * t.rgb * 4.0;
+	return mix(vec3(dot(c, vec3(0.3, 0.55, 0.15))), c, VIVID[id]);
+}
 // Ziehende Wolkenschatten, nachts kaum sichtbar
 float clouds(vec3 w, float t) {
 	if (fog_scale <= 0.0) return 1.0;
 	vec2 p = w.xz * 0.0105 + vec2(-t * 0.0021, t * 0.0017);
-	float n = textureLod(detail, vec3(p, float(GRASS)), 5.0).r * 0.65 + textureLod(detail, vec3(p.yx * 2.3 + 0.4, float(GRASS)), 5.0).r * 0.35;
+	float n = textureLod(detail, vec3(p, NOISE), 5.0).r * 0.65 + textureLod(detail, vec3(p.yx * 2.3 + 0.4, NOISE), 5.0).r * 0.35;
 	return 1.0 - 0.30 * (1.0 - night * 0.8) * smoothstep(0.44, 0.60, n);
 }
 // Warmer Schein von Fenstern und Fackeln auf der Umgebung

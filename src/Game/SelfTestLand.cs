@@ -6,9 +6,23 @@ using Grenzmark.Sim;
 
 namespace Grenzmark.Game
 {
-    /// <summary>Probelauf „ufer“: Uferlinie aus der Nähe, Leute direkt am Wasser und eine Schafherde beim Weiden.</summary>
+    /// <summary>Probelauf „ufer“: Uferlinie aus der Nähe, Leute direkt am Wasser und eine Schafherde beim Weiden. „land“: Ansichten der Landschaft einer kleinen Karte.</summary>
     sealed partial class SelfTest
     {
+        async Task Views()
+        {
+            lazy = true; RenderingServer.RenderLoopEnabled = false; Options.Detail = OS.GetEnvironment("DETAIL") is string de && de != "" ? de.ToInt() : 2; void Clock(string what) => GD.Print($"  Zeit: {what} nach {Time.GetTicksMsec() / 1000f:0.0} s"); Clock("Start");
+            int kind = OS.GetEnvironment("KARTE") is string k && k != "" ? k.ToInt() : 0; var s = new GameSetup { Seed = 11, Map = (MapType)kind, PointLimit = 0 }; for (int i = 0; i < GameSetup.MaxPlayers; i++) s.Slots[i] = new Slot { Type = SlotType.Closed, Team = (byte)i };
+            s.Slots[0] = new Slot { Type = SlotType.Human }; s.Slots[1] = new Slot { Type = SlotType.Ai, Name = "Computer 2", Team = 1, Faction = Faction.Normannen, AiLevel = 0 }; App.I.StartSolo(s); await Until(() => App.I.Match != null, 20); Clock("Partie");
+            var m = App.I.Match; var w = m.W; int n = w.Size; m.View.Vision.RevealAll = true; Sky.Fixed = OS.GetEnvironment("STUNDE") is string h && h != "" ? h.ToFloat() : Sky.Noon; App.Clean = true; m.Log.Clear(); int t0 = w.Tick; await Until(() => w.Tick > t0 + 30, 10); m.Client.Paused = true; Clock("Takte");
+            int sx = w.Players[m.Me].StartX, sy = w.Players[m.Me].StartY;
+            // Je Ansicht die Stelle, um die herum am meisten von dem steht, was sie zeigen soll
+            (float, float) Find(System.Func<int, int, int> score, int reach) { int best = -1, bx = sx, by = sy; for (int y = 8; y < n - 8; y += 2) for (int x = 8; x < n - 8; x += 2) { int c = 0; for (int b = -reach; b <= reach; b++) for (int a = -reach; a <= reach; a++) if (w.InMap(x + a, y + b)) c += score(x + a, y + b); if (c > best) { best = c; bx = x; by = y; } } return (bx, by); }
+            bool Tree(int x, int y) => w.Get(w.Occ[y * n + x])?.Kind == Kind.Tree; bool Wet(int x, int y) => w.Ground[y * n + x] == Ground.Water; int Edge(int x, int y) => Tree(x, y) ? x % 2 * 2 : w.Occ[y * n + x] == 0 && !Wet(x, y) ? y % 2 * 2 : 0;
+            var wood = Find((x, y) => Tree(x, y) ? 1 : 0, 6); var rim = Find((x, y) => { int trees = 0; for (int i = 0; i < 4; i++) { int a = x + (i & 1) * 2, b = y + (i >> 1) * 2; if (w.InMap(a, b) && Tree(a, b)) trees++; } return trees is 1 or 2 ? 1 : 0; }, 5); var bank = Find((x, y) => Wet(x, y) && w.InMap(x + 2, y + 2) && !Wet(x + 2, y + 2) ? 1 : 0, 6);
+            async Task Look(string name, (float x, float y) at, float zoom, float yaw = 0) { if (OS.GetEnvironment("NUR") is string only && only != "" && !System.Array.Exists(only.Split('|'), name.Contains)) return; m.Rig.JumpTo(at.x, at.y); m.Rig.Zoom(zoom); m.Rig.Yaw = yaw; await Frames(2); await Shot(name, 2); Clock(name); }
+            await Look("l1-dorf", (sx, sy), 24); await Look("l2-waldrand", rim, 24); await Look("l3-waldrand-nah", rim, 11); await Look("l4-wald", wood, 24, 40); await Look("l5-ufer", bank, 18); await Look("l6-weit", (sx + 6, sy + 6), 42); await Look("l7-boden", (sx + 5, sy + 5), 9); App.Clean = false;
+        }
         async Task Shore()
         {
             var m = App.I.Match; var w = m.W; m.View.Vision.RevealAll = true; m.Client.Paused = true; Sky.Fixed = Sky.Noon; App.Clean = true; m.Log.Clear(); int n = w.Size;

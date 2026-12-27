@@ -175,13 +175,13 @@ namespace Grenzmark.Art
         }
 
         // ------------------------------------------------------------ Umgebung
-        /// <summary>Felsgruppe aus einem großen und mehreren kleinen Brocken mit Geröll.</summary>
+        /// <summary>Felsgruppe aus einem großen und mehreren kleinen Findlingen mit Geröll; jeder Brocken ist die verkleinerte Aufnahme eines echten.</summary>
         static void Boulders(MeshData b, Rgb c, int v, Rgb scree)
         {
-            float R(int i) => MeshData.Hash(v * 17 + 3, i);
-            void Stone(float x, float y, float z, float w, float h, float d, int seed) { b.At(x, y, z, 360 * R(seed), 10 * (R(seed + 1) - .5f)).Blob(w, h, d, c * (.94f + .12f * R(seed + 2)), seed + v * 7, .1f, 15); b.At(x + w * .1f, y - h * .1f, z, 90 * R(seed + 3), 14 * (R(seed + 4) - .5f)).Block(w * 1.34f, h * .86f, d * 1.3f, c * (.9f + .12f * R(seed + 5)), seed + v, .16f); }
-            Stone(0, .13f, 0, .34f, .33f, .3f, 1); Stone(.29f, .06f, .17f, .19f, .19f, .17f, 11); Stone(-.27f, .05f, .2f, .16f, .16f, .17f, 21); Stone(-.17f, .07f, -.26f, .19f, .2f, .15f, 31); if (v % 2 == 0) Stone(.22f, .05f, -.25f, .13f, .13f, .13f, 41);
-            for (int i = 0; i < 16; i++) { float a = i * 2.4f + v, q = .36f + .16f * R(i + 60), w = .04f + .055f * R(i + 80); b.At(MathF.Cos(a) * q, -.02f, MathF.Sin(a) * q, i * 70).Block(w, w * .7f, w * .85f, scree * (.88f + .2f * R(i + 90)), i + v, .28f); }
+            float R(int i) => MeshData.Hash(v * 17 + 3, i); var set = Shapes.All("felsen"); string low = MeshData.Coarse ? "g" : "";
+            void Stone(float x, float y, float z, float w, int kind, int seed) => b.At(x, y, z, 360 * R(seed), 16 * (R(seed + 1) - .5f)).Shape(set["fels" + kind % 7 + low], c * (.9f + .2f * R(seed + 2)), w, .9f + .3f * R(seed + 3));
+            Stone(0, -.05f, 0, .78f, v, 1); Stone(.31f, -.06f, .19f, .40f, v + 3, 11); Stone(-.29f, -.05f, .22f, .34f, v + 5, 21); Stone(-.19f, -.05f, -.29f, .42f, v + 1, 31); if (v % 2 == 0) Stone(.25f, -.04f, -.28f, .28f, v + 4, 41);
+            for (int i = 0; i < 9; i++) { float a = i * 2.4f + v, q = .38f + .17f * R(i + 60), w = .07f + .09f * R(i + 80); b.At(MathF.Cos(a) * q, -.02f, MathF.Sin(a) * q, i * 70).Shape(set["fels" + (i + v) % 7 + "g"], scree * (.85f + .25f * R(i + 90)), w); }
         }
         static void Frond(MeshData b, float x, float z, float size, int n, int seed, Rgb g)
         { for (int i = 0; i < n; i++) { float a = i * 6.283f / n + seed; V3 o = P(MathF.Cos(a), 0, MathF.Sin(a)), side = P(-o.Z, 0, o.X), dir = (o + P(0, .75f, 0)).Normalized(), up = V3.Cross(side, dir); if (up.Y < 0) up = up * -1; b.At(0, 0, 0).Card(P(x, -.01f, z) + dir * (size * .5f), dir * (size * .5f), side * (size * .42f), P(0, 1, 0), g * (.85f + .25f * MeshData.Hash(seed, i))); } }
@@ -192,56 +192,14 @@ namespace Grenzmark.Art
             var b = m.Parts[0].Mesh; float R(int i) => MeshData.Hash(v * 13 + 5, i); var bark = new Rgb(0x7A5C44, Mat.Bark);
             switch (k)
             {
-                case Kind.Tree:
-                    float s = .9f + .35f * R(1);
-                    for (int i = 0; i < 4; i++) { float a = i * 1.57f + v; b.Limb(P(0, .1f * s, 0), P(MathF.Cos(a) * .17f * s, -.04f, MathF.Sin(a) * .17f * s), .045f * s, .015f, bark, 5); }
-                    // Unterholz am Stammfuß
-                    var fern = new Rgb(0x5E8E44, Mat.Needle); for (int i = 0; i < 2 + v % 2; i++) { float a = i * 2.3f + v * 1.3f; Frond(b, MathF.Cos(a) * (.3f + .1f * R(i + 70)), MathF.Sin(a) * (.3f + .1f * R(i + 71)), .24f + .08f * R(i + 72), 6, i + v, fern); }
-                    if (v % 3 == 1) Mushrooms(b, .2f, -.16f, 4, v); if (v % 4 == 2) { b.Limb(P(-.38f, .03f, .1f), P(-.1f, .035f, .38f), .035f, .026f, bark * .9f, 7); b.Limb(P(-.26f, .04f, .22f), P(-.3f, .11f, .3f), .012f, .004f, bark * .9f, 5); }
-                    if (v == 6 || v == 7)
-                    {
-                        // Birke: schlanker heller Stamm, lockere hängende Krone
-                        var white = new Rgb(0xE9E4D8, Mat.Plaster); float h = 1.75f * s; V3 S(float t) => P(.07f * s * MathF.Sin(t * 2.4f + v), h * t - .05f, .05f * s * MathF.Sin(t * 3.1f)); for (int i = 0; i < 7; i++) b.Limb(S(i / 7f), S((i + 1) / 7f), (.062f - .0075f * i) * s, (.0545f - .0075f * i) * s, white, 9);
-                        for (int i = 0; i < 16; i++) { float t = .04f + .68f * i / 16f, a = i * 2.4f, q = (.060f - .052f * t) * s; var c = S(t); b.At(c.X + MathF.Cos(a) * q, c.Y, c.Z + MathF.Sin(a) * q, 90 - a * 57.3f).Box(.05f * s * (1 - t * .5f), .014f, .012f, Dark); } b.At(0, 0, 0);
-                        var g = Rgb.Mix(new Rgb(0xA3BC52, Mat.Leaf), new Rgb(0xD0B848, Mat.Leaf), v == 7 ? .42f : .04f); for (int p = 0; p < 11; p++)
-                        {
-                            float t = .42f + .056f * p, a = p * 2.39996f + v, q = (.4f - .3f * MathF.Abs(t - .62f) * 1.8f) * s * (p % 3 == 0 ? .5f : 1); var o = S(t); V3 c = o + P(MathF.Cos(a) * q, .06f * s, MathF.Sin(a) * q); b.Limb(o, c, .014f * s, .005f, white * .8f, 5); float r = (.2f - .06f * MathF.Max(0, t - .6f)) * s;
-                            for (int i = 0; i < 13; i++) { float yy = 1 - 2 * (i + .5f) / 13, rr = MathF.Sqrt(1 - yy * yy), w = i * 2.39996f + p; var d = P(MathF.Cos(w) * rr, yy, MathF.Sin(w) * rr); var side = V3.Cross(MathF.Abs(d.Y) > .9f ? P(1, 0, 0) : P(0, 1, 0), d).Normalized(); var up = V3.Cross(d, side); b.Card(c + P(d.X, d.Y * 1.25f - .15f, d.Z) * (r * .75f), side * (r * .66f), (up + P(0, -.35f, 0)) * (r * .66f), (d + P(MathF.Cos(a), .5f, MathF.Sin(a)) * .7f).Normalized(), g * (.82f + .2f * (yy * .5f + .5f) + .12f * R(i + p * 13))); }
-                        }
-                        m.Height = 1.7f * s;
-                    }
-                    else if (v % 3 < 2)
-                    {
-                        // Nadelbaum: Zweigquirle, nach oben kürzer, leicht hängend
-                        float h = 1.95f * s; b.Limb(P(0, -.05f, 0), P(0, h * .55f, 0), .075f * s, .045f * s, bark, 8); b.Limb(P(0, h * .55f, 0), P(0, h, 0), .045f * s, .01f, bark, 6); var g = Rgb.Mix(new Rgb(0x477A48, Mat.Needle), new Rgb(0x62894A, Mat.Needle), R(2)); const int levels = 14;
-                        for (int i = 0; i < levels; i++)
-                        {
-                            float t = i / (levels - 1f), y = h * (.17f + .8f * t), len = (.56f * MathF.Pow(1 - t, .9f) + .13f) * s; int n = Math.Max(5, 9 - i / 3);
-                            for (int j = 0; j < n; j++) { float a = (j + .5f * (i % 2) + .3f * R(i * 11 + j)) * MathF.PI * 2 / n, l = len * (.88f + .24f * R(i * 7 + j)); V3 o = P(MathF.Cos(a), 0, MathF.Sin(a)), side = P(-o.Z, 0, o.X); V3 dir = (o + P(0, -.5f + .75f * t * t, 0)).Normalized(), up = V3.Cross(side, dir); if (up.Y < 0) up = up * -1; b.Card(P(0, y, 0) + dir * (l * .5f), dir * (l * .5f), side * (l * .5f), (up + o * .7f).Normalized(), g * (.78f + .34f * t + .1f * R(i + j))); }
-                        }
-                        for (int j = 0; j < 3; j++) { float a = j * 2.1f; b.Card(P(0, h * 1.0f, 0), P(0, .17f * s, 0), P(MathF.Cos(a), 0, MathF.Sin(a)) * (.07f * s), P(0, 1, 0), g * 1.15f); } m.Height = 1.8f * s;
-                    }
-                    else
-                    {
-                        // Laubbaum: Äste und Krone aus Blattbüscheln
-                        var g = Rgb.Mix(new Rgb(0x6E9A3C, Mat.Leaf), new Rgb(0xA9A342, Mat.Leaf), R(3) * .8f); var fork = P(0, .55f * s, 0); b.Limb(P(0, -.05f, 0), fork, .085f * s, .062f * s, bark, 8);
-                        var puffs = new List<(V3 c, float r)> { (P(.05f * s * (R(50) - .5f), 1.2f * s, 0), .29f * s), (P(0, .98f * s, 0), .3f * s) }; for (int i = 0; i < 10; i++) { float a = i * 2.39996f + v + R(i) * .7f, q = (.24f + .2f * R(i + 30)) * s; puffs.Add((P(MathF.Cos(a) * q, (.74f + .056f * i + .1f * R(i + 9)) * s, MathF.Sin(a) * q), (.15f + .1f * R(i + 20)) * s)); }
-                        foreach (var (c, r) in puffs)
-                        {
-                            b.Limb(fork, V3.Mix(fork, c, .85f), .035f * s, .012f, bark, 5); b.At(c.X, c.Y, c.Z).Blob(r * .7f, r * .62f, r * .7f, (g * .58f).As(Mat.Grass), v, .2f, 7); b.At(0, 0, 0); const int n = 13;
-                            for (int i = 0; i < n; i++) { float yy = 1 - 2 * (i + .5f) / n, rr = MathF.Sqrt(1 - yy * yy), a = i * 2.39996f + c.X * 9; var d = P(MathF.Cos(a) * rr, yy, MathF.Sin(a) * rr); var side = V3.Cross(MathF.Abs(d.Y) > .9f ? P(1, 0, 0) : P(0, 1, 0), d).Normalized(); var up = V3.Cross(d, side); float tw = i * 1.7f; V3 e = side * MathF.Cos(tw) + up * MathF.Sin(tw), f = up * MathF.Cos(tw) - side * MathF.Sin(tw), n2 = (d + (c + d * r - P(0, .95f * s, 0)).Normalized() * .8f).Normalized(); b.Card(c + d * (r * (.74f + .3f * R(i * 3 + 7))), (e + d * .45f) * (r * .82f), (f - d * .2f) * (r * .82f), n2, g * (.8f + .22f * (yy * .5f + .5f) + .14f * R(i + 40))); }
-                        }
-                        m.Height = 1.5f * s;
-                    }
-                    break;
+                case Kind.Tree: m.Height = Flora.Tree(b, v) * .8f; break;
                 case Kind.Shoal: case Kind.ShoreFish: School(m, k == Kind.Shoal, v); break;
-                case Kind.Berries:
-                    var bg = new Rgb(0x5F9446, Mat.Leaf); for (int p = 0; p < 4; p++) { float a = p * 1.7f + v, q = p == 0 ? 0 : .2f; V3 c = P(MathF.Cos(a) * q, p == 0 ? .3f : .19f, MathF.Sin(a) * q); float r = p == 0 ? .27f : .2f; b.At(c.X, c.Y, c.Z).Blob(r * .75f, r * .7f, r * .75f, (bg * .6f).As(Mat.Grass), v + p, .12f, 8); b.At(0, 0, 0); for (int i = 0; i < 12; i++) { float yy = 1 - 1.5f * (i + .5f) / 12, rr = MathF.Sqrt(MathF.Max(0, 1 - yy * yy)), t = i * 2.39996f + p; var d = P(MathF.Cos(t) * rr, yy, MathF.Sin(t) * rr); var side = V3.Cross(MathF.Abs(d.Y) > .9f ? P(1, 0, 0) : P(0, 1, 0), d).Normalized(); b.Card(c + d * (r * .85f), side * (r * .68f), V3.Cross(d, side) * (r * .68f), d, bg * (.82f + .3f * R(i + p * 12))); if (i > 1) for (int z = 0; z < 2; z++) b.At(c.X + d.X * r * (1.08f + .1f * z), c.Y + d.Y * r - .035f * z, c.Z + d.Z * r * (1.08f - .1f * z)).Blob(.03f, .032f, .03f, new Rgb(0xDB2F5E), i, 0, 7); } } b.At(0, 0, 0); m.Height = .6f; break;
+                case Kind.Berries: m.Height = Flora.Bush(b, v); break;
                 case Kind.StoneRock:
-                    var sc = new Rgb(0xC6BDAB, Mat.Rock); Boulders(b, sc, v, sc * 1.02f); for (int i = 0; i < 4; i++) { float a = i * 1.7f + v; b.At(MathF.Cos(a) * .2f, .34f - .05f * i, MathF.Sin(a) * .18f).Blob(.1f, .03f, .085f, new Rgb(0x7E9A4C, Mat.Grass), i, .25f, 8); } b.At(0, 0, 0); m.Height = .6f; break;
+                    var sc = new Rgb(.47f, .45f, .41f, Mat.Boulder); Boulders(b, sc, v, sc * 1.05f); b.At(0, 0, 0); m.Height = .6f; break;
                 case Kind.SilverRock:
-                    // Glattes dunkles Gestein mit eingelagerten, schimmernden Adern
-                    var ore = new Rgb(0x8E8E90, Mat.Silver); Boulders(b, ore, v + 4, new Rgb(0x7E7C7A, Mat.Rock)); b.At(0, 0, 0); m.Height = .6f; break;
+                    // Dunkles Gestein mit eingelagerten, schimmernden Adern
+                    var ore = new Rgb(.215f, .22f, .235f, Mat.Silver); Boulders(b, ore, v + 4, new Rgb(.24f, .235f, .23f, Mat.Boulder)); b.At(0, 0, 0); m.Height = .6f; break;
             }
         }
     }
