@@ -1,14 +1,15 @@
-# Baut die Pakete für Linux und Windows, spielt sie auf beiden Systemen kurz an und legt sie unter „Releases“ ab.
+# Baut die Pakete für Linux und Windows und spielt sie auf beiden Systemen kurz an, sobald auf main eine neue Nummer
+# in project.godot steht. Sie hängen dann zwei Wochen lang am Lauf. Von Hand geht es auch: Actions → Pakete → Run workflow.
 #
-# Eine neue Version: Nummer in project.godot und export_presets.cfg setzen, einchecken, dann
-#     git tag -a v0.16.0 -m "Was neu ist"      (der Text wird zur Beschreibung der Version)
-#     git push origin v0.16.0
-# Von Hand gestartet (Actions → Pakete → Run workflow) baut und prüft es nur, ohne etwas zu veröffentlichen.
+# Veröffentlicht wird nur, was jemand freigibt: Zum Schild v0.16.0 legt der Ablauf die Pakete unter „Releases“ ab,
+# mit dem Abschnitt aus Neuigkeiten.md als Beschreibung.
 name: Pakete
 
 on:
   push:
     tags: ["v*"]
+    branches: [main]
+    paths: [project.godot]
   workflow_dispatch:
     inputs:
       abschnitte:
@@ -35,7 +36,7 @@ jobs:
 
       - name: Version prüfen
         run: |
-          version=$(sed -n 's/^config\/version="\(.*\)"$/\1/p' project.godot)
+          version=$(python3 Starter/packen.py --version)
           echo "Grenzmark $version"
           if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
             echo "::error::Das Schild heißt $GITHUB_REF_NAME, in project.godot steht aber $version."; exit 1
@@ -166,13 +167,12 @@ jobs:
 
       - name: Ablegen
         run: |
-          git fetch -q --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
-          if [ "$(git cat-file -t "refs/tags/$GITHUB_REF_NAME")" = tag ]; then
-            git for-each-ref --format='%(contents:subject)%0a%0a%(contents:body)' "refs/tags/$GITHUB_REF_NAME" > beschreibung.md
-          fi
+          awk -v titel="## ${GITHUB_REF_NAME#v}" '$0 == titel { an = 1; next } /^## / { an = 0 } an' Neuigkeiten.md > beschreibung.md
           cat .github/pakete.md >> beschreibung.md
           if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" pakete/*.zip --clobber
+            # Auf der Webseite angelegt und nichts dazu geschrieben? Dann kommt der Text von hier
+            if [ -z "$(gh release view "$GITHUB_REF_NAME" --json body --jq .body)" ]; then gh release edit "$GITHUB_REF_NAME" --notes-file beschreibung.md; fi
           else
             gh release create "$GITHUB_REF_NAME" pakete/*.zip --verify-tag --title "Grenzmark ${GITHUB_REF_NAME#v}" --notes-file beschreibung.md
           fi

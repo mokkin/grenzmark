@@ -5,7 +5,7 @@
 
 Erwartet werden Build/Linux und Build/Windows aus dem Export und, wenn vorhanden, Build/Vermittler/<System>/.
 Heraus kommen Build/Grenzmark-<Version>-Linux.zip, Build/Grenzmark-<Version>-Windows.zip und Build/Grenzmark-Vermittler.zip.
-Die Version steht in project.godot und muss in export_presets.cfg dieselbe sein.
+Die Version steht in project.godot und muss in export_presets.cfg dieselbe sein; --version zeigt sie nur an.
 """
 import re, sys, time, zipfile
 from pathlib import Path
@@ -60,6 +60,9 @@ class Package:
 
 def main():
     number = version()
+    if "--version" in sys.argv:
+        print(number)
+        return
     linux = Package(BUILD / f"Grenzmark-{number}-Linux.zip", "Grenzmark")
     linux.add(BUILD / "Linux/Grenzmark.x86_64", program=True)
     linux.add(ROOT / "README.md")

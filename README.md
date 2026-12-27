@@ -5,7 +5,7 @@ Name, Völker, Einheiten, Karten, Modelle, Regeln, Geräusche und Musik sind eig
 
 ## Spielen
 
-Die fertigen Pakete stehen unter [Releases](https://github.com/mokkin/grenzmark/releases/latest): `Grenzmark-…-Linux.zip` oder `Grenzmark-…-Windows.zip` ganz entpacken, im Ordner `Grenzmark` das Programm `Grenzmark.x86_64` oder `Grenzmark.exe` starten. Eine Installation ist nicht nötig, .NET ist enthalten: Es liegt im Ordner `data_Grenzmark_…` neben dem Programm, beide gehören zusammen. Auf einem Rechner laufen auch mehrere Fenster zugleich.
+Die fertigen Pakete stehen unter [Releases](https://github.com/mokkin/grenzmark/releases): `Grenzmark-…-Linux.zip` oder `Grenzmark-…-Windows.zip` ganz entpacken, im Ordner `Grenzmark` das Programm `Grenzmark.x86_64` oder `Grenzmark.exe` starten. Eine Installation ist nicht nötig, .NET ist enthalten: Es liegt im Ordner `data_Grenzmark_…` neben dem Programm, beide gehören zusammen. Auf einem Rechner laufen auch mehrere Fenster zugleich.
 Fassungen bis 0.10 haben .NET beim ersten Start ausgepackt, unter Linux nach `~/.cache/data_Grenzmark_linuxbsd_x86_64`, unter Windows nach `%LOCALAPPDATA%\data_Grenzmark_windows_x86_64`. Wer sie nicht mehr spielt, kann diesen Ordner löschen.
 Unter Linux trägt `Grenzmark-einrichten.sh` aus dem Spielordner das Spiel samt Symbol ins Anwendungsmenü ein (`--entfernen` macht das rückgängig); unter Windows trägt die Programmdatei das Symbol selbst.
 Voraussetzung ist eine Grafikkarte mit OpenGL 3.3. Läuft es zu langsam: *Optionen → Grafik* auf mittel oder niedrig, Schatten aus. `-- --probelauf=ORDNER --abschnitt=tempo` misst die Zeit je Bild mit verschiedenen Einstellungen.
@@ -24,12 +24,11 @@ Spielstände, Aufzeichnungen und Einstellungen: Linux `~/.local/share/godot/app_
 
 ### Neue Version
 
-GitHub baut die Pakete bei jeder neuen Version selbst ([`pakete.yml`](.github/workflows/pakete.yml)). Dazu die Nummer in `project.godot` (`config/version`) und zweimal in `export_presets.cfg` setzen, einchecken und ein Schild mit derselben Nummer hochladen:
+GitHub baut die Pakete bei jeder neuen Version selbst ([`pakete.yml`](.github/workflows/pakete.yml)):
 
-    git tag -a v0.16.0 -m "Was neu ist"
-    git push origin v0.16.0
-
-Danach entstehen beide Pakete und der Vermittler, das Spiel wird unter Linux und Windows kurz angespielt, und alles steht mit dem Text des Schilds unter *Releases*. Scheitert ein Schritt, wird nichts veröffentlicht. Von Hand gestartet (*Actions → Pakete → Run workflow*) baut und prüft der Ablauf nur; die Pakete hängen dann zwei Wochen lang am Lauf.
+1. Nummer in `project.godot` (`config/version`) und zweimal in `export_presets.cfg` setzen, dort mit `.0` am Ende, und in [`Neuigkeiten.md`](Neuigkeiten.md) einen Abschnitt mit dieser Nummer anlegen.
+2. Beides nach `main` hochladen. Danach entstehen beide Pakete und der Vermittler, und das Spiel wird unter Linux und Windows kurz angespielt. Die Pakete hängen zwei Wochen lang am Lauf unter *Actions → Pakete*.
+3. Zum Veröffentlichen auf GitHub unter *Releases → Draft a new release* das Schild `v0.16.0` anlegen und auf *Publish release* klicken. Der Ablauf legt die Pakete dann dauerhaft dazu, mit dem Text aus `Neuigkeiten.md`, wenn man selbst nichts schreibt.
 
 ## Mehrspieler
 
