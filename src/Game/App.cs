@@ -158,7 +158,7 @@ namespace Grenzmark.Game
             Sun.DirectionalShadowMaxDistance = match?.Rig == null ? 40 : match.Rig.Distance * 1.75f + 5;
             Sky.Apply(Sun, Env, match == null ? Sky.Evening : Options.Daytime && match.W != null ? .08f + match.W.Tick / (float)Sky.Day : Sky.Noon);
             Showpiece.Rest(); if (match == null && !Bare) { if (scene == null) { scene = new Backdrop { Cam = cam, Folk = Village }; AddChild(scene); } scene.Welcome(Village); scene.Turn((float)delta); } else if (match != null && scene != null) { scene.QueueFree(); scene = null; }
-            if (veil > 0 && still != null) { if (Bare) veil = 0; else if (scene?.Standing == true) veil -= (float)Math.Min(delta, .05) / .9f; if (match != null || veil <= 0) { veil = 0; still = null; } else Still(Mathf.SmoothStep(0, 1, veil)); }
+            if (veil > 0 && still != null) { if (Bare) veil = 0; else if (scene?.Standing == true) veil -= (float)Math.Min(delta, .15) / .9f; if (match != null || veil <= 0) { veil = 0; still = null; } else Still(Mathf.SmoothStep(0, 1, veil)); }
             Draw(); if (prelude != null) Ui.Shadow(new Rect(Ui.W / 2 - 300, Ui.H - 34, 600, 24), $"Grafik wird vorbereitet … {(int)(prelude.Share * 100)} %", Ui.Center, Ui.Gold);
             canvas.QueueRedraw(); In.EndFrame();
         }

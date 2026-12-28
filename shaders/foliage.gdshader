@@ -3,7 +3,7 @@ render_mode diffuse_lambert, specular_disabled, cull_disabled, alpha_to_coverage
 #include "common.gdshaderinc"
 varying vec3 world;
 varying flat int id;
-uniform float decor = 0.0;
+uniform float decor = 0.0;   // 1 = kleiner Zierrat, .5 = größerer; siehe scatter
 // Wie weit sich der Bewuchs im Wind neigt: Bäume 1, Getreide viel mehr
 uniform float sway = 1.0;
 // Frisch angelegtes Feld: Boden, Stangen und Zaun stehen schon, der Bewuchs steckt noch so tief in der Erde
@@ -13,7 +13,7 @@ void vertex() {
 	id = int(COLOR.a * 255.0 / 4.0 + 0.25);
 	bool leaf = id >= OAK && id <= HERB || id == CROP;
 	if (id == 0 || leaf || id == GRASS) VERTEX.y -= sunk;
-	if (decor > 0.0) VERTEX *= 1.0 - smoothstep(0.1, 0.45, fog_at(MODEL_MATRIX[3].xyz).g);
+	if (decor > 0.0) VERTEX *= scatter(MODEL_MATRIX[3].xyz, CAMERA_POSITION_WORLD, decor);
 	vec3 base = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float g = gust(base, TIME), k = max(VERTEX.y, 0.0);
 	VERTEX.x += g * k * k * 0.0075 * sway;

@@ -2,6 +2,39 @@
 
 Die Pakete zu jeder Version liegen unter [Releases](https://github.com/mokkin/grenzmark/releases).
 
+## 0.16.0
+
+Figuren, Bewegungen und Landschaft sind von Grund auf neu.
+
+**Figuren**
+
+- **Kleidung, Rüstung und Gesichter:** Kittel, Röcke, Gugeln, Kettenhemden und Umhänge sind zugeschnitten und mit einer Tuchrechnung über den Körper gelegt. Sie werfen Falten, schwingen beim Gehen und knicken im Knie. Die Gesichter haben echte Züge, Haare und Bärte bestehen aus Strähnen.
+- **Waffen und Geräte:** Klingen mit Hohlkehle, Schilde mit Brettern, Griff und Riemen auf der Rückseite, geschäftete Beile, runde Speichenräder an Karren und Geschützen.
+- **Tiere:** Pferde mit Muskeln, Mähne, Sattel und Zaumzeug, Rosskleider aus Tuch, dazu neue Hirsche, Wildschweine, Schafe, Hühner und Gänse.
+
+**Bewegungen**
+
+- Gehen, Laufen, Hacken, Hämmern, Mähen, Fechten, Werfen und Fallen stammen aus Aufnahmen echter Menschen. Hände greifen Stiel und Zügel, Füße bleiben am Boden stehen. Wer fällt, stürzt vornüber, rücklings oder zur Seite, und Waffe, Schild und Umhang kommen am Boden zu liegen.
+
+**Landschaft**
+
+- **Boden:** Wiese, Waldboden, Erde, Sand und Schlamm kommen aus Aufnahmen und gehen ineinander über. Auf Höfen liegt Stroh, wo viel gelaufen wird, tritt die Erde hervor.
+- **Pflanzen:** neue Bäume mit einzelnen Blättern und Nadeln, dichtes weiches Gras, Farn, Blumen, Beerensträucher.
+- **Wasser:** geschwungene Ufer, natürliche Wellen, Lichtnetze über dem Grund, Brandung und Kielwasser.
+- **Fels und Silber:** Findlinge aus Scans; Silber schimmert als Ader im Stein.
+
+**Gebäude und Schiffe**
+
+- Dächer sind einzeln gedeckt, mit Reet, Schindeln, Schiefer oder Ziegeln, mit Moos und Verwitterung. Dazu Bleiverglasung, Brettertüren, Schießscharten und neue Felder. Schiffe haben Planken, Rahen, Tauwerk und gebauchte Segel.
+- Feuer flackert und glüht, nachts leuchten Fenster und Laternen.
+
+**Start und Leistung**
+
+- Vor dem ersten Titelbild bereitet das Spiel die Grafik für diesen Rechner vor, ein Balken zeigt, wie weit es ist. Dafür stockt danach keine Partie mehr, weil etwas zum ersten Mal ins Bild kommt. Ab dem zweiten Start geht es schnell.
+- Beim ersten Start richtet sich die Grafikstufe nach der Karte: *hoch* auf eigenständigen Karten, *mittel* auf Grafikeinheiten im Prozessor. Eine schon getroffene Wahl bleibt bestehen. Ruckelt das Bild, steht einmal im Spiel, wo man es umstellt.
+
+Mit Mitspielern, die noch 0.15.0 haben, geht das Netzspiel weiter. Ältere Spielstände und Aufzeichnungen auch.
+
 ## 0.15.0
 
 Das Netzspiel ist gewachsen, und „Nur Eroberung“ ist jetzt überall voreingestellt.

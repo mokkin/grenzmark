@@ -65,7 +65,7 @@ namespace Grenzmark.Game
 // Brandgeschosse tragen getränktes Werg hinter der Spitze; der Flammenschweif hängt als eigene Karte daran
             void Tow(MeshData d, float z, float s) => d.At(0, 0, z).Blob(.026f * s, .026f * s, .050f * s, new Rgb(.75f, .19f, .024f, Mat.Glow), 1, .18f, 9); Tow(a, .20f, 1); fireArrow = Util.ToMesh(a); Tow(bo, .36f, 1.8f); fireBolt = Util.ToMesh(bo);
             crowd = new Crowd(); AddChild(crowd); crowd.Material.SetShaderParameter("fog_map", fog); crowd.Material.SetShaderParameter("fog_scale", 1f / W.Size);
-            var decor = (ShaderMaterial)lit.Duplicate(); decor.SetShaderParameter("decor", 1f); int trees = 1; foreach (var e in W.Nodes) if (e.Kind == Kind.Tree) trees++;
+            var decor = (ShaderMaterial)lit.Duplicate(); decor.SetShaderParameter("decor", .5f); int trees = 1; foreach (var e in W.Nodes) if (e.Kind == Kind.Tree) trees++;
             stumps = new Herd { Mesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = Util.ToMesh(Models.Stump()), InstanceCount = trees, VisibleInstanceCount = 0 } }; AddChild(new MultiMeshInstance3D { Multimesh = stumps.Mesh, MaterialOverride = decor, CustomAabb = new Aabb(new Vector3(-10, -10, -400), new Vector3(420, 40, 420)) });
             critters = new Critters(W, Land, Vision, lit); AddChild(critters);
             ping = Flat(pingMat); Muster(); Kindle();

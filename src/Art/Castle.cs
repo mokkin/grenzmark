@@ -103,9 +103,11 @@ namespace Grenzmark.Art
                         int outward = e.Wish == a || e.Wish == b ? e.Wish : Home(a) > Home(b) ? b : a; return (0, new[] { 90f, 270, 0, 180 }[outward]);
                     }
                 case Kind.Pitch:
-                    for (int d = 0; d < 4; d++) { var o = At(w, x + DX[d], y + DY[d]); if (o != null && o.Kind == Kind.Pitch) f |= 1 << d; }
-                    // Die Mitte zwischen vier Pechfeldern füllt das südwestliche
-                    if ((f & 5) == 5 && At(w, x + 1, y + 1) is { Kind: Kind.Pitch }) f |= 64; return (f | e.Id % 3 << 4, 0);
+                    {
+                        // Wo vier Pechfelder zusammenstoßen, füllt jedes seine Ecke; Reihenfolge wie bei Corners
+                        bool Tar(int p, int q) => At(w, p, q) is { Kind: Kind.Pitch }; for (int d = 0; d < 4; d++) if (Tar(x + DX[d], y + DY[d])) f |= 1 << d;
+                        for (int i = 0; i < 4; i++) { int a = i % 2, b = 2 + i / 2; if ((f >> a & f >> b & 1) != 0 && Tar(x + DX[a], y + DY[b])) f |= 64 << i; } return (f | e.Id % 3 << 4, 0);
+                    }
                 case Kind.Tunnel: return (0, FaceYaw[e.Facing]);
                 default: return (0, 0);
             }
@@ -296,14 +298,15 @@ namespace Grenzmark.Art
                         // Zähe Lache mit gewulstetem Rand; an den Kanten zum Nachbarfeld ist sie überall gleich breit
                         int seed = v >> 4 & 3, f = v & 15; var tar = new Rgb(.020f, .016f, .013f, Mat.Water); var damp = new Rgb(.115f, .088f, .060f, Mat.Dirt); const int N = 22; const float High = .026f;
                         float Fill(float x, float z) => PitchCover(v, x, z);
-                        float Top(float x, float z) { float k = Math.Clamp(Fill(x, z) / .075f, -.6f, 1); return k < 0 ? k * .05f : High * MathF.Sqrt(k * (2 - k)) + .004f * MathF.Sin(x * 12.566f) * MathF.Sin(z * 18.85f) * k; }
+                        // Träge Wellen: Der eine Teil läuft über die Feldgrenzen weiter, der andere gehört diesem Feld und glättet sich zum Rand hin
+                        float Ooze(float x, float z) { float u = MathF.Max(0, (1 - 4 * x * x) * (1 - 4 * z * z)); return .0010f * (MathF.Sin(6.2832f * (x + 2 * z) + .4f) + .8f * MathF.Sin(6.2832f * (2 * x - z) + 2.1f) + .5f * MathF.Sin(6.2832f * (3 * x + z) + 4)) + .0024f * u * u * (MathF.Sin(8.2f * x + 4.4f * z + seed * 2.4f) + MathF.Sin(10.7f * z - 3.8f * x + seed * 1.3f + 1)); }
+                        float Top(float x, float z) { float k = Math.Clamp(Fill(x, z) / .075f, -.6f, 1); return k < 0 ? k * .05f : High * MathF.Sqrt(k * (2 - k)) + Ooze(x, z) * k; }
                         void Sheet(Func<float, float, float> h, Rgb c, float x0, float z0, float x1, float z1, int nx)
                         {
                             float sx = (x1 - x0) / nx, sz = (z1 - z0) / nx; V3 At3(int i, int j) => P(x0 + i * sx, h(x0 + i * sx, z0 + j * sz), z0 + j * sz); V3 Nm(int i, int j) { float x = x0 + i * sx, z = z0 + j * sz; const float e = .012f; return P(h(x - e, z) - h(x + e, z), 2 * e, h(x, z - e) - h(x, z + e)).Normalized(); }
                             for (int i = 0; i < nx; i++) for (int j = 0; j < nx; j++) { V3 p = At3(i, j), q = At3(i + 1, j), r = At3(i + 1, j + 1), s = At3(i, j + 1); if (MathF.Max(MathF.Max(p.Y, q.Y), MathF.Max(r.Y, s.Y)) <= 0) continue; b.Raw(p, s, r, Nm(i, j), c, c, c); int m = b.Nor.Count; b.Nor[m - 2] = Nm(i, j + 1); b.Nor[m - 1] = Nm(i + 1, j + 1); b.Raw(p, r, q, Nm(i, j), c, c, c); m = b.Nor.Count; b.Nor[m - 2] = Nm(i + 1, j + 1); b.Nor[m - 1] = Nm(i + 1, j); }
                         }
                         b.At(0, 0, 0); int cells = MeshData.Coarse ? 10 : N; Sheet((x, z) => { float k = Math.Clamp((Fill(x, z) + .050f + .016f * MathF.Sin(x * 12.566f + z * 18.85f) + .013f * MathF.Sin(x * 31.416f - z * 25.133f + 1)) / .035f, -2, 1); return k * (k < 0 ? .060f : .010f); }, damp, -.5f, -.5f, .5f, .5f, MeshData.Coarse ? 10 : 24); Sheet(Top, tar, -.5f, -.5f, .5f, .5f, cells);
-                        if ((v & 64) != 0) Sheet((x, z) => { float r = MathF.Sqrt((x - .5f) * (x - .5f) + (z - .5f) * (z - .5f)); return (High + .001f) * Math.Clamp((.30f - r) / .03f, -1, 1); }, tar, .2f, .2f, .8f, .8f, 12);
                         for (int i = 0; i < 9; i++)
                         {
                             // Zweige und Halme kleben in der Lache, dazwischen steigen Blasen auf
@@ -323,7 +326,7 @@ namespace Grenzmark.Art
                     float o = d == 0 ? x : d == 1 ? -x : d == 2 ? z : -z, c = d < 2 ? z : x; if (o <= -.1f) continue; int e = d * 2 + (c > 0 ? 1 : 0);
                     k = MathF.Max(k, .335f + .03f * Math.Clamp(o * 2, 0, 1) + (MeshData.Hash(seed * 9 + e, 71) - .5f) * .10f * MathF.Sin(MathF.Max(0, o) * 6.283f) + (MeshData.Hash(seed * 9 + e, 72) - .5f) * .06f * MathF.Sin(MathF.Max(0, o) * 12.566f) - MathF.Abs(c));
                 }
-            return k;
+            for (int i = 0; i < 4; i++) if ((v >> 6 + i & 1) != 0 && (i % 2 == 0 ? x : -x) >= 0 && (i < 2 ? z : -z) >= 0) k = MathF.Max(k, .30f); return k;
         }
         /// <summary>
         /// In den Boden eingelassene Grube als Höhenfeld: closed = Seiten mit Ufer, Ecken mit Erdkeil. Am Rand ein kleiner Wall, der die Kante zum Gelände verdeckt.

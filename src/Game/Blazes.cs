@@ -61,8 +61,7 @@ namespace Grenzmark.Game
         /// <summary>Brennendes Pech: Feuer läuft über die ganze Lache, darüber stehen Flammen, am Rand niedriger als in der Mitte.</summary>
         public static MeshInstance3D Pool(int form, int seed, Material like)
         {
-            // Wo zwei Seiten anschließen, ist auch die Ecke dazwischen gefüllt
-            float Deep(float x, float z) { float k = Models.PitchCover(form, x, z); foreach (int p in new[] { 1, -1 }) foreach (int q in new[] { 1, -1 }) if ((form & (p > 0 ? 1 : 2)) != 0 && (form & (q > 0 ? 4 : 8)) != 0) k = Mathf.Max(k, .30f - new Vector2(x - p * .5f, z - q * .5f).Length()); return k; }
+            float Deep(float x, float z) => Models.PitchCover(form, x, z);
             var l = new List<(V3 At, float, float)>(); for (int i = 0; i < 40 && l.Count < 19; i++)
             {
                 float x = (i * .7549f + seed * .37f) % 1 - .5f, z = (i * .5698f + seed * .61f) % 1 - .5f, deep = Mathf.Min(.36f, Deep(x, z)), k = MeshData.Hash(seed, i + 620), q = MeshData.Hash(seed, i + 630); if (deep < .035f) continue;

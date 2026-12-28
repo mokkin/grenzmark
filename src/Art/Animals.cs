@@ -21,9 +21,19 @@ namespace Grenzmark.Art
         static void Belly(Model m, int o) { var b = m.Parts[0].Mesh; float low = 9; for (int i = 0; i < b.Pos.Count; i++) { var k = b.Skin[i]; if ((k.a == o || k.a == o + 1) && k.w < .5f) low = MathF.Min(low, b.Pos[i].Y); } m.Rig.Belly = low; }
         static void Sheep(Model m, int v)
         {
-            bool ram = v % 3 == 0, pale = v % 3 == 2, brown = v % 9 == 4; var wool = (brown ? new Rgb(.235f, .158f, .108f) : v % 3 == 1 ? new Rgb(.585f, .52f, .395f) : new Rgb(.64f, .605f, .50f)).As(Mat.Fleece);
+            bool ram = v % 3 == 0, pale = v % 3 == 2, brown = v % 9 == 4; var wool = (brown ? new Rgb(.215f, .145f, .100f) : v % 3 == 1 ? new Rgb(.505f, .440f, .328f) : new Rgb(.550f, .512f, .415f)).As(Mat.Fleece);
             var c = pale ? new Coat(new Rgb(.50f, .41f, .30f), new Rgb(.17f, .125f, .095f), wool) { Dark = .8f, White = new Rgb(.55f, .45f, .36f) } : brown ? new Coat(new Rgb(.150f, .100f, .070f), new Rgb(.070f, .052f, .042f), wool) { White = new Rgb(.16f, .11f, .085f) } : new Coat(new Rgb(.110f, .088f, .072f), new Rgb(.066f, .055f, .048f), wool) { White = new Rgb(.12f, .085f, .07f) };
-            int o = Wild(m, "schaf", .42f, .42f, c); var b = m.Parts[0].Mesh; b.Wear(Gear("schaf.vlies"), o, _ => wool).Wear(Gear("schaf.schwanz"), o, _ => wool * .92f); foreach (string part in new[] { "schaf.hose.v", "schaf.hose.h" }) foreach (bool right in new[] { false, true }) Flank(b, Gear(part), o, _ => wool * .92f, right); if (ram) b.Wear(Gear("schaf.horn"), o, _ => new Rgb(.34f, .27f, .175f)); Belly(m, o);
+            int o = Wild(m, "schaf", .42f, .42f, c); var b = m.Parts[0].Mesh; int from = b.Pos.Count; b.Wear(Gear("schaf.vlies"), o, _ => wool).Wear(Gear("schaf.schwanz"), o, _ => wool * .92f); foreach (string part in new[] { "schaf.hose.v", "schaf.hose.h" }) foreach (bool right in new[] { false, true }) Flank(b, Gear(part), o, _ => wool * .92f, right); Curl(b, from); if (ram) b.Wear(Gear("schaf.horn"), o, _ => new Rgb(.34f, .27f, .175f)); Belly(m, o);
+        }
+        /// <summary>Vlies ab der Ecke from: Locken wölben den Umriss, nach unten wird die Wolle schmutzig und liegt im Schatten.</summary>
+        static void Curl(MeshData b, int from)
+        {
+            static float Lump(V3 p) => MathF.Sin(p.X * 96 + 1.7f * MathF.Sin(p.Z * 47)) * MathF.Sin(p.Y * 88 + 1.3f * MathF.Sin(p.X * 53)) + .8f * MathF.Sin(p.Z * 91 + 1.9f * MathF.Sin(p.Y * 41 + p.X * 37));
+            const float high = .0040f, e = .002f; for (int i = from; i < b.Pos.Count; i++)
+            {
+                V3 p = b.Pos[i], n = b.Nor[i]; float h = Lump(p); var g = P(Lump(p + P(e, 0, 0)) - h, Lump(p + P(0, e, 0)) - h, Lump(p + P(0, 0, e)) - h) * (high / e);
+                b.Pos[i] = p + n * (high * h); b.Nor[i] = (n - (g - n * V3.Dot(g, n))).Normalized(); b.Col[i] = b.Col[i] * (.70f + .34f * Math.Clamp((p.Y - .13f) / .17f, 0, 1));
+            }
         }
         static void Deer(Model m, int v)
         {

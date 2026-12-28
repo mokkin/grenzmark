@@ -196,15 +196,15 @@ namespace Grenzmark.Game
                         for (int i = 0; i < l.Count; i++) Batch.Write(buf, i * 12, new Transform3D(l[i].Basis, l[i].Origin - origin)); mm.Buffer = buf;
                         var node = new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = mat, Position = origin, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeEnd = range, VisibilityRangeEndMargin = 4 }; AddChild(node); plants.Add(node);
                     }
-                    if (density > 0) { Emit(g, sward, Grass, 56); Emit(me, meadow, Grass, 56); Emit(da, daisy, Grass, 56); Emit(cr, crowfoot, Grass, 56); Emit(sw, straw, Grass, 56); Emit(se, sedge, Grass, 70); Emit(ro, rosette, leafDecor ??= Decor(leaf), 40); Emit(ne, nettle, leafDecor, 56); Emit(sa, sapling, leafDecor, 90); Emit(ha, hazel, leafDecor, 90); }
-                    for (int i = 0; i < 3; i++) Emit(fl[i], blossom, petals[i] ??= Petal(leaf, i), 48); Emit(pb, pebble, litDecor ??= Decor(lit), 48); Emit(rs, reed, leaf, 70); Emit(li, lily, lit, 70); Emit(fe, fern, leafDecor ??= Decor(leaf), 60); Emit(lg, log, litDecor, 70);
-                    if (sea) { if (density > 0) Emit(ma, marram, Dune, 60); Emit(dr, drift, litDecor, 80); Emit(sh, shell, litDecor, 26); for (int i = 0; i < re.Length; i++) Emit(re[i], reef[i], litDecor, 200); }
+                    if (density > 0) { Emit(g, sward, Grass, 56); Emit(me, meadow, Grass, 56); Emit(da, daisy, Grass, 56); Emit(cr, crowfoot, Grass, 56); Emit(sw, straw, Grass, 56); Emit(se, sedge, Grass, 70); Emit(ro, rosette, leafDecor ??= Decor(leaf), 52); Emit(ne, nettle, leafDecor, 52); Emit(sa, sapling, leafLarge ??= Decor(leaf, .5f), 90); Emit(ha, hazel, leafLarge, 90); }
+                    for (int i = 0; i < 3; i++) Emit(fl[i], blossom, petals[i] ??= Petal(leaf, i), 52); Emit(pb, pebble, litDecor ??= Decor(lit), 52); Emit(rs, reed, leaf, 70); Emit(li, lily, lit, 70); Emit(fe, fern, leafDecor ??= Decor(leaf), 52); Emit(lg, log, litLarge ??= Decor(lit, .5f), 70);
+                    if (sea) { if (density > 0) Emit(ma, marram, Dune, 60); Emit(dr, drift, litLarge, 80); Emit(sh, shell, litDecor, 26); for (int i = 0; i < re.Length; i++) Emit(re[i], reef[i], litLarge, 200); }
                 }
         }
         /// <summary>Liegt das Feld höchstens drei Felder vom Meer?</summary>
         bool Strand(int x, int y) { for (int b = -2; b <= 2; b++) for (int a = -2; a <= 2; a++) if (w.InMap(x + a, y + b) && land.Water(x + a, y + b)) return true; return false; }
-        public ShaderMaterial Dune; ShaderMaterial litDecor, leafDecor;
-        static ShaderMaterial Decor(ShaderMaterial m) { m = (ShaderMaterial)m.Duplicate(); m.SetShaderParameter("decor", 1f); return m; }
+        public ShaderMaterial Dune; ShaderMaterial litDecor, leafDecor, litLarge, leafLarge;
+        static ShaderMaterial Decor(ShaderMaterial m, float small = 1) { m = (ShaderMaterial)m.Duplicate(); m.SetShaderParameter("decor", small); return m; }
         readonly ShaderMaterial[] petals = new ShaderMaterial[3];
         static ShaderMaterial Petal(ShaderMaterial leaf, int i) { var m = Decor(leaf); m.SetShaderParameter("tint", i == 0 ? new Vector3(.52f, .045f, .030f) : i == 1 ? new Vector3(.10f, .13f, .46f) : new Vector3(.34f, .17f, .40f)); return m; }
     }

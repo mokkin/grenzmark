@@ -19,7 +19,7 @@ const float NOISE = 0.0; const float WAVES = 1.0; const float RIPPLES = 2.0;   /
 // Böden in „hue“ und „form“
 const float WIESE = 0.0; const float TRIFT = 1.0; const float ERDE = 2.0; const float HOF = 3.0; const float WALD = 4.0; const float MATSCH = 5.0; const float SAND = 6.0; const float KIESEL = 7.0; const float ADERN = 21.0;
 // Stoffe, Nummern wie Art.Mat
-const int PLAIN = 0; const int THATCH = 1; const int PLANKS = 4; const int MASONRY = 5; const int CLOTH = 7; const int METAL = 8; const int SKIN = 9; const int ROCK = 12; const int LEAF = 14; const int PANE = 15; const int GLOW = 16; const int FLAG = 18; const int GRASS = 19; const int DIRT = 20; const int WATER = 21; const int SILVER = 22; const int HEWN = 23; const int TIMBER = 24; const int MAIL = 26; const int HAIR = 27; const int OAK = 33; const int SPRUCE = 37; const int HERB = 41; const int CROP = 43; const int SHAKE = 44; const int CLAY = 45; const int FELT = 46; const int BOULDER = 42;
+const int PLAIN = 0; const int THATCH = 1; const int PLANKS = 4; const int MASONRY = 5; const int CLOTH = 7; const int METAL = 8; const int SKIN = 9; const int ROCK = 12; const int LEAF = 14; const int PANE = 15; const int GLOW = 16; const int FLAG = 18; const int GRASS = 19; const int DIRT = 20; const int WATER = 21; const int SILVER = 22; const int HEWN = 23; const int TIMBER = 24; const int MAIL = 26; const int HAIR = 27; const int OAK = 33; const int SPRUCE = 37; const int HERB = 41; const int CROP = 43; const int SHAKE = 44; const int CLAY = 45; const int FELT = 46; const int BOULDER = 42; const int FLEECE = 32;
 //                                Plain Thatch Shingle Tile Planks Masonry Plaster Cloth Metal Skin Leather Bark Rock Straw Leaf Pane Glow Fur Flag Grass Dirt Water Silver Hewn Timber Wool Mail Hair Wicker Quilt Pine Birch Fleece, dann Laub: Oak Beech BirchLeaf Maple Spruce PineLeaf Shrub Blades Herb, Boulder, Feldfrucht, einzelne Schindel, Tonziegel, Filz
 const float LAYER[47] = float[47](0.0, 8.0, 9.0, 10.0, 11.0, 13.0, 15.0, 23.0, 28.0, 29.0, 26.0, 17.0, 20.0, 16.0, 0.0, 0.0, 0.0, 31.0, 23.0, 0.0, 2.0, 0.0, 42.0, 14.0, 12.0, 24.0, 27.0, 30.0, 22.0, 25.0, 18.0, 19.0, 32.0, 33.0, 34.0, 35.0, 36.0, 37.0, 38.0, 39.0, 40.0, 41.0, 42.0, 50.0, 12.0, 15.0, 24.0);
 const float SCALE[47] = float[47](1.0, 0.70, 0.42, 0.95, 0.62, 0.62, 0.55, 2.4, 1.4, 3.0, 2.2, 1.4, 0.55, 1.1, 1.0, 1.0, 1.0, 2.4, 1.0, 0.8, 0.8, 1.0, 1.0, 1.15, 1.3, 2.2, 5.0, 3.0, 2.4, 2.8, 1.4, 1.2, 3.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.5, 1.1, 1.3);
@@ -41,6 +41,10 @@ vec3 fog_at(vec3 w) {
 	vec2 q = vec2(w.x, -w.z) * fog_scale, e = min(q, 1.0 - q);
 	// Am Kartenrand verliert sich das Land auf einem halben Feld im Dunkeln
 	return texture(fog_map, q).rgb * vec3(smoothstep(-0.10, 0.50, min(e.x, e.y) / fog_scale), 1.0, 1.0);
+}
+// Größe von Zierrat an der Stelle root: Auf bebautem Boden verschwindet er. Kleiner (decor = 1) schrumpft auch in der Ferne, ehe sein ganzes Geländestück ausgeblendet wird.
+float scatter(vec3 root, vec3 eye, float decor) {
+	return (1.0 - smoothstep(0.1, 0.45, fog_at(root).g)) * (decor > 0.9 ? 1.0 - smoothstep(34.0, 42.0, distance(eye, root)) : 1.0);
 }
 float gust(vec3 w, float t) {
 	return sin(t * 1.3 + w.x * 0.35 + w.z * 0.21) * 0.6 + sin(t * 2.9 + w.x * 0.9 - w.z * 0.7) * 0.25;
@@ -72,6 +76,7 @@ vec3 fabric(int id, vec2 uv, out vec3 slope, out float gloss) {
 	gloss = t.a;
 	vec3 c = t.rgb * t.rgb * 4.0;
 	if (id == DIRT) c /= 0.40 + 0.60 * dot(c, vec3(0.3, 0.6, 0.1));   // Erde: helle Steinchen zurücknehmen
+	if (id == FLEECE) c = mix(vec3(1.0), c, 0.55);                    // zwischen den Locken nicht ganz so dunkel
 	return mix(vec3(dot(c, vec3(0.3, 0.55, 0.15))), c, VIVID[id]);
 }
 // Ziehende Wolkenschatten, nachts kaum sichtbar

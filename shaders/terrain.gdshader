@@ -50,8 +50,8 @@ void fragment() {
 	}
 	c = mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 0.75) * meadow(p, w.x);
 	// Magere Stellen: Moos, Kräuter, blanke Krume
-	float lean = smoothstep(0.42, 0.95, w.x * 0.75 + n2 * 0.55 + (n3 - 0.45) * 0.8 + smoothstep(0.02, 0.45, w.y) * 0.55);
-	if (lean > 0.01) { lay(TRIFT, p, 0.36, vec2(0.71, 0.71), fine, c2, m, h2); over(c, n, h, c2 * vec3(0.285, 0.258, 0.128), m, h2, lean, 0.30); }
+	float lean = smoothstep(0.38, 1.05, w.x * 0.75 + n2 * 0.55 + (n3 - 0.45) * 1.0 + smoothstep(0.02, 0.45, w.y) * 0.50);
+	if (lean > 0.01) { lay(TRIFT, p, 0.36, vec2(0.71, 0.71), fine, c2, m, h2); c2 = calm(c2, 0.40); over(c, n, h, mix(vec3(dot(c2, vec3(0.3, 0.6, 0.1))), c2, 0.78) * HEATH, m, h2, lean, 0.42); }
 	// Erde, wo viel gelaufen wird mit eingetretenem Stroh
 	float e = 0.0;
 	if (w.y > 0.02) {
