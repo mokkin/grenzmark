@@ -61,7 +61,7 @@ namespace Grenzmark.Game
             parent.AddChild(sun);
             env = new Godot.Environment { BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new Color(.010f, .012f, .016f), AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new Color(.66f, .76f, .95f), AmbientLightEnergy = .37f, AdjustmentEnabled = true, AdjustmentContrast = 1f, AdjustmentSaturation = .9f, TonemapMode = Godot.Environment.ToneMapper.Filmic, TonemapExposure = 1.12f, TonemapWhite = 3.2f, GlowEnabled = Options.Detail > 1, GlowIntensity = .55f, GlowBloom = .03f, GlowHdrThreshold = .92f, GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Screen };
             // Schatten in Ecken, unter Dachtraufen, zwischen Halmen und Beinen
-            env.SsaoEnabled = Options.Detail > 1 && OS.GetEnvironment("OHNEAO") == ""; env.SsaoRadius = .45f; env.SsaoIntensity = 1.0f;
+            env.SsaoEnabled = Options.Nooks; env.SsaoRadius = .45f; env.SsaoIntensity = 1.0f;
             // Unsichtbarer Himmel, der sich nur in Metall und Wasser spiegelt
             env.Sky = new Godot.Sky { RadianceSize = Godot.Sky.RadianceSizeEnum.Size64, SkyMaterial = new ProceduralSkyMaterial { SkyTopColor = new Color(.34f, .44f, .58f), SkyHorizonColor = new Color(.80f, .82f, .82f), GroundHorizonColor = new Color(.42f, .38f, .31f), GroundBottomColor = new Color(.14f, .13f, .10f), SunAngleMax = 24, SkyEnergyMultiplier = 1.1f } }; env.ReflectedLightSource = Godot.Environment.ReflectionSource.Sky;
             parent.AddChild(new WorldEnvironment { Environment = env });
@@ -167,7 +167,7 @@ namespace Grenzmark.Game
             if (solo && !starting && client.State == ClientState.Lobby) { starting = true; client.StartGame(); }
             if (client.State == ClientState.Running && match == null)
             {
-                match = new Match(); AddChild(match); leaps = client.Leaps; match.Init(client, solo, cam); page = Page.Match; Inviting = false; if (client.Tape == null) Tape();
+                Util.Tidy(); match = new Match(); AddChild(match); leaps = client.Leaps; match.Init(client, solo, cam); page = Page.Match; Inviting = false; if (client.Tape == null) Tape();
             }
             else if (match != null && client.Leaps != leaps) { leaps = client.Leaps; var old = match; match = new Match(); AddChild(match); match.Init(client, solo, cam, old); old.Retire(); if (client.Tape == null) Retape(); }
             Follow();

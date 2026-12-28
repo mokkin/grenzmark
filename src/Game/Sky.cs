@@ -17,7 +17,7 @@ namespace Grenzmark.Game
         static readonly Key[] keys =
         {
             K(0, 0xFFDDB4, .98f, 0xAAB4C8, .40f, 29, 108, 0, .90f), K(.12f, 0xFFF1DC, 1.08f, 0xA9B8CE, .42f, 43, 86, 0, .90f), K(.40f, 0xFFF1DC, 1.08f, 0xA9B8CE, .42f, 47, 62, 0, .90f),
-            K(.58f, 0xFFD8A6, 1.06f, 0xAEB2C8, .38f, 30, 36, 0, .93f), K(.65f, 0xFFA266, .92f, 0xA098BC, .35f, 17, 26, .35f, .96f), K(.69f, 0xF0704A, .0f, 0x7480B0, .36f, 13, 22, .8f, .88f),
+            K(.58f, 0xFFD8A6, 1.18f, 0xAEB2C8, .40f, 30, 36, 0, .93f), K(.65f, 0xFFA266, 1.02f, 0xA098BC, .35f, 17, 26, .35f, .96f), K(.69f, 0xF0704A, .0f, 0x7480B0, .36f, 13, 22, .8f, .88f),
             K(.6901f, 0x9AB4EC, .0f, 0x7480B0, .36f, 48, 120, .8f, .88f), K(.74f, 0x9AB4EC, .34f, 0x667AB4, .35f, 48, 114, 1, .82f), K(.90f, 0x9AB4EC, .34f, 0x667AB4, .35f, 50, 92, 1, .82f), K(.94f, 0x9AB4EC, 0, 0x848AB8, .36f, 50, 88, .7f, .88f),
             K(.9401f, 0xFFB47C, 0, 0x848AB8, .36f, 16, 116, .7f, .88f), K(1, 0xFFDDB4, .98f, 0xAAB4C8, .40f, 29, 108, 0, .90f),
         };

@@ -143,15 +143,43 @@ def laubzweig(vor, stiel, laub, dicht, winkel=42, buschel=False, hang=0.0, ton=(
             for j in range(2): 
                 a, e = entlang(weg, zuf(.3, .75)); w2 = math.radians(zuf(30, 60)) * (1 if j else -1); r2 = np.array((e[0] * math.cos(w2) + e[1] * math.sin(w2), e[1] * math.cos(w2) - e[0] * math.sin(w2), zuf(-.15, .15))); spross(k, vor, bogen(a, a + r2 * weit * zuf(.3, .5), .02, 4, .03), .006, stiel, laub, laub * dicht, winkel, .35, ton, 3 if buschel else 1, hang)
     return k
-def nadelast(vor, stiel, wahl):
-    """Fichtenast in der Aufsicht: dreieckiger Wedel, Seitenzweige gegenständig, Spitze oben. 1 breit, 2 hoch."""
-    k = Netz(); achse = bogen((0, -1.0, -.02), (zuf(-.03, .03), .72, 0), .05, 12, .03); k.rohr(achse, .020, .006, stiel); n = 15
-    for schicht in range(2):
+def laubwolke(vor, stiel, laub, ballen=11, dicht=1.0, breit=.92, ton=(1, 1, 1), hang=0.0, locker=.0):
+    """
+    Großer belaubter Ast in der Aufsicht, wie ihn ein Baum im Kleinen trägt: viele Laubballen aus lauter kleinen Blättern in verschiedener Höhe, dazwischen dunkle
+    Tiefe und Lücken, der Umriss zerrissen. Aus der Ferne bleiben so Licht und Schatten der Ballen übrig statt eines einzigen glatten Lappens.
+    """
+    k = Netz(); achse = bogen((zuf(-.05, .05), -1.0, -.45), (zuf(-.12, .12), .45, -.12), .05, 10, .10); k.rohr(achse, .026, .008, stiel); mitten = []
+    for versuch in range(4000):
+        if len(mitten) >= ballen: break
+        y = zuf(-.72, 1.02); rand = breit * math.sqrt(max(0, 1 - ((y - .12) / 1.0) ** 2)) * zuf(.35, 1.0); x = zuf(-rand, rand); r = zuf(.19, .33) * (1.12 - .25 * abs(x))
+        if abs(x) + r < 1.10 and -.90 < y - r and y + r < 1.28 and all(math.hypot(x - a, y - b) > (r + c) * .72 for a, b, _, c in mitten): mitten.append((x, y, zuf(-.18, .22) + .16 * (1 - math.hypot(x, y - .1)), r))
+    def blatt(p, ri, oben, tief):
+        h = zuf(.78, 1.22) * (.20 + .90 * tief); f = (ton[0] * h * zuf(.92, 1.12) * (.92 + .14 * tief), ton[1] * h, ton[2] * h * zuf(.85, 1.1) * (1.10 - .16 * tief)); k.blatt(vor, int(rnd.integers(0, 99)), p, ri, oben, laub * zuf(.72, 1.18), zuf(.1, .8), zuf(.02, .2), f, dreh=zuf(-.5, .5), stufen=3)
+    # Untere, dunkle Schicht: schließt die Mitte, nicht den Rand
+    for i in range(int(230 * dicht * (.10 / laub) ** 1.5)):
+        a, q = zuf(0, 6.283), math.sqrt(zuf(0, 1)); p = np.array((math.cos(a) * q * breit * .70, .10 + math.sin(a) * q * .78, zuf(-.50, -.30))); blatt(p, (math.cos(a) + zuf(-.8, .8), math.sin(a) + zuf(-.8, .8), zuf(-.3, .2)), (zuf(-.4, .4), zuf(-.4, .4), 1), .0)
+    for x, y, z, r in mitten:
+        c = np.array((x, y, z)); fuss, _ = entlang(achse, min(1, max(.12, (y + 1.0) / 1.45 - .18))); k.rohr(bogen(fuss, c - np.array((0, 0, r * .3)), .03, 6, .06), .010, .004, stiel, 5); n = int(92 * dicht * (r / .26) ** 2 * (.10 / laub) ** 1.7)
+        for i in range(max(3, n // 14)): d = np.array((zuf(-.42, .42), zuf(-.42, .42), 1.0)); blatt(c + d * r * np.array((.9, .9, .80)), (zuf(-1, 1), zuf(-1, 1), zuf(-.2, .2)), d + np.array((zuf(-.3, .3), zuf(-.3, .3), 0)), .95 + .45 * z)     # Kuppe schließen
         for i in range(n):
-            t = .06 + .90 * i / (n - 1); p, d = entlang(achse, t); l = (.50 * (1 - t) ** .72 + .13) * zuf(.86, 1.08) * (1 if schicht == 0 else .72)
+            u = 1 - 1.12 * ((i + .5) / n) ** 1.45; q = math.sqrt(max(0, 1 - u * u)); a = i * 2.39996 + x * 9; d = np.array((math.cos(a) * q, math.sin(a) * q, u)); s = r * zuf(.70, 1.08 + locker * zuf(0, 1)); p = c + d * s * np.array((1, 1, .78)); ri = np.array((d[0] + zuf(-.55, .55), d[1] + zuf(-.55, .55) - hang, .25 * d[2] - .25 + zuf(-.3, .3) - hang)); blatt(p, ri, d + np.array((zuf(-.4, .4), zuf(-.4, .4), .55)), .30 + .62 * max(0, u) + .45 * z)
+    # Einzelne Triebe ragen heraus
+    for i in range(int(16 * (1 + locker))):
+        x, y, z, r = mitten[int(rnd.integers(0, len(mitten)))]; a = math.atan2(y - .05, x) + zuf(-.7, .7); d = np.array((math.cos(a), math.sin(a), zuf(-.2, .4))); s = np.array((x, y, z)) + d * r * .7; weg = bogen(s, s + d * zuf(.16, .34), .02, 4, .04); spross(k, vor, weg, .005, stiel, laub * .95, laub * .62, 50, .4, (ton[0] * .95, ton[1] * .95, ton[2] * .9), 1, hang)
+    return k
+def nadelast(vor, stiel, wahl):
+    """Fichtenast in der Aufsicht: schmaler Wedel, Spitze oben, 1 breit und 2 hoch. Seitenzweige sind ungleich lang und tragen selbst Nebenzweige; darunter liegt eine dunkle zweite Lage."""
+    k = Netz(); achse = bogen((0, -1.0, -.02), (zuf(-.05, .05), .70, 0), .05, 14, .05); k.rohr(achse, .016, .005, stiel); n = 21
+    def zweig(p, ri, l, h, z):
+        f = (h * zuf(.9, 1.1), h, h * zuf(.82, 1.05)); k.blatt(vor, wahl[int(rnd.integers(0, len(wahl)))], p + np.array((0, 0, z)), ri, (0, 0, 1), l, zuf(.05, .35), .0, f, zuf(.62, .85), zuf(-.3, .3), 4)
+    for schicht in range(3):
+        for i in range(n):
+            t = .05 + .92 * (i + zuf(-.3, .3)) / (n - 1); t = min(.98, max(.03, t)); p, d = entlang(achse, t)
             for seite in (-1, 1):
-                w = math.radians(zuf(50, 62) - 14 * t) * seite; ri = np.array((d[0] * math.cos(w) + d[1] * math.sin(w), d[1] * math.cos(w) - d[0] * math.sin(w), zuf(-.18, .05) + .28 * schicht)); h = zuf(.78, 1.16); j = wahl[int(rnd.integers(0, len(wahl)))]; k.blatt(vor, j, p + np.array((0, 0, .012 * i * (.3 + schicht))), ri, (0, 0, 1), l, zuf(.05, .30), .0, (h * zuf(.9, 1.08), h, h * zuf(.85, 1.05)), zuf(.85, 1.05), zuf(-.3, .3))
-    k.blatt(vor, wahl[0], entlang(achse, .95)[0] + np.array((0, 0, .2)), (0, 1, .1), (0, 0, 1), .34, .1, 0); return k
+                l = (.44 * (1 - t) ** .62 + .10) * zuf(.55, 1.12) * (1.0, .86, .62)[schicht]; w = math.radians(zuf(44, 66) - 14 * t) * seite; ri = np.array((d[0] * math.cos(w) + d[1] * math.sin(w), d[1] * math.cos(w) - d[0] * math.sin(w), zuf(-.18, .05) + .16 * schicht)); h = zuf(.8, 1.2) * (.36, .80, 1.15)[schicht]; z = -.22 + .16 * schicht + .004 * i; zweig(p, ri, l, h, z)
+                for s in (-1, 1):
+                    if l > .2: u = zuf(.30, .62); a = math.radians(zuf(32, 52)) * s; r2 = np.array((ri[0] * math.cos(a) + ri[1] * math.sin(a), ri[1] * math.cos(a) - ri[0] * math.sin(a), ri[2])); zweig(p + ri * l * u, r2, l * zuf(.38, .56), h * 1.06, z + .02)
+    k.blatt(vor, wahl[0], entlang(achse, .95)[0] + np.array((0, 0, .2)), (0, 1, .1), (0, 0, 1), .30, .1, 0, breit=.8); return k
 def kiefernast(vor, stiel):
     """Kiefernzweig: Nadelbüschel an den Enden kurzer, aufstrebender Triebe."""
     k = Netz(); achse = bogen((0, -1.0, -.3), (zuf(-.1, .1), .35, 0), .1, 9, .10); k.rohr(achse, .030, .012, stiel)
@@ -168,24 +196,26 @@ def bueschel(halme, n, hoch, weit, ton, dicht=.10, aehren=None, zahl=0, blumen=N
         oben = np.array((0, .4, 1.0)) - aus * .8; k.blatt(halme, int(rnd.integers(0, 99)), fuss, ri, oben, s, zuf(.2, 1.5) * kippen, .1, (t[0] * h, t[1] * h, t[2] * h), breite, zuf(-.7, .7), 7)
     for i in range(zahl): a = zuf(-1, 1); h = zuf(.8, 1.15); k.blatt(aehren, i + int(rnd.integers(0, 4)), (a * dicht, -.5, zuf(-.05, .1)), (a * weit * .8 + zuf(-.1, .1), 1, zuf(-.1, .2)), (0, 0, 1), hoch * zuf(1.0, 1.22), zuf(-.25, .25), 0, (h, h, h), 1, 0, 7)
     for i in range(blumenzahl):
-        a = zuf(-1, 1); fuss = np.array((a * dicht, -.5, zuf(-.05, .1))); ende = np.array((a * weit * .62 + zuf(-.05, .05), -.5 + hoch * zuf(.70, 1.05), zuf(.0, .15))); k.rohr(bogen(fuss, ende, 0, 5, .03), .005, .004, stiel, 4); g = zuf(.085, .125); o = np.array((zuf(-.5, .5), zuf(.25, 1.0), 1.0)); d = einheit(np.cross(o, (1, .2, 0))); k.blatt(blumen, int(rnd.integers(0, 99)), ende - d * g / 2 + np.array((0, 0, .03)), d, o, g, 0, .04, (1, 1, 1), 1, 0, 3)
+        a = zuf(-1, 1); fuss = np.array((a * dicht, -.5, zuf(-.05, .1))); ende = np.array((min(.42, max(-.42, a * weit * .62 + zuf(-.05, .05))), min(.42, -.5 + hoch * zuf(.70, 1.05)), zuf(.0, .15))); k.rohr(bogen(fuss, ende, 0, 5, .03), .005, .004, stiel, 4); g = zuf(.085, .125); o = np.array((zuf(-.5, .5), zuf(.25, 1.0), 1.0)); d = einheit(np.cross(o, (1, .2, 0))); k.blatt(blumen, int(rnd.integers(0, 99)), ende - d * g / 2 + np.array((0, 0, .03)), d, o, g, 0, .04, (1, 1, 1), 1, 0, 3)
     return k
 
 def lage(name):
     sc = szene(); braun, gruen, rinde = Stiel((.11, .075, .045)), Stiel((.13, .19, .05)), Stiel((.075, .055, .042)); t = []; vier = [(0, 0), (512, 0), (0, 512), (512, 512)]
     def zweige(mach, breit=2.36):
         for x, y in vier: t.append((x, y, *kachel(sc, mach(), breit, breit, 512, 512, hub=breit / 2 - 1)))
-    if name == 'eiche': v = Vorlage('LeafSet016', hell=.62, satt=.95, ton=(.86, 1, .80)); zweige(lambda: laubzweig(v, braun, .165, .62, 48, True)); schreibe(33, name, t)
-    if name == 'buche': v = Vorlage('LeafSet024', hell=1.0, satt=1.0); zweige(lambda: laubzweig(v, braun, .125, .60, 46)); schreibe(34, name, t)
-    if name == 'birkenlaub': v = Vorlage('LeafSet014', hell=.72, satt=.95, ton=(1, 1, .8)); zweige(lambda: laubzweig(v, braun, .100, .50, 50, False, .25, rund=.84)); schreibe(35, name, t)
-    if name == 'ahorn': v = Vorlage('LeafSet010', hell=.95, satt=.92); zweige(lambda: laubzweig(v, braun, .175, .70, 55, True)); schreibe(36, name, t)
+    def wolken(mach, breit=2.36):
+        for x, y in vier: t.append((x, y, *kachel(sc, mach(), breit, breit, 512, 512, 20, breit / 2 - 1)))
+    if name == 'eiche': v = Vorlage('LeafSet016', hell=.62, satt=.95, ton=(.86, 1, .80)); wolken(lambda: laubwolke(v, braun, .092, 12)); schreibe(33, name, t)
+    if name == 'buche': v = Vorlage('LeafSet024', hell=1.0, satt=1.0); wolken(lambda: laubwolke(v, braun, .074, 13, 1.0, .95)); schreibe(34, name, t)
+    if name == 'birkenlaub': v = Vorlage('LeafSet014', hell=.72, satt=.95, ton=(1, 1, .8)); wolken(lambda: laubwolke(v, braun, .062, 14, .62, .86, hang=.35, locker=.5)); schreibe(35, name, t)
+    if name == 'ahorn': v = Vorlage('LeafSet010', hell=.95, satt=.92); wolken(lambda: laubwolke(v, braun, .100, 12)); schreibe(36, name, t)
     if name == 'fichte':
         v = Vorlage('fir_tree_01', 'u', teil='twig_', wahl=[1, 2, 4, 6, 7], hell=1.5, satt=1.0, weg=[8]); 
         for x in (0, 512): t.append((x, 0, *kachel(sc, nadelast(v, rinde, [0, 3, 4, 1, 3]), 2.0, 1.0, 512, 1024)))
         schreibe(37, name, t)
-    if name == 'kiefernadeln': v = Vorlage('pine_tree_01', 'u', teil='twig_', wahl=[1], hell=1.7, satt=1.0, ton=(.92, 1, .95)); zweige(lambda: kiefernast(v, rinde)); schreibe(38, name, t)
+    if name == 'kiefernadeln': v = Vorlage('pine_tree_01', 'u', teil='twig_', wahl=[1], hell=1.7, satt=1.0, ton=(.92, 1, .95)); wolken(lambda: laubwolke(v, rinde, .20, 9, 1.35, .95, locker=.15)); schreibe(38, name, t)
     if name == 'strauch':
-        v, w = Vorlage('LeafSet025', hell=.80, satt=.95), Vorlage('LeafSet014', hell=.62, satt=.95, ton=(.85, 1, .85)); zweige(lambda: laubzweig(v if len(t) < 2 else w, braun, .19 if len(t) < 2 else .17, .75, 60 if len(t) < 2 else 46, True)); schreibe(39, name, t)
+        v, w = Vorlage('LeafSet025', hell=.80, satt=.95), Vorlage('LeafSet014', hell=.62, satt=.95, ton=(.85, 1, .85)); wolken(lambda: laubwolke(v if len(t) < 2 else w, braun, .135 if len(t) < 2 else .105, 11)); schreibe(39, name, t)
     if name == 'halme':
         a, b, c = Vorlage('Foliage001', wahl=[0, 1, 2, 3, 5, 6, 7], hell=1.5, satt=.95, ton=(1.05, 1, .7)), Vorlage('Foliage002', mind=.6), Vorlage('Foliage003', hell=.9, mind=.5); bl = Vorlage('FlowerSet001', hell=.9); ge = Vorlage('celandine_01', 'u', [(.284, .129, .408, .258), (.458, .076, .562, .184), (.067, .044, .188, .174)], hell=1.1); gr = [(1, 1, 1), (.85, .95, .9), (1.2, 1.08, .9), (1.05, 1, .8)]; st = [(2.6, 1.9, 1.7), (2.1, 1.6, 1.4), (1.5, 1.35, 1.1), (3.0, 2.2, 2.0)]
         for i in range(16):
@@ -193,7 +223,7 @@ def lage(name):
             if r == 0: k = bueschel(a, 170, .50 + .06 * s, .80, gr, .33, breite=.9)
             elif r == 1: k = bueschel(a, 70, .66, .85, gr, .12, *((c, 7) if s < 2 else (None, 0)), blumen=bl if s == 2 else ge if s == 3 else None, blumenzahl=7 if s > 1 else 0, stiel=gruen)
             elif r == 2: k = bueschel(a, 75, .70 + .05 * s, .9, st if s % 2 else st + gr, .12, b if s % 2 else c, 5)
-            else: k = bueschel(a, 46, .92, .45, gr, .10, b, 5, breite=1.35, kippen=.35)
+            else: k = bueschel(a, 60, .80, .45, gr, .10, b, 5, breite=1.0, kippen=.35)
             t.append((s * 256, r * 256, *kachel(sc, k, 1.0, 1.0, 256, 256, 64)))
         schreibe(40, name, t)
     if name == 'kraut':

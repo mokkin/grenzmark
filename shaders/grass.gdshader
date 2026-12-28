@@ -35,13 +35,15 @@ void fragment() {
 	vec3 at = vec3((look.xy + vec2(clamp(UV.x, 0.01, 0.99), clamp(UV.y, 0.01, 0.99))) * 0.25, HALME);
 	vec4 t = texture(hue, at);
 	float cover = clamp((t.a - 0.41) / max(fwidth(t.a), 0.02) + 0.5, 0.0, 1.0);
+	// Am Fuß verlieren sich die Halme einzeln im Boden, sonst stünde dort eine gerade Kante
+	cover *= smoothstep(0.05, 0.24, look.z + (t.g - 0.5) * 0.30);
 	if (cover < 0.05) discard;
 	vec3 c = t.rgb * t.rgb * 4.0;
 	// Grüne Halme nehmen die Farbe der Wiese an, Ähren und Blüten behalten ihre
 	float green = smoothstep(0.02, 0.22, (c.g * 0.170 - max(c.r * 0.148, c.b * 0.049 * 2.0)) / max(c.g * 0.170, 0.01));
 	vec3 own = c * vec3(0.148, 0.170, 0.049) * 1.5;
 	c = mix(own, soil * mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 0.35) * 1.18, green);
-	c *= look.w * mix(0.70, 1.14, smoothstep(0.0, 0.55, look.z));
+	c *= look.w * mix(0.86, 1.12, smoothstep(0.0, 0.55, look.z));
 	if (!FRONT_FACING) NORMAL = -NORMAL;               // Halme von beiden Seiten gleich hell
 	IRRADIANCE = dome((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	ALBEDO = c;

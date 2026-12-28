@@ -143,9 +143,26 @@ namespace Grenzmark.Game
         async Task Speed()
         {
             await Frames(3); var env = App.I.Env;
-            async Task M(string name) { await Frames(2); ulong t = Time.GetTicksUsec(); await Frames(5); GD.Print($"  Info: {name,-34} {(Time.GetTicksUsec() - t) / 5000.0,8:0.0} ms je Bild, {Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame)} Dreiecke"); }
-            Options.Detail = 2; await M("hoch"); env.GlowEnabled = false; await M("hoch, ohne Überstrahlung"); env.AdjustmentEnabled = false; await M("hoch, auch ohne Farbabstimmung"); Options.Detail = 1; await M("mittel"); Options.Detail = 0; await M("niedrig"); App.I.Sun.ShadowEnabled = false; await M("niedrig, ohne Schatten");
-            App.I.Match.View.Visible = false; await M("nur Oberfläche"); Check(true, "Messung beendet");
+            // NUR=hoch|mittel misst nur diese Stufen
+            string only = OS.GetEnvironment("NUR"); async Task M(string name, Action set) { set(); if (only != "" && !Array.Exists(only.Split('|'), name.Contains)) return; await Frames(2); ulong t = Time.GetTicksUsec(); await Frames(3); GD.Print($"  Info: {name,-34} {(Time.GetTicksUsec() - t) / 3000.0,8:0.0} ms je Bild, {Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame)} Dreiecke, {Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame)} Zeichenaufrufe"); }
+            static string Ram() => $"Arbeitsspeicher {System.Environment.WorkingSet / 1e6:0} MB, davon {GC.GetTotalMemory(false) / 1e6:0} MB verwaltet ({GC.GetGCMemoryInfo().TotalCommittedBytes / 1e6:0} MB belegt)";
+            GD.Print($"  Info: Grafikspeicher {Performance.GetMonitor(Performance.Monitor.RenderBufferMemUsed) / 1e6:0} MB Netze, {Performance.GetMonitor(Performance.Monitor.RenderTextureMemUsed) / 1e6:0} MB Bilder; {Ram()}, Engine {OS.GetStaticMemoryUsage() / 1e6:0} MB");
+            void Fine(int d) { Options.Detail = d; Options.Apply(); }
+            await M("hoch", () => Fine(2)); await M("hoch, ohne weiche Eckschatten", () => env.SsaoEnabled = false); await M("hoch, auch ohne Überstrahlung", () => env.GlowEnabled = false); await M("mittel", () => Fine(1)); await M("niedrig", () => Fine(0)); await M("niedrig, ohne Schatten", () => App.I.Sun.ShadowEnabled = false);
+            await M("nur Oberfläche", () => App.I.Match.View.Visible = false); App.I.Match.View.Visible = true;
+            // ANTEILE=1: wie viele Dreiecke auf welche Gruppe entfallen (samt Schatten und Tiefe)
+            if (OS.GetEnvironment("ANTEILE") != "")
+            {
+                Options.Detail = 2; App.I.Sun.ShadowEnabled = true; Options.Apply(); var groups = new System.Collections.Generic.SortedDictionary<string, System.Collections.Generic.List<GeometryInstance3D>>();
+                void Walk(Node n, string g) { if (n is Crowd) g = "Figuren"; else if (n is Landscape) g = "Landschaft"; else if (n is Critters) g = "Kleintiere"; if (n is GeometryInstance3D q && q.Visible) { string k = n is MultiMeshInstance3D { Multimesh: { } mm } && g == "Welt" ? "Bäume und Fundstellen" : g == "Welt" ? "Häuser" : g; if (!groups.TryGetValue(k, out var l)) groups[k] = l = new(); l.Add(q); } foreach (var c in n.GetChildren()) Walk(c, g); }
+                foreach (float far in new[] { 12f, 24f, 40f })
+                {
+                    App.I.Match.Rig.Zoom(far); await Frames(3); groups.Clear(); Walk(App.I.Match.View, "Welt"); double all = Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame); string s = "";
+                    foreach (var g in groups) { g.Value.RemoveAll(q => !IsInstanceValid(q)); foreach (var q in g.Value) q.Visible = false; await Frames(2); s += $", {g.Key} {(all - Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame)) / 1000:0}"; foreach (var q in g.Value) if (IsInstanceValid(q)) q.Visible = true; }
+                    GD.Print($"  Info: Abstand {far}: {all / 1000:0} Tausend Dreiecke{s}");
+                }
+            }
+            Check(true, "Messung beendet");
         }
         /// <summary>Alle Modelle aus der Nähe, unabhängig von einer Partie.</summary>
         /// <summary>Alle Symbole der Befehlsleiste auf zwei Tafeln; jedes muss sein Feld ordentlich füllen.</summary>
@@ -178,7 +195,7 @@ namespace Grenzmark.Game
                 if (name != "tafel" && OS.GetEnvironment("NUR") is string only && only != "" && !Array.Exists(only.Split('|'), name.Contains)) return; foreach (var c in root.GetChildren()) c.QueueFree();
                 var ground = new Art.MeshData(); ground.At(0, -.1f, 0).Box(40, .1f, 40, new Art.Rgb(0x86A552, Art.Mat.Grass)); root.AddChild(new MeshInstance3D { Mesh = Util.ToMesh(ground), MaterialOverride = lit });
                 foreach (var (k, o, f, v, x, z, yaw) in set) if (ModelCache.Get(k, o, f, v).Source.Rig != null) crowd.Draw(ModelCache.Get(k, o, f, v), new Transform3D(Basis.FromEuler(Util.Yaw(yaw)), Util.At(x, 0, z)), Until(k, k == Kind.Lord ? v : v + 3, 1 + v, (a, t) => { a.Job = (Art.Models.Job)(v % 4); a.Bridge = v == 1 ? 1 : 0; })); else { var n = new Node3D { Position = Util.At(x, 0, z), Rotation = Util.Yaw(yaw) }; root.AddChild(n); ModelCache.Spawn(ModelCache.Get(k, o, f, v), n, k == Kind.Tree || k == Kind.Berries ? leaf : Defs.Get(k).Tilled ? Util.Grown(k) : lit); }
-                int tris = 0; foreach (var e in set) foreach (var me in ModelCache.Get(e.k, e.owner, e.f, e.v).Meshes) tris += me.SurfaceGetArrayLen(0) / 3; GD.Print($"  Info: {name} {tris / set.Count} Dreiecke je Modell"); crowd.Flush();
+                int tris = 0; foreach (var e in set) foreach (var me in ModelCache.Get(e.k, e.owner, e.f, e.v).Meshes) tris += me.SurfaceGetArrayIndexLen(0) / 3; GD.Print($"  Info: {name} {tris / set.Count} Dreiecke je Modell"); crowd.Flush();
                 // NAH=x,y,z,Abstand[,Neigung[,Drehung]] holt einen Punkt des Aufbaus heran, mehrere durch Strichpunkt getrennt
                 float turn = 0; int shot = 0; var views = OS.GetEnvironment("NAH") is string near && near != "" ? near.Split(';') : new[] { "" };
                 foreach (var one in views)
@@ -232,10 +249,11 @@ namespace Grenzmark.Game
             l.Clear(); i = 0; foreach (var k in new[] { Kind.Field, Kind.Wheat, Kind.Hopyard }) l.Add((k, i, Faction.Boehmen, i, (i++ - 1) * 2.3f, 0, 180)); await Take("g17-felder", new Vector3(0, .3f, 0), 7.4f, .62f, l);
             l.Clear(); i = 0; foreach (var k in new[] { Kind.Mill, Kind.Bakery, Kind.Brewery }) l.Add((k, i, new[] { Faction.Boehmen, Faction.Sachsen, Faction.Normannen }[i], 0, (i++ - 1) * 2.6f, 0, 180)); await Take("g18-werkstaetten", new Vector3(0, .8f, 0), 8.4f, .45f, l);
             l.Clear(); l.Add((Kind.Tavern, 0, Faction.Boehmen, 0, -1.9f, 0, 180)); l.Add((Kind.Tavern, 3, Faction.Byzantiner, 0, 1.9f, 0, 180)); await Take("g19-schenke", new Vector3(0, .7f, 0), 8.2f, .5f, l);
-            if (OS.GetEnvironment("NUR") != "") return; var many = new Node3D(); vp.AddChild(many); foreach (var c in root.GetChildren()) c.QueueFree(); var gd = new Art.MeshData(); gd.At(0, -.1f, 0).Box(40, .1f, 40, new Art.Rgb(0x86A552, Art.Mat.Grass)); many.AddChild(new MeshInstance3D { Mesh = Util.ToMesh(gd), MaterialOverride = lit }); int ix = 0; crowd.Flush();
+            if (OS.GetEnvironment("NUR") is { Length: > 0 } only && !only.Contains("g11")) return; var many = new Node3D(); vp.AddChild(many); foreach (var c in root.GetChildren()) c.QueueFree(); var gd = new Art.MeshData(); gd.At(0, -.1f, 0).Box(40, .1f, 40, new Art.Rgb(0x86A552, Art.Mat.Grass)); many.AddChild(new MeshInstance3D { Mesh = Util.ToMesh(gd), MaterialOverride = lit }); int ix = 0; crowd.Flush();
             void One(Art.MeshData d, float x, float yaw = 60) { many.AddChild(new MeshInstance3D { Mesh = Util.ToMesh(d), MaterialOverride = lit, Position = new Vector3(x, 0, 0), Rotation = Util.Yaw(yaw) }); ix++; }
             for (i = 0; i < 3; i++) One(Art.Models.Hen(i), -1.35f + .22f * i, 100 + 30 * i); for (i = 0; i < 2; i++) One(Art.Models.Duck(i), -.6f + .28f * i); One(Art.Models.Stump(), .15f); for (i = 0; i < 4; i++) crowd.Draw(ModelCache.Get(Kind.Settler, i, Faction.Boehmen, i), new Transform3D(Basis.FromEuler(Util.Yaw(200)), new Vector3(.7f + .5f * i, 0, 0)), Until(Kind.Settler, i, 1, (a, t) => { a.Loaded = true; a.Job = (Art.Models.Job)(i + 3); }), false, i); crowd.Flush();
-            cam.Position = new Vector3(.2f, .75f, 2.6f); cam.LookAt(new Vector3(.2f, .2f, 0)); await Frames(4); await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); vp.GetTexture().GetImage().SavePng(Folder + "/g11-kleines.png");
+            One(Art.Models.Pebbles(), .3f); for (i = 0; i < 3; i++) One(Art.Models.Skerry(i), -3 + 1.3f * i);
+            foreach (var (name, eye, at) in new[] { ("g11-kleines", new Vector3(.2f, .75f, 2.6f), new Vector3(.2f, .2f, 0)), ("g11-stumpf", new Vector3(.2f, .75f, .75f), new Vector3(.2f, .05f, 0)), ("g11-brandung", new Vector3(-1.7f, 1.3f, 2.4f), new Vector3(-1.7f, .1f, 0)) }) { cam.Position = eye; cam.LookAt(at); await Frames(4); await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); vp.GetTexture().GetImage().SavePng(Folder + $"/{name}.png"); }
         }
         async Task Menus(float cx)
         {

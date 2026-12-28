@@ -41,7 +41,7 @@ namespace Grenzmark.Game
         public World W; public Vision Vision; public Terrain Land; public int Me;
         readonly Dictionary<int, Visual> visuals = new Dictionary<int, Visual>();
         readonly List<Visual> dying = new List<Visual>(); readonly List<int> gone = new List<int>(); readonly HashSet<int> alive = new HashSet<int>();
-        readonly List<Herd> herds = new List<Herd>(); int nodeCount;
+        Grove grove; int nodeCount;
         readonly Dictionary<int, MeshInstance3D> shots = new Dictionary<int, MeshInstance3D>(); readonly List<MeshInstance3D> rings = new List<MeshInstance3D>();
         readonly Dictionary<Mesh, Batch> batches = new Dictionary<Mesh, Batch>(); Landscape scape; int planted = -1, buildingCount = -1; byte[] worn; ShaderMaterial lit, leaf; StandardMaterial3D ringMat, pingMat; ArrayMesh ring, wide, arrow, stone; MeshInstance3D ping;
         Critters critters; public Vector2 Focus; public float Distance = 24; byte[] lamp; int lampAt = -999; Crowd crowd; ArrayMesh javelin, bolt, ball, fireArrow, fireBolt, hatchet, bullet; Herd stumps; readonly List<(MeshInstance3D go, float at, float dir)> falling = new List<(MeshInstance3D, float, float)>(); int bursts;
@@ -71,20 +71,7 @@ namespace Grenzmark.Game
             var home = W.Players[Me]; var early = new MeshInstance3D { Mesh = stone, MaterialOverride = Foggy(Util.Shaded("site")), Position = Util.At(home.StartX, -.5f, home.StartY) }; AddChild(early); GetTree().CreateTimer(3).Timeout += () => { if (IsInstanceValid(early)) early.QueueFree(); };
             ping = Flat(pingMat); Muster(); Kindle();
 
-            var groups = new Dictionary<int, Herd>();
-            foreach (var e in W.Nodes)
-            {
-                if (e.Kind.Fishy()) continue; int key = (int)e.Kind << 8 | e.Id % 9 | (e.TX / 24 + e.TY / 24 * 16) << 16;
-                if (!groups.TryGetValue(key, out var h)) { groups[key] = h = new Herd(); herds.Add(h); }
-                h.Items.Add(e);
-            }
-            foreach (var h in herds)
-            {
-                var first = h.Items[0];
-                h.Mesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = ModelCache.Get(first.Kind, -1, Faction.Boehmen, first.Id).Meshes[0], InstanceCount = h.Items.Count };
-                for (int i = 0; i < h.Items.Count; i++) h.Mesh.SetInstanceTransform(i, NodePose(h.Items[i]));
-                AddChild(new MultiMeshInstance3D { Multimesh = h.Mesh, MaterialOverride = first.Kind == Kind.Tree || first.Kind == Kind.Berries ? leaf : lit });
-            }
+            grove = new Grove(); AddChild(grove); foreach (var e in W.Nodes) if (!e.Kind.Fishy()) grove.Add(e, NodePose(e), e.Kind == Kind.Tree || e.Kind == Kind.Berries ? leaf : lit);
             nodeCount = W.Nodes.Count; Launch();
             Refresh();
         }
@@ -127,22 +114,12 @@ namespace Grenzmark.Game
             if (W.Nodes.Count != nodeCount)
             {
                 nodeCount = W.Nodes.Count;
-                foreach (var h in herds)
-                    for (int i = h.Items.Count - 1; i >= 0; i--)
-                        if (h.Items[i].Dead)
-                        {
-                            var cut = h.Items[i];
-                            if (cut.Kind == Kind.Tree)
-                            {
-                                // Der Baum kippt um und hinterlässt einen Stumpf
-                                var pose = NodePose(cut); stumps.Mesh.SetInstanceTransform(stumps.Items.Count, new Transform3D(new Basis(Vector3.Up, cut.Id), pose.Origin)); stumps.Items.Add(cut); stumps.Mesh.VisibleInstanceCount = stumps.Items.Count;
-                                if (!swift && Vision.Visible(cut.X, cut.Y) && falling.Count < 12) { var go = new MeshInstance3D { Mesh = h.Mesh.Mesh, MaterialOverride = leaf, Transform = pose }; AddChild(go); falling.Add((go, now, MeshData.Hash(cut.Id, 8) * 6.28f)); }
-                            }
-                            // Letzten Eintrag in die Lücke ziehen
-                            int last = h.Items.Count - 1; h.Items[i] = h.Items[last]; h.Items.RemoveAt(last);
-                            if (i < last) h.Mesh.SetInstanceTransform(i, NodePose(h.Items[i]));
-                            h.Mesh.VisibleInstanceCount = last;
-                        }
+                grove.Thin((cut, mesh, pose) =>
+                {
+                    // Der Baum kippt um und hinterlässt einen Stumpf
+                    if (cut.Kind != Kind.Tree) return; stumps.Mesh.SetInstanceTransform(stumps.Items.Count, new Transform3D(new Basis(Vector3.Up, cut.Id), pose.Origin)); stumps.Items.Add(cut); stumps.Mesh.VisibleInstanceCount = stumps.Items.Count;
+                    if (!swift && Vision.Visible(cut.X, cut.Y) && falling.Count < 12) { var go = new MeshInstance3D { Mesh = mesh, MaterialOverride = leaf, Transform = pose }; AddChild(go); falling.Add((go, now, MeshData.Hash(cut.Id, 8) * 6.28f)); }
+                });
             }
             alive.Clear(); Sync(W.Markers); Sync(W.Buildings); Sync(W.Units); Sync(W.Animals); Shrines(); foreach (var u in W.Units) if (u.Crew != null && u.Crew.Count > 0) Sync(u.Crew); foreach (var b in W.Buildings) if (b.Crew != null && b.Crew.Count > 0) Sync(b.Crew);
             gone.Clear(); foreach (var kv in visuals) if (!alive.Contains(kv.Key)) gone.Add(kv.Key);
@@ -178,13 +155,15 @@ namespace Grenzmark.Game
                 }
             return new StandardMaterial3D { AlbedoTexture = ImageTexture.CreateFromImage(Image.CreateFromData(n, n, false, Image.Format.Rgba8, px)), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, BillboardMode = BaseMaterial3D.BillboardModeEnum.Particles, BillboardKeepScale = true, VertexColorUseAsAlbedo = true, BlendMode = add ? BaseMaterial3D.BlendModeEnum.Add : BaseMaterial3D.BlendModeEnum.Mix, DisableReceiveShadows = true };
         }
-        CpuParticles3D Particles(Node3D parent, Vector3 at, Color a, Color b, int amount, float life, float speed, float size, bool add, bool once = false)
+        static CpuParticles3D Particles(Node3D parent, Vector3 at, Color a, Color b, int amount, float life, float speed, float size, bool add, bool once = false)
         {
             puff ??= Soft(false); flame ??= Soft(true); quad ??= new QuadMesh { Size = Vector2.One, Material = puff }; quadFlame ??= new QuadMesh { Size = Vector2.One, Material = flame };
             var ramp = new Gradient(); ramp.SetColor(0, a); ramp.SetColor(1, new Color(b, 0)); ramp.AddPoint(.25f, a.Lerp(b, .3f)); var grow = new Curve(); grow.AddPoint(new Vector2(0, add ? 1f : .35f)); grow.AddPoint(new Vector2(1, add ? .2f : 1f));
             var p = new CpuParticles3D { Mesh = add ? quadFlame : quad, Position = at, Amount = amount, Lifetime = life, Direction = Vector3.Up, Spread = add ? 12 : once ? 80 : 9, InitialVelocityMin = speed * .7f, InitialVelocityMax = speed, Gravity = new Vector3(once ? 0 : .12f, once ? -.3f : add ? .4f : .05f, .04f), ScaleAmountMin = size * .7f, ScaleAmountMax = size, ScaleAmountCurve = grow, ColorRamp = ramp, AngleMin = 0, AngleMax = 360, OneShot = once, Explosiveness = once ? .9f : 0, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, EmissionShape = CpuParticles3D.EmissionShapeEnum.Sphere, EmissionSphereRadius = once ? .6f : add ? .13f : .04f, Preprocess = once ? 0 : life };
             parent.AddChild(p); return p;
         }
+        /// <summary>Rauch über einem Schornstein.</summary>
+        internal static CpuParticles3D Chimney(Node3D house, V3 at) => Particles(house, Util.V(at), new Color(.8f, .79f, .77f, .5f), new Color(.88f, .87f, .86f), 14, 3.6f, .42f, .5f, false);
         void Dust(Visual v) { var p = Particles(this, v.Go.Position + Vector3.Up * .3f, new Color(.72f, .66f, .56f, .8f), new Color(.6f, .55f, .48f), 26, 1.7f, 1.1f, v.E.Size * .7f, false, true); GetTree().CreateTimer(3).Timeout += () => { if (IsInstanceValid(p)) p.QueueFree(); }; }
         void Scaffold(Visual v)
         {
@@ -223,7 +202,7 @@ namespace Grenzmark.Game
             if (Models.Fits(e.Kind)) Castle(v, dt); else if (e.Built && v.Seen && v.Parts.Length > 1 && Distance < 40 && InView(v.Go.Position)) Turn(v, dt);
             if (v.Scaffold != null) { v.Scaffold.Visible = v.Seen; if (e.Built) { v.Scaffold.QueueFree(); v.Scaffold = null; } }
             bool see = e.Built && v.Seen && Shown(e) && (Vision.RevealAll || Vision.Visible(e)); var src = v.Model.Source;
-            if (v.Smoke == null && see && src.Smoke.Count > 0) v.Smoke = Particles(v.Go, Util.V(src.Smoke[0]), new Color(.8f, .79f, .77f, .5f), new Color(.88f, .87f, .86f), 14, 3.6f, .42f, .5f, false);
+            if (v.Smoke == null && see && src.Smoke.Count > 0) v.Smoke = Chimney(v.Go, src.Smoke[0]);
             bool burn = see && e.Hp * 2 < e.MaxHp;
             if (burn && v.Fire == null && src.Fire.Count > 0) { var at = Util.V(src.Fire[e.Id % src.Fire.Count]); v.Fire = Particles(v.Go, at, new Color(1, .72f, .25f, .9f), new Color(.95f, .2f, .05f), 22, .8f, .75f, .42f, true); v.Soot = Particles(v.Go, at + Vector3.Up * .35f, new Color(.16f, .15f, .14f, .7f), new Color(.3f, .29f, .28f), 18, 3f, .7f, .85f, false); }
             if (v.Smoke != null) v.Smoke.Visible = see; if (v.Smoke != null && e.Def.Crafts) v.Smoke.Emitting = v.Busy > .4f; if (e.Def.Guests > 0) Party(v, see, dt); if (v.Fire != null) { v.Fire.Visible = burn; v.Soot.Visible = burn; }
@@ -385,7 +364,7 @@ namespace Grenzmark.Game
                 float a = Mathf.Min(1.5f, 1.5f * t * t * .9f), bounce = t > 1.05f ? .06f * Mathf.Exp(-(t - 1.05f) * 5) * Mathf.Sin((t - 1.05f) * 18) : 0; go.Basis = new Basis(new Vector3(Mathf.Cos(dir), 0, Mathf.Sin(dir)), a - bounce) * new Basis(Vector3.Up, dir) * Basis.FromScale(Vector3.One); if (t > 2) go.Position += Vector3.Down * (dt * .55f);
             }
             Seep(); Ruins(); critters.Tick(dt, Focus, Distance); AtSea();
-            foreach (var b in batches.Values) b.Flush(); crowd.Flush();
+            foreach (var b in batches.Values) b.Flush(); crowd.Flush(); if (GetViewport().GetCamera3D() is { } cam) grove.Show(cam, App.I.Sun.GlobalBasis.Z, Grove.Rough);
             if (planted != Options.Detail) { planted = Options.Detail; scape.Plant(lit, leaf, planted == 0 ? 0 : planted == 1 ? 8 : 18); }
             Shots(alpha); Rings(alpha, selection); Routes(selection); Marches(selection, alpha); Rallies(dt, selection); Zones(selection); Lineup(); Flares();
         }

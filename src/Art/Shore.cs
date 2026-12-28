@@ -44,10 +44,11 @@ namespace Grenzmark.Art
         /// <summary>Felsgruppe, an der sich die Brandung bricht; Ursprung = Wasserlinie.</summary>
         public static MeshData Skerry(int v)
         {
-            var b = new MeshData(); var stone = new Rgb(0x837C72, Mat.Rock); var wet = new Rgb(0x4A4842, Mat.Rock); var weed = new Rgb(0x4C5A38, Mat.Rock); float R(int i, int j) => MeshData.Hash(i + v * 37, j + 900); int n = 3 + v;
+            var b = new MeshData(); var set = Shapes.All("felsen"); var stone = new Rgb(.40f, .375f, .335f, Mat.Boulder); var wet = new Rgb(.105f, .115f, .075f, Mat.Boulder); float R(int i, int j) => MeshData.Hash(i + v * 37, j + 900); int n = 3 + v;
             for (int i = 0; i < n; i++)
             {
-                float a = i * 2.4f + v, r = i == 0 ? 0 : .22f + .1f * R(i, 1), w = (i == 0 ? .2f : .12f) * (.8f + .5f * R(i, 2)), h = w * (.75f + .6f * R(i, 3)), x = MathF.Cos(a) * r, z = MathF.Sin(a) * r; b.At(x, -.05f, z, 360 * R(i, 4)).Blob(w * 1.12f, h * .5f, w * 1.06f, Rgb.Mix(wet, weed, .5f * R(i, 5)), i * 5 + v, .2f, 11); b.At(x + .01f, h * .28f, z, 360 * R(i, 4)).Blob(w * .92f, h * .72f, w * .86f, stone * (.85f + .3f * R(i, 6)), i * 7 + v, .24f, 12);
+                float a = i * 2.4f + v, r = i == 0 ? 0 : .24f + .12f * R(i, 1), w = (i == 0 ? .52f : .33f) * (.8f + .5f * R(i, 2)), x = MathF.Cos(a) * r, z = MathF.Sin(a) * r; int from = b.Pos.Count; b.At(x, -.42f * w, z, 360 * R(i, 4), 14 * (R(i, 5) - .5f)).Shape(set["fels" + (i * 3 + v) % 7], stone * (.85f + .3f * R(i, 6)), w, 1.15f + .5f * R(i, 3));
+                for (int k = from; k < b.Pos.Count; k++) b.Col[k] = Rgb.Mix(b.Col[k], wet, 1 - Math.Clamp((b.Pos[k].Y - .015f) / .07f, 0, 1));     // bis zur Wasserlinie nass und voller Algen
             }
             if (v == 1) Gull(b, P(.0f, .2f, .0f), 60); return b.At(0, 0, 0);
         }

@@ -11,10 +11,10 @@ namespace Grenzmark.Art
         /// <summary>Länge aller Stufen eines Bildes mit n × n Bildpunkten.</summary>
         public static int Length(int n) { int l = 0; for (; ; n /= 2) { int b = Math.Max(1, (n + 3) / 4); l += b * b * 16; if (n <= 1) return l; } }
 
-        /// <summary>BC3: Farbe (rgb, je Bildpunkt drei Byte) und ein vierter Kanal. cut &gt; 0: Der vierte Kanal ist Deckkraft, ab cut gilt ein Punkt als gedeckt; auch aus der Ferne bleibt dann so viel stehen wie aus der Nähe.</summary>
+        /// <summary>BC3: Farbe (rgb, je Bildpunkt drei Byte) und ein vierter Kanal. cut &gt; 0: Der vierte Kanal ist Deckkraft, ab cut gilt ein Punkt als gedeckt; auch aus der Ferne bleibt dann so viel stehen wie aus der Nähe, und das Blattwerk bleibt lebhaft (siehe Crisp).</summary>
         public static byte[] Color(byte[] rgb, byte[] a, int n, int cut = 0)
         {
-            var o = new byte[Length(n)]; int at = 0; double full = cut > 0 ? Share(a, cut) : 0;
+            var o = new byte[Length(n)]; int at = 0; double full = cut > 0 ? Share(a, cut) : 0; float lively = cut > 0 ? .8f * Spread(rgb, a, cut) : 0; byte[] raw = rgb, veil = a;
             for (; ; )
             {
                 Span<byte> v = stackalloc byte[16], c = stackalloc byte[48];
@@ -23,13 +23,13 @@ namespace Grenzmark.Art
                         for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) { int p = Math.Min(n - 1, y + j) * n + Math.Min(n - 1, x + i), k = j * 4 + i; v[k] = a[p]; c[k * 3] = rgb[p * 3]; c[k * 3 + 1] = rgb[p * 3 + 1]; c[k * 3 + 2] = rgb[p * 3 + 2]; }
                         Put(o, at, One(v)); Put(o, at + 8, Three(c)); at += 16;
                     }
-                if (n == 1) return o; rgb = Half(rgb, n, 3); a = Half(a, n, 1); n /= 2; if (cut > 0 && n >= 8) Thicken(a, full, cut);
+                if (n == 1) return o; rgb = raw = Half(raw, n, 3); a = veil = Half(veil, n, 1); n /= 2; if (cut > 0 && n >= 8) { rgb = Crisp(raw, n, 3, lively); a = Crisp(veil, n, 1, 72); Thicken(a, full, cut); }
             }
         }
         /// <summary>BC5: zwei voneinander unabhängige Kanäle, etwa die Neigung einer Fläche.</summary>
-        public static byte[] Pair(byte[] r, byte[] g, int n)
+        public static byte[] Pair(byte[] r, byte[] g, int n, bool leafy = false)
         {
-            var o = new byte[Length(n)]; int at = 0;
+            var o = new byte[Length(n)]; int at = 0; byte[] x0 = r, y0 = g;
             for (; ; )
             {
                 Span<byte> v = stackalloc byte[16], w = stackalloc byte[16];
@@ -38,14 +38,28 @@ namespace Grenzmark.Art
                         for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) { int p = Math.Min(n - 1, y + j) * n + Math.Min(n - 1, x + i); v[j * 4 + i] = r[p]; w[j * 4 + i] = g[p]; }
                         Put(o, at, One(v)); Put(o, at + 8, One(w)); at += 16;
                     }
-                if (n == 1) return o; r = Half(r, n, 1); g = Half(g, n, 1); n /= 2;
+                if (n == 1) return o; r = x0 = Half(x0, n, 1); g = y0 = Half(y0, n, 1); n /= 2; if (leafy && n >= 8) { r = Crisp(x0, n, 1, 34); g = Crisp(y0, n, 1, 34); }
             }
         }
         static double Share(byte[] a, int cut) { int c = 0; foreach (byte b in a) if (b >= cut) c++; return c / (double)a.Length; }
         /// <summary>Hebt die Deckkraft so an, dass wieder derselbe Anteil als gedeckt gilt.</summary>
         static void Thicken(byte[] a, double full, int cut)
         {
-            var count = new int[256]; foreach (byte b in a) count[b]++; int want = (int)(full * a.Length), sum = 0, edge = 255; while (edge > 1 && (sum += count[edge]) < want) edge--; float k = Math.Clamp(cut / (float)edge, 1, 4); for (int i = 0; i < a.Length; i++) a[i] = (byte)Math.Min(255, a[i] * k);
+            var count = new int[256]; foreach (byte b in a) count[b]++; int want = (int)(full * a.Length), sum = 0, edge = 255; while (edge > 1 && (sum += count[edge]) < want) edge--; float k = Math.Clamp(cut / (float)edge, .5f, 4); for (int i = 0; i < a.Length; i++) a[i] = (byte)Math.Min(255, a[i] * k);
+        }
+        /// <summary>Streuung der Farbe dort, wo etwas steht.</summary>
+        static float Spread(byte[] rgb, byte[] a, int cut) { double s = 0, q = 0; int c = 0; for (int i = 0; i < a.Length; i++) if (a[i] >= cut) { int g = rgb[i * 3 + 1]; s += g; q += g * g; c++; } if (c == 0) return 0; s /= c; return (float)Math.Sqrt(Math.Max(0, q / c - s * s)); }
+        /// <summary>
+        /// Verkleinertes Laub mittelt sich zu einer glatten Fläche, ein ganzer Ast sähe dann aus wie ein einziges Blatt. Deshalb werden die Unterschiede zur nächsten Umgebung
+        /// so weit verstärkt, bis sie wieder die Streuung goal haben: Blätter, Schatten und Lücken bleiben auch aus der Ferne zu ahnen.
+        /// </summary>
+        static byte[] Crisp(byte[] s, int n, int ch, float goal)
+        {
+            const int R = 2; var mean = new float[s.Length]; var row = new float[s.Length];
+            for (int y = 0; y < n; y++) for (int c = 0; c < ch; c++) { float sum = 0; int At(int x) => (y * n + Math.Clamp(x, 0, n - 1)) * ch + c; for (int x = -R; x <= R; x++) sum += s[At(x)]; for (int x = 0; x < n; x++) { row[At(x)] = sum; sum += s[At(x + R + 1)] - s[At(x - R)]; } }
+            for (int x = 0; x < n; x++) for (int c = 0; c < ch; c++) { float sum = 0; int At(int y) => (Math.Clamp(y, 0, n - 1) * n + x) * ch + c; for (int y = -R; y <= R; y++) sum += row[At(y)]; for (int y = 0; y < n; y++) { mean[At(y)] = sum / ((2 * R + 1) * (2 * R + 1)); sum += row[At(y + R + 1)] - row[At(y - R)]; } }
+            double q = 0; int many = 0; for (int i = 0; i < s.Length; i++) { float d = s[i] - mean[i]; if (mean[i] > 20 && mean[i] < 235 && MathF.Abs(d) > .5f) { q += d * d; many++; } } if (many == 0) return s;
+            float gain = Math.Clamp(goal / (float)Math.Sqrt(q / many), 1, 4); var o = new byte[s.Length]; for (int i = 0; i < s.Length; i++) o[i] = (byte)Math.Clamp(mean[i] + (s[i] - mean[i]) * gain + .5f, 0, 255); return o;
         }
         static void Put(byte[] o, int at, ulong v) { for (int i = 0; i < 8; i++) o[at + i] = (byte)(v >> i * 8); }
         /// <summary>Halbe Größe, je vier Bildpunkte gemittelt.</summary>

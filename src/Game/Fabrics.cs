@@ -25,7 +25,7 @@ namespace Grenzmark.Game
             Parallel.For(0, Names.Length, i =>
             {
                 byte[] rgb = Read(i, "farbe", Image.Format.Rgb8), all = Read(i, "form", Image.Format.L8); byte[] Part(int k) { var p = new byte[N * N]; System.Array.Copy(all, k * N * N, p, 0, p.Length); return p; }
-                hues[i] = Image.CreateFromData(N, N, true, Image.Format.Dxt5, Blocks.Color(rgb, Part(2), N, Leafy(i) ? 105 : 0)); forms[i] = Image.CreateFromData(N, N, true, Image.Format.RgtcRg, Blocks.Pair(Part(0), Part(1), N));
+                hues[i] = Image.CreateFromData(N, N, true, Image.Format.Dxt5, Blocks.Color(rgb, Part(2), N, Leafy(i) ? 105 : 0)); forms[i] = Image.CreateFromData(N, N, true, Image.Format.RgtcRg, Blocks.Pair(Part(0), Part(1), N, Leafy(i)));
             });
         });
         static byte[] Read(int i, string kind, Image.Format f)

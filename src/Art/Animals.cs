@@ -133,8 +133,19 @@ namespace Grenzmark.Art
         }
         public static MeshData Stump()
         {
-            var b = new MeshData(); var bark = new Rgb(0x6E523C, Mat.Bark); b.At(0, -.05f, 0).Lathe(10, bark, 1, 1, (.13f, 0), (.09f, .08f), (.08f, .17f), (.07f, .175f)); b.At(0, .118f, 0).Cone(.078f, .072f, .012f, 10, new Rgb(0xDDB680, Mat.Straw)); b.At(0, .128f, 0).Cone(.045f, .04f, .004f, 10, new Rgb(0xC79A62)); b.At(0, .13f, 0).Cone(.016f, .012f, .003f, 8, new Rgb(0xA87A48));
-            for (int i = 0; i < 5; i++) { float a = i * 1.257f; b.At(0, 0, 0).Limb(P(MathF.Cos(a) * .06f, .03f, MathF.Sin(a) * .06f), P(MathF.Cos(a) * .19f, -.03f, MathF.Sin(a) * .19f), .03f, .01f, bark, 5); } b.At(.07f, .0f, .1f, 30).Block(.05f, .02f, .03f, new Rgb(0xDDB680, Mat.Planks), 3, .3f); b.At(-.12f, .0f, .07f, 80).Block(.045f, .018f, .025f, new Rgb(0xDDB680, Mat.Planks), 5, .3f); return b.At(0, 0, 0);
+            // Umriss des Stamms: unregelmäßig rund, unten laufen fünf Wurzeln aus
+            var b = new MeshData(); var bark = new Rgb(.250f, .205f, .150f, Mat.Bark); const float Tau = MathF.PI * 2; float Round(float a) => 1 + .07f * MathF.Sin(a * 2 + .6f) + .05f * MathF.Sin(a * 3 + 2) + .03f * MathF.Sin(a * 7); float Root(float a) { float q = MathF.Max(0, MathF.Cos(a * 5 + .9f * MathF.Sin(a) + .4f)); return q * q * (.7f + .3f * MathF.Sin(a + 1)); }
+            // Die Fällkerbe liegt tiefer als der Rückschnitt, dazwischen steht der Rest der Bruchleiste
+            float Top(float a, float r) { float x = MathF.Cos(a) * r; return x > .022f ? .118f + .10f * (x - .022f) : .150f + .06f * x + .010f * MathF.Sin(a * 9) * r / .085f; }
+            V3 Side(float u, float v) { float a = u * Tau, h = v * v * (3 - 2 * v), rim = .086f * Round(a), foot = 1 - v; float r = rim * (1 + .10f * foot) + (.022f + .115f * Root(a)) * foot * foot * foot; return P(MathF.Cos(a) * r, -.045f + (Top(a, rim) + .045f) * h, -MathF.Sin(a) * r); }
+            b.Shell(30, 7, Side, (u, v) => bark * (.62f + .42f * v + .12f * MathF.Sin(u * 40)));
+            // Schnittfläche mit Jahresringen, zur Mitte hin dunkler, außen heller Splint und ein Rand Borke
+            var wood = new Rgb(.60f, .485f, .320f, Mat.Straw); Rgb Ring(float a, float r) { float q = r / (.086f * Round(a)), ring = .5f + .5f * MathF.Sin(q * 44 + 1.5f * MathF.Sin(a * 2)); return q > .94f ? bark * .8f : wood * (.70f + .34f * q + .16f * ring - (MathF.Abs(MathF.Sin(a * 1.5f + .8f)) < .03f ? .30f : 0)); }
+            b.Shell(30, 11, (u, v) => { float a = u * Tau, r = .086f * Round(a) * (1 - v * .985f); return P(MathF.Cos(a) * r, Top(a, r), -MathF.Sin(a) * r); }, (u, v) => { float a = u * Tau; return Ring(a, .086f * Round(a) * (1 - v)); });
+            for (int i = 0; i < 9; i++) { float z = -.060f + .015f * i, h = .012f + .030f * MeshData.Hash(i, 71); b.At(0, 0, 0).Limb(P(.018f, .118f, z), P(.012f + .008f * MeshData.Hash(i, 72), .150f + h, z + .004f), .0065f, .0008f, wood * (.85f + .3f * MeshData.Hash(i, 73)), 4); }
+            // Späne ringsum
+            for (int i = 0; i < 11; i++) { float a = 2.4f * i, r = .16f + .13f * MeshData.Hash(i, 74), w = .014f + .016f * MeshData.Hash(i, 75); b.At(MathF.Cos(a) * r + .05f, .001f, MathF.Sin(a) * r, 77 * i, 20 * (MeshData.Hash(i, 76) - .5f)).Box(w * 1.7f, .006f, w, wood * (.9f + .35f * MeshData.Hash(i, 77))); }
+            return b.At(0, 0, 0);
         }
     }
 }

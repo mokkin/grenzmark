@@ -191,6 +191,12 @@ namespace Grenzmark.Art
             Stone(0, -.05f, 0, .78f, v, 1); Stone(.31f, -.06f, .19f, .40f, v + 3, 11); Stone(-.29f, -.05f, .22f, .34f, v + 5, 21); Stone(-.19f, -.05f, -.29f, .42f, v + 1, 31); if (v % 2 == 0) Stone(.25f, -.04f, -.28f, .28f, v + 4, 41);
             for (int i = 0; i < 9; i++) { float a = i * 2.4f + v, q = .38f + .17f * R(i + 60), w = .07f + .09f * R(i + 80); b.At(MathF.Cos(a) * q, -.02f, MathF.Sin(a) * q, i * 70).Shape(set["fels" + (i + v) % 7 + "g"], scree * (.85f + .25f * R(i + 90)), w); }
         }
+        /// <summary>Ein paar lose Steine, halb im Boden.</summary>
+        public static MeshData Pebbles()
+        {
+            var b = new MeshData(); var set = Shapes.All("felsen"); var c = new Rgb(.40f, .375f, .33f, Mat.Boulder); void Stone(float x, float z, float w, int kind, float turn, float tone) => b.At(x, -.16f * w, z, turn, 8).Shape(set["fels" + kind + "g"], c * tone, w, .85f);
+            Stone(0, 0, .135f, 2, 30, 1); Stone(.105f, .035f, .080f, 5, 200, .86f); Stone(-.07f, .085f, .052f, 1, 95, 1.1f); return b.At(0, 0, 0);
+        }
         static void Frond(MeshData b, float x, float z, float size, int n, int seed, Rgb g)
         { for (int i = 0; i < n; i++) { float a = i * 6.283f / n + seed; V3 o = P(MathF.Cos(a), 0, MathF.Sin(a)), side = P(-o.Z, 0, o.X), dir = (o + P(0, .75f, 0)).Normalized(), up = V3.Cross(side, dir); if (up.Y < 0) up = up * -1; b.At(0, 0, 0).Card(P(x, -.01f, z) + dir * (size * .5f), dir * (size * .5f), side * (size * .42f), P(0, 1, 0), g * (.85f + .25f * MeshData.Hash(seed, i))); } }
         static void Mushrooms(MeshData b, float x, float z, int n, int seed)

@@ -108,14 +108,14 @@ namespace Grenzmark.Game
         /// <summary>Felsen in der Brandung, für den Schaum rundherum.</summary>
         public readonly List<Vector3> Skerries = new List<Vector3>();
         /// <summary>
-        /// Grasbüschel aus leicht nach außen geneigten Karten der Lage „halme“. size: Kantenlänge einer Kachel, row: Zeile, first und many: Spalten, unter denen jedes Büschel nach seinem Standort wählt.
+        /// Grasbüschel aus Karten der Lage „halme“, die sich in der Mitte kreuzen und abwechselnd zur einen und zur anderen Seite neigen. size: Kantenlänge einer Kachel, row: Zeile, first und many: Spalten, unter denen jedes Büschel nach seinem Standort wählt.
         /// </summary>
-        static ArrayMesh Tuft(float size, int row, int first, int many, int cards = 3, float lean = .34f, float spread = .10f)
+        static ArrayMesh Tuft(float size, int row, int first, int many, int cards = 3, float lean = .30f, float spread = .03f)
         {
             var v = new List<Vector3>(); var u = new List<Vector2>(); var nn = new List<Vector3>(); var c = new List<Color>(); var which = new Color(first / 4f, many / 4f, row / 4f, 1);
             for (int i = 0; i < cards; i++)
             {
-                float a = i * Mathf.Tau / cards + .3f; var o = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)); var side = new Vector3(-o.Z, 0, o.X) * (size * .5f); var up = (Vector3.Up + o * lean).Normalized() * size; var root = o * (spread * size) + Vector3.Down * (.02f * size);
+                float a = i * Mathf.Pi / cards + .3f; var o = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * (i % 2 == 0 ? 1 : -1); var side = new Vector3(-o.Z, 0, o.X) * (size * .5f); var up = (Vector3.Up + o * lean).Normalized() * size; var root = o * (spread * size) + Vector3.Down * (.05f * size);
                 void P(float x, float y) { v.Add(root + side * x + up * y); u.Add(new Vector2(x * .5f + .5f, 1 - y)); nn.Add((Vector3.Up + o * .35f).Normalized()); c.Add(which); }
                 P(-1, 0); P(-1, 1); P(1, 1); P(-1, 0); P(1, 1); P(1, 0);
             }
@@ -128,14 +128,14 @@ namespace Grenzmark.Game
             foreach (var p in plants) p.QueueFree(); plants.Clear(); Skerries.Clear(); if (density <= 0 && !w.Setup.Maritime) return;
             if (sward == null)
             {
-                sward = Tuft(.30f, 0, 0, 4); meadow = Tuft(.36f, 1, 0, 2); daisy = Tuft(.32f, 1, 2, 1); crowfoot = Tuft(.32f, 1, 3, 1); straw = Tuft(.34f, 2, 0, 4); sedge = Tuft(.66f, 3, 0, 4, 3, .16f, .06f);
+                sward = Tuft(.30f, 0, 0, 4); meadow = Tuft(.36f, 1, 0, 2); daisy = Tuft(.32f, 1, 2, 1); crowfoot = Tuft(.32f, 1, 3, 1); straw = Tuft(.34f, 2, 0, 4); sedge = Tuft(.66f, 3, 0, 4, 3, .16f, .02f);
                 // Mohn und Kornblumen: Blüten auf dünnen Stängeln, gefärbt werden sie beim Zeichnen
                 var f = new MeshData(); for (int i = 0; i < 5; i++) { float a = i * 2.4f, r = .03f + .05f * i * .5f, x = MathF.Cos(a) * r, z = MathF.Sin(a) * r, h = .15f + .10f * MeshData.Hash(i, 61); f.Limb(new V3(x, -.02f, z), new V3(x * 1.4f, h, z * 1.4f), .0035f, .003f, new Rgb(.12f, .17f, .06f), 3); var o = new V3(MathF.Cos(a * 1.7f), 0, MathF.Sin(a * 1.7f)); f.Spray(new V3(x * 1.4f, h, z * 1.4f) - o * .024f, (o + new V3(0, .35f, 0)).Normalized(), new V3(-o.Z, 0, o.X), .052f, .052f, Flora.Plot(2 + i % 4 * .5f, 3.5f, .5f, .5f), p => new V3(0, 1, 0), p => new Rgb(1, 1, 1, Mat.Herb)); }
                 blossom = Util.ToMesh(f);
                 var ro = new MeshData(); ro.Spray(new V3(0, .025f, -.13f), new V3(0, .06f, 1).Normalized(), new V3(1, 0, 0), .26f, .26f, Flora.Plot(2, 2), p => new V3(0, 1, 0), p => Flora.Herb * .8f); ro.Spray(new V3(.15f, .02f, .05f), new V3(-.6f, .05f, .8f).Normalized(), new V3(.8f, 0, .6f), .2f, .2f, Flora.Plot(3, 2), p => new V3(0, 1, 0), p => Flora.Herb * .9f); rosette = Util.ToMesh(ro);
                 var ne = new MeshData(); Flora.Nettle(ne, new V3(0, 0, 0), .34f, 0); Flora.Nettle(ne, new V3(.14f, 0, .06f), .28f, 1); nettle = Util.ToMesh(ne);
                 var sa = new MeshData(); Flora.Sapling(sa, 3); sapling = Util.ToMesh(sa); var ha = new MeshData(); Flora.Coppice(ha, 2); hazel = Util.ToMesh(ha);
-                var st = new MeshData(); st.At(0, -.012f, 0).Block(.09f, .055f, .07f, new Rgb(0xB0A998, Mat.Rock), 4, .25f); st.At(.08f, -.01f, .03f, 40).Block(.05f, .035f, .045f, new Rgb(0xA39C8C, Mat.Rock), 7, .25f); pebble = Util.ToMesh(st);
+                pebble = Util.ToMesh(Models.Pebbles());
                 var rd = new MeshData(); for (int i = 0; i < 9; i++) { float a = i * 2.4f, r = .13f * MathF.Sqrt(MeshData.Hash(i, 81)), h = .34f + .22f * MeshData.Hash(i, 82); V3 p = new V3(MathF.Cos(a) * r, -.1f, MathF.Sin(a) * r), q = new V3(p.X * 1.5f, h, p.Z * 1.5f); rd.At(0, 0, 0).Limb(p, q, .0055f, .0035f, new Rgb(.21f, .25f, .09f), 4); if (i % 3 == 0) rd.Limb(V3.Mix(p, q, .82f), V3.Mix(p, q, .98f), .013f, .012f, new Rgb(.13f, .075f, .04f, Mat.Fur), 6); }
                 reed = Util.ToMesh(rd);
                 var ly = new MeshData(); var pad = new Rgb(0x4F8A44, Mat.Plaster); for (int i = 0; i < 5; i++) { float a = i * 2.4f, r = .06f + .055f * i, q = .055f + .03f * MeshData.Hash(i, 91); V3 c = new V3(MathF.Cos(a) * r, .004f + .001f * i, MathF.Sin(a) * r); for (int j = 0; j < 11; j++) { float b0 = a + .35f + j * .507f, b1 = b0 + .507f; ly.At(0, 0, 0).Triangle(c, c + new V3(MathF.Cos(b0) * q, .004f, MathF.Sin(b0) * q), c + new V3(MathF.Cos(b1) * q, .004f, MathF.Sin(b1) * q), c + new V3(0, -1, 0), pad * (.9f + .2f * MeshData.Hash(i, 92))); } }

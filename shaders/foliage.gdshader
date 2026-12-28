@@ -44,7 +44,7 @@ void fragment() {
 		// Kante auf einen Bildpunkt Breite schärfen, den Rest glättet die Kantenglättung
 		cover = clamp((t.a - 0.41) / max(fwidth(t.a), 0.02) + 0.5, 0.0, 1.0);
 		// Karten, die fast auf der Kante stehen, wirken wie Pappe: ausblenden
-		cover *= smoothstep(0.06, 0.24, abs(dot(normalize(cross(dFdx(VERTEX), dFdy(VERTEX))), VIEW)));
+		cover *= smoothstep(0.14, 0.38, abs(dot(normalize(cross(dFdx(VERTEX), dFdy(VERTEX))), VIEW)));
 		if (cover < 0.05) discard;
 		grain = t.rgb * t.rgb * 4.0;
 		vec2 s = texture(form, at).rg * 2.0 - 1.0;

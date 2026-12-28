@@ -8,7 +8,7 @@ namespace Grenzmark.Art
     public static partial class Models
     {
         static readonly Rgb[] AbbeyStone = { new Rgb(0xD2C09A, Mat.Hewn), new Rgb(0xB9B4A6, Mat.Hewn), new Rgb(0xC6A680, Mat.Hewn), new Rgb(0xC9C6BA, Mat.Hewn), new Rgb(0xD6A078, Mat.Hewn), new Rgb(0xA89A8C, Mat.Hewn), new Rgb(0xD9CBA8, Mat.Hewn) };
-        static readonly Rgb[] AbbeyRoof = { new Rgb(0xB0604A, Mat.Tile), new Rgb(0x66727F, Mat.Shingle), new Rgb(0x8E6A4A, Mat.Shingle), new Rgb(0x5E7C7A, Mat.Shingle), new Rgb(0xC87850, Mat.Tile), new Rgb(0x6E7258, Mat.Shingle), new Rgb(0x86333A, Mat.Tile) };
+        static readonly Rgb[] AbbeyRoof = { new Rgb(0xB0604A, Mat.Tile), new Rgb(0x66727F, Mat.Shingle), new Rgb(0x8E6A4A, Mat.Shingle), new Rgb(0x6F8079, Mat.Shingle), new Rgb(0xC87850, Mat.Tile), new Rgb(0x6E7258, Mat.Shingle), new Rgb(0x8A4338, Mat.Tile) };
 
         /// <summary>Kloster: Kirche mit Glockenturm im Norden, davor Kreuzgang und Kräutergarten, im Osten das Haus der Schwestern, vorn die Pforte.</summary>
         static void Abbey(Model m, MeshData b, Rgb team, int faction)

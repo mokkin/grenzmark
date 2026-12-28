@@ -50,6 +50,12 @@ void fragment() {
 		c *= mix(vec3(0.72, 0.68, 0.62), vec3(1.0), smoothstep(-0.03, 0.11, foot));
 #else
 		c *= mix(vec3(0.70, 0.67, 0.62), vec3(1.10, 1.09, 1.06), smoothstep(0.22, 0.72, age));
+		if (id >= THATCH && id < PLANKS) {
+			// Moos und Flechten auf den Dächern, vor allem dort, wo es lange feucht bleibt
+			float damp = texture(detail, vec3(world.xz * 1.3 + world.y * 0.7, NOISE)).r;
+			float moss = smoothstep(0.50, 0.26, age) * smoothstep(0.42, 0.62, damp + 0.25 * (0.5 - age));
+			c = mix(c, vec3(0.115, 0.125, 0.048) * (0.55 + 1.1 * damp), 0.62 * moss);
+		}
 		c *= mix(vec3(0.66, 0.62, 0.55), vec3(1.0), smoothstep(-0.12, 0.34, foot));
 #endif
 		float vein = 0.0;
