@@ -277,6 +277,7 @@ namespace Grenzmark.Art
                 }
             return d;
         }
+        /// <summary>Weite, flache Wellen des Landes; „terrain.gdshader“ rechnet mit denselben Zahlen.</summary>
         static float Roll(float x, float y) => .07f * MathF.Sin(x * .55f) * MathF.Cos(y * .47f);
         /// <summary>Glatte Fläche dicht über dem Land, ohne dessen kleine Unebenheiten. Darauf liegt, was über mehrere Felder durchgeht.</summary>
         public static float Smooth(float x, float y) => Roll(x, y) + .060f;

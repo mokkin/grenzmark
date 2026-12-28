@@ -70,18 +70,22 @@ void fragment() {
 	// Waldboden: Laub, Moos, Nadeln, Zweige
 	float wood = clamp(w.w * 1.25 + (n1 - 0.45) * 0.5, 0.0, 1.0) * (1.0 - 0.75 * e);
 	if (wood > 0.02) { lay(WALD, p, 0.40, vec2(0.95, 0.31), fine, c2, m, h2); over(c, n, h, c2 * mix(vec3(0.205, 0.156, 0.092), vec3(0.155, 0.162, 0.074), smoothstep(0.40, 0.60, n2)), m, h2, wood, 0.28); }
+	// Gefälle zum Wasser: 0.045 heißt trockenes Land, -0.16 die Uferlinie. Mulden mitten in der Wiese liegen auch tief, bleiben aber trocken.
+	// Die Wellen des Landes sind dieselben wie in Terrain.Roll.
+	float dry = 0.07 * sin(p.x * 0.55) * cos(p.y * 0.47) + 0.005;
+	float brink = world.y < -0.16 ? world.y : 0.045 - 0.205 * clamp((dry - world.y) / (dry + 0.16), 0.0, 1.0);
 	// Meeresstrand: heller, feiner Sand, landeinwärts in die Erde verlaufend
 	float beach = smoothstep(0.30, 0.62, w.z + (n2 - 0.45) * 0.9) * smoothstep(-0.35, 0.02, 0.02 - f.g);
 	// Uferstreifen: am Meer Sand, an Teich und Fluss Schlamm und Kies, darunter der Grund
-	float bank = smoothstep(0.03, -0.10, world.y + (n1 - 0.45) * 0.10), sea = step(0.02, w.z);
+	float bank = smoothstep(0.03, -0.10, brink + (n1 - 0.45) * 0.10), sea = step(0.02, w.z);
 	if (beach > 0.01 || bank * sea > 0.01) { lay(SAND, p, 0.50, vec2(0.60, 0.80), fine, c2, m, h2); over(c, n, h, c2 * vec3(0.56, 0.465, 0.315) * (0.80 + 0.45 * n2), m * 0.8, h2, max(beach * smoothstep(0.02, 0.2, w.y + bank), bank * sea), 0.30); }
 	if (bank * (1.0 - sea) > 0.01) { lay(MATSCH, p, 0.45, vec2(0.60, 0.80), fine, c2, m, h2); over(c, n, h, c2 * vec3(0.205, 0.162, 0.108), m, h2, bank * (1.0 - sea), 0.25); }
-	float stones = smoothstep(0.02, -0.16, world.y) * smoothstep(0.34, 0.56, n3 + 0.16 * (1.0 - sea));
+	float stones = smoothstep(0.02, -0.16, brink) * smoothstep(0.34, 0.56, n3 + 0.16 * (1.0 - sea));
 	float under = smoothstep(-0.150, -0.235, world.y), low = smoothstep(-0.26, -0.95, world.y);
 	stones *= 1.0 - 0.75 * low;
 	if (stones > 0.01) { lay(KIESEL, p, 0.86, vec2(-0.71, 0.71), fine + log2(1.0 + 2.0 * under), c2, m, h2); over(c, n, h, calm(c2, 0.30 + 0.40 * under) * vec3(0.300, 0.272, 0.226), m, h2, stones, 0.22); }
 	// Nass zum Wasser hin; unter Wasser Lichtnetze im Flachen, dunkel und algig in der Tiefe
-	float wet = smoothstep(-0.05, -0.16, world.y + (n1 - 0.45) * 0.05);
+	float wet = smoothstep(-0.05, -0.16, brink + (n1 - 0.45) * 0.05);
 	c *= mix(1.0, 0.62, wet);
 	if (under > 0.0) {
 		// Wo sich zwei gegeneinander laufende Lichtnetze decken, tanzt das Licht über den Grund
@@ -90,7 +94,7 @@ void fragment() {
 		c *= 1.0 + under * (1.0 - low) * (net * 6.0 - 0.8) * 0.55 * (1.0 - 0.8 * night);
 	}
 	// Spülsaum: Tang und Treibgut an der Hochwasserlinie
-	float wrack = smoothstep(0.022, 0.004, abs(world.y + 0.058 + (n2 - 0.45) * 0.07)) * smoothstep(0.44, 0.58, n1) * step(0.5, w.z);
+	float wrack = smoothstep(0.022, 0.004, abs(brink + 0.058 + (n2 - 0.45) * 0.07)) * smoothstep(0.44, 0.58, n1) * step(0.5, w.z);
 	c = mix(c, vec3(0.10, 0.085, 0.050), wrack * 0.55);
 	c *= mix(1.0, 0.86, clamp(f.g * 1.5, 0.0, 1.0));
 	if (cliff > 0.5 && world.y < -0.6) c = vec3(0.20, 0.155, 0.11) * (0.4 + 1.3 * n1);
