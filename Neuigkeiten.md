@@ -6,7 +6,7 @@ Die Pakete zu jeder Version liegen unter [Releases](https://github.com/mokkin/gr
 
 Drei Stellen nachgebessert, die neben der neuen Landschaft noch alt aussahen:
 
-- **Wassergraben und Fallgrube:** Der Graben hat jetzt ein geschwungenes, abgestochenes Ufer mit nassem Fuß, trübes Wasser, Feldsteine, Grassoden, Seggen und Rohrkolben, die Pfähle stehen schief und ungleich. Er geht ohne Kante in die Wiese über. Auch die offene Fallgrube ist neu, ebenso die Symbole von Graben, Zugbrücke und Pechgrube.
+- **Wassergraben und Fallgrube:** Der Graben hat jetzt ein geschwungenes, abgestochenes Ufer mit nassem Fuß, trübes Wasser, Feldsteine, Grassoden, Seggen und Rohrkolben, die Pfähle stehen schief und ungleich. Er folgt den Wellen des Landes und geht ohne Kante in die Wiese über. Auch die offene Fallgrube ist neu, ebenso das Startbild und die Symbole von Graben, Zugbrücke und Pechgrube.
 - **Brennendes Pech:** Über die Lache läuft ein Feuerschleier, aus dem einzelne hohe Zungen schlagen. Dazwischen bleibt schwarzes Pech sichtbar.
 - **Hacken:** Das Blatt ist geschmiedet und erdig statt weiß, nur die Schneide ist blank. Beim Schlag zeigt es jetzt zum Boden, vorher saß es verdreht am Stiel.
 

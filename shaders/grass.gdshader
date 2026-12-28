@@ -22,6 +22,7 @@ void vertex() {
 	// In der Ferne wachsen die Büschel eins nach dem anderen in die Wiese zurück, ehe ihr Geländestück ganz ausgeblendet wird
 	float off = distance(CAMERA_POSITION_WORLD, root), far = smoothstep(15.0, 38.0, off);
 	keep *= 1.0 - smoothstep(0.0, 8.0, off - 31.0 - 7.0 * q);
+	if (dug(root)) keep = 0.0;
 	float k = 1.0 - UV.y;                             // 0 Wurzel, 1 Spitze
 	VERTEX *= keep;
 	vec3 at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;

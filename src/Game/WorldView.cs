@@ -88,12 +88,16 @@ namespace Grenzmark.Game
             if (e.IsShip) return Util.At(x, visuals.TryGetValue(e.Id, out var s) && s.Afloat ? s.Tilt.Z : Terrain.WaterLevel, y); if (e.Kind == Kind.Harbor || e.Kind == Kind.Weir) return Util.At(x, 0, y); if (e.Kind.Fishy()) return Util.At(x, Terrain.WaterLevel, y);
             if (e.IsBuilding && Models.Fits(e.Kind))
             {
-                if (e.Kind == Kind.Pitch) return Util.At(x, Slab(x, y, out _, out _), y); if (e.Kind != Kind.Trap) return Util.At(x, Base, y);
+                if (e.Kind == Kind.Pitch) return Util.At(x, Slab(x, y, out _, out _), y); if (e.Kind == Kind.Moat) return Util.At(x, Slab(x, y, out _, out _) - Sunk, y); if (e.Kind != Kind.Trap) return Util.At(x, Base, y);
                 float top = -.1f; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) top = Mathf.Max(top, Land.Height(x + i * .42f, y + j * .42f)); return Util.At(x, top + .012f, y);     // liegen auf dem Boden auf
             }
             float h = Mathf.Max(Land.Height(x, y), -.1f); if (e.IsUnit && visuals.TryGetValue(e.Id, out var v)) { if (v.Lift > .001f) h = Mathf.Lerp(h, Base, Mathf.Min(1, v.Lift * 2)) + v.Lift; else if (v.Step > 0) h = Mathf.Lerp(h, v.Floor, v.Step); }
             return Util.At(x, h, y);
         }
+        /// <summary>So weit liegt der Rand von Gräben und Gruben unter der glatten Fläche: immer noch über dem Gelände, damit kein Spalt klafft, und außen darunter.</summary>
+        const float Sunk = .015f;
+        /// <summary>Lage eines Grabens oder einer Grube auf dem Feld um x, y: neigt sich mit dem Land. turn dreht sie, k ist die Tiefe während des Aushubs.</summary>
+        static Transform3D Dug(float x, float y, float turn = 0, float k = 1) { float h = Slab(x, y, out float east, out float north); return new Transform3D(new Basis(new Vector3(1, east, 0), Vector3.Up * k, new Vector3(0, -north, 1)) * Basis.FromEuler(Util.Yaw(turn)), Util.At(x, h - Sunk, y)); }
         /// <summary>Pechfelder liegen alle auf derselben glatten Fläche und neigen sich mit ihr. So geht eine Lache ohne Stufen durch.</summary>
         static float Slab(float x, float y, out float east, out float north)
         {
@@ -256,7 +260,7 @@ namespace Grenzmark.Game
             if (e.Kind == Kind.Tunnel) { float k = Util.Clamp01(e.WorkAcc / (100f * World.MineStart)); v.Go.Scale = new Vector3(.7f + .3f * k, .12f + .88f * k, .7f + .3f * k); return; }     // wird erst ausgehoben
             if (e.Kind == Kind.Moat || e.Kind == Kind.Pitch)
             {
-                float k = e.Built ? 1 : Mathf.Max(.04f, e.Progress / (float)e.Def.BuildTicks); if (e.Kind == Kind.Moat) v.Go.Scale = new Vector3(1, k, 1);
+                float k = e.Built ? 1 : Mathf.Max(.04f, e.Progress / (float)e.Def.BuildTicks); if (e.Kind == Kind.Moat) { var lie = Dug(e.X * Util.F, e.Y * Util.F, v.Yaw, k); if (!v.Go.Transform.IsEqualApprox(lie)) v.Go.Transform = lie; }
                 else { Slab(e.X * Util.F, e.Y * Util.F, out float east, out float north); var lie = new Basis(new Vector3(1, east, 0), Vector3.Up, new Vector3(0, -north, 1)) * Basis.FromEuler(Util.Yaw(v.Yaw)).Scaled(Vector3.One * (.3f + .7f * k)); if (!v.Go.Basis.IsEqualApprox(lie)) v.Go.Basis = lie; }
             }
             if (e.Kind == Kind.Pitch)
@@ -269,6 +273,7 @@ namespace Grenzmark.Game
                 if (v.Blaze == null && e.Built) { var sparks = Particles(v.Go, Vector3.Up * .85f, new Color(1, .72f, .30f, 1), new Color(1, .30f, .05f), 7, 1.7f, .75f, .030f, true); sparks.EmissionSphereRadius = .10f; sparks.Spread = 22; v.Blaze = sparks; v.Soot = Particles(v.Go, Vector3.Up * 1.15f, new Color(.3f, .28f, .27f, .35f), new Color(.5f, .49f, .48f), 8, 2.4f, .6f, .4f, false); }
                 if (v.Blaze != null) v.Blaze.Visible = v.Soot.Visible = Vision.RevealAll || Vision.Visible(e); return;
             }
+            if (e.Kind == Kind.Drawbridge && InView(v.Go.Position)) Put(ModelCache.Get(Kind.Moat, e.Owner, W.Players[e.Owner].Faction, Models.MoatSpanned).Meshes[0], Dug(e.X * Util.F, e.Y * Util.F, v.Yaw));     // Die Brücke steht fest auf der Höhe der Burg, der Graben darunter folgt dem Land
             if (single || !e.Built) { if (!single) v.Parts[1].Visible = false; return; }
             // Fallgitter hebt sich für eigene Leute, die Zugbrücke geht hoch, sobald Feinde nahen
             var part = v.Model.Source.Parts[1]; var node = v.Parts[1]; node.Visible = true; bool grate = part.Motion == Motion.Grate;
@@ -298,7 +303,7 @@ namespace Grenzmark.Game
         readonly List<(MeshInstance3D go, float at, int tile)> pits = new List<(MeshInstance3D, float, int)>();
         public void Sprung(int x, int y)
         {
-            int tx = x >> 10, ty = y >> 10; var go = new MeshInstance3D { Mesh = ModelCache.Get(Kind.Trap, -1, Faction.Boehmen, 1).Meshes[0], MaterialOverride = lit, Position = Util.At(tx + .5f, Base, ty + .5f) }; AddChild(go); pits.Add((go, now, ty * W.Size + tx));
+            int tx = x >> 10, ty = y >> 10; var go = new MeshInstance3D { Mesh = ModelCache.Get(Kind.Trap, -1, Faction.Boehmen, 1).Meshes[0], MaterialOverride = lit, Transform = Dug(tx + .5f, ty + .5f) }; AddChild(go); pits.Add((go, now, ty * W.Size + tx));
             var at = go.Position + Vector3.Up * .2f; Burst(at, new Color(.5f, .4f, .28f, .9f), new Color(.6f, .52f, .4f), 26, 1.4f, 1.7f, .7f, false); Burst(at, new Color(.55f, .62f, .25f, 1), new Color(.6f, .45f, .2f), 14, .9f, 2.4f, .1f, true);
         }
         public void Poured(float x, float y) { var at = Util.At(x, .7f, y); Burst(at, new Color(.12f, .08f, .05f, 1), new Color(.2f, .12f, .06f), 34, .7f, 1.5f, .34f, false); Burst(at, new Color(1, .55f, .16f, 1), new Color(.8f, .2f, .05f), 14, .5f, 2f, .16f, true); Burst(at + Vector3.Up * .3f, new Color(.9f, .88f, .84f, .7f), new Color(.8f, .8f, .8f), 16, 2.2f, 1f, .9f, false); }

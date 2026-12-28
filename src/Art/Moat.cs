@@ -7,6 +7,10 @@ namespace Grenzmark.Art
     /// <summary>Wassergraben und Fallgrube: in den Boden gegrabene Formen, die an ihren Rändern ins Gelände übergehen.</summary>
     public static partial class Models
     {
+        /// <summary>Spielart des Wassergrabens für das Feld unter einer Zugbrücke.</summary>
+        public const int MoatSpanned = 1 << 11 | 3 << 8 | 3;
+        /// <summary>Spielart von Wassergraben und Zugbrücke für ihr Symbol: ein gerades Stück Graben, wie ein Block aus dem Boden geschnitten.</summary>
+        public const int MoatSample = 1 << 10 | 3;
         /// <summary>Höhe des Wasserspiegels im Burggraben.</summary>
         const float MoatLevel = -.30f;
         static readonly Rgb Clay = new Rgb(.400f, .302f, .205f, Mat.Dirt), Silt = new Rgb(.165f, .132f, .090f, Mat.Dirt), Sward = new Rgb(.330f, .345f, .150f, Mat.Dirt), Fieldstone = new Rgb(.45f, .42f, .365f, Mat.Boulder);
@@ -16,7 +20,7 @@ namespace Grenzmark.Art
         /// <summary>
         /// Graben eines Feldes: geschwungenes Ufer, unten nass, darin trübes Wasser, am Rand Grassoden, Feldsteine und schräge Pfähle.
         /// joined nennt die Seiten, an denen er weitergeht, corners die Ecken, an denen Land hereinragt. Dort muss alles nahtlos passen, deshalb klingt jede Unregelmäßigkeit zu ihnen hin aus.
-        /// An freien Seiten reicht die Erde ein Stück über das Feld hinaus und läuft im Gelände aus. spanned: Darüber liegt eine Brücke. block: wie ein Block aus dem Boden geschnitten, für das Symbol.
+        /// An freien Seiten reicht die Erde ein Stück über das Feld hinaus und läuft im Gelände aus. spanned: Darüber liegt eine Brücke, dort bleibt der Rand flach und kahl, damit nichts durch die Bohlen ragt. block: wie ein Block aus dem Boden geschnitten, für das Symbol.
         /// </summary>
         static void Moat(MeshData b, int joined, int corners, int v, bool spanned = false, bool block = false)
         {
@@ -35,7 +39,7 @@ namespace Grenzmark.Art
             float High(float x, float z)
             {
                 float d = Deep(x, z), t = Math.Clamp((d - .035f) / Slope, 0, 1), o = 0, w = Math.Clamp((d + .09f) / .12f, 0, 1); t = t * t * (3 - 2 * t); w = w * w * (3 - 2 * w);
-                for (int i = 0; i < 4; i++) if ((joined >> i & 1) == 0) o = MathF.Max(o, (i == 0 ? x : i == 1 ? -x : i == 2 ? z : -z) - .5f); float top = .012f + (Rim - .012f) * w - o * .62f;     // An der Feldgrenze steht die Erde immer über dem Gelände, sonst klafft dort ein Spalt
+                for (int i = 0; i < 4; i++) if ((joined >> i & 1) == 0) o = MathF.Max(o, (i == 0 ? x : i == 1 ? -x : i == 2 ? z : -z) - .5f); float top = .012f + (spanned ? 0 : (Rim - .012f) * w) - o * .62f;     // An der Feldgrenze steht die Erde immer über dem Gelände, sonst klafft dort ein Spalt
                 return top - (top - Bed) * t + .0085f * Lump(x, z) * Quiet(x, z) * MathF.Min(1, .5f + 3 * t * (1 - t));
             }
             Rgb Tone(float x, float z)
@@ -43,11 +47,12 @@ namespace Grenzmark.Art
                 float y = High(x, z), n = .5f + .16f * Lump(x + 3, z); var c = Clay * (.80f + .34f * n); c = Rgb.Mix(c, Sward, Math.Clamp((y - .005f) / .035f, 0, 1) * (.35f + .5f * n));     // oben hängt die Grasnarbe über
                 return Rgb.Mix(c, Silt, 1 - Math.Clamp((y - MoatLevel - .006f) / .060f, 0, 1));     // am Wasser nass und dunkel
             }
-            float x0 = (joined & 2) != 0 ? -.5f : -.5f - Lip, x1 = (joined & 1) != 0 ? .5f : .5f + Lip, z0 = (joined & 8) != 0 ? -.5f : -.5f - Lip, z1 = (joined & 4) != 0 ? .5f : .5f + Lip; float X(float u) => x0 + (x1 - x0) * u; float Z(float w) => z0 + (z1 - z0) * w;
-            b.At(0, 0, 0).Relief((int)MathF.Round((x1 - x0) * 16), (int)MathF.Round((z1 - z0) * 16), (u, w) => P(X(u), High(X(u), Z(w)), Z(w)), (u, w) => Tone(X(u), Z(w)));
+            float seam = block ? .5f : .512f, x0 = (joined & 2) != 0 ? -seam : -.5f - Lip, x1 = (joined & 1) != 0 ? seam : .5f + Lip, z0 = (joined & 8) != 0 ? -seam : -.5f - Lip, z1 = (joined & 4) != 0 ? seam : .5f + Lip;     // Nachbarn überlappen sich um Haaresbreite, denn jeder neigt sich für sich mit dem Land
+            float X(float u) => x0 + (x1 - x0) * u; float Z(float w) => z0 + (z1 - z0) * w;
+            b.At(0, 0, 0).Relief((int)MathF.Round((x1 - x0) * 14), (int)MathF.Round((z1 - z0) * 14), (u, w) => P(X(u), High(X(u), Z(w)), Z(w)), (u, w) => Tone(X(u), Z(w)));
             // Wasser: am Ufer trüb von Lehm, zur Mitte hin tief und dunkel
             var shoal = new Rgb(.150f, .122f, .072f, Mat.Water); var deep = new Rgb(.060f, .072f, .046f, Mat.Water); if (block) { shoal = new Rgb(.175f, .195f, .175f); deep = new Rgb(.105f, .165f, .185f); }     // Das Symbol hat keinen Himmel, der sich spiegeln könnte
-            b.Relief(10, 10, (u, w) => P(u - .5f, MoatLevel, w - .5f), (u, w) => { float k = Math.Clamp((Deep(u - .5f, w - .5f) - .17f) / .20f, 0, 1); return Rgb.Mix(shoal, deep, k * (2 - k)); });
+            b.Relief(8, 8, (u, w) => P((2 * u - 1) * seam, MoatLevel, (2 * w - 1) * seam), (u, w) => { float k = Math.Clamp((Deep((2 * u - 1) * seam, (2 * w - 1) * seam) - .17f) / .20f, 0, 1); return Rgb.Mix(shoal, deep, k * (2 - k)); });
             if (block)
             {
                 const float Foot = -.56f; var cut = new Rgb(.360f, .262f, .172f, Mat.Dirt); var wet = new Rgb(.095f, .135f, .145f);
@@ -64,9 +69,9 @@ namespace Grenzmark.Art
             for (int d = 0; d < 4; d++)
             {
                 if ((joined >> d & 1) != 0) continue; int k = d * 40;
-                for (int i = 0; i < (rough ? 2 : 5); i++) Stone(Bank(d, .06f + .88f * R(k + i, 1), -.05f + .13f * R(k + i, 2)), .055f + .085f * R(k + i, 3) * R(k + i, 4), k + i, Fieldstone); if (rough) { if (!spanned) Pile(1, .5f); continue; }
-                for (int i = 0; i < 2; i++) { var p = Bank(d, .10f + .80f * R(k + i, 6), .20f + .05f * R(k + i, 7)); Stone(P(p.X, MathF.Max(p.Y, MoatLevel), p.Z), .07f + .07f * R(k + i, 8), k + i + 9, Rgb.Mix(Fieldstone, new Rgb(.105f, .100f, .070f, Mat.Boulder), .75f)); }
-                for (int i = 0; i < 8; i++) Tuft(b, Bank(d, .03f + .94f * (i + R(k + i, 9)) / 8, -.07f + .13f * R(k + i, 10)), .070f + .060f * R(k + i, 11), 8, k + i + v * 7);
+                for (int i = 0; i < (spanned ? 0 : rough ? 1 : 3); i++) Stone(Bank(d, .06f + .88f * R(k + i, 1), -.05f + .13f * R(k + i, 2)), .060f + .095f * R(k + i, 3) * R(k + i, 4), k + i, Fieldstone); if (rough) { if (!spanned) Pile(1, .5f); continue; }
+                if (R(k, 5) > .25f) { var p = Bank(d, .10f + .80f * R(k, 6), .20f + .05f * R(k, 7)); Stone(P(p.X, MathF.Max(p.Y, MoatLevel), p.Z), .07f + .07f * R(k, 8), k + 9, Rgb.Mix(Fieldstone, new Rgb(.105f, .100f, .070f, Mat.Boulder), .75f)); }
+                if (!spanned) for (int i = 0; i < 8; i++) Tuft(b, Bank(d, .03f + .94f * (i + R(k + i, 9)) / 8, -.07f + .13f * R(k + i, 10)), .070f + .060f * R(k + i, 11), 8, k + i + v * 7);
                 if (!spanned) for (int i = 0; i < 3; i++) if (R(k + i, 12) > .16f) Pile(i, (i + .25f + .5f * R(k + i, 13)) / 3);
                 if (!spanned && R(k, 14) > .62f) Sedges(b, Bank(d, .2f + .6f * R(k, 15), .215f), k + v);
                 // Pfahl aus einem entasteten Stamm, schräg nach außen gesetzt, die Spitze frisch zugehauen
@@ -96,7 +101,7 @@ namespace Grenzmark.Art
             float High(float x, float z)
             {
                 float t = Math.Clamp((Edge(MathF.Atan2(z, x)) - MathF.Sqrt(x * x + z * z) + .02f) / .13f, 0, 1), o = MathF.Max(MathF.Abs(x), MathF.Abs(z)) - .5f; t = t * t * (3 - 2 * t);
-                return (.045f - MathF.Max(0, o) * .85f) * (1 - t) - PitDepth * .95f * t + .009f * (MathF.Sin(x * 27 + z * 13) + MathF.Sin(z * 31 - x * 17 + 2));
+                return (.045f - MathF.Max(0, o) * 1.05f) * (1 - t) - PitDepth * .95f * t + .009f * (MathF.Sin(x * 27 + z * 13) + MathF.Sin(z * 31 - x * 17 + 2));
             }
             b.At(0, 0, 0).Relief(22, 22, (u, w) => P((u * 2 - 1) * Half, High((u * 2 - 1) * Half, (w * 2 - 1) * Half), (w * 2 - 1) * Half), (u, w) => { float y = High((u * 2 - 1) * Half, (w * 2 - 1) * Half); return y > .02f ? Rgb.Mix(Clay, Sward, .35f + .3f * MathF.Sin(u * 19 + w * 23)) : Clay * Math.Clamp(1.02f + y * 1.15f, .30f, 1); });
             var bark = new Rgb(.225f, .175f, .120f, Mat.Bark); var cut = new Rgb(.50f, .375f, .225f, Mat.Planks);

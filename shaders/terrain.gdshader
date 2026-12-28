@@ -34,7 +34,7 @@ float over(inout vec3 c, inout vec2 n, inout float h, vec3 c2, vec2 n2, float h2
 void fragment() {
 	vec2 p = vec2(world.x, -world.z);
 	// Gräben und Fallgruben sind Löcher im Gelände, darin liegt das Modell der Grube
-	if (fog_scale > 0.0 && texelFetch(fog_map, ivec2(floor(p)), 0).a > 0.5) discard;
+	if (dug(world)) discard;
 	vec3 f = fog_at(world);
 	float seen = f.r * f.r;
 	vec2 dx = dFdx(p), dy = dFdy(p);

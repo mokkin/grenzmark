@@ -42,8 +42,11 @@ vec3 fog_at(vec3 w) {
 	// Am Kartenrand verliert sich das Land auf einem halben Feld im Dunkeln
 	return texture(fog_map, q).rgb * vec3(smoothstep(-0.10, 0.50, min(e.x, e.y) / fog_scale), 1.0, 1.0);
 }
+// Ist das Feld aufgegraben (Graben oder offene Fallgrube)? Dort wächst nichts, und das Gelände hat ein Loch.
+bool dug(vec3 w) { return fog_scale > 0.0 && texelFetch(fog_map, ivec2(floor(vec2(w.x, -w.z))), 0).a > 0.5; }
 // Größe von Zierrat an der Stelle root: Auf bebautem Boden verschwindet er. Kleiner (decor = 1) schrumpft auch in der Ferne, ehe sein ganzes Geländestück ausgeblendet wird.
 float scatter(vec3 root, vec3 eye, float decor) {
+	if (dug(root)) return 0.0;
 	return (1.0 - smoothstep(0.1, 0.45, fog_at(root).g)) * (decor > 0.9 ? 1.0 - smoothstep(34.0, 42.0, distance(eye, root)) : 1.0);
 }
 float gust(vec3 w, float t) {

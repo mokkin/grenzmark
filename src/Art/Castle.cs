@@ -267,11 +267,11 @@ namespace Grenzmark.Art
                         for (int i = 0; i < 5; i++) { int d = i % 4; if ((f >> d & 1) == 0) continue; var p = Turn(d, (i % 2 * 2 - 1) * .13f, -.03f, .1f + .08f * i); b.At(p.X, p.Y, p.Z, i * 50).Blob(.09f, .05f, .08f, new Rgb(0x7D5E40, Mat.Dirt), i + seed, .2f, 7); }
                         b.At(0, 0, 0); Fire(0, .5f, 0); m.Height = 1.25f; break;
                     }
-                case Kind.Moat: Moat(b, v & 15, v >> 4 & 15, v >> 8 & 3, block: v == MoatSample); m.Height = .3f; break;
+                case Kind.Moat: Moat(b, v & 15, v >> 4 & 15, v >> 8 & 3, v == MoatSpanned, v == MoatSample); m.Height = .3f; break;
                 case Kind.Tunnel: Adit(m, b, team); break;
                 case Kind.Drawbridge:
                     {
-                        Moat(b, 3, 0, 3, true, v == MoatSample); foreach (int z in new[] { -1, 1 }) for (int i = 0; i < 4; i++) b.At(-.36f + i * .24f, -.12f, z * .5f).Block(.235f, .19f, .16f, Rock, i + z * 5 + 9, .07f);
+                        if (v == MoatSample) Moat(b, 3, 0, 3, true, true); foreach (int z in new[] { -1, 1 }) for (int i = 0; i < 4; i++) b.At(-.36f + i * .24f, -.12f, z * .5f).Block(.235f, .19f, .16f, Rock, i + z * 5 + 9, .07f);
                         foreach (int x in new[] { -1, 1 }) { b.At(0, 0, 0).Beam(P(x * .47f, -.1f, -.47f), P(x * .47f, 1.52f, -.47f), .1f, .1f, s.Timber); b.Beam(P(x * .47f, 1.1f, -.47f), P(x * .28f, 1.42f, -.47f), .05f, .05f, s.Timber); b.At(x * .47f, 1.52f, -.47f).Box(.14f, .05f, .14f, Iron * .5f); } b.At(0, 0, 0).Beam(P(-.58f, 1.47f, -.47f), P(.58f, 1.47f, -.47f), .1f, .1f, s.Timber); foreach (int x in new[] { -1, 1 }) { b.At(x * .3f, 1.47f, -.47f, 90).Lathe(9, Iron * .55f, 1, 1, (.0f, -.02f), (.06f, -.02f), (.06f, .02f), (0, .02f)); }
                         Drape(b, 0, 1.38f, -.43f, team, .3f); var g = new Part { Pivot = P(0, .07f, -.44f), Motion = Motion.Bridge }; for (int i = 0; i < 7; i++) g.Mesh.At(0, 0, 0).Beam(P(-.41f, .03f, .07f + i * .148f), P(.41f, .03f, .07f + i * .148f), .14f, .05f, Wood * (.86f + .16f * MeshData.Hash(i, 2))); foreach (int x in new[] { -1, 1 }) { g.Mesh.At(0, 0, 0).Beam(P(x * .36f, -.02f, 0), P(x * .36f, -.02f, 1.04f), .08f, .07f, s.Timber); g.Mesh.Beam(P(x * .3f, .062f, .02f), P(x * .3f, .062f, 1.02f), .035f, .012f, Iron * .5f); g.Mesh.At(x * .4f, .06f, .92f).Box(.05f, .06f, .05f, Iron * .5f); } m.Parts.Add(g);
                         Fire(0, .3f, 0); m.Height = 1.6f; break;
@@ -328,8 +328,6 @@ namespace Grenzmark.Art
                 }
             for (int i = 0; i < 4; i++) if ((v >> 6 + i & 1) != 0 && (i % 2 == 0 ? x : -x) >= 0 && (i < 2 ? z : -z) >= 0) k = MathF.Max(k, .30f); return k;
         }
-        /// <summary>Spielart von Wassergraben und Zugbrücke für ihr Symbol: ein gerades Stück Graben, wie ein Block aus dem Boden geschnitten.</summary>
-        public const int MoatSample = 1 << 10 | 3;
         /// <summary>Sturmleiter, vom Boden bis über die Brustwehr, an der Mauer in Richtung +z lehnend.</summary>
         public static MeshData Ladder(float top)
         {
