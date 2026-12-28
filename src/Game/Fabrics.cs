@@ -17,9 +17,12 @@ namespace Grenzmark.Game
         const int N = 1024;
         static Texture2DArray hue, form; static Task work; static Image[] hues, forms;
 
+        /// <summary>Wie lange Entpacken und Hochladen gedauert haben, für Messungen.</summary>
+        public static string Took = "";
         /// <summary>Beginnt im Hintergrund mit dem Entpacken.</summary>
         public static void Prepare() => work ??= Task.Run(() =>
         {
+            var clock = System.Diagnostics.Stopwatch.StartNew();
             Shapes.Open = name => FileAccess.GetFileAsBytes($"res://formen/{name}.netz");
             hues = new Image[Names.Length]; forms = new Image[Names.Length];
             Parallel.For(0, Names.Length, i =>
@@ -27,6 +30,7 @@ namespace Grenzmark.Game
                 byte[] rgb = Read(i, "farbe", Image.Format.Rgb8), all = Read(i, "form", Image.Format.L8); byte[] Part(int k) { var p = new byte[N * N]; System.Array.Copy(all, k * N * N, p, 0, p.Length); return p; }
                 hues[i] = Image.CreateFromData(N, N, true, Image.Format.Dxt5, Blocks.Color(rgb, Part(2), N, Leafy(i) ? 105 : 0)); forms[i] = Image.CreateFromData(N, N, true, Image.Format.RgtcRg, Blocks.Pair(Part(0), Part(1), N, Leafy(i)));
             });
+            Took = $"entpackt in {clock.ElapsedMilliseconds} ms";
         });
         static byte[] Read(int i, string kind, Image.Format f)
         {
@@ -37,7 +41,7 @@ namespace Grenzmark.Game
         {
             if (hue == null)
             {
-                Prepare(); work.Wait(); hue = new Texture2DArray(); hue.CreateFromImages(new Godot.Collections.Array<Image>(hues)); form = new Texture2DArray(); form.CreateFromImages(new Godot.Collections.Array<Image>(forms)); hues = forms = null;
+                Prepare(); work.Wait(); var clock = System.Diagnostics.Stopwatch.StartNew(); hue = new Texture2DArray(); hue.CreateFromImages(new Godot.Collections.Array<Image>(hues)); Took += $", Farben hochgeladen in {clock.ElapsedMilliseconds} ms"; clock.Restart(); form = new Texture2DArray(); form.CreateFromImages(new Godot.Collections.Array<Image>(forms)); Took += $", Neigungen in {clock.ElapsedMilliseconds} ms"; hues = forms = null;
             }
             m.SetShaderParameter("hue", hue); m.SetShaderParameter("form", form);
         }
