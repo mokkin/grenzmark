@@ -23,10 +23,10 @@ namespace Grenzmark.Game
         async Task Moves()
         {
             var vp = new SubViewport { Size = new Vector2I(1800, 1000), OwnWorld3D = true, Msaa3D = Viewport.Msaa.Msaa4X, RenderTargetUpdateMode = SubViewport.UpdateMode.Always }; AddChild(vp); var cam = new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal }; vp.AddChild(cam); cam.Current = true; Daylight(vp); var crowd = new Crowd(); vp.AddChild(crowd); int broken = 0;
-            string only = OS.GetEnvironment("NUR");
+            bool all = false;
             async Task Sheet(string name, float gap, float yaw, params (Kind k, int seed, float from, float to, Action<Act, float> set)[] rows)
             {
-                if (only != "" && !Array.Exists(only.Split('|'), name.Contains)) return; int cols = OS.GetEnvironment("SPALTEN") is string wantCols && wantCols != "" ? wantCols.ToInt() : 10; bool spin = name.EndsWith("rundum"); float high = MathF.Max(gap * 1.12f, spin ? 1.32f : 1.08f); var ground = new List<Node>();
+                if (!all && !Wants(name)) return; int cols = OS.GetEnvironment("SPALTEN") is string wantCols && wantCols != "" ? wantCols.ToInt() : 10; bool spin = name.EndsWith("rundum"); float high = MathF.Max(gap * 1.12f, spin ? 1.32f : 1.08f); var ground = new List<Node>();
                 for (int r = 0; r < rows.Length; r++)
                 {
                     var g = new MeshData(); g.At(0, -.02f, 0).Box(cols * gap + .6f, .02f, gap * .9f, new Rgb(0x86A552, Mat.Grass)); var n = new MeshInstance3D { Mesh = Util.ToMesh(g), MaterialOverride = Util.Lit(), Position = new Vector3((cols - 1) * gap / 2, -r * high, 0) }; vp.AddChild(n); ground.Add(n);
@@ -50,7 +50,7 @@ crowd.Draw(baked, new Transform3D(Basis.FromEuler(Util.Yaw(spin ? yaw + 36 * c :
                     var q = one.Split(':'); string how = q.Length > 2 ? q[2] : "steh"; float pace = q.Length > 5 ? q[5].ToFloat() : 1.09f; Action<Act, float> set = how switch { "geh" => Walk(pace), "hieb" => Hit(2, .55f), "schuss" => Hit(2.1f, 0), "fall" => Fall(), "sitz" => (a, t) => { a.Job = Models.Job.Mug; a.Sit = Math.Clamp(t / 1.2f, 0, 1); }, "last" => (a, t) => { Walk(pace)(a, t); a.Loaded = true; }, "halt" => (a, t) => { a.Moving = t < 0; a.Speed = a.Moving ? pace : 0; }, "los" => (a, t) => { a.Moving = t > 0; a.Speed = a.Moving ? pace : 0; }, _ => Enum.TryParse<Models.Job>(how, out var job) ? Work(job, 1) : (a, t) => { } };
                     list.Add((Enum.Parse<Kind>(q[0]), q.Length > 1 ? q[1].ToInt() : 1, q.Length > 3 ? q[3].ToFloat() : 0, q.Length > 4 ? q[4].ToFloat() : .6f, set));
                 }
-                only = ""; await Sheet("folge", F(OS.GetEnvironment("WEITE"), 1.05f), F(OS.GetEnvironment("DREH"), 125), list.ToArray()); Check(broken == 0, "alle Knochenlagen gültig"); return;
+                all = true; await Sheet("folge", F(OS.GetEnvironment("WEITE"), 1.05f), F(OS.GetEnvironment("DREH"), 125), list.ToArray()); Check(broken == 0, "alle Knochenlagen gültig"); return;
             }
             await Sheet("b13-nah", .56f, 150, (Kind.Settler, 1, 0, .6f, Walk(1.09f)), (Kind.Swordsman, 1, 0, .6f, Walk(1.05f)));
             await Sheet("b14-nah", .56f, 160, (Kind.Archer, 2, 0, 9, (a, t) => { }), (Kind.Hammerer, 1, 0, 9, (a, t) => { }));

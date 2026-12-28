@@ -13,7 +13,7 @@ namespace Grenzmark.Game
         async Task Sides()
         {
             var m = App.I.Match; var w = m.W; m.View.Vision.RevealAll = true; m.Client.Paused = true; Sky.Fixed = Sky.Noon; w.Players[m.Me].Era = 3; var (ox, oy) = Cleared(w, 30); App.Clean = true; m.Selection.Clear(); m.Log.Clear(); int bad = 0;
-            async Task Look(string name, float x, float y, float zoom, float yaw = 45) { if (OS.GetEnvironment("NUR") is { Length: > 0 } only && !name.Contains(only)) return; m.Rig.JumpTo(ox + x, oy + y); m.Rig.Zoom(zoom); m.Rig.Yaw = yaw; await Frames(12); await Shot(name); }
+            async Task Look(string name, float x, float y, float zoom, float yaw = 45) { if (!Wants(name)) return; m.Rig.JumpTo(ox + x, oy + y); m.Rig.Zoom(zoom); m.Rig.Yaw = yaw; await Frames(12); await Shot(name); }
             async Task Let(int ticks) { m.Client.Paused = false; int t0 = w.Tick; await Until(() => w.Tick > t0 + ticks, 20); m.Client.Paused = true; }
             var kinds = new List<Kind>(); foreach (var k in Defs.Buildable) if (World.Turns(k) && !World.Fitted(k) && k != Kind.Weir) kinds.Add(k); int page = 0;
             // Je Bild vier Gebäude, jedes in allen vier Richtungen, in der üblichen Ansicht

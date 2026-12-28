@@ -8,6 +8,8 @@ namespace Grenzmark.Game
         /// <summary>Länge eines Tages in Simulationsschritten (14 Minuten).</summary>
         public const int Day = 20 * 60 * 14;
         public const float Noon = .22f, Evening = .615f;
+        /// <summary>Belichtung am Tag; nachts ist sie geringer.</summary>
+        public const float Bright = 1.55f;
         /// <summary>Für Probeläufe: feste Tageszeit.</summary>
         public static float? Fixed;
         public static float Night { get; private set; }
@@ -26,7 +28,7 @@ namespace Grenzmark.Game
             if (Fixed is float f) t = f; t -= Mathf.Floor(t); int i = 0; while (i < keys.Length - 2 && keys[i + 1].T <= t) i++;
             Key a = keys[i], b = keys[i + 1]; float k = Mathf.Clamp((t - a.T) / (b.T - a.T), 0, 1); float L(float x, float y) => Mathf.Lerp(x, y, k);
             sun.LightColor = a.SunC.Lerp(b.SunC, k); sun.LightEnergy = L(a.Sun, b.Sun); sun.Rotation = new Vector3(-Mathf.DegToRad(L(a.Height, b.Height)), -Mathf.DegToRad(L(a.Side, b.Side)), 0);
-            env.AmbientLightColor = a.AmbC.Lerp(b.AmbC, k); env.AmbientLightEnergy = L(a.Amb, b.Amb); env.AdjustmentSaturation = L(a.Sat, b.Sat); Night = L(a.Night, b.Night);
+            env.AmbientLightColor = a.AmbC.Lerp(b.AmbC, k); env.AmbientLightEnergy = L(a.Amb, b.Amb); env.AdjustmentSaturation = L(a.Sat, b.Sat); Night = L(a.Night, b.Night); env.TonemapExposure = Mathf.Lerp(Bright, 1.12f, Night);
             // Himmel von oben, Widerschein der besonnten Wiese von unten
             Color sky = env.AmbientLightColor.SrgbToLinear() * env.AmbientLightEnergy, day = sun.LightColor.SrgbToLinear() * (sun.LightEnergy * Mathf.Sin(-sun.Rotation.X)); float open = Mathf.Lerp(1.45f, 1.15f, Night); static Vector3 V(Color c) => new Vector3(c.R, c.G, c.B); float az = sun.Rotation.Y, far = Mathf.Min(1, sun.LightEnergy) * (1 - .5f * Night);
             RenderingServer.GlobalShaderParameterSet("sky_above", V(sky) * open); RenderingServer.GlobalShaderParameterSet("sky_below", V(sky) * .55f + V(day) * new Vector3(.150f, .135f, .085f)); RenderingServer.GlobalShaderParameterSet("sunward", new Vector3(Mathf.Sin(az), 0, Mathf.Cos(az)) * far);

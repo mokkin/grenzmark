@@ -18,13 +18,13 @@ namespace Grenzmark.Game
             var sea = new MeshData(); sea.At(0, -.1f, 0).Box(60, .1f, 60, new Rgb(0x24485A)); vp.AddChild(new MeshInstance3D { Mesh = Util.ToMesh(sea), MaterialOverride = Util.Lit() });
             async Task Take(string name, Vector3 look, float dist, float pitch, params (Kind k, int owner, float x, float z, float yaw, float t, Action<Act, float> set)[] ships)
             {
-                if (OS.GetEnvironment("NUR") is string only && only != "" && !name.Contains(only)) return; void Fill() { foreach (var (k, o, x, z, yaw, t, set) in ships) crowd.Draw(ModelCache.Get(k, o, Faction.Boehmen, 0), new Transform3D(Basis.FromEuler(Util.Yaw(yaw)), Util.At(x, 0, z)), Until(k, 3, t, set), OS.GetEnvironment("GROB") != ""); crowd.Flush(); }
+                if (!Wants(name)) return; void Fill() { foreach (var (k, o, x, z, yaw, t, set) in ships) crowd.Draw(ModelCache.Get(k, o, Faction.Boehmen, 0), new Transform3D(Basis.FromEuler(Util.Yaw(yaw)), Util.At(x, 0, z)), Until(k, 3, t, set), OS.GetEnvironment("GROB") != ""); crowd.Flush(); }
                 if (OS.GetEnvironment("NAH") is string near && near.Split(',') is { Length: >= 4 } q) { look = new Vector3(q[0].ToFloat(), q[1].ToFloat(), q[2].ToFloat()); dist = q[3].ToFloat(); if (q.Length > 4) pitch = Mathf.DegToRad(q[4].ToFloat()); }
                 cam.Position = look + new Vector3(0, Mathf.Sin(pitch), Mathf.Cos(pitch)) * dist; cam.LookAt(look); Fill(); await Frames(2); Fill(); await Frames(2); await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); vp.GetTexture().GetImage().SavePng(Folder + "/" + name + ".png"); Check(true, name);
             }
             async Task Port(string name, Vector3 look, float dist, float pitch, params (Kind k, int owner, Faction f, int v, float x, float z, float yaw)[] houses)
             {
-                if (OS.GetEnvironment("NUR") is string only && only != "" && !name.Contains(only)) return; var all = new Node3D { Position = Vector3.Up * -Terrain.WaterLevel }; vp.AddChild(all);
+                if (!Wants(name)) return; var all = new Node3D { Position = Vector3.Up * -Terrain.WaterLevel }; vp.AddChild(all);
                 foreach (var (k, o, f, v, x, z, yaw) in houses) { var go = new Node3D { Position = Util.At(x, 0, z), Rotation = Util.Yaw(yaw) }; all.AddChild(go); ModelCache.Spawn(ModelCache.Get(k, o, f, v), go, Util.Lit()); }
                 if (OS.GetEnvironment("NAH") is string near && near.Split(',') is { Length: >= 4 } q) { look = new Vector3(q[0].ToFloat(), q[1].ToFloat(), q[2].ToFloat()); dist = q[3].ToFloat(); if (q.Length > 4) pitch = Mathf.DegToRad(q[4].ToFloat()); }
                 cam.Position = look + new Vector3(0, Mathf.Sin(pitch), Mathf.Cos(pitch)) * dist; cam.LookAt(look); await Frames(3); await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); vp.GetTexture().GetImage().SavePng(Folder + "/" + name + ".png"); Check(true, name); all.QueueFree(); await Frames(1);
@@ -46,7 +46,7 @@ namespace Grenzmark.Game
         }
         // ------------------------------------------------------------ Echte Partien auf See
         Match sea; Entity port;
-        async Task View(string name, float x, float y, float zoom, float yaw = 0) { if (OS.GetEnvironment("NUR") is { Length: > 0 } only && !name.Contains(only)) return; sea.Rig.JumpTo(x, y); sea.Rig.Zoom(zoom); sea.Rig.Yaw = yaw; Engine.TimeScale = .02; await Frames(6); await Shot(name); Engine.TimeScale = 1; }
+        async Task View(string name, float x, float y, float zoom, float yaw = 0) { if (!Wants(name)) return; sea.Rig.JumpTo(x, y); sea.Rig.Zoom(zoom); sea.Rig.Yaw = yaw; Engine.TimeScale = .02; await Frames(6); await Shot(name); Engine.TimeScale = 1; }
         /// <summary>Lässt die Partie eine Weile laufen, ohne zu zeichnen; dazwischen steht sie still.</summary>
         async Task Sail(float sec, Func<bool> until = null, float speed = 1)
         {
@@ -122,7 +122,7 @@ namespace Grenzmark.Game
         /// <summary>Einschiffen, Überfahrt, Landung; danach ein Seegefecht mit Brander, Untergang und Treibgut, zuletzt Reuse, Nacht und Hafenruine.</summary>
         async Task Battle()
         {
-            if (!await Isles()) return; var w = sea.W; int n = w.Size, me = sea.Me; int dx = World.SX[port.Facing], dy = World.SY[port.Facing]; float px = port.X * Util.F, py = port.Y * Util.F; bool all = OS.GetEnvironment("NUR") is not { Length: > 0 } only || only.StartsWith("l");
+            if (!await Isles()) return; var w = sea.W; int n = w.Size, me = sea.Me; int dx = World.SX[port.Facing], dy = World.SY[port.Facing]; float px = port.X * Util.F, py = port.Y * Util.F; bool all = wanted == null || System.Array.Exists(wanted, q => q.StartsWith("l"));
             if (all)
             {
                 var barge = Launch(Kind.Ferry, px + dx * 3.4f, py + dy * 3.4f, me, 90 * port.Facing); var men = new List<Entity>(); var band = new[] { Kind.Swordsman, Kind.Swordsman, Kind.Archer, Kind.Archer, Kind.Spearman, Kind.Spearman, Kind.Rider, Kind.Settler }; for (int i = 0; i < band.Length; i++) men.Add(w.AddUnit(band[i], me, (int)((px - dx * 2.4f + dy * (i % 4 - 1.5f) - dx * (i / 4)) * 1024), (int)((py - dy * 2.4f + dx * (i % 4 - 1.5f) - dy * (i / 4)) * 1024)));
