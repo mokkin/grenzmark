@@ -90,7 +90,7 @@ namespace Grenzmark.Art
                 case Kind.Palisade:
                     for (int d = 0; d < 4; d++) { var o = At(w, x + DX[d], y + DY[d]); if (o != null && o.IsBuilding && !o.Def.Work && !o.Def.Tilled) f |= 1 << d; } return (f | e.Id % 4 << 4, 0);
                 case Kind.Moat:
-                    for (int d = 0; d < 4; d++) if (Pit(x + DX[d], y + DY[d])) f |= 1 << d; return (f | Corners(Pit), 0);
+                    for (int d = 0; d < 4; d++) if (Pit(x + DX[d], y + DY[d])) f |= 1 << d; return (f | Corners(Pit) | e.Id % 3 << 8, 0);
                 case Kind.Drawbridge:
                     {
                         // Quer zum Graben; das Gelenk liegt auf der Seite des nächsten eigenen Tors oder der Mauer, sonst auf der Seite der eigenen Häuser, wenn der Spieler nichts anderes will
@@ -267,11 +267,11 @@ namespace Grenzmark.Art
                         for (int i = 0; i < 5; i++) { int d = i % 4; if ((f >> d & 1) == 0) continue; var p = Turn(d, (i % 2 * 2 - 1) * .13f, -.03f, .1f + .08f * i); b.At(p.X, p.Y, p.Z, i * 50).Blob(.09f, .05f, .08f, new Rgb(0x7D5E40, Mat.Dirt), i + seed, .2f, 7); }
                         b.At(0, 0, 0); Fire(0, .5f, 0); m.Height = 1.25f; break;
                     }
-                case Kind.Moat: Pit(b, v & 15, v >> 4 & 15, false); m.Height = .3f; break;
+                case Kind.Moat: Moat(b, v & 15, v >> 4 & 15, v >> 8 & 3, block: v == MoatSample); m.Height = .3f; break;
                 case Kind.Tunnel: Adit(m, b, team); break;
                 case Kind.Drawbridge:
                     {
-                        Pit(b, 3, 0, false); foreach (int z in new[] { -1, 1 }) for (int i = 0; i < 4; i++) b.At(-.36f + i * .24f, -.12f, z * .5f).Block(.235f, .19f, .16f, Rock, i + z * 5 + 9, .07f);
+                        Moat(b, 3, 0, 3, true, v == MoatSample); foreach (int z in new[] { -1, 1 }) for (int i = 0; i < 4; i++) b.At(-.36f + i * .24f, -.12f, z * .5f).Block(.235f, .19f, .16f, Rock, i + z * 5 + 9, .07f);
                         foreach (int x in new[] { -1, 1 }) { b.At(0, 0, 0).Beam(P(x * .47f, -.1f, -.47f), P(x * .47f, 1.52f, -.47f), .1f, .1f, s.Timber); b.Beam(P(x * .47f, 1.1f, -.47f), P(x * .28f, 1.42f, -.47f), .05f, .05f, s.Timber); b.At(x * .47f, 1.52f, -.47f).Box(.14f, .05f, .14f, Iron * .5f); } b.At(0, 0, 0).Beam(P(-.58f, 1.47f, -.47f), P(.58f, 1.47f, -.47f), .1f, .1f, s.Timber); foreach (int x in new[] { -1, 1 }) { b.At(x * .3f, 1.47f, -.47f, 90).Lathe(9, Iron * .55f, 1, 1, (.0f, -.02f), (.06f, -.02f), (.06f, .02f), (0, .02f)); }
                         Drape(b, 0, 1.38f, -.43f, team, .3f); var g = new Part { Pivot = P(0, .07f, -.44f), Motion = Motion.Bridge }; for (int i = 0; i < 7; i++) g.Mesh.At(0, 0, 0).Beam(P(-.41f, .03f, .07f + i * .148f), P(.41f, .03f, .07f + i * .148f), .14f, .05f, Wood * (.86f + .16f * MeshData.Hash(i, 2))); foreach (int x in new[] { -1, 1 }) { g.Mesh.At(0, 0, 0).Beam(P(x * .36f, -.02f, 0), P(x * .36f, -.02f, 1.04f), .08f, .07f, s.Timber); g.Mesh.Beam(P(x * .3f, .062f, .02f), P(x * .3f, .062f, 1.02f), .035f, .012f, Iron * .5f); g.Mesh.At(x * .4f, .06f, .92f).Box(.05f, .06f, .05f, Iron * .5f); } m.Parts.Add(g);
                         Fire(0, .3f, 0); m.Height = 1.6f; break;
@@ -283,7 +283,7 @@ namespace Grenzmark.Art
                         b.At(0, -.03f, 0).Lathe(12, new Rgb(0x6E5236, Mat.Dirt), 1, .95f, (.47f, 0), (.4f, .05f), (0, .055f)); for (int i = 0; i < 9; i++) { float a = -.36f + i * .09f, r = MathF.Sqrt(MathF.Max(0, .17f - a * a)); b.At(0, 0, 0).Limb(P(a, .03f, -r), P(a + .05f, .035f, r), .013f, .009f, Wood * (.7f + .3f * MeshData.Hash(i, 1)), 4); if (i % 2 == 0) b.Limb(P(-r, .045f, a), P(r, .04f, a - .04f), .012f, .009f, Wood * .8f, 4); }
                         for (int i = 0; i < 26; i++) { float a = i * 2.4f, r = .07f * MathF.Sqrt(i) + .02f; b.At(MathF.Cos(a) * r, .035f, MathF.Sin(a) * r, i * 70, 12).Box(.09f, .008f, .06f, Rgb.Mix(new Rgb(0x7E8E3E, Mat.Leaf), new Rgb(0xB07A38, Mat.Leaf), MeshData.Hash(i, 5)), .5f); } m.Height = .3f; break;
                     }
-                    Pit(b, 0, 0, true); m.Height = .3f; break;
+                    Pit(b); m.Height = .3f; break;
                 case Kind.Brazier:
                     {
                         // Eiserner Korb auf drei Beinen, daneben Pfeile und ein Pechtopf
@@ -328,33 +328,8 @@ namespace Grenzmark.Art
                 }
             for (int i = 0; i < 4; i++) if ((v >> 6 + i & 1) != 0 && (i % 2 == 0 ? x : -x) >= 0 && (i < 2 ? z : -z) >= 0) k = MathF.Max(k, .30f); return k;
         }
-        /// <summary>
-        /// In den Boden eingelassene Grube als Höhenfeld: closed = Seiten mit Ufer, Ecken mit Erdkeil. Am Rand ein kleiner Wall, der die Kante zum Gelände verdeckt.
-        /// </summary>
-        static void Pit(MeshData b, int joined, int corners, bool stakes)
-        {
-            const int N = 12; var soil = new Rgb(0x7A5C3E, Mat.Dirt); var mud = new Rgb(0x4E3E2C, Mat.Dirt); var turf = new Rgb(0x7C9A4C, Mat.Grass);
-            float H(int i, int j)
-            {
-                float x = i / (float)N - .5f, z = j / (float)N - .5f, d = 9; if ((joined & 1) == 0) d = MathF.Min(d, .5f - x); if ((joined & 2) == 0) d = MathF.Min(d, .5f + x); if ((joined & 4) == 0) d = MathF.Min(d, .5f - z); if ((joined & 8) == 0) d = MathF.Min(d, .5f + z);
-                for (int c = 0; c < 4; c++) if ((corners >> c & 1) != 0) { float cx = DX[c % 2] * .5f - x, cz = DY[2 + c / 2] * .5f - z; d = MathF.Min(d, MathF.Sqrt(cx * cx + cz * cz)); }
-                float wide = stakes ? .16f : .3f, t = Math.Clamp((d - .05f) / wide, 0, 1); t = t * t * (3 - 2 * t); float edge = d < .001f ? .03f : .07f; return edge * (1 - t) - (stakes ? PitDepth * .95f : PitDepth) * t + (d < 1 ? .035f * (MeshData.Hash(i * 3 + j, j * 5 + i) - .5f) * (i % N == 0 || j % N == 0 ? 0 : 1) : 0);
-            }
-            V3 At2(int i, int j) => P(i / (float)N - .5f, H(i, j), j / (float)N - .5f); V3 Nm(int i, int j) { V3 a = P(-1f / N, H(i - 1, j), 0) - P(1f / N, H(i + 1, j), 0), c = P(0, H(i, j - 1), -1f / N) - P(0, H(i, j + 1), 1f / N); var q = V3.Cross(c, a).Normalized(); return q.Y < 0 ? q * -1 : q; }
-            for (int i = 0; i < N; i++) for (int j = 0; j < N; j++)
-                {
-                    V3 p = At2(i, j), q = At2(i + 1, j), r = At2(i + 1, j + 1), s = At2(i, j + 1); float y = (p.Y + r.Y) / 2; var c = y > .035f ? Rgb.Mix(soil, turf, .35f).As(Mat.Dirt) : y > -.25f ? soil * (.85f + .3f * MeshData.Hash(i, j)) : mud; var n = (Nm(i, j) + Nm(i + 1, j + 1)).Normalized(); b.Raw(p, s, r, n, c, c, c); b.Raw(p, r, q, n, c, c, c);
-                }
-            for (int d = 0; d < 4; d++)
-            {
-                if ((joined >> d & 1) != 0) continue; b.At(0, 0, 0); var m = Turn(d, 0, -.3f, .5f); b.At(m.X, m.Y, m.Z, FaceYaw[d]).Box(1, .33f, .012f, soil * .9f);
-                for (int i = 0; i < 7; i++) { int k = d * 11 + i; float a = -.45f + i * .15f; var p = Turn(d, a, .02f, .46f + .05f * MeshData.Hash(k, 1)); if (MeshData.Hash(k, 2) > .55f) b.At(p.X, p.Y, p.Z, k * 31).Block(.09f, .07f, .08f, Rock * .9f, k, .25f); else b.At(p.X, p.Y, p.Z, k * 31).Blob(.08f, .045f, .06f, MeshData.Hash(k, 3) > .5f ? turf : soil, k, .25f, 7); }
-                if (!stakes) for (int i = 0; i < 4; i++) { var p = Turn(d, -.36f + i * .24f, -.12f, .33f); var q = Turn(d, -.36f + i * .24f + .02f, .2f, .5f); if (MeshData.Hash(d, i + 40) > .25f) { b.At(0, 0, 0).Limb(p, q, .02f, .017f, Wood * .75f, 5); b.Limb(q, q + (q - p).Normalized() * .07f, .016f, .001f, Wood * 1.15f, 5); } }
-            }
-            b.At(0, 0, 0); if (!stakes) { var w = new Rgb(.042f, .088f, .074f, Mat.Water); float y = -.34f; b.Raw(P(-.5f, y, -.5f), P(-.5f, y, .5f), P(.5f, y, .5f), P(0, 1, 0), w, w, w); b.Raw(P(-.5f, y, -.5f), P(.5f, y, .5f), P(.5f, y, -.5f), P(0, 1, 0), w, w, w); return; }
-            for (int i = 0; i < 9; i++) { float x = -.24f + .24f * (i % 3) + .05f * (MeshData.Hash(i, 1) - .5f), z = -.24f + .24f * (i / 3) + .05f * (MeshData.Hash(i, 2) - .5f); b.Limb(P(x, -PitDepth, z), P(x + .02f, -.22f, z), .032f, .026f, Wood * .8f, 6); b.Limb(P(x + .02f, -.22f, z), P(x + .025f, -.06f, z), .025f, .002f, Wood * 1.2f, 6); }
-            for (int i = 0; i < 10; i++) { float a = i * .628f; b.Limb(P(MathF.Cos(a) * .47f, .05f, MathF.Sin(a) * .47f), P(MathF.Cos(a) * .3f, -.05f - .1f * MeshData.Hash(i, 7), MathF.Sin(a) * .3f), .013f, .008f, Wood * .75f, 4); }
-        }
+        /// <summary>Spielart von Wassergraben und Zugbrücke für ihr Symbol: ein gerades Stück Graben, wie ein Block aus dem Boden geschnitten.</summary>
+        public const int MoatSample = 1 << 10 | 3;
         /// <summary>Sturmleiter, vom Boden bis über die Brustwehr, an der Mauer in Richtung +z lehnend.</summary>
         public static MeshData Ladder(float top)
         {

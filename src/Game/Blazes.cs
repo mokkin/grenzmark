@@ -58,14 +58,18 @@ namespace Grenzmark.Game
             }
             var node = Node(l, like); node.Position = at; return node;
         }
-        /// <summary>Brennendes Pech: Feuer läuft über die ganze Lache, darüber stehen Flammen, am Rand niedriger als in der Mitte.</summary>
+        /// <summary>
+        /// Brennendes Pech: Über die Lache läuft ein dünner Feuerschleier, darüber stehen breite Feuerwände, die ineinander übergehen, und einzelne hohe Zungen.
+        /// Zum Rand hin wird das Feuer schmaler und niedriger, damit keine Flamme neben der Lache steht.
+        /// </summary>
         public static MeshInstance3D Pool(int form, int seed, Material like)
         {
-            float Deep(float x, float z) => Models.PitchCover(form, x, z);
-            var l = new List<(V3 At, float, float)>(); for (int i = 0; i < 40 && l.Count < 19; i++)
+            float Deep(float x, float z) => Models.PitchCover(form, x, z); float R(int i, int j) => MeshData.Hash(seed * 7 + i, j + 620);
+            var l = new List<(V3 At, float, float)>(); for (int i = 0; i < 40 && l.Count < 15; i++)
             {
-                float x = (i * .7549f + seed * .37f) % 1 - .5f, z = (i * .5698f + seed * .61f) % 1 - .5f, deep = Mathf.Min(.36f, Deep(x, z)), k = MeshData.Hash(seed, i + 620), q = MeshData.Hash(seed, i + 630); if (deep < .035f) continue;
-                float h = (.17f + .95f * deep) * (.55f + 1.15f * k * k); l.Add((new V3(x, 0, z), h * (.50f + .28f * q) + .05f, h));
+                bool tongue = i % 5 == 3 || i % 7 == 5; float x = tongue ? R(i, 2) - .5f : (i * .7549f + seed * .37f) % 1 - .5f, z = tongue ? R(i, 3) - .5f : (i * .5698f + seed * .61f) % 1 - .5f, deep = Mathf.Min(.36f, Deep(x, z)), k = R(i, 0), q = R(i, 1); if (deep < .03f) continue;
+                if (tongue) { float tall = (.20f + 1.45f * deep) * (.60f + .95f * k * k); l.Add((new V3(x, 0, z), tall * (.46f + .34f * q), tall)); continue; }
+                float high = (.17f + 1.55f * deep) * (.62f + .62f * k * k); l.Add((new V3(x, 0, z), high * (1.08f + .34f * q), high));
             }
             l.Sort((a, b) => b.At.Z.CompareTo(a.At.Z));     // hinten zuerst, von der üblichen Blickrichtung aus gesehen
             var node = Node(l, like, Deep); node.Position = Vector3.Up * .034f; return node;

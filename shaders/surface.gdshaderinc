@@ -68,7 +68,7 @@ void fragment() {
 		along = VIEW_MATRIX[0].xyz;      // Wellen laufen nach der Welt, nicht nach dem Netz
 		across = VIEW_MATRIX[2].xyz;
 		// Entengrütze treibt nur auf Wasser unter Bodenhöhe
-		float scum = stir * smoothstep(0.50, 0.62, speck.r) * smoothstep(0.20, 0.60, speck.a) * step(world.y, -0.1);
+		float scum = stir * smoothstep(0.50, 0.62, speck.r) * step(world.y, -0.1) * smoothstep(0.40, 0.58, textureLod(detail, vec3(p * 2.3 + tilt * 0.06, NOISE), lod + 1.2).r);
 		c = mix(c * (0.55 + 0.9 * speck.r), vec3(0.10, 0.145, 0.04), scum * 0.8);
 		glassy = mix(0.55, 1.0, stir) * (1.0 - 0.9 * scum);
 		rough = mix(mix(0.24, 0.13, stir), 0.80, scum);
@@ -144,7 +144,7 @@ void fragment() {
 	vec3 eye = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz), beam = reflect(-eye, up), above = heaven(beam);
 	float face = 1.0 - clamp(dot(up, eye), 0.0, 1.0);
 	face *= face;
-	float mirror = glassy * mix(0.04 + 0.06 * pane, 1.0, face * face);
+	float mirror = glassy * mix(0.04 + 0.06 * pane + 0.10 * stir, 1.0, face * face);   // Wasser spiegelt etwas kräftiger als in Wirklichkeit, sonst wirkt es von oben stumpf
 	vec3 low = mix(dot(above, vec3(0.3333)) * vec3(0.52, 0.43, 0.34), vec3(0.17, 0.16, 0.11) * (0.35 + 1.3 * dot(sky_above, vec3(0.4))), pane);
 	c *= 1.0 - mirror;
 	shine += mix(low, above, mix(stir, smoothstep(-0.15, 0.15, beam.y), pane)) * mirror;

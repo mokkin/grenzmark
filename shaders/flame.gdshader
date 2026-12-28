@@ -37,8 +37,8 @@ void fragment() {
 		// Brennende Lache: dünne Feuerschleier laufen über die Fläche, dazwischen bleibt sie schwarz
 		vec2 q = world.xz; float s = TIME * 0.30;
 		float d = texture(detail, vec3(q * 0.21 + vec2(s * 0.10, -s * 0.07), NOISE)).r, e = texture(detail, vec3(q * 0.55 + vec2(-s * 0.23, s * 0.19) + (d - 0.5) * 0.30, NOISE)).r, f = texture(detail, vec3(q * 1.30 + vec2(s * 0.41, s * 0.52) + (e - 0.5) * 0.20, NOISE)).r;
-		edge = (d - 0.5) * 1.3 + (e - 0.5) * 1.9 + (f - 0.5) * 1.3 + 0.60 - (1.0 - cover) * 0.75;
-		body = smoothstep(0.10, 0.70, edge) * 0.85;
+		edge = (d - 0.5) * 2.1 + (e - 0.5) * 2.1 + (f - 0.5) * 1.4 + 0.40 - (1.0 - cover) * 0.60;
+		body = smoothstep(0.08, 0.75, edge) * 0.80;
 		heat = clamp(edge * 0.66, 0.0, 0.80); y = 0.3;
 	} else if (size.x > size.y) {
 		// Breite Karten sind Feuerwände: viele Zungen nebeneinander, die auf und ab lecken; am Fuß ist das Feuer dünn und dunkel
@@ -47,7 +47,9 @@ void fragment() {
 		float top = clamp(0.60 + (tongue - 0.5) * 2.7 + (lick - 0.5) * 1.5, 0.14, 1.0) * sqrt(max(1.0 - x * x, 0.0));
 		float d = texture(detail, vec3(w * 0.20 + seed * 5.1, 0.2 - y * 0.24 + t * 0.30, NOISE)).r, e = texture(detail, vec3(w * 0.44 - seed * 2.3, 0.7 - y * 0.46 + t * 0.55, NOISE)).r;
 		edge = (top - y) / max(top, 0.05) + (d - 0.5) * (0.6 + 2.6 * y) + (e - 0.5) * (0.5 + 2.0 * y) - 0.10;
-		body = smoothstep(0.02, 0.46, edge) * smoothstep(0.0, 0.16, y + (d - 0.5) * 0.16) * smoothstep(0.0, 0.25, 1.0 - abs(x));
+		// Auf der Pechlache hat der Feuerstoß keinen geraden Fuß: Er läuft unten rund und zerrissen in den Schleier aus
+		float foot = (1.0 - cover) * (0.04 + 0.20 * x * x + (e - 0.5) * 0.30);
+		body = smoothstep(0.02, 0.46, edge) * smoothstep(foot, foot + mix(0.34, 0.16, cover), y + (d - 0.5) * 0.16) * smoothstep(0.0, 0.25, 1.0 - abs(x));
 		heat = clamp(edge * (1.55 - 0.90 * y) * mix(0.55, 1.0, smoothstep(0.02, 0.24, y)), 0.0, 1.3);
 	} else {
 		x += ((a - 0.5) * 2.3 + (b - 0.5) * 0.9) * y;

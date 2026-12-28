@@ -28,7 +28,7 @@ GitHub baut die Pakete bei jeder neuen Version selbst ([`pakete.yml`](.github/wo
 
 1. Nummer in `project.godot` (`config/version`) und zweimal in `export_presets.cfg` setzen, dort mit `.0` am Ende, und in [`Neuigkeiten.md`](Neuigkeiten.md) einen Abschnitt mit dieser Nummer anlegen.
 2. Beides nach `main` hochladen. Danach entstehen beide Pakete und der Vermittler, und das Spiel wird unter Linux und Windows kurz angespielt. Die Pakete hängen zwei Wochen lang am Lauf unter *Actions → Pakete*.
-3. Zum Veröffentlichen auf GitHub unter *Releases → Draft a new release* das Schild `v0.16.0` anlegen und auf *Publish release* klicken. Der Ablauf legt die Pakete dann dauerhaft dazu, mit dem Text aus `Neuigkeiten.md`, wenn man selbst nichts schreibt.
+3. Zum Veröffentlichen auf GitHub unter *Releases → Draft a new release* das Schild `v0.16.1` anlegen und auf *Publish release* klicken. Der Ablauf legt die Pakete dann dauerhaft dazu, mit dem Text aus `Neuigkeiten.md`, wenn man selbst nichts schreibt.
 
 ## Mehrspieler
 

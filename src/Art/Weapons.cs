@@ -79,11 +79,11 @@ namespace Grenzmark.Art
         {
             V3 Q(float y) => P(0, y * s, z); a.At(0, 0, 0).Tube(iron, 10, (Q(-.080f), .0205f * s, .0205f * s), (Q(-.077f), .0222f * s, .0222f * s), (Q(-.058f), .0222f * s, .0222f * s), (Q(-.044f), .0172f * s, .0172f * s), (Q(-.022f), .0172f * s, .0190f * s), (Q(-.012f), .0196f * s, .0228f * s), (Q(.012f), .0196f * s, .0228f * s), (Q(.022f), .0172f * s, .0185f * s), (Q(.048f), .0178f * s, .0100f * s), (Q(.064f), .0184f * s, .0030f * s)); a.Limb(P(0, 0, z + .014f * s), P(0, 0, z + .030f * s), .0100f, .0100f, Wood * .9f, 7);
         }
-        /// <summary>Haue: geschwungenes Blatt an einer Tülle, die Schneide blank gearbeitet.</summary>
+        /// <summary>Haue: geschwungenes Blatt an einer Tülle, vom Schmiedefeuer dunkel und voller Erde, nur die Schneide ist vom Gebrauch blank. Das Blatt steht nach oben ab: Beim Hacken liegt die Hand so am Stiel, dass es zum Boden zeigt.</summary>
         static void HoeHead(MeshData a, float z, Rgb iron)
         {
-            a.At(0, 0, 0).Tube(iron * .78f, 9, (P(0, 0, z - .045f), .0140f, .0140f), (P(0, 0, z - .040f), .0162f, .0162f), (P(0, 0, z + .012f), .0170f, .0170f), (P(0, 0, z + .020f), .0130f, .0130f));
-            Plate(a, 8, 6, (u, v) => { float x = 2 * u - 1, half = .020f + .046f * MathF.Pow(v, .55f); return P(x * half, -.010f - .118f * v + .010f * x * x * v, z + .004f - .012f * v - .040f * v * v + .006f * x * x); }, .0056f, (u, v) => iron * (v > .84f ? 1.28f : .92f), iron * .8f);
+            var dull = Rgb.Mix(iron, new Rgb(.165f, .120f, .082f, Mat.Metal), .62f) * .62f; a.At(0, 0, 0).Tube(dull * .9f, 9, (P(0, 0, z - .045f), .0140f, .0140f), (P(0, 0, z - .040f), .0162f, .0162f), (P(0, 0, z + .012f), .0170f, .0170f), (P(0, 0, z + .020f), .0130f, .0130f));
+            Plate(a, 8, 8, (u, v) => { float x = 2 * u - 1, half = .019f + .035f * MathF.Pow(v, .60f); return P(-x * half, .010f + .102f * v - .009f * x * x * v, z + .004f - .012f * v - .036f * v * v + .006f * x * x); }, .0056f, (u, v) => v > .88f ? iron * .74f : dull * (.86f + .28f * MathF.Abs(MathF.Sin(u * 5 + v * 3))), dull * .8f);
         }
     }
 }

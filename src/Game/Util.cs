@@ -156,19 +156,22 @@ namespace Grenzmark.Game
         /// <param name="variant">Spielart, wo das Symbol nicht die übliche zeigen soll, etwa <see cref="Models.Warlord"/>.</param>
         public static Texture2D Get(Kind k, int owner, Faction f, int variant = 0)
         {
-            if (k == Kind.Lord && owner >= 0 && ModelCache.Raiding[owner]) variant = Models.Warlord; else if (k == Kind.Relic) variant = 3;
+            if (k == Kind.Lord && owner >= 0 && ModelCache.Raiding[owner]) variant = Models.Warlord; else if (k == Kind.Relic) variant = 3; else if (k == Kind.Moat || k == Kind.Drawbridge) variant = Models.MoatSample;
             int key = (int)k | (owner + 1) << 8 | (int)f << 12 | variant << 16; if (cache.TryGetValue(key, out var vp)) return vp.GetTexture();
             // Schiffe von der Seite, Leute und Tiere schräg von vorn, Gebäude mit der Vorderseite
             bool ship = k.Mobile() && Defs.Get(k).IsShip, unit = k.Mobile() || k.Beast(), wet = k == Kind.Harbor || k == Kind.Weir, long_ = k.Beast() || (Defs.Get(k).Tags & Tag.Mounted) != 0; var baked = ModelCache.Get(k, owner, f, variant); var root = new Node3D { Rotation = Util.Yaw(ship ? 262 : long_ ? 240 : unit ? 205 : 180) };
             if (wet) { root.AddChild(new MeshInstance3D { Mesh = Util.ToMesh(Afloat(Models.Build(k, owner, f, variant), k)), MaterialOverride = Calm() }); return Shoot(key, root, 28, 35, .5f); }
-            var skin = Calm(Defs.Get(k).Tilled ? Util.Grown(k) : null); if (Defs.Get(k).Tilled) skin.SetShaderParameter("tint", k == Kind.Wheat ? new Vector3(1.75f, 1.62f, 1.40f) : new Vector3(1.70f, 1.70f, 1.60f)); ModelCache.Spawn(baked, root, skin); return Shoot(key, root, ship ? 16 : 28, unit ? 20 : 35, ship ? .62f : .45f);
+            if (k == Kind.Pitch) { root.AddChild(new MeshInstance3D { Mesh = Util.ToMesh(Above(Models.Build(k, owner, f, variant), -.015f)), MaterialOverride = Calm() }); return Shoot(key, root, 34, 35, .5f); }
+            var skin = Calm(Defs.Get(k).Tilled ? Util.Grown(k) : null); if (Defs.Get(k).Tilled) skin.SetShaderParameter("tint", k == Kind.Wheat ? new Vector3(1.75f, 1.62f, 1.40f) : new Vector3(1.70f, 1.70f, 1.60f)); ModelCache.Spawn(baked, root, skin); return Shoot(key, root, ship ? 16 : k == Kind.Moat ? 42 : 28, unit ? 20 : 35, ship ? .62f : .45f);
         }
         /// <summary>Im Symbol stehen Fahnen still und breit, sonst sähe jedes Bild je nach Wetter anders aus.</summary>
         static ShaderMaterial Calm(ShaderMaterial m = null) { m ??= Util.Lit(); m.SetShaderParameter("calm", 1f); m.SetShaderParameter("studio", 1f); return m; }
+        /// <summary>Alles in einem Netz; was tiefer als low im Boden oder Wasser steckt, endet dort.</summary>
+        static MeshData Above(Model src, float low) { var m = new MeshData(); foreach (var p in src.Parts) for (int i = 0; i < p.Mesh.Pos.Count; i++) { var v = p.Mesh.Pos[i] + p.Pivot; m.Set(new V3(v.X, Mathf.Max(v.Y, low), v.Z), p.Mesh.Nor[i], p.Mesh.Col[i], p.Mesh.Uv[i], 0, 0, 0); } return m; }
         /// <summary>Bauten im Wasser: Pfähle enden an der Oberfläche, darunter liegt ein Stück See.</summary>
         static MeshData Afloat(Model src, Kind k)
         {
-            const float tide = Terrain.WaterLevel; var m = new MeshData(); foreach (var p in src.Parts) for (int i = 0; i < p.Mesh.Pos.Count; i++) { var v = p.Mesh.Pos[i] + p.Pivot; m.Set(new V3(v.X, Mathf.Max(v.Y, tide - .02f), v.Z), p.Mesh.Nor[i], p.Mesh.Col[i], p.Mesh.Uv[i], 0, 0, 0); }
+            const float tide = Terrain.WaterLevel; var m = Above(src, tide - .02f);
             var sea = new Rgb(.095f, .172f, .205f, Mat.Plain); if (k == Kind.Weir) m.At(0, tide - .03f, 0).Lathe(40, sea, 1, 1, (0, -.06f), (1.12f, -.06f), (1.16f, .0f), (0, .012f)); else m.At(0, tide - .06f, 1.0f).Box(3.4f, .07f, 1.7f, sea); return m;
         }
         /// <summary>Sinnbild einer Forschung in den Farben des Spielers.</summary>
