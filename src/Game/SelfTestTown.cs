@@ -41,7 +41,10 @@ namespace Grenzmark.Game
             if (Film > 0)
             {
                 Eye E(float x, float y, float zoom, float yaw) => new(ox + x, oy + y, zoom, yaw); int k = 0; foreach (var u in w.Units.FindAll(u => u.Owner == m.Me && u.Kind == Kind.Settler && u.Order == Order.Idle)) { w.Execute(new Command { Type = Cmd.Move, Player = (byte)m.Me, Ids = new[] { u.Id }, X = (int)((ox + (k % 2 == 0 ? 17.5f : 6.5f)) * 1024), Y = (int)((oy + 8.2f + k * .35f) * 1024) }); k++; }
-                await Reel("dorf", 4.4f, E(13.5f, 11.5f, 20, -18), E(12.6f, 6.8f, 9.5f, 6)); if (!Wants("dorf")) await Run(() => false, 70); await Reel("ernte", 4.8f, E(11.1f, 17.4f, 6.0f, 26), E(10.4f, 17.4f, 4.4f, -4)); await Reel("handwerk", 3, E(17.5f, 11.5f, 11, 14), E(15.6f, 11.2f, 9, 0)); return;
+                await Reel("dorf", 4.4f, E(13.5f, 11.5f, 20, -18), E(12.6f, 6.8f, 9.5f, 6)); if (!Wants("dorf")) await Run(() => false, 70);
+                // Zur Ernte fangen alle drei Schnitter eben erst an, sonst gingen sie mit voller Garbe aus dem Bild
+                if (Wants("ernte")) await Run(() => { var mowers = w.Units.FindAll(u => u.Owner == m.Me && u.Working && w.Get(u.Target)?.Kind == Kind.Wheat); foreach (var u in mowers) u.CarryAmount = 0; return mowers.Count >= 3; }, 500);
+                await Reel("ernte", 4.8f, E(11.1f, 17.4f, 6.0f, 26), E(10.4f, 17.4f, 4.4f, -4)); await Reel("handwerk", 3, E(17.5f, 11.5f, 11, 14), E(15.6f, 11.2f, 9, 0)); return;
             }
             await Look("110-dorf", 12.5f, 11.5f, 21); await Look("111-schenke", 12.5f, 6.2f, 8); await Look("112-baeckerei", 15, 11.2f, 6.5f); await Look("113-brauhaus", 18, 12.2f, 6.5f); await Look("114-muehle", 8, 13, 8.5f, 12); await Look("115-weizen", 9, 16.5f, 8, -15); await Look("116-hopfen", 16.5f, 16.4f, 8, 15);
             await Usage();

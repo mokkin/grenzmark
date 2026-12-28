@@ -91,7 +91,7 @@ namespace Grenzmark.Game
                 if (e.Kind == Kind.Pitch) return Util.At(x, Slab(x, y, out _, out _), y); if (e.Kind == Kind.Moat) return Util.At(x, Slab(x, y, out _, out _) - Sunk, y); if (e.Kind != Kind.Trap) return Util.At(x, Base, y);
                 float top = -.1f; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) top = Mathf.Max(top, Land.Height(x + i * .42f, y + j * .42f)); return Util.At(x, top + .012f, y);     // liegen auf dem Boden auf
             }
-            float h = Mathf.Max(Land.Height(x, y), -.1f); if (e.IsUnit && visuals.TryGetValue(e.Id, out var v)) { if (v.Lift > .001f) h = Mathf.Lerp(h, Base, Mathf.Min(1, v.Lift * 2)) + v.Lift; else if (v.Step > 0) h = Mathf.Lerp(h, v.Floor, v.Step); }
+            float h = Mathf.Max(Land.Height(x, y), Terrain.Wade); if (e.IsUnit && visuals.TryGetValue(e.Id, out var v)) { if (v.Lift > .001f) h = Mathf.Lerp(h, Base, Mathf.Min(1, v.Lift * 2)) + v.Lift; else if (v.Step > 0) h = Mathf.Lerp(h, v.Floor, v.Step); }
             return Util.At(x, h, y);
         }
         /// <summary>So weit liegt der Rand von Gräben und Gruben unter der glatten Fläche: immer noch über dem Gelände, damit kein Spalt klafft, und außen darunter.</summary>

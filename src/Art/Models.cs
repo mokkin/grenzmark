@@ -243,6 +243,8 @@ namespace Grenzmark.Art
     {
         readonly World w; readonly float[] land, floor; readonly bool[] wet; readonly int m, n; readonly float flat, steep;
         public const float WaterLevel = -.16f;
+        /// <summary>Tiefer steht niemand: Am äußersten Rand einer Landspitze werden die Schuhe nass, mehr nicht.</summary>
+        public const float Wade = WaterLevel - .04f;
         const float Bed = -.42f, Deep = -.55f, Abyss = -1.75f;
         /// <summary>
         /// Anteil des Wassers ringsum, bei dem die Uferlinie liegt. An einer geraden Küste ist er genau auf der Feldgrenze ½: Mit diesem Wert liegt das Ufer ein Stück im Wasserfeld, und niemand läuft durchs Nasse.

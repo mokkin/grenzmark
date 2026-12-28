@@ -65,7 +65,7 @@ namespace Grenzmark.Game
             {
                 // Zur Wand; wer drinnen ist, verschwindet
                 var way = host.Go.Position - v.At; way.Y = 0; float far = Mathf.Max(Mathf.Abs(way.X), Mathf.Abs(way.Z)); if (b.Kind == Kind.Tower) far = way.Length(); if (far <= half + .02f || v.Wait > 1.6f) { v.Open = .001f; v.Wait = 0; return; }
-                v.Wait += dt; v.At += way.Normalized() * (dt * 1.5f); v.At.Y = Mathf.Max(Land.Height(v.At.X, -v.At.Z), -.1f); v.Lift = 0; v.Yaw = Mathf.RadToDeg(Mathf.LerpAngle(Mathf.DegToRad(v.Yaw), Mathf.Atan2(way.X, -way.Z), 1 - Mathf.Exp(-10 * dt))); Place(v, v.At, alpha, dt, false, true); return;
+                v.Wait += dt; v.At += way.Normalized() * (dt * 1.5f); v.At.Y = Mathf.Max(Land.Height(v.At.X, -v.At.Z), Terrain.Wade); v.Lift = 0; v.Yaw = Mathf.RadToDeg(Mathf.LerpAngle(Mathf.DegToRad(v.Yaw), Mathf.Atan2(way.X, -way.Z), 1 - Mathf.Exp(-10 * dt))); Place(v, v.At, alpha, dt, false, true); return;
             }
             int post = OnTop(e) ? Watchplace(b, e) : -1; if (post < 0) { v.Open = 1; v.Last = host.Go.Position + Vector3.Up * 1.2f; v.Hp = e.Hp; return; }
             var p = Models.Lookouts(b.Kind)[post]; var stand = Local(at, p.X, p.Y, p.Z); bool rises = v.Open < 1; if (rises) { v.Open = Mathf.Min(1, v.Open + dt / 1.5f); if (v.Open < Hatch) { v.Last = stand + Vector3.Down * .75f; v.Yaw = host.Yaw + p.W; return; } stand += Vector3.Down * (.75f * (1 - Ease((v.Open - Hatch) / (1 - Hatch)))); }

@@ -98,8 +98,8 @@ namespace Grenzmark.Game
         void AtTunnel(Visual v, Visual host, float alpha, float dt)
         {
             var e = v.E; if (v.Open >= 1) return; int i = Math.Max(0, host.E.Crew.IndexOf(e)) % Diggers.Length; if (host.E.WorkAcc >= 92 * World.MineStart) v.Wait += dt; bool start = v.Open == 0 && v.Wait <= i * .7f;     // einer nach dem anderen hinein
-             var at = new Transform3D(host.Go.Basis.Orthonormalized(), host.Go.Position); var goal = start ? Local(at, Diggers[i].X, 0, Diggers[i].Y) : Local(at, 0, 0, -.42f); goal.Y = Mathf.Max(Land.Height(goal.X, -goal.Z), -.1f);
-            var way = goal - v.At; way.Y = 0; float far = way.Length(); Vector3 pos; v.Lift = 0; if (far > .02f && v.Open == 0) { v.At += way * Mathf.Min(1, dt * 1.15f / far); pos = v.At with { Y = Mathf.Max(Land.Height(v.At.X, -v.At.Z), -.1f) }; } else if (start) pos = goal; else { v.Open = Mathf.Min(1, v.Open + dt / .7f); pos = Local(at, 0, -.46f * v.Open, -.42f + .5f * v.Open); }
+             var at = new Transform3D(host.Go.Basis.Orthonormalized(), host.Go.Position); var goal = start ? Local(at, Diggers[i].X, 0, Diggers[i].Y) : Local(at, 0, 0, -.42f); goal.Y = Mathf.Max(Land.Height(goal.X, -goal.Z), Terrain.Wade);
+            var way = goal - v.At; way.Y = 0; float far = way.Length(); Vector3 pos; v.Lift = 0; if (far > .02f && v.Open == 0) { v.At += way * Mathf.Min(1, dt * 1.15f / far); pos = v.At with { Y = Mathf.Max(Land.Height(v.At.X, -v.At.Z), Terrain.Wade) }; } else if (start) pos = goal; else { v.Open = Mathf.Min(1, v.Open + dt / .7f); pos = Local(at, 0, -.46f * v.Open, -.42f + .5f * v.Open); }
             bool dig = start && far <= .02f; float want = far > .02f && v.Open == 0 ? Mathf.RadToDeg(Mathf.Atan2(way.X, -way.Z)) : dig ? host.Yaw + Diggers[i].Z : host.Yaw; v.Yaw = Mathf.RadToDeg(Mathf.LerpAngle(Mathf.DegToRad(v.Yaw), Mathf.DegToRad(want), 1 - Mathf.Exp(-10 * dt)));
             if (!dig) { Place(v, pos, alpha, dt, false, true); return; }
             v.Shown = true; v.Last = pos; v.Pose = new Transform3D(Basis.FromEuler(Util.Yaw(v.Yaw)), pos); if (!InView(pos)) return; const float Beat = 1.35f; float q = (now + e.Id * .37f) % Beat; var a = v.Act; if (q < v.Beat && Distance < 30) Burst(Local(v.Pose, 0, .1f, .5f), new Color(.48f, .37f, .25f, 1), new Color(.52f, .42f, .3f), 6, .5f, 1.5f, .09f, false); v.Beat = q;
@@ -110,14 +110,14 @@ namespace Grenzmark.Game
         {
             var e = v.E; visuals.TryGetValue(v.Host, out var host); v.Host = 0; v.Open = 0; if (host == null || host.E.Dead) return;
             if (host.E.IsShip) { var gate = host.Pose * Util.V(host.E.Kind == Kind.Ferry ? new V3(.1f * (e.Id % 3 - 1), .02f, 1.5f) : new V3(.4f * (e.Id % 2 * 2 - 1), .1f, .8f)); v.Shift = new Vector2(gate.X - e.X * Util.F, -gate.Z - e.Y * Util.F); v.Lift = .14f; v.Last = gate; return; }
-            if (World.Manned(host.E.Kind)) { float r = host.E.Kind == Kind.Tower ? .34f : host.E.Size * .5f - .35f, hx = host.E.X * Util.F, hy = host.E.Y * Util.F, ex = e.X * Util.F, ey = e.Y * Util.F; v.Shift = new Vector2(Mathf.Clamp(ex, hx - r, hx + r) - ex, Mathf.Clamp(ey, hy - r, hy + r) - ey); v.Lift = 0; v.Last = Util.At(ex + v.Shift.X, Mathf.Max(Land.Height(ex, ey), -.1f), ey + v.Shift.Y); return; }
+            if (World.Manned(host.E.Kind)) { float r = host.E.Kind == Kind.Tower ? .34f : host.E.Size * .5f - .35f, hx = host.E.X * Util.F, hy = host.E.Y * Util.F, ex = e.X * Util.F, ey = e.Y * Util.F; v.Shift = new Vector2(Mathf.Clamp(ex, hx - r, hx + r) - ex, Mathf.Clamp(ey, hy - r, hy + r) - ey); v.Lift = 0; v.Last = Util.At(ex + v.Shift.X, Mathf.Max(Land.Height(ex, ey), Terrain.Wade), ey + v.Shift.Y); return; }
             if (e.Up) { v.Lift = Mathf.Min(v.Lift, Models.BridgeAt + host.Act.Rise); return; }
             bool tower = host.E.Kind == Kind.SiegeTower; var at = tower ? Local(host.Pose, (e.Id % 3 - 1) * .15f, 0, -.66f) : Local(new Transform3D(host.Go.Basis.Orthonormalized(), host.Go.Position), 0, 0, -.5f); v.Shift = new Vector2(at.X - e.X * Util.F, -at.Z - e.Y * Util.F); v.Lift = tower ? .7f : 0; v.Last = at;
         }
 
         // ------------------------------------------------------------ Wirkungen
         static readonly Color Earth = new Color(.52f, .42f, .3f, .85f), Haze = new Color(.66f, .6f, .5f), Lime = new Color(.8f, .77f, .7f, .9f);
-        Vector3 On(float x, float y, float h) => Util.At(x, Mathf.Max(Land.Height(x, y), -.1f) + h, y);
+        Vector3 On(float x, float y, float h) => Util.At(x, Mathf.Max(Land.Height(x, y), Terrain.Wade) + h, y);
         /// <summary>Die Fallbrücke schlägt auf der Mauer auf.</summary>
         public void Landed(int x, int y)
         {
