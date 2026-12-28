@@ -32,7 +32,7 @@ namespace Grenzmark.Art
         {
             var team = (owner == Dyeable ? new Rgb(Rgb.Full, Rgb.Full, Rgb.Full) { Team = true } : TeamColor(owner)).As(Mat.Cloth);
             var m = new Model(); m.Parts.Add(new Part());
-            if (k.Mobile()) { Unit(m, k, team, variant); Natural(m); } else if (k.Beast()) Animal(m, k, variant); else if (k.Scenery()) Nature(m, k, variant); else if (k == Kind.Relic) Relic(m, m.Parts[0].Mesh, variant); else if (Fits(k)) Raise(m, k, team, Of((int)faction), variant); else { House(m, k, team, (int)faction, variant); Moving(m, k, team, (int)faction, variant); }
+            if (k.Mobile()) { Unit(m, k, team, variant); Natural(m); m.Rig.Measure(m.Parts[0].Mesh); } else if (k.Beast()) Animal(m, k, variant); else if (k.Scenery()) Nature(m, k, variant); else if (k == Kind.Relic) Relic(m, m.Parts[0].Mesh, variant); else if (Fits(k)) Raise(m, k, team, Of((int)faction), variant); else { House(m, k, team, (int)faction, variant); Moving(m, k, team, (int)faction, variant); }
             return m;
         }
 

@@ -32,24 +32,17 @@ namespace Grenzmark.Game
         /// <summary>Wandelt ein Modellnetz sofort um; was groß ist, rechnet <see cref="Weld"/> besser im Hintergrund vor.</summary>
         public static ArrayMesh ToMesh(MeshData d, Material mat = null, bool skinned = false) => new Weld(d, skinned).Mesh(mat);
 
-        static Texture2DArray detail;
-        /// <summary>Rauschen, Wasser und Laub als Ebenen eines Bildstapels; einmal beim Start berechnet.</summary>
-        public static Texture2DArray Detail
+        static readonly Dictionary<string, Shader> programs = new Dictionary<string, Shader>();
+        /// <summary>Zeichenprogramm aus dem Ordner „shaders“, jedes nur einmal geladen. through: ohne Tiefenprüfung, es scheint also durch alles hindurch.</summary>
+        public static Shader Shade(string name, bool through = false)
         {
-            get
-            {
-                if (detail != null) return detail;
-                var imgs = new Godot.Collections.Array<Image>();
-                foreach (var px in Textures.All()) { var im = Image.CreateFromData(Textures.Size, Textures.Size, false, Image.Format.Rgba8, px); im.GenerateMipmaps(); imgs.Add(im); }
-                detail = new Texture2DArray(); detail.CreateFromImages(imgs);
-                return detail;
-            }
+            string key = through ? name + "!" : name; if (programs.TryGetValue(key, out var s)) return s; s = GD.Load<Shader>("res://shaders/" + name + ".gdshader");
+            if (through) s = new Shader { Code = s.Code.Replace("render_mode unshaded,", "render_mode unshaded, depth_test_disabled,") }; return programs[key] = s;
         }
+        public static void Forget() => programs.Clear();
         public static ShaderMaterial Shaded(string name)
         {
-            var m = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/" + name + ".gdshader") };
-            m.SetShaderParameter("detail", Detail); Fabrics.Give(m);
-            return m;
+            var m = new ShaderMaterial { Shader = Shade(name) }; Fabrics.Give(m); return m;
         }
         /// <summary>Bewuchs eines Feldes: wie weit er sich im Wind neigt.</summary>
         public static ShaderMaterial Grown(Kind k) { var m = Shaded("foliage"); m.SetShaderParameter("sway", k == Kind.Wheat ? 24f : k == Kind.Field ? 7f : k == Kind.Hopyard ? 1.8f : 1f); return m; }
@@ -98,7 +91,7 @@ namespace Grenzmark.Game
         static readonly System.Collections.Concurrent.ConcurrentDictionary<int, (Model model, Weld near, Weld far)> ready = new System.Collections.Concurrent.ConcurrentDictionary<int, (Model, Weld, Weld)>(); static System.Threading.Tasks.Task ahead;
         static bool Moves(Kind k) => k.Mobile() || k.Beast();
         /// <summary>Baut alle Figuren im Hintergrund vor, damit im Spiel nichts stockt, wenn eine Truppe zum ersten Mal erscheint.</summary>
-        public static void Prepare() => ahead ??= System.Threading.Tasks.Task.Run(() =>
+        public static void Prepare() => ahead ??= Fabrics.Later(() =>
         {
             System.Threading.Thread.CurrentThread.Priority = System.Threading.ThreadPriority.BelowNormal;
             for (int v = 0; v < 9; v++) for (int k = (int)Kind.Settler; k <= (int)Kind.Boar; k++) if (Moves((Kind)k) && System.Enum.IsDefined(typeof(Kind), (byte)k) && v < Models.Looks((Kind)k)) ready.TryAdd(k | v << 16, Shape((Kind)k, v));
@@ -193,10 +186,13 @@ namespace Grenzmark.Game
             foreach (var c in root.GetChildren()) if (c is MeshInstance3D { Mesh: ArrayMesh m } part && m.GetSurfaceCount() > 0) foreach (var v in m.SurfaceGetArrays(0)[(int)Mesh.ArrayType.Vertex].AsVector3Array()) { var q = see * (v + part.Position); lo = lo.Min(q); hi = hi.Max(q); }
             var cam = new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal, Size = Mathf.Max(hi.X - lo.X, hi.Y - lo.Y) * 1.04f, Near = .1f, Far = 60 };
             vp.AddChild(cam); cam.Transform = new Transform3D(rot, rot * ((lo + hi) / 2) + rot.Z * 20); cam.Current = true;
-            var env = new Godot.Environment { BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new Color(0, 0, 0, 0), AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new Color(.75f, .78f, .85f), AmbientLightEnergy = ambient };
-            vp.AddChild(new WorldEnvironment { Environment = env });
+            Studio(vp, ambient); Host.AddChild(vp); cache[key] = vp; return vp.GetTexture();
+        }
+        /// <summary>Licht für ein Symbolbild.</summary>
+        internal static void Studio(SubViewport vp, float ambient)
+        {
+            vp.AddChild(new WorldEnvironment { Environment = new Godot.Environment { BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new Color(0, 0, 0, 0), AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new Color(.75f, .78f, .85f), AmbientLightEnergy = ambient } });
             vp.AddChild(new DirectionalLight3D { Rotation = new Vector3(-.85f, -1.2f, 0), LightEnergy = 1.05f });
-            Host.AddChild(vp); cache[key] = vp; return vp.GetTexture();
         }
         public static void Clear() => cache.Clear();
     }
@@ -233,7 +229,7 @@ namespace Grenzmark.Game
         {
             card = card.ToLowerInvariant(); bool Is(string s) => card.Contains(s);
             if (Is("llvmpipe") || Is("softpipe") || Is("swiftshader") || Is("basic render") || Is("swrast")) return 0;
-            return Is("intel") && !Is("arc") || Is("radeon") && Is("graphics") && !Is(" rx ") && !Is(" pro ") || Is("vega 3") || Is("vega 6") || Is("vega 7 ") || Is("vega 8") || Is("vega 10") || Is("vega 11") ? 1 : 2;
+            return Is("intel") && !Is("arc") || Is("radeon") && Is("graphics") && !Is(" rx ") && !Is(" pro ") || System.Text.RegularExpressions.Regex.IsMatch(card, @"vega (3|6|7|8|10|11)\b|radeon \d{3}m\b|vangogh") ? 1 : 2;
         }
         /// <summary>Weiche Schatten in Ecken, unter Traufen und zwischen Halmen.</summary>
         public static bool Nooks => Detail > 1 && OS.GetEnvironment("OHNEAO") == "";
@@ -254,7 +250,7 @@ namespace Grenzmark.Game
         {
             AudioServer.SetBusVolumeDb(0, Mathf.LinearToDb(Mathf.Max(.0001f, Volume)));
             int music = AudioServer.GetBusIndex("Musik"); if (music > 0) AudioServer.SetBusVolumeDb(music, Mathf.LinearToDb(Mathf.Max(.0001f, Music)));
-            if (App.I?.Sun == null) return; App.I.Sun.ShadowEnabled = Shadows; App.I.Env.GlowEnabled = Detail > 1; App.I.Env.SsaoEnabled = Nooks; RenderingServer.GlobalShaderParameterSet("plain", Detail > 0 ? 0f : 1f);
+            if (App.I?.Sun == null) return; App.I.Shade(Shadows); App.I.Env.GlowEnabled = Detail > 1; App.I.Env.SsaoEnabled = Nooks; RenderingServer.GlobalShaderParameterSet("plain", Detail > 0 ? 0f : 1f);
             // Schwache Rechner sparen auch an Kantenglättung und Schattenschärfe
             App.I.GetViewport().Msaa3D = Detail > 0 ? Viewport.Msaa.Msaa4X : Viewport.Msaa.Msaa2X; RenderingServer.DirectionalShadowAtlasSetSize(Detail > 0 ? 4096 : 2048, true);
         }

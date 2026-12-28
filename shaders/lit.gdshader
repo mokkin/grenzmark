@@ -7,6 +7,8 @@ varying float foot;
 // Lage in der Faltenkarte: ganzer Teil von x = Stofflage, 0 = keine
 varying vec2 crease;
 #define FOLDS
+#define GLASS
+#define ORE
 uniform float calm = 0.0;    // 1 = Symbolbild, Fahnen stehen fest
 uniform float decor = 0.0;   // 1 = Zierrat, verschwindet auf bebautem Boden
 

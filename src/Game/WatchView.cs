@@ -23,10 +23,8 @@ namespace Grenzmark.Game
         {
             if (zoneNear == null)
             {
-                var shade = GD.Load<Shader>("res://shaders/zone.gdshader"); zoneNear = new ShaderMaterial { Shader = shade }; zoneBehind = new ShaderMaterial { Shader = new Shader { Code = shade.Code.Replace("render_mode unshaded,", "render_mode unshaded, depth_test_disabled,") } };
+                zoneNear = new ShaderMaterial { Shader = Util.Shade("zone") }; zoneBehind = new ShaderMaterial { Shader = Util.Shade("zone", true) };
                 var c = Util.Team(Me).Lerp(Colors.White, .35f); zoneNear.SetShaderParameter("paint", c with { A = .95f }); zoneBehind.SetShaderParameter("paint", c with { A = .16f }); zoneBehind.RenderPriority = -1;
-                // Einmal unter der Karte gezeichnet, damit später nichts stockt
-                var home = W.Players[Me]; var early = new Node3D { Position = Vector3.Down * 3 }; AddChild(early); var rim = Rim(home.StartX, home.StartY, 3); foreach (var m in new[] { zoneNear, zoneBehind }) early.AddChild(new MeshInstance3D { Mesh = rim, MaterialOverride = Unseen(m), ExtraCullMargin = 50 }); GetTree().CreateTimer(3).Timeout += () => { if (IsInstanceValid(early)) early.QueueFree(); };
             }
             foreach (var e in sel) if (W.Commands(Me, e) && e.Watch == Watch.Guard) Show(new Vector3I(e.WardX, e.WardY, e.WardR), new Vector3(e.WardX * Util.F, e.WardY * Util.F, e.WardR * Util.F)); if (Planned is Vector3 p) Show(Draft, p);
             bygone.Clear(); foreach (var (key, z) in zones) if (z.Seen != frame) { z.Near.QueueFree(); z.Behind.QueueFree(); bygone.Add(key); } foreach (var key in bygone) zones.Remove(key);

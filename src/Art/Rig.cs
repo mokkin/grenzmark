@@ -56,9 +56,31 @@ namespace Grenzmark.Art
         public bool Ship; public readonly Xf[] Berth = { Xf.Id, Xf.Id }; public float Crew = 1;
         /// <summary>Segel: Richtung, in der das Tuch von der Rah hängt, und die, in die es sich bläht. Tiller: Griff des Ruders; Lever: Übersetzung vom Riemen auf den Ruderer.</summary>
         public V3 Furl = new V3(0, -1, 0), Blow = new V3(0, 0, 1), Tiller; public float Lever = 1;
+        /// <summary>Am fertigen Netz gemessen: wie weit die Waffe in der Rechten vor und hinter den Griff ragt; äußerste Punkte von Rumpf, Kopf und Beinen je Knochen; Mitte des Saums je Stoffbahn und des Umhangs.</summary>
+        public V3 Train; public float Tip, Butt; public readonly List<(int Bone, V3 At)> Rind = new List<(int, V3)>(); public readonly V3[] Seam = new V3[8];
         public int Count => Joint.Count;
         public int Add(float x, float y, float z) { Joint.Add(new V3(x, y, z)); return Joint.Count - 1; }
 
+        /// <summary>Vermisst eine fertige Figur, siehe Tip, Rind und Seam. Was vom Leib absteht (Scheiden, Taschen, Federbüsche), zählt nicht mit.</summary>
+        public void Measure(MeshData m)
+        {
+            var seam = new V3[8]; var many = new int[8]; for (int i = 0; i < 8; i++) Seam[i] = new V3(Hinge[i % 4 + 4].X * 1.25f, Hem, Hinge[i % 4 + 4].Z * 1.3f);
+            for (int body = 0; body < 2; body++)
+            {
+                int o = body == 0 ? Man : Mate; if (o < 0) continue; int skirt = body == 0 ? Skirt : MateSkirt; float hem = body == 0 ? Hem : MateHem; var far = new float[Bones.Man * 14]; var at = new V3[far.Length]; Array.Fill(far, -9);
+                for (int i = 0; i < m.Pos.Count; i++)
+                {
+                    var (a, b, w) = m.Skin[i]; int bone = w > .5f ? b : a, k = bone - o; var p = m.Pos[i]; if (skirt >= 0 && bone >= skirt + 4 && bone < skirt + 8 && p.Y < hem + .02f) { int n = body * 4 + bone - skirt - 4; seam[n] += p; many[n]++; }
+                    if (k < 0 || k >= Bones.Man) continue; var q = p - Joint[bone]; if (body == 0 && a == b && k == Bones.HandR) { Tip = MathF.Max(Tip, p.Z - Bones.Grip.Z); Butt = MathF.Max(Butt, Bones.Grip.Z - p.Z); } else if (body == 0 && a == b && k == Bones.Extra) { Tip = MathF.Max(Tip, q.Z); Butt = MathF.Max(Butt, -q.Z); }
+                    float wide = MathF.Abs(q.X), deep = MathF.Abs(q.Z); bool mine = k == Bones.Hips ? wide < .13f && deep < .12f && q.Y > -.08f && q.Y < .14f : k == Bones.Chest ? wide < .16f && deep < .13f : k == Bones.Head ? wide < .10f && deep < .12f && q.Y < .2f : k >= Bones.LegR && k <= Bones.FootL && wide < .08f && deep < ((k - Bones.LegR) % 3 == 2 ? .14f : .08f); if (!mine) continue;
+                    for (int d = 0; d < 14; d++) { float l = d < 6 ? (d % 2 == 0 ? 1 : -1) * (d < 2 ? p.X : d < 4 ? p.Y : p.Z) : .57735f * ((d & 1) == 0 ? p.X : -p.X) + .57735f * ((d - 6 & 2) == 0 ? p.Y : -p.Y) + .57735f * ((d - 6 & 4) == 0 ? p.Z : -p.Z); int n = k * 14 + d; if (l > far[n] || far[n] == -9) { far[n] = l; at[n] = p; } }
+                }
+                for (int n = 0; n < far.Length; n++) if (far[n] != -9 && !Rind.Contains((o + n / 14, at[n]))) Rind.Add((o + n / 14, at[n]));
+            }
+            if (Man >= 0) { int c = Man + Bones.Cape2; float low = Joint[c].Y - .2f; foreach (var (p, s) in Tail(m, c)) low = MathF.Min(low, p.Y); V3 sum = default; int n = 0; foreach (var (p, s) in Tail(m, c)) if (p.Y < low + .02f) { sum += p; n++; } Train = n > 0 ? sum * (1f / n) : new V3(0, low, Joint[c].Z); }
+            for (int i = 0; i < 8; i++) if (many[i] > 0) Seam[i] = seam[i] * (1f / many[i]);
+        }
+        static IEnumerable<(V3, float)> Tail(MeshData m, int bone) { for (int i = 0; i < m.Pos.Count; i++) { var (a, b, w) = m.Skin[i]; if ((w > .5f ? b : a) == bone) yield return (m.Pos[i], w); } }
         /// <summary>Wendet Knochenlagen auf ein Netz an (Symbole, Standbilder).</summary>
         public static MeshData Pose(MeshData m, Xf[] skin)
         {

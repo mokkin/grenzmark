@@ -113,7 +113,7 @@ namespace Grenzmark.Art
             {
                 int l = o + (i == 0 ? Bones.LegR : Bones.LegL); V3 a = hs.At(J[l]), t = i == 0 ? s.FootR : s.FootL; float turn = i == 0 ? s.TurnR : s.TurnL, toe = i == 0 ? s.ToeR : s.ToeL, side = i == 0 ? 1 : -1;
                 var pole = Lead(Xf.Rot(0, (turn + s.HipY + e.HipY) * .5f).Dir(P(side * .12f, 0, 1)), i == 0 ? s.KR : s.KL); Bend(a, t, (J[l + 1] - J[l]).Length(), (J[l + 2] - J[l + 1]).Length(), pole, out var k, out var f, out var ax); ax *= -1;
-                Skin[l] = Bone(a, k, ax, J[l], J[l + 1], P(1, 0, 0)); Skin[l + 1] = Bone(k, f, ax, J[l + 1], J[l + 2], P(1, 0, 0)); knee[i] = k; ankle[i] = f; var fo = Xf.Rot(toe, turn); fo.O = f; Skin[l + 2] = fo * Xf.Move(J[l + 2] * -1);
+                Skin[l] = Bone(a, k, ax, J[l], J[l + 1], P(1, 0, 0)); Skin[l + 1] = Bone(k, f, ax, J[l + 1], J[l + 2], P(1, 0, 0)); groin[i] = a; knee[i] = k; ankle[i] = f; var fo = Xf.Rot(toe, turn); fo.O = f; Skin[l + 2] = fo * Xf.Move(J[l + 2] * -1);
             }
             Drape(r, o, hs, root, float.IsNaN(floor) ? root.O.Y : floor);
             // Arme: rechts zuerst, bei Zweihandwaffen greift links auf denselben Schaft
@@ -139,6 +139,7 @@ namespace Grenzmark.Art
             }
             Skin[o + Bones.Cape2] = Skin[o + Bones.Cape] * Xf.Rot(Math.Clamp(cape2 - cape, -75, 95), 0, (2 + 2 * go) * Sin(Time * .9f + Rnd(5))).Around(G(Bones.Cape2)); Skin[o + Bones.Extra] = Skin[o + Bones.HandR];
             for (int i = o; i < o + Bones.Man; i++) Skin[i] = root * Skin[i];
+            if (!float.IsNaN(floor)) { int c = o + Bones.Cape; var up = Sag(Skin[c], G(Bones.Cape), G(Bones.Cape2), root, -1, 0, floor, false); Skin[c] = up * Skin[c]; Skin[c + 1] = up * Skin[c + 1]; Skin[c + 1] = Sag(Skin[c + 1], G(Bones.Cape2), r.Train, root, -1, 0, floor, false) * Skin[c + 1]; }
         }
         readonly V3[] knee = new V3[2], ankle = new V3[2]; readonly float[] hang = new float[48]; int draped;
         /// <summary>
@@ -195,8 +196,22 @@ namespace Grenzmark.Art
                     float g, reach; if (ow * ow + oy * oy > .0036f) { g = Past(cw, cy, kw, k.Y, front ? .046f : .036f, out reach); if (reach < below) need = MathF.Max(need, g > 0 ? g * share : l == near ? g : -45); } if (end > 0) { g = Past(cw, cy, kw + dw * end, k.Y + dy * end, front ? .044f : .024f, out _); need = MathF.Max(need, g > 0 ? g * share : l == near ? g : -45); }
                 }
                 need = MathF.Min(need, 125); if (sign * hang[s + 4] < need) Shove(s + 4, sign * need); laid = Rest(hang[s + 4], top.At(Rig.Hinge[i + 4]), below, hang[s + 2], sign, need, .008f); if (laid != hang[s + 4]) Shove(s + 4, laid);
-                Skin[q + i] = all * top; Skin[q + 4 + i] = Skin[q + i] * Xf.Rot(hang[s + 4] - hang[s]).Around(Rig.Hinge[i + 4]);
+                var one = all * top; one = Sag(one, Rig.Hinge[i], Rig.Hinge[i + 4], root, Bones.LegR, .062f, floor, front) * one; Skin[q + i] = one;
+                var two = one * Xf.Rot(hang[s + 4] - hang[s]).Around(Rig.Hinge[i + 4]); Skin[q + 4 + i] = Sag(two, Rig.Hinge[i + 4], r.Seam[mate ? i + 4 : i], root, Bones.ShinR, .044f, floor, front) * two;
             }
+        }
+        readonly V3[] groin = new V3[2];
+        /// <summary>Stoff, den nichts trägt, steht nicht in der Luft: Liegt eine Bahn flach oder zeigt sie nach oben, sinkt sie, bis ein Bein oder der Boden sie hält. Ragt sie in den Boden, legt sie sich darauf. bone &lt; 0: nur dies.</summary>
+        Xf Sag(in Xf at, V3 hinge, V3 end, in Xf root, int bone, float fat, float floor, bool front)
+        {
+            const float Most = .22f; V3 h = at.At(hinge), e = at.At(end), d = e - h; float len = d.Length(), c = -d.Y / MathF.Max(len, 1e-4f); if (len < 1e-4f) return Xf.Id; float hold = floor + .012f; bool sunk = e.Y < floor + .004f; if (!sunk && (c >= Most || bone < 0)) return Xf.Id;
+            for (int l = 0; l < 2 && !sunk; l++)
+            {
+                V3 a = root.At(bone == Bones.LegR ? groin[l] : knee[l]), ab = root.At(bone == Bones.LegR ? knee[l] : ankle[l]) - a; float q = Math.Clamp(((e.X - a.X) * ab.X + (e.Z - a.Z) * ab.Z) / MathF.Max(1e-5f, ab.X * ab.X + ab.Z * ab.Z), 0, 1); var on = a + ab * q;
+                float far = MathF.Sqrt((e.X - on.X) * (e.X - on.X) + (e.Z - on.Z) * (e.Z - on.Z)); hold = MathF.Max(hold, Lerp(on.Y + MathF.Sqrt(MathF.Max(0, fat * fat - far * far)), floor, S01(fat * .9f, fat * 2f, far)));
+            }
+            float low = Math.Clamp((h.Y - (sunk ? floor + .004f : MathF.Max(h.Y - len * Most, MathF.Min(hold, e.Y)))) / len, -1, 1); if (!sunk && low <= c) return Xf.Id; float turn = MathF.Acos(Math.Clamp(c, -1, 1)) - MathF.Acos(low), sin = MathF.Sin(turn), cos = MathF.Cos(turn);
+            var k = V3.Cross(d, P(0, -1, 0)); if (V3.Dot(k, k) < len * len * 1e-3f) k = at.Dir(P(front ? 1 : -1, 0, 0)); k = k.Normalized(); V3 Turn(V3 v) => v * cos + V3.Cross(k, v) * sin + k * (V3.Dot(k, v) * (1 - cos)); return new Xf { X = Turn(P(1, 0, 0)), Y = Turn(P(0, 1, 0)), Z = Turn(P(0, 0, 1)) }.Around(h);
         }
         /// <summary>Vorgegebene Richtung eines Gelenks tritt an die Stelle der Regel, so weit sie reicht.</summary>
         static V3 Lead(V3 rule, V3 way) { float l = way.Length(); return l < .01f ? rule : V3.Mix(rule.Normalized(), way * (1 / l), MathF.Min(1, l)); }
@@ -206,7 +221,7 @@ namespace Grenzmark.Art
             // Reicht der Arm nicht, kommt die Schulter ein Stück mit
             var far = grip - sh; float over = far.Length() - (l1 + l2 + .026f); if (over > 0) sh += far.Normalized() * MathF.Min(over, .045f);
             float high = S01(-.02f, .2f, grip.Y - sh.Y); var pole = chest.Dir(P(side * Lerp(.42f, 1f, high), Lerp(-.62f, -.1f, high), Lerp(-.8f, .35f, high))); pole = Lead(pole, elbow); dir = dir.Normalized(); bool free = V3.Dot(up, up) < .01f; V3 wrist = grip, el = grip, en = grip, ax = P(1, 0, 0); var h = Xf.Id;
-            for (int k = 0; k < 3; k++) { Bend(sh, wrist, l1, l2, pole, out el, out en, out ax); h = Xf.Look(dir, free ? (el - en).Normalized() + P(0, .22f, 0) : up); wrist = grip + h.Dir(J[a + 2] - g); }
+            for (int k = 0; k < 3; k++) { Bend(sh, wrist, l1, l2, pole, out el, out en, out ax); h = Xf.Look(dir, free ? (el - en).Normalized() + P(0, .22f, 0) + (side > 0 ? lay : default) : up); wrist = grip + h.Dir(J[a + 2] - g); }
             Bend(sh, wrist, l1, l2, pole, out el, out en, out ax); h.O = en + h.Dir(g - J[a + 2]); Skin[a + 2] = h * Xf.Move(g * -1);
             // Drehung der Hand verteilt sich auf den Unterarm
             Skin[a] = Bone(sh, el, ax, J[a], J[a + 1], P(1, 0, 0)); var tw = V3.Mix(ax, V3.Dot(h.X, ax) < 0 ? h.X * -1 : h.X, .5f); Skin[a + 1] = Bone(el, en, tw, J[a + 1], J[a + 2], P(1, 0, 0));
@@ -545,30 +560,8 @@ namespace Grenzmark.Art
         }
 
         // ------------------------------------------------------------ Sterben
-        static Take[] falls; static Take[] Falls => Set(ref falls, "sturz1", "sturz2", "sturz3", "sturz4");
         Stance alive; bool lived;
-        /// <summary>Wie weit die Waffe über und unter die Hand hinausragt.</summary>
-        static void Heft(Style st, out float tip, out float butt)
-        {
-            tip = .5f; butt = .3f; switch (st) { case Style.Spear: case Style.Lance: case Style.Harpoon: tip = .95f; butt = .7f; break; case Style.Bow: tip = butt = .5f; break; case Style.Tool: case Style.Hammer: tip = .72f; butt = .4f; break; case Style.Flail: tip = .75f; butt = .4f; break; case Style.Staff: case Style.Banner: tip = 1.1f; butt = .7f; break; case Style.Noble: tip = .85f; butt = .2f; break; case Style.Gun: tip = .8f; butt = .5f; break; case Style.Throw: case Style.Twin: tip = .4f; butt = .15f; break; }
-        }
-        /// <summary>
-        /// Fallen nach Aufnahmen: vornüber auf die Knie und aufs Gesicht, rückwärts über das Gesäß, seitlich, lang hintenüber. Aus der letzten Haltung im Leben gleitet der Körper hinein.
-        /// Die Haltung gilt im mitkippenden Raum; Waffe und Schild kommen flach zu liegen.
-        /// </summary>
-        void FallOver(Rig r, int o, in Xf root, float t, int way, Style st, float skip = 0)
-        {
-            var take = Falls[way % 4]; float into = S01(0, .2f, t), at = (t + skip) / take.Long, flat = S01(.3f, .95f, at); var from = o == r.Man && lived ? alive : Stand(); var s = take.At(at); var end = take.At(1); if (into < 1) s = Stance.Mix(from, s, into);
-            // Der Aufprall federt kurz nach
-            float hit = (at - .8f) * take.Long, jar = hit > 0 ? MathF.Exp(-9 * hit) * MathF.Sin(24 * hit) : 0; Xf Tip(float a) => Xf.Rot(0, take.Way) * Xf.Rot(a) * Xf.Rot(0, -take.Way); var fall = Tip(s.Tilt + 1.6f * jar * MathF.Sign(s.Tilt)); var inv = fall.Inv(); var last = Tip(end.Tilt); var e = new Extra { HeadP = 4 * jar }; var sky = P(0, 1, 0);
-            // Waffe und Bogen sinken aus der letzten Lage flach zu Boden, ohne mit einem Ende hineinzustechen
-            Heft(st, out float tip, out float butt); V3 Sink(V3 was, V3 to, V3 hand) { var d = Stance.Slerp(was.Normalized(), to.Normalized(), flat); float h = MathF.Max(0, fall.At(hand).Y - .02f); d.Y = Math.Clamp(d.Y, -h / tip, h / butt); return inv.Dir(d.Normalized()); }
-            if (st == Style.Spear || st == Style.Sword || st == Style.Harpoon || st == Style.Throw || st == Style.Lance || st == Style.Mace) { s.LD = inv.Dir(Stance.Slerp(from.LD.Normalized(), sky, flat)); var side = inv.Dir(P(.3f, 0, .95f)); s.LU = V3.Mix(V3.Mix(from.LU, V3.Cross(s.LD, P(0, 1, 0)), into), side - s.LD * V3.Dot(side, s.LD), flat); } else if (st == Style.Bow) { s.LU = default; s.LD = Sink(from.LD, last.Dir(end.LD), s.L); }
-            if (st != Style.Bow) s.RD = Sink(from.RD, last.Dir(end.RD), s.R);
-            float g = go; go = 0; Man(r, o, root * fall, s, e, 0, 1, floor: 0); go = g; int x = o + Bones.Extra; var h = Skin[o + (st == Style.Bow ? Bones.HandL : Bones.HandR)];
-            if (st == Style.Bow || st == Style.Cross) Skin[x] = h * Xf.Id.Scaled(.001f).Around(r.Joint[x]);
-            else if (st == Style.Flail) { var m = h; m.O = h.At(Bones.Grip + P(0, 0, .5f)); Skin[x] = m * Xf.Rot(0, 34 * flat, 0) * Xf.Move(r.Joint[x] * -1); }
-            else if (st == Style.Harpoon || st == Style.Throw || st == Style.Gun) { var m = h; m.O = h.At(Bones.Grip); Skin[x] = m * Xf.Move(r.Joint[x] * -1); if (st == Style.Gun) Rod(o, m, 0); }
-        }
+        /// <summary>Zusätzlicher Zug, mit dem sich die Oberseite der Waffe in der Rechten ausrichtet (im Raum der Figur).</summary>
+        V3 lay;
     }
 }

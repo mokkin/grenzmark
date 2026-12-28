@@ -32,15 +32,16 @@ namespace Grenzmark.Game
         {
             I = this; Buses();
             for (int i = 0; i < 28; i++) { var p = new AudioStreamPlayer(); AddChild(p); pool.Add(new Voice { Player = p }); }
-            // Bedienung und Häufiges zuerst: Fassung 0 von allem, dann der Rest. Rechnet im Hintergrund, das Menü wartet nicht darauf.
+            // Bedienung und Häufiges zuerst: Fassung 0 von allem, dann der Rest. Rechnet im Hintergrund und erst nach den Oberflächen, das Menü wartet nicht darauf.
             var jobs = new ConcurrentQueue<(Sfx, int)>(); foreach (Sfx s in Enum.GetValues(typeof(Sfx))) clips[s] = new AudioStream[Tones.Variants(s)];
             for (int v = 0; v < 16; v++) foreach (var c in clips) if (v < c.Value.Length) { jobs.Enqueue((c.Key, v)); left++; }
             // Signale spielt die Kapelle; Sieg und Niederlage erklingen hier nur, wenn die Musik abgeschaltet ist
             foreach (var (tone, file, takes) in Songs.Calls) { clips[tone] = new AudioStream[takes]; for (int v = 0; v < takes; v++) clips[tone][v] = GD.Load<AudioStream>(Songs.Path(file, v)); }
             for (int i = 0; i < Songs.List.Length; i++) if (Songs.List[i].mood is Songs.Mood.Win or Songs.Mood.Lose) clips[Songs.List[i].mood == Songs.Mood.Win ? Sfx.Win : Sfx.Lose] = new[] { GD.Load<AudioStream>(Songs.Path(i)) };
             for (int i = 0; i < Math.Clamp(System.Environment.ProcessorCount - 1, 1, 4); i++)
-                new Thread(() =>
+                Fabrics.Later(() =>
                 {
+                    Thread.CurrentThread.Priority = ThreadPriority.BelowNormal;
                     while (!stop && jobs.TryDequeue(out var j))
                     {
                         // Ein misslungener Ton darf nie das Spiel beenden: noch einmal rechnen, sonst bleibt er stumm
@@ -49,7 +50,7 @@ namespace Grenzmark.Game
                         for (int k = 0; k < f.Length; k++) { short q = (short)(f[k] * 32767); d[k * 2] = (byte)q; d[k * 2 + 1] = (byte)(q >> 8); }
                         made.Enqueue((j.Item1, j.Item2, d));
                     }
-                }) { IsBackground = true, Priority = ThreadPriority.BelowNormal, Name = "Klang" }.Start();
+                });
         }
         public override void _ExitTree() => stop = true;
         public override void _Process(double delta)

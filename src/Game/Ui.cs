@@ -92,6 +92,8 @@ namespace Grenzmark.Game
         static Rect2 S(Rect r) => new Rect2(r.x * Scale, r.y * Scale, r.width * Scale, r.height * Scale);
 
         public static void Fill_(Rect r, Color c) { var q = S(r); cmds.Add(k => k.DrawRect(q, c)); }
+        /// <summary>Verlauf von oben nach unten.</summary>
+        public static void Fade(Rect r, Color top, Color low) { var q = S(r); cmds.Add(k => k.DrawPolygon(new[] { q.Position, new Vector2(q.End.X, q.Position.Y), q.End, new Vector2(q.Position.X, q.End.Y) }, new[] { top, top, low, low })); }
         static void Frame(Rect r, Color fill, Color line) { var q = S(r); float w = Mathf.Max(1, Mathf.Round(Scale)); cmds.Add(k => { k.DrawRect(q, fill); k.DrawRect(q, line, false, w); }); }
         /// <summary>Holztafel mit Messingrahmen und Eckbeschlägen.</summary>
         public static void Panel(Rect r)

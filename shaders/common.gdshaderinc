@@ -15,7 +15,7 @@ global uniform vec3 sunward;     // waagerecht zur Sonne hin; dort ist der Himme
 uniform float studio = 0.0;      // 1 = Symbolbild: gleichmäßiges Licht statt der Tageszeit
 
 // Ebenen in „detail“
-const float NOISE = 0.0; const float WAVES = 1.0; const float RIPPLES = 2.0;   // RIPPLES: R Höhe, G/B Neigung, A Lichtnetz (ein Viertel = mittlere Helligkeit)
+const float NOISE = 0.0; const float WAVES = 1.0; const float RIPPLES = 2.0;   // NOISE: vier Körnungen, R sanft um 0,49, G/B/A voll ausgesteuert mit 8, 22 und 58 Zellen je Kachel. RIPPLES: R Höhe, G/B Neigung, A Lichtnetz (ein Viertel = mittlere Helligkeit)
 // Böden in „hue“ und „form“
 const float WIESE = 0.0; const float TRIFT = 1.0; const float ERDE = 2.0; const float HOF = 3.0; const float WALD = 4.0; const float MATSCH = 5.0; const float SAND = 6.0; const float KIESEL = 7.0; const float ADERN = 21.0;
 // Stoffe, Nummern wie Art.Mat

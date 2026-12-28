@@ -1,17 +1,20 @@
 using System;
+using System.Runtime.CompilerServices;
 
 namespace Grenzmark.Art
 {
     /// <summary>
     /// Packt Bilder in die Blockformate der Grafikkarten (BC3 und BC5): je 4 × 4 Bildpunkte 16 Byte, ein Viertel des Platzes.
-    /// Alle verkleinerten Stufen kommen gleich mit.
+    /// Alle verkleinerten Stufen kommen gleich mit. Gerechnet wird in den ersten Sekunden nach dem Start; deshalb soll .NET diese Schleifen sofort voll optimieren und nicht erst, wenn es zur Ruhe kommt (Full).
     /// </summary>
     public static class Blocks
     {
+        const MethodImplOptions Full = MethodImplOptions.AggressiveOptimization;
         /// <summary>Länge aller Stufen eines Bildes mit n × n Bildpunkten.</summary>
         public static int Length(int n) { int l = 0; for (; ; n /= 2) { int b = Math.Max(1, (n + 3) / 4); l += b * b * 16; if (n <= 1) return l; } }
 
         /// <summary>BC3: Farbe (rgb, je Bildpunkt drei Byte) und ein vierter Kanal. cut &gt; 0: Der vierte Kanal ist Deckkraft, ab cut gilt ein Punkt als gedeckt; auch aus der Ferne bleibt dann so viel stehen wie aus der Nähe, und das Blattwerk bleibt lebhaft (siehe Crisp).</summary>
+        [MethodImpl(Full)]
         public static byte[] Color(byte[] rgb, byte[] a, int n, int cut = 0)
         {
             var o = new byte[Length(n)]; int at = 0; double full = cut > 0 ? Share(a, cut) : 0; float lively = cut > 0 ? .8f * Spread(rgb, a, cut) : 0; byte[] raw = rgb, veil = a;
@@ -27,6 +30,7 @@ namespace Grenzmark.Art
             }
         }
         /// <summary>BC5: zwei voneinander unabhängige Kanäle, etwa die Neigung einer Fläche.</summary>
+        [MethodImpl(Full)]
         public static byte[] Pair(byte[] r, byte[] g, int n, bool leafy = false)
         {
             var o = new byte[Length(n)]; int at = 0; byte[] x0 = r, y0 = g;
@@ -53,6 +57,7 @@ namespace Grenzmark.Art
         /// Verkleinertes Laub mittelt sich zu einer glatten Fläche, ein ganzer Ast sähe dann aus wie ein einziges Blatt. Deshalb werden die Unterschiede zur nächsten Umgebung
         /// so weit verstärkt, bis sie wieder die Streuung goal haben: Blätter, Schatten und Lücken bleiben auch aus der Ferne zu ahnen.
         /// </summary>
+        [MethodImpl(Full)]
         static byte[] Crisp(byte[] s, int n, int ch, float goal)
         {
             const int R = 2; var mean = new float[s.Length]; var row = new float[s.Length];
@@ -63,17 +68,20 @@ namespace Grenzmark.Art
         }
         static void Put(byte[] o, int at, ulong v) { for (int i = 0; i < 8; i++) o[at + i] = (byte)(v >> i * 8); }
         /// <summary>Halbe Größe, je vier Bildpunkte gemittelt.</summary>
+        [MethodImpl(Full)]
         public static byte[] Half(byte[] s, int n, int ch)
         {
             int m = n / 2; var o = new byte[m * m * ch]; for (int y = 0; y < m; y++) for (int x = 0; x < m; x++) for (int c = 0; c < ch; c++) { int p = (y * 2 * n + x * 2) * ch + c; o[(y * m + x) * ch + c] = (byte)(s[p] + s[p + ch] + s[p + n * ch] + s[p + n * ch + ch] + 2 >> 2); } return o;
         }
         /// <summary>Ein Kanal: zwei Eckwerte und je Bildpunkt eine von acht Stufen dazwischen.</summary>
+        [MethodImpl(Full)]
         static ulong One(ReadOnlySpan<byte> v)
         {
             int lo = 255, hi = 0; foreach (byte b in v) { if (b < lo) lo = b; if (b > hi) hi = b; } ulong r = (ulong)hi | (ulong)lo << 8; if (hi == lo) return r;
             int d = hi - lo, bit = 16; foreach (byte b in v) { int t = ((b - lo) * 14 + d) / (2 * d); r |= (ulong)(t == 7 ? 0 : t == 0 ? 1 : 8 - t) << bit; bit += 3; } return r;
         }
         /// <summary>Farbe: zwei Eckfarben entlang der stärksten Streuung, je Bildpunkt eine von vier Stufen dazwischen.</summary>
+        [MethodImpl(Full)]
         static ulong Three(ReadOnlySpan<byte> c)
         {
             float mr = 0, mg = 0, mb = 0; for (int i = 0; i < 48; i += 3) { mr += c[i]; mg += c[i + 1]; mb += c[i + 2]; } mr /= 16; mg /= 16; mb /= 16;

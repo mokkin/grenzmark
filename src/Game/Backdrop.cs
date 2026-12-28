@@ -82,9 +82,11 @@ namespace Grenzmark.Game
             if (a.Path.Length > 1) { var to = a.Path[(a.Leg + 1) % a.Path.Length] - a.Pos; float step = a.Speed * dt; if (to.Length() <= step + .02f) a.Leg = (a.Leg + 1) % a.Path.Length; else { a.Pos += to.Normalized() * step; act.Moved = step; } a.Yaw = Mathf.RadToDeg(Mathf.LerpAngle(Mathf.DegToRad(a.Yaw), Mathf.Atan2(to.X, to.Y), 1 - Mathf.Exp(-4 * dt))); }
             act.Step(a.Model.Source.Rig);
         }
+        /// <summary>Steht die Landschaft und ist sie schon gezeichnet?</summary>
+        public bool Standing => turns > 3; int turns;
         public void Turn(float dt)
         {
-            now += dt; Sky.Blow(now); foreach (var s in sails) s.Rotation = new Vector3(0, 0, now * .7f); foreach (var a in cast) { Play(a, dt); crowd.Draw(a.Model, new Transform3D(Basis.FromEuler(Util.Yaw(a.Yaw)), At(a.Pos.X, a.Pos.Y)), a.Act, false, a.Load); } crowd.Flush();
+            turns++; now += dt; Sky.Blow(now); foreach (var s in sails) s.Rotation = new Vector3(0, 0, now * .7f); foreach (var a in cast) { Play(a, dt); crowd.Draw(a.Model, new Transform3D(Basis.FromEuler(Util.Yaw(a.Yaw)), At(a.Pos.X, a.Pos.Y)), a.Act, false, a.Load); } crowd.Flush();
             t += dt * .035f; var at = Util.At(Mid, .4f, Mid); Cam.Position = at + new Vector3(Mathf.Sin(t) * 13f, 7.4f, Mathf.Cos(t) * 13f); Cam.LookAt(at);
             if (planted != Options.Detail) { planted = Options.Detail; scape.Plant(ground, leaf, planted == 0 ? 0 : planted == 1 ? 8 : 18); } grove.Show(Cam, App.I.Sun.GlobalBasis.Z, Grove.Rough * .5f);
         }

@@ -7,6 +7,7 @@
     <AssemblyName>Grenzmark</AssemblyName>
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <InvariantGlobalization>true</InvariantGlobalization>
+    <Optimize>true</Optimize>
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="Tests/**;Build/**;Kapelle/**;Vermittler/**" />

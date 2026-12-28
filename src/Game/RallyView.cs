@@ -24,14 +24,9 @@ namespace Grenzmark.Game
         {
             var c = Util.Team(Me).Lerp(Colors.White, .3f); target = Util.Overlay(c with { A = .85f }); Dye();
             // Was hinter Häusern liegt, schimmert schwach durch
-            var shade = GD.Load<Shader>("res://shaders/trail.gdshader"); trailNear = new ShaderMaterial { Shader = shade }; trailBehind = new ShaderMaterial { Shader = new Shader { Code = shade.Code.Replace("render_mode unshaded,", "render_mode unshaded, depth_test_disabled,") } };
+            trailNear = new ShaderMaterial { Shader = Util.Shade("trail") }; trailBehind = new ShaderMaterial { Shader = Util.Shade("trail", true) };
             trailNear.SetShaderParameter("paint", c with { A = .95f }); trailBehind.SetShaderParameter("paint", c with { A = .2f }); trailBehind.RenderPriority = -1;
-            var home = W.Players[Me]; var a = new Vector2(home.StartX, home.StartY); var early = new Node3D { Position = Vector3.Down * 3 }; AddChild(early); var strip = Strip(a, a + Vector2.One * 3); foreach (var m in new[] { trailNear, trailBehind }) early.AddChild(new MeshInstance3D { Mesh = strip, MaterialOverride = Unseen(m), ExtraCullMargin = 50 });
-            GetTree().CreateTimer(3).Timeout += () => { if (IsInstanceValid(early)) early.QueueFree(); };
         }
-
-        /// <summary>Dieselbe Farbe, nur durchsichtig: So wird sie beim Start vorbereitet, ohne dass etwas zu sehen ist.</summary>
-        static ShaderMaterial Unseen(ShaderMaterial m) { var c = (ShaderMaterial)m.Duplicate(); c.SetShaderParameter("paint", Colors.Transparent); return c; }
         /// <summary>Fahnen und Wege in der Farbe des Spielers, dessen Befehle zu sehen sind.</summary>
         void Dye()
         {

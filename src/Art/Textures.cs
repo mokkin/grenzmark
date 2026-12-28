@@ -5,7 +5,7 @@ namespace Grenzmark.Art
 {
     /// <summary>
     /// Im Code erzeugte Bilder, kachelbar: Rauschen und Wasser. Je Bildpunkt: R = Helligkeit (0,5 = unverändert),
-    /// G/B = Neigung der Oberfläche, A = Lichtnetze. Alle anderen Oberflächen kommen aus Aufnahmen (Ordner „stoffe“).
+    /// G/B = Neigung der Oberfläche, A = Lichtnetze; beim Rauschen sind es vier Körnungen. Alle anderen Oberflächen kommen aus Aufnahmen (Ordner „stoffe“).
     /// </summary>
     public static class Textures
     {
@@ -81,7 +81,7 @@ namespace Grenzmark.Art
                         float u = (x + .5f) / n, v = (y + .5f) / n, a = 0, t = .5f, g = .1f;
                         switch (m)
                         {
-                            case Mat.Grass: { float q = Fbm(u, v, 6, 46, 5), p = N(u + .03f * q, v, 90, 40, 47), c = Fbm(u, v, 24, 48, 3); a = .5f * q + .4f * p; t = .28f + .2f * q + .12f * p + .1f * c; depth = 2.5f; break; }
+                            case Mat.Grass: { float q = Fbm(u, v, 6, 46, 5), p = N(u + .03f * q, v, 90, 40, 47), c = Fbm(u, v, 24, 48, 3); t = .28f + .2f * q + .12f * p + .1f * c; break; }
                             case Mat.Water: { float q = Fbm(u, v, 5, 54, 4), p = Fbm(u + .3f * q, v + .3f * q, 7, 55, 3); a = p; t = q; depth = 3; g = 1 - MathF.Abs(p * 2 - 1); break; }
                             default: a = 0; t = .5f; break;
                         }
@@ -89,6 +89,12 @@ namespace Grenzmark.Art
                     }
             depth *= n / 256f;
             var o = new byte[n * n * 4]; static byte B(float v) => (byte)Math.Clamp(v * 255 + .5f, 0, 255);
+            if (m == Mat.Grass)
+            {
+                // Rauschen: statt der Neigung drei weitere, voneinander unabhängige Körnungen (8, 22 und 58 Zellen je Kachel)
+                for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) { int i = (y * n + x) * 4; float u = (x + .5f) / n, v = (y + .5f) / n; o[i] = B(tone[y * n + x]); o[i + 1] = B(N(u, v, 8, 8, 61)); o[i + 2] = B(N(u, v, 22, 22, 62)); o[i + 3] = B(N(u, v, 58, 58, 63)); }
+                return o;
+            }
             for (int y = 0; y < n; y++) for (int x = 0; x < n; x++)
                 {
                     float dx = (h[y * n + (x + n - 1) % n] - h[y * n + (x + 1) % n]) * depth, dy = (h[(y + 1) % n * n + x] - h[(y + n - 1) % n * n + x]) * depth, l = 1 / MathF.Sqrt(dx * dx + dy * dy + 1); int i = y * n + x;

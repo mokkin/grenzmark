@@ -25,7 +25,12 @@ namespace Grenzmark.Game
         public static bool MouseInside { get; private set; }
         enum Page { Main, Solo, Multi, Lobby, Load, Options, Help, Match, Tapes }
         Page page; string error = "", joinHost, joinPort = Protocol.DefaultPort.ToString(), chat = "";
-        GameClient client; public GameClient Client => client; public Match Match => match; LanBrowser browser; Match match; Camera3D cam; Ui.Canvas canvas; Backdrop scene; bool solo, starting; float scroll;
+        GameClient client; public GameClient Client => client; public Match Match => match; LanBrowser browser; Match match; Camera3D cam; Ui.Canvas canvas; Backdrop scene; Prelude prelude; ImageTexture still; float veil = 1; bool solo, starting; float scroll;
+        /// <summary>Ist das Vorspiel des Starts vorbei?</summary>
+        public bool Staged { get; private set; }
+        public Prelude Prelude => prelude;
+        /// <summary>Geht das Startbild noch in die Landschaft über?</summary>
+        public bool Veiled => still != null;
         /// <summary>Völkertafel: für welchen Platz sie offen ist (−1 = zu) und was darauf angeklickt wurde.</summary>
         int choosing = -1; (int slot, Faction folk)? picked; bool greeted;
         internal GameSetup Planned => setup; GameSetup setup = Fresh(false);
@@ -41,13 +46,12 @@ namespace Grenzmark.Game
         {
             var german = (System.Globalization.CultureInfo)System.Globalization.CultureInfo.InvariantCulture.Clone(); german.NumberFormat.NumberDecimalSeparator = ","; System.Globalization.CultureInfo.CurrentCulture = german;     // „4,2 Felder“, auf jedem Rechner
             I = this; joinHost = Options.LastHost; Icons.Host = this; Icons.Clear();
-            Fabrics.Prepare(); AddChild(new Sound()); AddChild(new Music()); ModelCache.Prepare();
+            Fabrics.Prepare(); still = ImageTexture.CreateFromImage(Fabrics.Title()); AddChild(new Sound()); AddChild(new Music()); ModelCache.Prepare();
             cam = new Camera3D { Fov = 35, Near = .5f, Far = 260 }; AddChild(cam); cam.Current = true;
             Sun = Light(this, out Env);
             var layer = new CanvasLayer(); AddChild(layer);
             canvas = new Ui.Canvas { MouseFilter = Control.MouseFilterEnum.Ignore }; canvas.SetAnchorsPreset(Control.LayoutPreset.FullRect); layer.AddChild(canvas);
-            GetWindow().MinSize = new Vector2I(960, 600);
-            Options.Apply();
+            GetWindow().MinSize = new Vector2I(960, 600); Sun.ShadowEnabled = Options.Shadows; Options.Apply(); GetViewport().Disable3D = true; AddChild(prelude = new Prelude(Options.Shadows));
             var args = OS.GetCmdlineUserArgs();
             string folder = null, part = "menue";
             foreach (var a in args) { if (a.StartsWith("--probelauf=")) folder = a.Substring(12); if (a.StartsWith("--abschnitt=")) part = a.Substring(12); }
@@ -72,7 +76,7 @@ namespace Grenzmark.Game
         {
             if (what == NotificationWMMouseEnter) MouseInside = true; else if (what == NotificationWMMouseExit) MouseInside = false;
         }
-        public override void _ExitTree() { Shutdown(); Online.Part(1500); Showpiece.Clear(); ModelCache.Clear(); Icons.Clear(); Crowd.Clear(); }
+        public override void _ExitTree() { Shutdown(); Online.Part(1500); Showpiece.Clear(); ModelCache.Clear(); Icons.Clear(); Crowd.Clear(); Prelude.Clear(); }
 
         static GameSetup Fresh(bool lan)
         {
@@ -146,14 +150,38 @@ namespace Grenzmark.Game
         {
             Now += (float)delta; Size = GetViewport().GetVisibleRect().Size;
             Ui.Begin(Size);
+            if (prelude != null && prelude.Step()) { Sun.ShadowEnabled = prelude.Shadows; prelude.QueueFree(); prelude = null; if (!Staged) { Staged = true; GetViewport().Disable3D = false; } Shade(Options.Shadows); }
+            if (!Staged) { Overture(); canvas.QueueRedraw(); In.EndFrame(); return; }
             Network(delta);
             if (match != null) match.Frame((float)delta);
             // Eine Schattenstufe genau über dem sichtbaren Bereich: scharf und sparsam
             Sun.DirectionalShadowMaxDistance = match?.Rig == null ? 40 : match.Rig.Distance * 1.75f + 5;
             Sky.Apply(Sun, Env, match == null ? Sky.Evening : Options.Daytime && match.W != null ? .08f + match.W.Tick / (float)Sky.Day : Sky.Noon);
             Showpiece.Rest(); if (match == null && !Bare) { if (scene == null) { scene = new Backdrop { Cam = cam, Folk = Village }; AddChild(scene); } scene.Welcome(Village); scene.Turn((float)delta); } else if (match != null && scene != null) { scene.QueueFree(); scene = null; }
-            Draw();
+            if (veil > 0 && still != null) { if (Bare) veil = 0; else if (scene?.Standing == true) veil -= (float)Math.Min(delta, .05) / .9f; if (match != null || veil <= 0) { veil = 0; still = null; } else Still(Mathf.SmoothStep(0, 1, veil)); }
+            Draw(); if (prelude != null) Ui.Shadow(new Rect(Ui.W / 2 - 300, Ui.H - 34, 600, 24), $"Grafik wird vorbereitet … {(int)(prelude.Share * 100)} %", Ui.Center, Ui.Gold);
             canvas.QueueRedraw(); In.EndFrame();
+        }
+        /// <summary>Schaltet die Schatten um. Beim ersten Mal übersetzt die Grafikkarte dafür andere Zeichenprogramme; bis das Vorspiel sie bereit hat, bleibt alles, wie es ist.</summary>
+        public void Shade(bool on)
+        {
+            if (Sun.ShadowEnabled == on || prelude != null || !Staged) return; if (Prelude.Played(on)) Sun.ShadowEnabled = on; else AddChild(prelude = new Prelude(on));
+        }
+        /// <summary>Was beim Start zu sehen ist, bis das Titelbild steht.</summary>
+        void Overture()
+        {
+            Still(1); float cx = Ui.W / 2, y = Ui.H - 118; Masthead(cx); var bar = new Rect(cx - 210, y, 420, 8); Ui.Fill_(new Rect(bar.x - 1, bar.y - 1, bar.width + 2, bar.height + 2), new Color(.45f, .36f, .20f)); Ui.Fill_(bar, new Color(.07f, .06f, .05f)); Ui.Fill_(new Rect(bar.x, bar.y, bar.width * prelude.Share, bar.height), Ui.Gold);
+            Ui.Label(new Rect(cx - 300, y + 18, 600, 26), "Grafik wird vorbereitet …", Ui.Center); if (prelude.Slow) Ui.Label(new Rect(cx - 300, y + 42, 600, 24), "Das dauert nur beim ersten Start so lange.", Ui.Center, new Color(.80f, .76f, .68f));
+        }
+        /// <summary>Bild einer Burg, das beim Start steht und dann in die Landschaft dahinter übergeht; es füllt das Fenster, was übersteht, fällt weg.</summary>
+        void Still(float show)
+        {
+            if (still == null) return; Vector2 size = still.GetSize(); float k = Mathf.Max(Ui.W / size.X, Ui.H / size.Y); size *= k; Ui.Image(new Rect((Ui.W - size.X) / 2, (Ui.H - size.Y) / 2, size.X, size.Y), still, new Color(1, 1, 1, show));
+            Color none = new Color(.03f, .02f, .01f, 0); Ui.Fade(new Rect(0, 0, Ui.W, 230), none with { A = .62f * show }, none); Ui.Fade(new Rect(0, Ui.H - 260, Ui.W, 260), none, none with { A = .85f * show });
+        }
+        static void Masthead(float cx)
+        {
+            for (int i = 3; i >= 1; i--) Ui.Label(new Rect(cx - 400, 50 + i * 2, 800, 80), "GRENZMARK", Ui.Title, new Color(.12f, .07f, .03f, .75f)); Ui.Label(new Rect(cx - 400, 50, 800, 80), "GRENZMARK", Ui.Title); Ui.Shadow(new Rect(cx - 400, 130, 800, 24), "Siedeln · Aufsteigen · Marksteine halten", Ui.Center, new Color(1, .95f, .85f));
         }
         void Network(double delta)
         {
@@ -178,7 +206,7 @@ namespace Grenzmark.Game
         {
             if (page == Page.Match) { choosing = -1; if (match != null && match.Hud != null) match.Hud.Draw(); return; }
             float cx = Ui.W / 2; if (page != Page.Main) Ui.Fill_(new Rect(0, 0, Ui.W, Ui.H), new Color(.04f, .04f, .05f, .45f));
-            for (int i = 3; i >= 1; i--) Ui.Label(new Rect(cx - 400, 50 + i * 2, 800, 80), "GRENZMARK", Ui.Title, new Color(.12f, .07f, .03f, .75f)); Ui.Label(new Rect(cx - 400, 50, 800, 80), "GRENZMARK", Ui.Title); Ui.Shadow(new Rect(cx - 400, 130, 800, 24), "Siedeln · Aufsteigen · Marksteine halten", Ui.Center, new Color(1, .95f, .85f));
+            Masthead(cx);
             if (error != "") Ui.Shadow(new Rect(cx - 400, 158, 800, 26), error, Ui.Center, new Color(1, .55f, .45f));
             Ui.Live = choosing < 0 && !Inviting; if (Ui.Live && page != Page.Main && page != Page.Lobby && In.Pressed(Key.Escape)) Go(Page.Main);
             switch (page)

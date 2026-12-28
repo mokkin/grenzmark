@@ -68,8 +68,6 @@ namespace Grenzmark.Game
             var decor = (ShaderMaterial)lit.Duplicate(); decor.SetShaderParameter("decor", 1f); int trees = 1; foreach (var e in W.Nodes) if (e.Kind == Kind.Tree) trees++;
             stumps = new Herd { Mesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = Util.ToMesh(Models.Stump()), InstanceCount = trees, VisibleInstanceCount = 0 } }; AddChild(new MultiMeshInstance3D { Multimesh = stumps.Mesh, MaterialOverride = decor, CustomAabb = new Aabb(new Vector3(-10, -10, -400), new Vector3(420, 40, 420)) });
             critters = new Critters(W, Land, Vision, lit); AddChild(critters);
-            // Zeichenvorschrift für Baustellen schon beim Laden übersetzen, unter der Erde und nur kurz: Sonst stockt das Bild beim ersten Hausbau
-            var home = W.Players[Me]; var early = new MeshInstance3D { Mesh = stone, MaterialOverride = Foggy(Util.Shaded("site")), Position = Util.At(home.StartX, -.5f, home.StartY) }; AddChild(early); GetTree().CreateTimer(3).Timeout += () => { if (IsInstanceValid(early)) early.QueueFree(); };
             ping = Flat(pingMat); Muster(); Kindle();
 
             grove = new Grove(); AddChild(grove); foreach (var e in W.Nodes) if (!e.Kind.Fishy()) grove.Add(e, NodePose(e), e.Kind == Kind.Tree || e.Kind == Kind.Berries ? leaf : lit);
@@ -156,9 +154,11 @@ namespace Grenzmark.Game
                 }
             return new StandardMaterial3D { AlbedoTexture = ImageTexture.CreateFromImage(Image.CreateFromData(n, n, false, Image.Format.Rgba8, px)), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, BillboardMode = BaseMaterial3D.BillboardModeEnum.Particles, BillboardKeepScale = true, VertexColorUseAsAlbedo = true, BlendMode = add ? BaseMaterial3D.BlendModeEnum.Add : BaseMaterial3D.BlendModeEnum.Mix, DisableReceiveShadows = true };
         }
+        /// <summary>Stoff für Rauch oder Funken.</summary>
+        internal static StandardMaterial3D Puff(bool glow) => glow ? flame ??= Soft(true) : puff ??= Soft(false);
         static CpuParticles3D Particles(Node3D parent, Vector3 at, Color a, Color b, int amount, float life, float speed, float size, bool add, bool once = false)
         {
-            puff ??= Soft(false); flame ??= Soft(true); quad ??= new QuadMesh { Size = Vector2.One, Material = puff }; quadFlame ??= new QuadMesh { Size = Vector2.One, Material = flame };
+            quad ??= new QuadMesh { Size = Vector2.One, Material = Puff(false) }; quadFlame ??= new QuadMesh { Size = Vector2.One, Material = Puff(true) };
             var ramp = new Gradient(); ramp.SetColor(0, a); ramp.SetColor(1, new Color(b, 0)); ramp.AddPoint(.25f, a.Lerp(b, .3f)); var grow = new Curve(); grow.AddPoint(new Vector2(0, add ? 1f : .35f)); grow.AddPoint(new Vector2(1, add ? .2f : 1f));
             var p = new CpuParticles3D { Mesh = add ? quadFlame : quad, Position = at, Amount = amount, Lifetime = life, Direction = Vector3.Up, Spread = add ? 12 : once ? 80 : 9, InitialVelocityMin = speed * .7f, InitialVelocityMax = speed, Gravity = new Vector3(once ? 0 : .12f, once ? -.3f : add ? .4f : .05f, .04f), ScaleAmountMin = size * .7f, ScaleAmountMax = size, ScaleAmountCurve = grow, ColorRamp = ramp, AngleMin = 0, AngleMax = 360, OneShot = once, Explosiveness = once ? .9f : 0, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, EmissionShape = CpuParticles3D.EmissionShapeEnum.Sphere, EmissionSphereRadius = once ? .6f : add ? .13f : .04f, Preprocess = once ? 0 : life };
             parent.AddChild(p); return p;
