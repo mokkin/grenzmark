@@ -78,7 +78,7 @@ namespace Grenzmark.Game
             if (v.Deck == null) { v.Deck = new Node3D(); AddChild(v.Deck); } v.Deck.Visible = true; v.Deck.Transform = v.Pose; var src = v.Model.Source;
             if (fume && v.Smoke == null && src.Smoke.Count > 0) v.Smoke = Particles(v.Deck, Util.V(src.Smoke[0]), new Color(.26f, .24f, .22f, .42f), new Color(.45f, .44f, .43f), 10, 2.2f, .5f, .34f, false);
             if (burn && v.Fire == null) { var at = Util.V(new V3(.06f, .3f, -.15f * e.Def.Length * Util.F)); v.Deck.AddChild(v.Fire = Blazes.Pyre(at, .30f, .60f, 8, e.Id, lit)); v.Soot = Particles(v.Deck, at + Vector3.Up * .4f, new Color(.13f, .12f, .12f, .72f), new Color(.3f, .29f, .28f), 20, 3.2f, .8f, .95f, false); }
-            if (v.Smoke != null) v.Smoke.Visible = fume; if (v.Fire != null) v.Fire.Visible = v.Soot.Visible = burn;
+            if (fume && v.Blaze == null && src.Flames.Count > 0) v.Deck.AddChild(v.Blaze = Blazes.Node(src.Flames, lit)); if (v.Smoke != null) v.Smoke.Visible = fume; if (v.Blaze != null) v.Blaze.Visible = fume; if (v.Fire != null) v.Fire.Visible = v.Soot.Visible = burn;
         }
 
         // ------------------------------------------------------------ Leute an Bord

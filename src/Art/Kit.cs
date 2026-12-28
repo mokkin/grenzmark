@@ -130,11 +130,15 @@ namespace Grenzmark.Art
             foreach (float k in new[] { .055f, .125f, .195f, .755f, .825f, .895f }) { float q = Wide(k + .035f) * 1.012f, t = r * .040f, d = h * .030f; b.At(x, y + h * k, z).Lathe(Staves, new Rgb(.300f, .222f, .130f, Mat.Bark) * (.80f + .34f * R((int)(k * 100), 3)), 1, 1, (q * .92f, 0), (q + t, d * .5f), (q + t, d * 1.5f), (q * .92f, d * 2)); }
             if (open) for (int i = 0; i < 17; i++) { float a = i * 2.39996f, q = r * .60f * MathF.Sqrt((i + .4f) / 17), v = MeshData.Hash(i, (int)(x * 40)); b.At(x + MathF.Cos(a) * q, y + h * .97f + .020f * (1 - i / 17f) + .008f * v, z + MathF.Sin(a) * q, i * 70, 20 * v).Lathe(7, Rgb.Mix(new Rgb(.40f, .055f, .035f), new Rgb(.52f, .36f, .09f), v * v), 1, 1, (0, -.016f), (.019f, -.008f), (.022f, .004f), (.016f, .016f), (.005f, .013f)); } b.At(0, 0, 0);
         }
+        /// <summary>Kiste: Bretter ringsum auf Eckleisten genagelt, Deckel mit Querleisten.</summary>
         public static void Crate(MeshData b, float x, float y, float z, float w, float yaw = 0)
         {
-            b.At(x, y, z, yaw).Box(w * .92f, w * .9f, w * .92f, Wood); b.Group(x, y, z, yaw); float e = w / 2, t = w * .13f;
-            foreach (int i in new[] { -1, 1 }) foreach (int j in new[] { -1, 1 }) { b.Beam(P(i * e, 0, j * e), P(i * e, w * .92f, j * e), t, t, DarkWood); b.Beam(P(-e, w * (.46f + .43f * j), i * e), P(e, w * (.46f + .43f * j), i * e), t * .8f, t * .8f, DarkWood); b.Beam(P(i * e, w * (.46f + .43f * j), -e), P(i * e, w * (.46f + .43f * j), e), t * .8f, t * .8f, DarkWood); }
-            foreach (int i in new[] { -1, 1 }) b.Beam(P(-e, .05f * w, i * e), P(e, w * .88f, i * e), t * .7f, t * .7f, DarkWood * 1.1f); b.Group();
+            var pale = new Rgb(.300f, .222f, .140f, Mat.Timber); int seed = (int)(x * 977 + z * 463) & 1023; float R(int i) => MeshData.Hash(seed, i + 410); pale *= .82f + .30f * R(0); float e = w / 2, h = w * .90f, t = w * .055f; b.Group(x, y, z, yaw); b.At(0, .003f, 0).Box(w - t * 2.2f, h - t * .6f, w - t * 2.2f, new Rgb(.045f, .034f, .025f)); if (MeshData.Coarse) { b.At(0, 0, 0).Box(w, h, w, pale); b.Group(); return; }
+            for (int s = 0; s < 4; s++)
+            {
+                b.At(0, 0, 0, s * 90); for (int i = 0; i < 4; i++) { float c = h * (i + .5f) / 4; b.Beam(P(-e + (s % 2) * t, c, e - t / 2), P(e - (s % 2) * t, c, e - t / 2), t, h / 4 * .93f, pale * (.80f + .36f * R(s * 4 + i + 1))); } foreach (int q in new[] { -1, 1 }) { b.Beam(P(q * (e - w * .085f), 0, e + t * .45f), P(q * (e - w * .085f), h, e + t * .45f), w * .125f, t * .9f, pale * (.70f + .16f * R(s + 20))); foreach (float k in new[] { .13f, .37f, .63f, .87f }) b.At(0, 0, 0, s * 90).Shake(new[] { P(q * (e - w * .085f) - w * .014f, h * k, e + t * .93f), P(q * (e - w * .085f), h * k + w * .014f, e + t * .93f), P(q * (e - w * .085f) + w * .014f, h * k, e + t * .93f), P(q * (e - w * .085f), h * k - w * .014f, e + t * .93f) }, new[] { (0f, 0f), (.01f, 0f), (.01f, .01f), (0f, .01f) }, P(0, 0, 1), new Rgb(.060f, .052f, .046f), 0); }
+            }
+            b.At(0, 0, 0); for (int i = 0; i < 4; i++) { float c = -e + w * (i + .5f) / 4; b.Beam(P(-e - t * .4f, h + t * .4f, c), P(e + t * .4f, h + t * .4f, c), w / 4 * .94f, t * .9f, pale * (.88f + .34f * R(i + 30))); } foreach (int q in new[] { -1, 1 }) b.Beam(P(q * w * .30f, h + t * 1.2f, -e), P(q * w * .30f, h + t * 1.2f, e), w * .11f, t * .8f, pale * .80f); b.Group();
         }
         /// <summary>Sack: zugebunden mit Strick und Rüsche oder, wenn etwas darin zu sehen sein soll, offen mit umgeschlagenem Rand.</summary>
         public static void Sack(MeshData b, float x, float y, float z, float s = .14f, int seed = 1, Rgb? fill = null)
@@ -187,6 +191,11 @@ namespace Grenzmark.Art
                 if (!dead) for (int k = from; k < b.Col.Count; k++) { var o = b.Pos[k]; float g = MeshData.Hash((int)MathF.Round(o.X * 260), (int)MathF.Round(o.Z * 260 + o.Y * 610)); b.Col[k] = (g < .45f ? Rgb.Mix(new Rgb(.055f, .010f, .004f), new Rgb(.90f, .150f, .014f), g / .45f) : Rgb.Mix(new Rgb(.90f, .150f, .014f), new Rgb(1, .52f, .10f), (g - .45f) / .55f)).As(Mat.Glow); }
             }
             b.At(0, 0, 0);
+        }
+        /// <summary>Flamme aus drei Zungen für Fackeln, die sich mit einer Figur bewegen: unten gelb, an den Spitzen rot.</summary>
+        public static void Lick(MeshData b, float x, float y, float z, V3 up, float r, float h)
+        {
+            Rgb G(float a, float c, float d) => new Rgb(a, c, d, Mat.Glow); for (int i = 0; i < (MeshData.Coarse ? 1 : 3); i++) { float a = i * 2.09f + .5f, k = i == 0 ? 1 : .66f, o = i == 0 ? 0 : r * .5f; var out_ = P(MathF.Cos(a), 0, MathF.Sin(a)); if (MathF.Abs(up.Y) < .7f) out_ = P(MathF.Cos(a), MathF.Sin(a), 0); b.At(0, 0, 0).Spun(P(x, y, z) + out_ * o, up + out_ * (i == 0 ? .10f : .24f), 7, (0, r * .45f * k, G(1f, .56f, .13f)), (h * .20f * k, r * .92f * k, G(1f, .50f, .09f)), (h * .46f * k, r * .68f * k, G(1f, .32f, .045f)), (h * .74f * k, r * .32f * k, G(.90f, .17f, .020f)), (h * k, 0, G(.55f, .06f, .010f))); }
         }
         public static void Torch(MeshData b, float x, float y, float z) { b.At(0, 0, 0).Limb(P(x, y, z), P(x, y + .5f, z), .02f, .026f, DarkWood, 6); b.At(x, y + .47f, z).Cone(.035f, .06f, .07f, 7, Iron * .5f); b.At(x, y + .535f, z).Blob(.044f, .020f, .044f, new Rgb(.62f, .13f, .016f, Mat.Glow), 2, .2f, 7); b.At(0, 0, 0); b.Flame(x, y + .53f, z, .150f, .270f); }
         public static void Paving(MeshData b, float x0, float z0, float x1, float z1, int seed, float size = .34f)

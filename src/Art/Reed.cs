@@ -49,7 +49,7 @@ namespace Grenzmark.Art
         }
 
         /// <summary>Lage der Oberfläche entlang der Fläche gemessen, damit Halme an Kanten und Stufen nicht verzerrt werden: u quer von der Mitte aus, v abwärts.</summary>
-        static Func<int, int, (float, float)> Along(V3[,] p)
+        public static Func<int, int, (float, float)> Along(V3[,] p)
         {
             int a = p.GetLength(0), b = p.GetLength(1), mid = b / 2; var u = new float[a, b]; var v = new float[a, b];
             for (int i = 0; i < a; i++) { u[i, mid] = p[i, mid].Z; for (int c = mid + 1; c < b; c++) u[i, c] = u[i, c - 1] + (p[i, c] - p[i, c - 1]).Length(); for (int c = mid - 1; c >= 0; c--) u[i, c] = u[i, c + 1] - (p[i, c] - p[i, c + 1]).Length(); }

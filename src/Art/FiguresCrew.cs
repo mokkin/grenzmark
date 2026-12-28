@@ -46,7 +46,7 @@ namespace Grenzmark.Art
         static void Firemen(Model m, Rgb team, int v)
         {
             Workman(m, v, Tarred, team, "lederkappe", Strapped * .7f, false, "aermel", Tarred * .95f).Cowl("kragen", team, team * .6f).Buckle(Iron * .7f, Strapped).Knife(98, Strapped * .7f);
-            Workman(m, v + 1, new Rgb(0x6A5848, Mat.Wool), team, "bundhaube", Linen * .7f).Strap(1, .017f, team * .9f).Pouch(-108, 1.1f, Strapped * .8f).Hold(true, d => { Haft(d, -.12f, .34f, .0125f, DarkWood); d.At(0, 0, .37f).Blob(.034f, .034f, .055f, new Rgb(0x2A2018, Mat.Cloth), 2, .15f, 9); d.At(0, 0, .43f).Blob(.026f, .026f, .055f, new Rgb(0xFFB040, Mat.Glow), 4, .25f, 9); });
+            Workman(m, v + 1, new Rgb(0x6A5848, Mat.Wool), team, "bundhaube", Linen * .7f).Strap(1, .017f, team * .9f).Pouch(-108, 1.1f, Strapped * .8f).Hold(true, d => { Haft(d, -.12f, .34f, .0125f, DarkWood); d.At(0, 0, .37f).Blob(.034f, .034f, .055f, new Rgb(0x2A2018, Mat.Cloth), 2, .15f, 9); Lick(d, 0, 0, .392f, P(0, 0, 1), .036f, .135f); });
         }
         /// <summary>Büchsenmeister mit Wischer und Lunte auf der Donnerkogge.</summary>
         static void Gunners(Model m, Rgb team, int v)

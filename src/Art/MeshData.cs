@@ -254,6 +254,17 @@ namespace Grenzmark.Art
             }
             return this;
         }
+        /// <summary>Drehkörper um eine beliebige Achse mit eigener Farbe je Ring: Tauwicklungen, gedrechselte Pfosten. s läuft längs, r ist der Halbmesser.</summary>
+        public MeshData Spun(V3 at, V3 axis, int n, params (float s, float r, Rgb c)[] p)
+        {
+            n = Seg(n); axis = axis.Normalized(); var x = V3.Cross(MathF.Abs(axis.Y) > .9f ? new V3(0, 0, 1) : new V3(0, 1, 0), axis).Normalized(); var y = V3.Cross(axis, x);
+            void Corner(int j, int e)
+            {
+                float a = MathF.PI * 2 * e / n; var o = x * MathF.Cos(a) + y * MathF.Sin(a); int lo = Math.Max(0, j - 1), hi = Math.Min(p.Length - 1, j + 1); float slope = (p[hi].r - p[lo].r) / MathF.Max(1e-4f, p[hi].s - p[lo].s); Put(T(at + axis * p[j].s + o * p[j].r), Dir((o - axis * Math.Clamp(slope, -4, 4)).Normalized()), p[j].c, (p[j].s, a * MathF.Max(p[0].r, .01f)));
+            }
+            for (int i = 0; i + 1 < p.Length; i++) for (int k = 0; k < n; k++) { if (p[i].r > 1e-5f) { Corner(i, k); Corner(i, k + 1); Corner(i + 1, k + 1); } if (p[i + 1].r > 1e-5f) { Corner(i, k); Corner(i + 1, k + 1); Corner(i + 1, k); } }
+            return this;
+        }
         /// <summary>Kegelstumpf mit Deckeln.</summary>
         public MeshData Cone(float r0, float r1, float h, int n, Rgb c) => Lathe(n, c, 1, 1, (0, 0), (r0, 0), (r1, h), (0, h));
         /// <summary>Runder, sich verjüngender Arm/Ast/Stab zwischen zwei Punkten.</summary>
