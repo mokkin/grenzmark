@@ -135,7 +135,8 @@ namespace Grenzmark.Art
         /// <summary>Brustwehr mit Zinnen entlang einer Kante.</summary>
         static void Parapet(MeshData b, int side, float from, float to, float y, float face, int seed)
         {
-            var m = Turn(side, (from + to) / 2, y, face - .075f); b.At(m.X, m.Y, m.Z, FaceYaw[side]).Box(to - from, .15f, .15f, Stone * .96f); int n = Math.Max(1, (int)MathF.Round((to - from) / .5f)); float w = (to - from) / n;
+            int q = Math.Max(1, (int)MathF.Round((to - from) / .33f)); float u = (to - from) / q; for (int i = 0; i < q; i++) { var m = Turn(side, from + (i + .5f) * u, y, face - .075f); b.At(m.X, m.Y, m.Z, FaceYaw[side]).Block(u * .985f, .15f, .15f, Rock * (.90f + .14f * MeshData.Hash(seed + side * 9, i + 40)), seed + i + side * 11, .05f); }
+            int n = Math.Max(1, (int)MathF.Round((to - from) / .5f)); float w = (to - from) / n;
             for (int i = 0; i < n; i++) { var p = Turn(side, from + (i + .5f) * w, y + .13f, face - .07f); b.At(p.X, p.Y, p.Z, FaceYaw[side]).Block(MathF.Min(.29f, w * .6f), .24f, .17f, Rock * 1.04f, seed + i + side * 5, .05f); p.Y += .225f; b.At(p.X, p.Y, p.Z, FaceYaw[side]).Block(MathF.Min(.33f, w * .68f), .05f, .21f, Rock * 1.12f, seed + i + side * 5 + 50, .05f); }
         }
         static void Slabs(MeshData b, float x0, float z0, float x1, float z1, float y, int seed, float size = .33f)

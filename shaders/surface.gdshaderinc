@@ -54,7 +54,7 @@ void fragment() {
 		// Stehendes Wasser in Gräben, Brunnen und Trögen. Sehr dunkle Flächen sind Pech: zäh und fast ohne Wellen.
 		vec2 p = world.xz;
 		float stir = smoothstep(0.03, 0.10, COLOR.g);
-		vec2 a = texture(detail, vec3(p * 0.62 + vec2(0.020, 0.013) * TIME * stir, RIPPLES)).gb * 2.0 - 1.0, b = texture(detail, vec3(p.yx * 1.15 - vec2(0.017, 0.024) * TIME * stir, RIPPLES)).gb * 2.0 - 1.0;
+		vec2 a = texture(detail, vec3(p * mix(0.17, 0.62, stir) + vec2(0.020, 0.013) * TIME * stir, RIPPLES)).gb * 2.0 - 1.0, b = texture(detail, vec3(mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p.yx * mix(0.29, 1.15, stir) - vec2(0.017, 0.024) * TIME * stir, RIPPLES)).gb * 2.0 - 1.0;
 		vec2 tilt = vec2(a.x - b.y, b.x - a.y) * mix(0.045, 0.12, stir);
 		vec3 up = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz + vec3(tilt.x, 0.0, tilt.y)), eye = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
 		float mirror = (0.04 + 0.96 * pow(1.0 - clamp(dot(up, eye), 0.0, 1.0), 3.4)) * mix(0.55, 1.0, stir), scum = stir * smoothstep(0.50, 0.62, texture(detail, vec3(p * 0.33, NOISE)).r) * smoothstep(0.35, 0.60, texture(detail, vec3(p * 2.3, NOISE)).r) * step(world.y, -0.1);
