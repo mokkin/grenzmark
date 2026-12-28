@@ -4,10 +4,18 @@ float murk(vec3 p) {
 	vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(mix(mote(i), mote(i + vec3(1, 0, 0)), f.x), mix(mote(i + vec3(0, 1, 0)), mote(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(mote(i + vec3(0, 0, 1)), mote(i + vec3(1, 0, 1)), f.x), mix(mote(i + vec3(0, 1, 1)), mote(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }
-// Erzadern: schmale Grate eines räumlichen Rauschens, mal breiter, mal unterbrochen
+// Gang im Gestein: ebene, leicht verworfene Platten im Abstand gap. An der Oberfläche erscheinen sie als kantige Linien, breit, wo der Fels flach angeschnitten ist
+float seam(vec3 p, vec3 dir, float gap, float warp, float wide, float blur) {
+	float q = dot(p, dir) / gap + warp, k = floor(q), h = fract(sin(k * 127.1 + gap * 311.7) * 43758.55), w = wide * (0.35 + 1.4 * h * h);
+	return (1.0 - smoothstep(w, w + blur, abs(fract(q) - 0.5 + (h - 0.5) * 0.5) * gap)) * min(1.0, 2.4 * w / blur);
+}
+// Silber: wenige kräftige Gänge, schräg dazu schmalere und haarfeine Risse, alle vielfach unterbrochen und körnig
 float lode(vec3 p) {
-	float m = murk(p * 11.0), n = murk(p * vec3(2.4, 3.4, 2.4)) * 0.75 + 0.25 * murk(p * 5.5 + 3.0);
-	return (1.0 - smoothstep(0.010, 0.035 + 0.045 * m, abs(n - 0.5 + (m - 0.5) * 0.10))) * smoothstep(0.25, 0.50, murk(p * 4.0 + 9.0));
+	float m = murk(p * 11.0), f = murk(p * 29.0), blur = max(length(dFdx(p)), length(dFdy(p))) * 0.7 + 0.002, warp = (murk(p * 3.1 + 3.0) - 0.5) * 0.85 + (m - 0.5) * 0.30 + (f - 0.5) * 0.10;
+	float main = seam(p, vec3(0.620, 0.550, 0.559), 0.34, warp, 0.0100, blur) * smoothstep(0.38, 0.56, murk(p * 3.7 + 9.0));
+	float side = seam(p, vec3(-0.702, 0.381, 0.602), 0.27, warp * 1.2 + 0.3, 0.0050, blur) * smoothstep(0.46, 0.62, murk(p * 4.3 + 21.0));
+	float hair = seam(p, vec3(0.100, 0.861, -0.499), 0.15, warp * 1.7, 0.0018, blur) * smoothstep(0.44, 0.60, murk(p * 5.0 + 33.0));
+	return clamp(max(main, max(side * 0.85, hair * 0.60)) * (0.50 + f), 0.0, 1.0);
 }
 void fragment() {
 #ifdef SITE

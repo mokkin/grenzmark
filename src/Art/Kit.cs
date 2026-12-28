@@ -223,6 +223,19 @@ namespace Grenzmark.Art
             for (int i = 0; i < n; i++) { float k = 1 - MathF.Abs(i + .5f - n / 2f) / n; a.Limb(Q(i), Q(i + 1), .010f + .010f * k, .010f + .010f * k, wood, 5); }
             a.Limb(Q(n / 2 - 1), Q(n / 2 + 1), .024f, .024f, Leather, 6); a.Beam(Q(0), P(x, y, z - .05f), .006f, .006f, new Rgb(0xEDE6D0)); a.Beam(Q(n), P(x, y, z - .05f), .006f, .006f, new Rgb(0xEDE6D0)); Arrow(a, P(x + .015f, y, z - .06f), P(x + .015f, y, z + r * .75f));
         }
+        /// <summary>Laterne ab der Unterkante y: Teller, Scheiben aus Horn zwischen Eisenstäben, Dach mit Rauchloch und Ring. Tags stehen die Scheiben matt, nachts leuchten sie.</summary>
+        public static void Lamp(MeshData b, float x, float y, float z, float r, float h, Rgb frame, int n = 6)
+        {
+            if (MeshData.Coarse) { b.At(x, y, z).Cone(r, r, h * .7f, n, Glazing); b.At(x, y + h * .7f, z).Cone(r * 1.3f, r * .2f, h * .3f, n, frame); b.At(0, 0, 0); return; }
+            V3 Q(int i, float k, float at) { float a = (i + .5f) * MathF.PI * 2 / n; return P(MathF.Sin(a) * r * k, h * at, MathF.Cos(a) * r * k); }
+            b.At(x, y, z).Lathe(n * 2, frame, 1, 1, (0, 0), (r * 1.22f, 0), (r * 1.26f, h * .025f), (r * 1.22f, h * .055f), (r * .98f, h * .085f), (0, h * .085f)); for (int i = 0; i < n; i++)
+            {
+                V3 c = Q(i, .94f, .08f), d = Q(i + 1, .94f, .08f), e = Q(i, .86f, .70f), f = Q(i + 1, .86f, .70f); var o = (c + d) * .5f; o.Y = 0; b.Shake(c, d, f, e, o.Normalized(), o.Normalized(), Glazing, (0, 0), (.02f, 0), (.02f, .05f), (0, .05f), i * .07f);
+                b.Limb(Q(i, 1, .06f), Q(i, .92f, .72f), r * .085f, r * .075f, frame, 5); b.Limb(Q(i, .975f, .40f), Q(i + 1, .975f, .40f), r * .045f, r * .045f, frame, 4);
+            }
+            b.Lathe(n * 2, frame, 1, 1, (0, h * .69f), (r * 1.10f, h * .69f), (r * 1.20f, h * .715f), (r * .72f, h * .83f), (r * .44f, h * .885f), (r * .44f, h * .94f), (r * .58f, h * .95f), (r * .20f, h * 1.0f), (0, h * 1.005f));
+            var ring = new (V3 p, float a, float b)[9]; for (int i = 0; i < 9; i++) { float a = i * MathF.PI / 4; ring[i] = (P(MathF.Sin(a) * r * .30f, h * 1.0f + r * .30f - MathF.Cos(a) * r * .30f, 0), r * .055f, r * .055f); } b.Tube(frame, 5, ring); b.At(0, 0, 0);
+        }
         /// <summary>Pfeil mit Spitze und drei Federn; fat macht ihn für den Flug kräftiger.</summary>
         public static void Arrow(MeshData a, V3 p, V3 q, float fat = 1)
         {

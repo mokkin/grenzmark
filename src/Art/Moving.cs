@@ -105,8 +105,7 @@ namespace Grenzmark.Art
         }
         static void Lantern(Model m, float x, float y, float z)
         {
-            var d = Mover(m, x, y, z, Motion.Sway); var c = Iron * .5f; d.Limb(P(0, 0, 0), P(0, -.07f, 0), .005f, .005f, c, 4); d.At(0, -.1f, 0).Cone(.045f, .006f, .035f, 6, c); d.At(0, -.17f, 0).Cone(.026f, .03f, .07f, 6, new Rgb(0xFFC86A, Mat.Glow)); d.At(0, -.18f, 0).Cone(.038f, .036f, .014f, 6, c);
-            for (int i = 0; i < 6; i++) { float a = i * 1.047f; d.At(0, 0, 0).Limb(P(MathF.Cos(a) * .033f, -.17f, MathF.Sin(a) * .033f), P(MathF.Cos(a) * .036f, -.1f, MathF.Sin(a) * .036f), .004f, .004f, c, 4); }
+            var d = Mover(m, x, y, z, Motion.Sway); var c = Iron * .5f; d.Limb(P(0, 0, 0), P(0, -.07f, 0), .005f, .005f, c, 4); Lamp(d, 0, -.180f, 0, .031f, .120f, c);
         }
         static float Mathx(float t, float a, float b, float from, float to) => from + (to - from) * (t - a) / (b - a);
         /// <summary>Aushängeschild an einem Ausleger; yaw zeigt von der Wand weg. trade: 0 Scheibe, 1 Hammer, 2 Brezel, 3 Krug.</summary>

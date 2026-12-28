@@ -195,6 +195,18 @@ namespace Grenzmark.Game
                 if (name != "tafel" && OS.GetEnvironment("NUR") is string only && only != "" && !Array.Exists(only.Split('|'), name.Contains)) return; foreach (var c in root.GetChildren()) c.QueueFree();
                 var ground = new Art.MeshData(); ground.At(0, -.1f, 0).Box(40, .1f, 40, new Art.Rgb(0x86A552, Art.Mat.Grass)); root.AddChild(new MeshInstance3D { Mesh = Util.ToMesh(ground), MaterialOverride = lit });
                 foreach (var (k, o, f, v, x, z, yaw) in set) if (ModelCache.Get(k, o, f, v).Source.Rig != null) crowd.Draw(ModelCache.Get(k, o, f, v), new Transform3D(Basis.FromEuler(Util.Yaw(yaw)), Util.At(x, 0, z)), Until(k, k == Kind.Lord ? v : v + 3, 1 + v, (a, t) => { a.Job = (Art.Models.Job)(v % 4); a.Bridge = v == 1 ? 1 : 0; })); else { var n = new Node3D { Position = Util.At(x, 0, z), Rotation = Util.Yaw(yaw) }; root.AddChild(n); ModelCache.Spawn(ModelCache.Get(k, o, f, v), n, k == Kind.Tree || k == Kind.Berries ? leaf : Defs.Get(k).Tilled ? Util.Grown(k) : lit); if (k == Kind.Pitch && OS.GetEnvironment("BRAND") != "") n.AddChild(Blazes.Pool(v, (int)(x * 7) + 50, lit)); }
+                // VOEGEL=1: Möwen und Gänse in verschiedenen Lagen des Flügelschlags, davor Hühner, Enten und Falter
+                if (OS.GetEnvironment("VOEGEL") != "")
+                {
+                    void Part(Art.MeshData d, Transform3D at) => root.AddChild(new MeshInstance3D { Mesh = Util.ToMesh(d), MaterialOverride = lit, Transform = at });
+                    for (int g = 0; g < 8; g++)
+                    {
+                        bool gull = g < 4; float beat = new[] { .20f, .55f, -.35f, .12f }[g % 4], tip = new[] { -.30f, .15f, -.60f, -.25f }[g % 4], root_ = gull ? .016f : .030f, arm_ = gull ? .115f : .157f; var body = new Transform3D(Basis.FromEuler(Util.Yaw(new[] { 180, 150, 90, 20 }[g % 4])), Util.At((g - 3.5f) * .8f, .75f, 0));
+                        Part(gull ? Art.Models.GullBody() : Art.Models.GooseBody(), body); foreach (int side in new[] { 1, -1 }) { var arm = body * new Transform3D(new Basis(Vector3.Back, beat * side), new Vector3(root_ * side, gull ? .012f : .020f, 0)); Part(gull ? Art.Models.GullWing(0, side) : Art.Models.GooseWing(0, side), arm); Part(gull ? Art.Models.GullWing(1, side) : Art.Models.GooseWing(1, side), arm * new Transform3D(new Basis(Vector3.Back, tip * side), new Vector3(arm_ * side, 0, 0))); }
+                    }
+                    for (int g = 0; g < 5; g++) foreach (int k in new[] { 0, 1 }) Part(g < 3 ? Art.Models.Hen(g) : Art.Models.Duck(g - 3), new Transform3D(Basis.FromEuler(Util.Yaw(k == 0 ? 110 : 215)), Util.At((g - 2) * .55f + k * .27f, .01f, -.9f)));
+                    foreach (int side in new[] { 1, -1 }) Part(Art.Models.Moth(), new Transform3D(side > 0 ? new Basis(Vector3.Back, .5f) : new Basis(Vector3.Up, Mathf.Pi) * new Basis(Vector3.Back, .5f), Util.At(1.6f, .1f, -.9f)));
+                }
                 int tris = 0; foreach (var e in set) foreach (var me in ModelCache.Get(e.k, e.owner, e.f, e.v).Meshes) tris += me.SurfaceGetArrayIndexLen(0) / 3; GD.Print($"  Info: {name} {tris / set.Count} Dreiecke je Modell"); crowd.Flush();
                 // NAH=x,y,z,Abstand[,Neigung[,Drehung]] holt einen Punkt des Aufbaus heran, mehrere durch Strichpunkt getrennt
                 float turn = 0; int shot = 0; var views = OS.GetEnvironment("NAH") is string near && near != "" ? near.Split(';') : new[] { "" };

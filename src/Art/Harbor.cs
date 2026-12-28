@@ -68,7 +68,7 @@ namespace Grenzmark.Art
 
             // Leuchtfeuer auf dem Kopf des Stegs
             b.Group(.42f, PierTop, 1.3f); foreach (int q in Sides) foreach (int r in Sides) { b.At(0, 0, 0).Beam(P(q * .11f, -.02f, r * .11f), P(q * .06f, .86f, r * .06f), .032f, .032f, DarkWood * 1.15f); b.Beam(P(q * .1f, .1f, r * .1f), P(-q * .08f, .45f, r * .083f), .018f, .018f, DarkWood); b.Beam(P(r * .083f, .45f, q * .08f), P(r * .07f, .8f, -q * .065f), .018f, .018f, DarkWood); b.Limb(P(q * .06f, .9f, r * .06f), P(q * .06f, 1.06f, r * .06f), .009f, .009f, Iron * .5f, 5); }
-            b.At(0, .86f, 0).Box(.22f, .035f, .22f, Wood); b.At(0, .9f, 0).Lathe(8, Glow, 1, 1, (0, 0), (.045f, .01f), (.05f, .1f), (.03f, .15f), (0, .155f)); b.At(0, 1.06f, 0, 45).Cone(.13f, .008f, .11f, 4, s.Roof * .9f); b.At(0, 1.18f, 0).Blob(.014f, .02f, .014f, Brass, 0, 0, 6); b.Group();
+            b.At(0, .86f, 0).Box(.22f, .035f, .22f, Wood); Lamp(b, 0, .895f, 0, .046f, .175f, Iron * .55f); b.At(0, 1.06f, 0, 45).Cone(.13f, .008f, .11f, 4, s.Roof * .9f); b.At(0, 1.18f, 0).Blob(.014f, .02f, .014f, Brass, 0, 0, 6); b.Group();
 
             // Netz zum Trocknen, Fässer, Kisten, Fischkorb, Taurolle, Anker
             foreach (float z in new[] { -.27f, .24f }) b.At(0, 0, 0).Limb(P(-1.41f, PierTop - .05f, z), P(-1.41f, PierTop + .64f, z), .019f, .015f, Wood * .8f, 6); b.Limb(P(-1.41f, PierTop + .6f, -.3f), P(-1.41f, PierTop + .6f, .27f), .011f, .011f, Wood * .8f, 5);
@@ -108,13 +108,6 @@ namespace Grenzmark.Art
             Inside(b, l, -.02f, Pine * .75f, 7, .05f, .95f); Deck(b, l, -.02f, .05f, .95f, Pine * .7f); Rail(b, l, .026f, .018f, Oak * .8f); foreach (float z in new[] { -.24f, .02f, .24f }) { float x = l.Side(l.U(z), .045f, 1).X; b.At(0, .04f, z).Box(x * 1.96f, .014f, .07f, Pine); }
             foreach (int s in Sides) { b.At(0, 0, 0).Limb(P(s * .05f, .062f, -.4f), P(s * .075f, .066f, .2f), .0085f, .0085f, Shaft, 5); b.Beam(P(s * .075f, .066f, .2f), P(s * .085f, .068f, .38f), .034f, .009f, Shaft * 1.05f); } b.At(.03f, -.01f, -.12f).Cone(.028f, .036f, .05f, 8, Wood); b.At(0, 0, 0);
         }
-        /// <summary>Ruhende Möwe.</summary>
-        static void Gull(MeshData b, V3 at, float yaw)
-        {
-            var white = new Rgb(0xEDEBE4); var gray = new Rgb(0xA4ACB2); b.Group(at.X, at.Y + .035f, at.Z, yaw); b.At(0, .012f, 0, 0, -12).Blob(.028f, .029f, .062f, white, 0, 0, 9); b.At(0, .055f, .045f).Blob(.019f, .019f, .022f, white, 0, 0, 8); b.At(0, 0, 0).Limb(P(0, .052f, .062f), P(0, .046f, .092f), .006f, .002f, new Rgb(0xE8A838), 5);
-            foreach (int s in Sides) { b.At(s * .022f, .02f, -.012f, s * -4, -10).Blob(.011f, .023f, .062f, gray, 0, 0, 7); b.At(0, 0, 0).Limb(P(s * .02f, .018f, -.055f), P(s * .012f, .012f, -.1f), .009f, .002f, Dark, 5); b.Limb(P(s * .011f, -.012f, .002f), P(s * .011f, -.036f, .004f), .003f, .003f, new Rgb(0xD98E48), 4); b.At(s * .015f, .06f, .055f).Blob(.003f, .003f, .003f, Dark, 0, 0, 4); } b.At(0, 0, 0).Triangle(P(0, .008f, -.05f), P(-.022f, .002f, -.09f), P(.022f, .002f, -.09f), P(0, -1, 0), white); b.Group();
-        }
-
         /// <summary>Fischreuse: zwei Flechtzäune leiten den Schwarm in eine runde Kammer, darüber hängt der Fangkorb am Dreibein.</summary>
         static void Creel(Model m, Rgb team, int v)
         {

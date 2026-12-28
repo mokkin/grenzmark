@@ -10,7 +10,7 @@ namespace Grenzmark.Game
     sealed partial class Critters : Node3D
     {
         readonly World w; readonly Terrain land; readonly Vision vision; readonly Material lit; readonly int n;
-        readonly Batch[] hens = new Batch[3], ducks = new Batch[2]; readonly Batch bird, birdWing; readonly Batch[] moth = new Batch[3]; readonly Batch glow;
+        readonly Batch[] hens = new Batch[3], ducks = new Batch[2]; readonly Batch goose; readonly Batch[] gooseWing = new Batch[4]; readonly Batch[] moth = new Batch[3]; readonly Batch glow;
         struct Spot { public float X, Y, R, P; public int V; }
         readonly List<Spot> pond = new List<Spot>(), meadow = new List<Spot>(), dusk = new List<Spot>();
         float now;
@@ -20,7 +20,7 @@ namespace Grenzmark.Game
             w = world; land = terrain; vision = v; lit = mat; n = w.Size;
             Batch B(MeshData d, Material m = null) => new Batch(this, Util.ToMesh(d), m ?? lit);
             for (int i = 0; i < 3; i++) hens[i] = B(Models.Hen(i)); for (int i = 0; i < 2; i++) ducks[i] = B(Models.Duck(i));
-            var dark = new Rgb(0x4A4440, Mat.Fur); bird = B(Models.Bird(dark)); birdWing = B(Models.Wing(dark));
+            goose = B(Models.GooseBody()); for (int i = 0; i < 4; i++) gooseWing[i] = B(Models.GooseWing(i % 2, i < 2 ? 1 : -1));
             for (int i = 0; i < 3; i++) { var m = (ShaderMaterial)Util.Lit(i == 0 ? new Color(1, .95f, .8f) : i == 1 ? new Color(1, .62f, .2f) : new Color(.5f, .66f, 1)); foreach (var q in new[] { "fog_map", "fog_scale" }) m.SetShaderParameter(q, ((ShaderMaterial)lit).GetShaderParameter(q)); moth[i] = B(Models.Moth(), m); }
             glow = B(new MeshData().Blob(.022f, .022f, .022f, new Rgb(0xD8FF6A, Mat.Glow), 0, 0, 5));
             var rng = new Random(23); float R() => (float)rng.NextDouble();
@@ -54,18 +54,19 @@ namespace Grenzmark.Game
             foreach (var h in hens) h.Flush();
             foreach (var s in pond) { if (!Near(s.X, s.Y)) continue; float a = now * .11f / s.R + s.P, x = s.X + Mathf.Cos(a) * s.R, y = s.Y + Mathf.Sin(a * .9f) * s.R * .8f; if (land.Height(x, y) > Terrain.WaterLevel - .04f) continue; ducks[s.V].Add(Pose(x, Terrain.WaterLevel + .004f * Mathf.Sin(now * 2 + s.P), y, Mathf.Atan2(-Mathf.Sin(a) * s.R, Mathf.Cos(a * .9f) * s.R * .72f), 0, 1.15f)); }
             foreach (var d in ducks) d.Flush();
-            // Schwärme ziehen in Keilform über die Karte
+            // Graugänse ziehen in Keilform über die Karte; jede schlägt etwas später als ihre Vorderfrau
             if (Sky.Night < .5f)
                 for (int f = 0; f < 4; f++)
                 {
-                    float t = now * 1.7f + f * 47, len = n + 30, run = t % len - 15; int lap = (int)(t / len); float dir = MeshData.Hash(f, lap) * 6.283f; var o = new Vector2(n / 2f + (MeshData.Hash(f + 9, lap) - .5f) * n * .7f, n / 2f + (MeshData.Hash(f + 19, lap) - .5f) * n * .7f); var fwd = new Vector2(Mathf.Sin(dir), Mathf.Cos(dir)); var side = new Vector2(fwd.Y, -fwd.X); int c = 5 + f % 3 * 2;
+                    float t = now * 2.9f + f * 47, len = n + 30, run = t % len - 15; int lap = (int)(t / len); float dir = MeshData.Hash(f, lap) * 6.283f; var o = new Vector2(n / 2f + (MeshData.Hash(f + 9, lap) - .5f) * n * .7f, n / 2f + (MeshData.Hash(f + 19, lap) - .5f) * n * .7f); var fwd = new Vector2(Mathf.Sin(dir), Mathf.Cos(dir)); var side = new Vector2(fwd.Y, -fwd.X); int c = 5 + f % 3 * 2;
                     for (int i = 0; i < c; i++)
                     {
-                        int row = (i + 1) / 2; var at = o + fwd * (run - n / 2f - row * .55f) + side * ((i % 2 * 2 - 1) * row * .5f + .1f * Mathf.Sin(now * .8f + i)); if (!Near(at.X, at.Y)) continue; float h = 5.2f + f * .5f + .15f * Mathf.Sin(now * 1.1f + i * 1.7f), beat = Mathf.Sin(now * 9 + i * 1.3f) * (Mathf.Sin(now * .7f + i) > -.3f ? .75f : .12f); var body = Pose(at.X, h, at.Y, dir);
-                        bird.Add(body); birdWing.Add(body * new Transform3D(new Basis(Vector3.Back, beat), new Vector3(.02f, .01f, 0))); birdWing.Add(body * new Transform3D(new Basis(Vector3.Up, Mathf.Pi) * new Basis(Vector3.Back, beat), new Vector3(-.02f, .01f, 0)));
+                        int row = (i + 1) / 2; float own = MeshData.Hash(i + f * 13, 5); var at = o + fwd * (run - n / 2f - row * .62f - .12f * own) + side * ((i % 2 * 2 - 1) * row * .66f + .07f * Mathf.Sin(now * .8f + i)); if (!Near(at.X, at.Y)) continue;
+                        float phase = now * (15.5f + .8f * own) - row * 1.1f + own * 2, beat = .10f + .52f * Mathf.Sin(phase), tip = -.16f + .46f * Mathf.Sin(phase - .95f), h = 5.2f + f * .5f + .15f * Mathf.Sin(now * 1.1f + i * 1.7f) - .012f * Mathf.Sin(phase + .4f); var body = Pose(at.X, h, at.Y, dir + .05f * Mathf.Sin(now * .9f + i * 2));
+                        goose.Add(body); for (int q = 0; q < 2; q++) { float s = q == 0 ? 1 : -1; var arm = body * new Transform3D(new Basis(Vector3.Back, beat * s), new Vector3(.030f * s, .020f, 0)); gooseWing[q * 2].Add(arm); gooseWing[q * 2 + 1].Add(arm * new Transform3D(new Basis(Vector3.Back, tip * s), new Vector3(.157f * s, 0, 0))); }
                     }
                 }
-            bird.Flush(); birdWing.Flush();
+            goose.Flush(); foreach (var g in gooseWing) g.Flush();
             if (distance < 26 && Sky.Night < .4f)
                 foreach (var s in meadow)
                 {

@@ -38,7 +38,7 @@ void fragment() {
 	vec2 fine = ripple(p.yx * 0.93 - way.yx * 0.050 + 0.4);
 	vec2 tilt = ripple(p * 0.21 - way * 0.016) * mix(0.16, 0.42, salt) + ripple(p.yx * 0.37 - way.yx * 0.026 + vec2(TIME * 0.006, 0.3)).yx * mix(0.17, 0.36, salt) + fine.yx * mix(0.26, 0.30, salt);
 	tilt *= mix(mix(0.30, 0.62, salt), 1.0, puff) * (1.0 - 0.6 * mud) * smoothstep(0.0, 0.10, clear);
-	vec3 up = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz + vec3(tilt.x, 0.0, tilt.y)), eye = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
+	vec3 swellside = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz, up = normalize(swellside + vec3(tilt.x, 0.0, tilt.y)), eye = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
 
 	// Farbe des Wasserkörpers: Teiche und Flüsse grünlich braun und trüb, das Meer erst türkis, dann tiefblau
 	vec3 c = mix(vec3(0.160, 0.160, 0.085), vec3(0.030, 0.082, 0.072), smoothstep(0.0, 0.34, clear + (r1 - 0.5) * 0.10));
@@ -59,10 +59,14 @@ void fragment() {
 	if (salt > 0.5) {
 		float n1 = texture(detail, vec3(p * 0.52 + vec2(TIME * 0.012, -TIME * 0.008), WAVES)).a, n2 = texture(detail, vec3(p.yx * 0.83 + vec2(-TIME * 0.010, TIME * 0.014), WAVES)).a;
 		float lace = smoothstep(0.80, 0.985, n1) * 0.75 + smoothstep(0.86, 0.99, n2) * 0.55;
-		foam = smoothstep(0.040, 0.0, depth) * smoothstep(0.35, 0.80, wave * 0.5 + r2 * 0.7) * 0.9 + smoothstep(0.012, 0.0, depth) * smoothstep(0.40, 0.60, r2 * 0.65 + r1 * 0.35) * 0.7;
+		float tear = texture(detail, vec3(p * 1.35 + vec2(TIME * 0.006, 0.0), NOISE)).r, shred = texture(detail, vec3(p.yx * 3.3 - vec2(TIME * 0.010, TIME * 0.007), NOISE)).r;
+		// Der Saum wandert: jede Welle leckt ein Stück hinauf, reißt unterwegs auf und lässt beim Ablaufen Schaumfetzen liegen
+		float beat = TIME * 0.62 + r1 * 9.0 + p.x * 0.21 - p.y * 0.17, reach = 0.020 + 0.020 * sin(beat) + (tear - 0.5) * 0.020, run = max(0.0, cos(beat)), film = smoothstep(0.40 - 0.14 * run, 0.68, shred * 0.55 + tear * 0.45);
+		foam = smoothstep(reach + 0.012, reach, depth) * smoothstep(reach - 0.018, reach - 0.002, depth) * film * (0.30 + 0.60 * run);
+		foam += smoothstep(0.050, 0.0, depth) * smoothstep(0.62, 0.92, wave * 0.30 + shred * 0.70) * 0.70 + smoothstep(0.045, 0.004, depth) * lace * 0.45;
 		// Brandung: Schaumlinien laufen aufs Ufer zu und werden dort breiter
-		float roll = fract(depth * 5.2 + TIME * 0.085 + (r2 - 0.5) * 0.55), shallow = smoothstep(0.30, 0.03, depth);
-		foam += shallow * (smoothstep(0.16, 0.03, roll) * (0.35 + 0.65 * smoothstep(0.55, 0.95, n1)) * 0.75 + smoothstep(0.75, 0.0, roll) * lace * 0.42);
+		float roll = fract(depth * 5.2 + TIME * 0.085 + (r2 - 0.5) * 0.55 + (tear - 0.5) * 0.26 + (shred - 0.5) * 0.09), shallow = smoothstep(0.30, 0.03, depth);
+		foam += shallow * (smoothstep(0.0, 0.022, roll) * smoothstep(0.17, 0.04, roll) * (0.18 + 0.82 * smoothstep(0.42, 0.72, shred * 0.6 + n1 * 0.4)) * 0.80 + smoothstep(0.0, 0.022, roll) * smoothstep(0.75, 0.0, roll) * lace * 0.42);
 		// Schaumkronen: nur wo der Wind gerade zupackt, und nur auf den höchsten Kämmen
 		float squall = smoothstep(0.50, 0.63, texture(detail, vec3(p * 0.047 + vec2(-TIME * 0.004, TIME * 0.005), WAVES)).r), crest = smoothstep(0.60, 0.98, high + (r2 - 0.5) * 0.7);
 		foam += crest * squall * lace * sea * 0.55;
@@ -84,7 +88,8 @@ void fragment() {
 	ALBEDO = c * (1.0 - mirror) * seen;
 	EMISSION = (lamplight(c, fog_at(world).b, world, TIME) + heaven(reflect(-eye, up)) * mirror + vec3(0.55, 0.68, 1.0) * glint) * seen;
 	ALPHA = clamp(max(cover, mirror) + foam * 0.7 + mud * 0.22, 0.0, 0.985) * smoothstep(-0.003, 0.008, depth);
-	NORMAL = normalize((VIEW_MATRIX * vec4(up, 0.0)).xyz);
+	vec2 gentle = tilt / (1.0 + 1.1 * length(tilt));   // für das Sonnenlicht flacher, sonst kippen steile Kräusel in den eigenen Schatten
+	NORMAL = normalize((VIEW_MATRIX * vec4(swellside + vec3(gentle.x, 0.0, gentle.y), 0.0)).xyz);
 	IRRADIANCE = dome(up);
 	ROUGHNESS = mix(0.10 + 0.08 * sea, 0.8, max(still, foam));
 	SPECULAR = 0.6 * (1.0 - still) * seen;

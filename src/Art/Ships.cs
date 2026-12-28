@@ -222,7 +222,7 @@ namespace Grenzmark.Art
             // Langes Steuerruder über das Heck
             b.Bone = Spars.Rudder; b.At(0, 0, 0).Limb(P(.24f, .54f, -.86f), P(.32f, .02f, -1.46f), .015f, .014f, Pine, 6); Palm(b, P(.312f, .07f, -1.40f), P(.345f, -.11f, -1.70f), P(0, .86f, -.51f), .062f, .010f, Pine.As(Mat.Timber), Pine.As(Mat.Timber) * .92f); b.Bone = Spars.Hull; b.At(0, 0, 0).Beam(P(.28f, .2f, -1.08f), P(.28f, .37f, -1.08f), .04f, .04f, Oak * .8f);
             // Laterne am Heck
-            b.At(0, 0, 0).Limb(P(-.3f, .28f, -1.05f), P(-.3f, .56f, -1.09f), .009f, .008f, Iron * .5f, 5); b.At(-.3f, .56f, -1.09f).Cone(.02f, .026f, .055f, 7, new Rgb(0xFFC86A, Mat.Glow)); b.At(-.3f, .615f, -1.09f).Cone(.034f, .006f, .026f, 7, Iron * .5f);
+            b.At(0, 0, 0).Limb(P(-.3f, .28f, -1.05f), P(-.3f, .56f, -1.09f), .009f, .008f, Iron * .5f, 5); Lamp(b, -.3f, .555f, -1.09f, .029f, .098f, Iron * .5f);
             Ferrymen(m, team, v);
             m.Rig.Berth[0] = Xf.Move(.12f, deck, -.98f); m.Rig.Berth[1] = Xf.Move(-.4f, deck, .5f) * Xf.Rot(0, -20); m.Height = 1.45f;
         }
@@ -258,7 +258,7 @@ namespace Grenzmark.Art
             // Leiter zum Achterkastell, Wappenschilde an der Seite, Heckfahne, Laterne
             foreach (int s in Sides) b.At(0, 0, 0).Limb(P(-.16f + s * .06f, deck, -.36f), P(-.16f + s * .06f, .72f, -.5f), .012f, .012f, Pine, 5); if (fine) for (int i = 0; i < 6; i++) b.Limb(P(-.22f, deck + .07f + .075f * i, -.375f - .021f * i), P(-.1f, deck + .07f + .075f * i, -.375f - .021f * i), .008f, .008f, Pine * 1.1f, 4);
             foreach (int s in Sides) for (int i = 0; i < 4; i++) { var p = l.At(l.U(-.3f + .24f * i), .97f, s); b.Group(p.X + s * .035f, p.Y - .02f, p.Z, s * 90); if (fine) Targe(b, .085f, i % 2 == 0 ? paint * 1.15f : Chalk * 1.12f, i % 2 == 0 ? Chalk : paint, -1, false); else b.At(0, 0, 0, 0, 90).Cone(.085f, .07f, .03f, 6, i % 2 == 0 ? paint * 1.15f : Chalk * 1.12f); b.Group(); }
-            b.At(0, 0, 0).Limb(P(0, .68f, -1.22f), P(0, 1.28f, -1.32f), .013f, .01f, DarkWood, 6); b.FlagCloth(P(.0f, 1.16f, -1.31f), .3f, .2f, team, SailWhite); b.At(.2f, .9f, -1.25f).Cone(.024f, .03f, .06f, 7, new Rgb(0xFFC86A, Mat.Glow)); b.At(.2f, .96f, -1.25f).Cone(.038f, .006f, .03f, 7, Iron * .5f); b.At(.2f, .885f, -1.25f).Cone(.03f, .03f, .014f, 7, Iron * .5f);
+            b.At(0, 0, 0).Limb(P(0, .68f, -1.22f), P(0, 1.28f, -1.32f), .013f, .01f, DarkWood, 6); b.FlagCloth(P(.0f, 1.16f, -1.31f), .3f, .2f, team, SailWhite); Lamp(b, .2f, .885f, -1.25f, .032f, .112f, Iron * .5f);
             // Bugspriet, Anker am Kranbalken
             b.At(0, 0, 0).Limb(P(0, .62f, 1.05f), P(0, .92f, 1.6f), .026f, .016f, Pine * .9f, 8); Line(b, P(0, .9f, 1.57f), P(0, 2.2f, mast), 0, .0065f, Tar); foreach (int s in Sides) Anchor(b, l.At(.9f, .82f, s) + P(s * .06f, -.02f, 0), .95f, s * 24);
             Mast(b, mast, deck, 2.36f, .042f); Shrouds(b, l, P(0, 2.02f, mast), mast - .02f, .1f, 5, true); Line(b, P(0, 2.05f, mast), P(0, .9f, -1.2f), 0, .0065f, Tar); Nest(b, 2.0f, mast, .12f, Oak, paint);

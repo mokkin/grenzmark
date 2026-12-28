@@ -4,7 +4,7 @@ using static Grenzmark.Art.Kit;
 
 namespace Grenzmark.Art
 {
-    /// <summary>Tiere: jagdbare (Schaf, Rotwild, Wildschwein) und Kleingetier zur Belebung (Huhn, Ente, Vogel, Falter).</summary>
+    /// <summary>Tiere: jagdbare (Schaf, Rotwild, Wildschwein); das Federvieh steht in Fowl.cs. Dazu Werkzeug und Lasten der Siedler.</summary>
     public static partial class Models
     {
         static void Animal(Model m, Kind k, int v)
@@ -42,24 +42,6 @@ namespace Grenzmark.Art
             var c = new Coat(v % 3 == 0 ? new Rgb(.175f, .130f, .094f) : v % 3 == 1 ? new Rgb(.215f, .152f, .104f) : new Rgb(.140f, .110f, .086f), new Rgb(.088f, .070f, .057f), new Rgb(.130f, .100f, .076f)) { White = new Rgb(.36f, .30f, .225f), Bare = new Rgb(.20f, .125f, .105f), Shade = .55f };
             int o = Wild(m, "eber", .74f, .5f, c); var b = m.Parts[0].Mesh; b.Wear(Gear("eber.hauer"), o, _ => new Rgb(.60f, .53f, .39f)); Locks(b, "eber.kamm", o, c.Mane); Locks(b, "eber.zotteln", o, c.Mane * 1.15f); Belly(m, o);
         }
-
-        // ------------------------------------------------------------ Kleingetier
-        public static MeshData Hen(int v)
-        {
-            var b = new MeshData(); var c = v == 0 ? new Rgb(0xEFE8DA, Mat.Fur) : v == 1 ? new Rgb(0xA8653A, Mat.Fur) : new Rgb(0x4A3C36, Mat.Fur); var red = new Rgb(0xD23B2E);
-            b.At(0, .1f, 0, 0, -8).Blob(.048f, .046f, .07f, c, v, .04f, 10); for (int i = -2; i <= 2; i++) b.At(0, 0, 0).Limb(P(0, .11f, -.05f), P(i * .012f, .175f - .008f * i * i, -.1f), .02f, .008f, c * .82f, 5); foreach (int s in new[] { -1, 1 }) { b.At(s * .043f, .105f, -.005f).Blob(.014f, .03f, .048f, c * .88f, 0, 0, 8); b.At(0, 0, 0).Limb(P(s * .02f, .06f, 0), P(s * .02f, .004f, .01f), .006f, .005f, new Rgb(0xE0A030), 4); b.At(s * .02f, 0, .018f).Box(.018f, .005f, .03f, new Rgb(0xE0A030)); }
-            b.At(0, 0, 0).Limb(P(0, .115f, .045f), P(0, .165f, .07f), .031f, .022f, c, 8); b.At(0, .18f, .073f).Blob(.024f, .025f, .025f, c, 0, 0, 8); b.At(0, 0, 0).Limb(P(0, .177f, .093f), P(0, .17f, .115f), .009f, .002f, new Rgb(0xE8A834), 5); for (int i = 0; i < 3; i++) b.At(0, .203f + .004f * (i % 2), .085f - .014f * i).Blob(.005f, .012f, .009f, red, 0, 0, 5); b.At(0, .158f, .095f).Blob(.006f, .012f, .006f, red, 0, 0, 5); Eyes(b, .02f, .185f, .083f, .0045f); return b;
-        }
-        public static MeshData Duck(int v)
-        {
-            var b = new MeshData(); var body = v == 0 ? new Rgb(0xB9AFA2, Mat.Fur) : new Rgb(0x9A7450, Mat.Fur); var head = v == 0 ? new Rgb(0x2F7A54, Mat.Fur) : body * .85f; b.At(0, .03f, 0).Blob(.06f, .045f, .1f, body, v, .02f, 11); b.At(0, .035f, .06f).Blob(.05f, .042f, .045f, v == 0 ? new Rgb(0x7A4630, Mat.Fur) : body, 0, 0, 10);
-            b.At(0, 0, 0).Limb(P(0, .05f, -.08f), P(0, .085f, -.13f), .03f, .006f, body * .8f, 7); foreach (int s in new[] { -1, 1 }) b.At(s * .048f, .05f, -.015f).Blob(.014f, .028f, .07f, body * .82f, 0, 0, 8); b.At(0, 0, 0).Limb(P(0, .055f, .07f), P(0, .115f, .085f), .026f, .021f, head, 8); b.At(0, .128f, .092f).Blob(.027f, .026f, .031f, head, 0, 0, 9);
-            if (v == 0) b.At(0, .075f, .075f).Lathe(9, new Rgb(0xF4F0E6), 1, 1, (.027f, 0), (.027f, .009f)); b.At(0, .12f, .13f).Blob(.015f, .006f, .024f, new Rgb(0xE6B23A), 0, 0, 7); Eyes(b, .022f, .135f, .108f, .0048f); return b;
-        }
-        public static MeshData Bird(Rgb c) { var b = new MeshData(); b.At(0, 0, 0).Blob(.03f, .028f, .085f, c, 0, 0, 8); b.At(0, .012f, .085f).Blob(.021f, .02f, .025f, c * .9f, 0, 0, 7); b.At(0, 0, 0).Limb(P(0, .01f, .1f), P(0, .005f, .13f), .007f, .001f, new Rgb(0xE0A83A), 4); b.Slab(P(-.012f, 0, -.07f), P(.012f, 0, -.07f), P(.035f, 0, -.15f), P(-.035f, 0, -.15f), .006f, P(0, -.1f, 0), c * .8f, c * .8f); return b; }
-        /// <summary>Rechter Flügel, Drehpunkt an der Schulter.</summary>
-        public static MeshData Wing(Rgb c) { var b = new MeshData(); b.Slab(P(0, 0, .04f), P(0, 0, -.035f), P(.11f, .012f, -.04f), P(.11f, .012f, .05f), .006f, P(.05f, -.1f, 0), c, c * .8f); b.Slab(P(.11f, .012f, .05f), P(.11f, .012f, -.04f), P(.24f, 0, -.06f), P(.22f, 0, -.005f), .005f, P(.15f, -.1f, 0), c * .75f, c * .7f); return b; }
-        public static MeshData Moth() { var b = new MeshData(); var w = new Rgb(1, 1, 1); b.Slab(P(0, 0, .004f), P(0, 0, -.012f), P(.03f, 0, -.028f), P(.045f, 0, .03f), .001f, P(.02f, -.1f, 0), w, w * .6f); b.Slab(P(0, 0, -.01f), P(0, 0, -.022f), P(.018f, 0, -.045f), P(.03f, 0, -.026f), .001f, P(.02f, -.1f, 0), w * .85f, w * .6f); return b; }
 
         // ------------------------------------------------------------ Siedler: Werkzeug je Arbeit und Last auf dem Rücken
         /// <summary>Scythe Sense, Peel Brotschieber, Paddle Rührholz, Mug Bierkrug eines Gastes, Stick Wanderstab, Rod Angel.</summary>

@@ -63,22 +63,6 @@ namespace Grenzmark.Art
             var b = new MeshData(); Rgb[] c = { new Rgb(0xE8DCC8), new Rgb(0xD9B7A0), new Rgb(0xC9C2B4) }; for (int i = 0; i < 5; i++) { float a = i * 2.4f, r = .05f + .04f * i, s = .017f + .006f * (i % 3); b.At(MathF.Cos(a) * r, .003f, MathF.Sin(a) * r, i * 77).Blob(s, s * .42f, s * .85f, c[i % 3], i, .12f, 7); }
             for (int i = 0; i < 5; i++) { float a = i * 1.257f; b.At(0, 0, 0).Limb(P(.13f, .005f, -.09f), P(.13f + MathF.Cos(a) * .036f, .003f, -.09f + MathF.Sin(a) * .036f), .008f, .003f, new Rgb(0xC46A45), 5); } return b;
         }
-        /// <summary>Fliegende Möwe: Rumpf, Schwanz und Schnabel; Flügel siehe <see cref="GullWing"/>.</summary>
-        public static MeshData GullBody()
-        {
-            var b = new MeshData(); var white = new Rgb(0xF0EEE8); b.At(0, 0, 0).Lathe(9, white, 1, .9f, (0, 0)); V3 p = P(0, .002f, -.1f); float[] z = { -.1f, -.06f, -.01f, .04f, .075f, .1f, .12f }, r = { .008f, .02f, .029f, .026f, .019f, .017f, .009f }; for (int i = 0; i + 1 < z.Length; i++) b.At(0, 0, 0).Limb(P(0, .002f + .0006f * i, z[i]), P(0, .002f + .0006f * (i + 1), z[i + 1]), r[i], r[i + 1], white, 9);
-            b.Limb(P(0, .004f, .122f), P(0, -.004f, .148f), .0055f, .0015f, new Rgb(0xE2A93A), 5); foreach (int s in Sides) b.At(s * .0125f, .011f, .112f).Blob(.003f, .003f, .003f, Dark, 0, 0, 4); b.At(0, 0, 0).Sheet(4, 2, (u, w) => P((u - .5f) * (.03f + .06f * w), .002f, -.085f - .062f * w + .012f * MathF.Abs(u - .5f)), white, white * .92f); return b;
-        }
-        /// <summary>Flügel (side 1 rechts, -1 links) in zwei Teilen: Arm (0) mit dem Drehpunkt an der Schulter, Hand (1) mit dem Drehpunkt am Bug; hinten hell, die Spitze schwarz.</summary>
-        public static MeshData GullWing(int part, int side)
-        {
-            var b = new MeshData(); var gray = new Rgb(0xA9B3BA); var light = new Rgb(0xE9EAE8); var black = new Rgb(0x2B2C2E); int n = part == 0 ? 3 : 6; for (int i = 0; i < n; i++)
-            {
-                float t0 = i / (float)n, t1 = (i + 1f) / n; (float x, float lead, float trail) At(float t) => part == 0 ? (.115f * t, .036f + .018f * t, -.044f - .004f * t) : (.175f * t, .054f - .052f * t * t - .022f * t, -.048f + .006f * t - .03f * t * t * (1 - .5f * t)); var a = At(t0); var c = At(t1); Rgb top = part == 1 && t0 > .55f ? black : gray;
-                foreach (bool up in new[] { true, false }) { float h = up ? .0035f : -.0035f; Rgb q = up ? top : part == 1 && t0 > .55f ? black * 1.3f : light; float xa = a.x * side, xc = c.x * side; var inside = P(xa, up ? -1 : 1, 0); float m0 = a.trail + (a.lead - a.trail) * .3f, m1 = c.trail + (c.lead - c.trail) * .3f; b.At(0, 0, 0).Triangle(P(xa, h, a.lead), P(xc, h, c.lead), P(xa, h * .6f, m0), inside, q); b.Triangle(P(xc, h, c.lead), P(xc, h * .6f, m1), P(xa, h * .6f, m0), inside, q); b.Triangle(P(xa, h * .6f, m0), P(xc, h * .6f, m1), P(xa, 0, a.trail), inside, light); b.Triangle(P(xc, h * .6f, m1), P(xc, 0, c.trail), P(xa, 0, a.trail), inside, part == 1 && t0 > .7f ? black : light); }
-            }
-            return b;
-        }
         /// <summary>Angel: Haselrute, hinten umwickelt, vorn dünn auslaufend und leicht gebogen.</summary>
         static void Rod(MeshData a)
         {

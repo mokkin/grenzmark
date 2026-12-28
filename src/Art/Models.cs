@@ -222,7 +222,7 @@ namespace Grenzmark.Art
                     var sc = new Rgb(.47f, .45f, .41f, Mat.Boulder); Boulders(b, sc, v, sc * 1.05f); b.At(0, 0, 0); m.Height = .6f; break;
                 case Kind.SilverRock:
                     // Dunkles Gestein mit eingelagerten, schimmernden Adern
-                    var ore = new Rgb(.215f, .22f, .235f, Mat.Silver); Boulders(b, ore, v + 4, new Rgb(.24f, .235f, .23f, Mat.Boulder)); b.At(0, 0, 0); m.Height = .6f; break;
+                    var ore = new Rgb(.255f, .258f, .268f, Mat.Silver); Boulders(b, ore, v + 4, new Rgb(.24f, .235f, .23f, Mat.Boulder)); b.At(0, 0, 0); m.Height = .6f; break;
             }
         }
     }

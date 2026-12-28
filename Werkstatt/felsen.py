@@ -1,6 +1,7 @@
 """
 Felsen aus Aufnahmen: verkleinert die sieben Brocken von „rock_moss_set_02“ (Poly Haven) auf wenige hundert Dreiecke (formen/felsen.netz: fels0 bis fels6, dazu grob mit „g“ am Ende)
-und schreibt ihre Bilder als Lage „findling“. Jeder Brocken liegt mittig auf dem Boden und ist in der Breite ein Feld groß. Aufruf: python felsen.py
+und schreibt ihre Bilder als Lage „findling“. Jeder Brocken liegt mittig auf dem Boden und ist in der Breite ein Feld groß. Beim Laden wachsen die an den Bildnähten
+getrennten Ecken zusammen, sonst reißen beim Verkleinern Löcher auf. Aufruf: python felsen.py
 """
 import io, os, sys
 import numpy as np
@@ -20,7 +21,7 @@ def ecken(o):
     spiel = lambda a: np.stack([-a[:, 0], a[:, 2], -a[:, 1]], 1); return spiel(co[vi]), spiel(no), np.stack([uv[:, 0], 1 - uv[:, 1]], 1), t.reshape(-1, 3)[:, [0, 2, 1]]
 
 def hauptteil():
-    pfad = quellen.modell(VORLAGE, '2k'); bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=pfad); teile = []; maske = Image.new('L', (N, N)); z = ImageDraw.Draw(maske)
+    pfad = quellen.modell(VORLAGE, '2k'); bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=pfad, merge_vertices=True); teile = []; maske = Image.new('L', (N, N)); z = ImageDraw.Draw(maske)
     for i, o in enumerate(sorted((o for o in bpy.data.objects if o.type == 'MESH'), key=lambda o: o.name)):
         for zahl, ende in ((420, ''), (110, 'g')):
             k = o.copy(); k.data = o.data.copy(); bpy.context.collection.objects.link(k); d = k.modifiers.new('d', 'DECIMATE'); d.ratio = zahl / len(k.data.polygons)
