@@ -8,7 +8,7 @@ Name, Völker, Einheiten, Karten, Modelle, Regeln, Geräusche und Musik sind eig
 Die fertigen Pakete stehen unter [Releases](https://github.com/mokkin/grenzmark/releases): `Grenzmark-…-Linux.zip` oder `Grenzmark-…-Windows.zip` ganz entpacken, im Ordner `Grenzmark` das Programm `Grenzmark.x86_64` oder `Grenzmark.exe` starten. Eine Installation ist nicht nötig, .NET ist enthalten: Es liegt im Ordner `data_Grenzmark_…` neben dem Programm, beide gehören zusammen. Auf einem Rechner laufen auch mehrere Fenster zugleich.
 Fassungen bis 0.10 haben .NET beim ersten Start ausgepackt, unter Linux nach `~/.cache/data_Grenzmark_linuxbsd_x86_64`, unter Windows nach `%LOCALAPPDATA%\data_Grenzmark_windows_x86_64`. Wer sie nicht mehr spielt, kann diesen Ordner löschen.
 Unter Linux trägt `Grenzmark-einrichten.sh` aus dem Spielordner das Spiel samt Symbol ins Anwendungsmenü ein (`--entfernen` macht das rückgängig); unter Windows trägt die Programmdatei das Symbol selbst.
-Voraussetzung ist eine Grafikkarte mit OpenGL 3.3. Läuft es zu langsam: *Optionen → Grafik* auf mittel oder niedrig, Schatten aus. `-- --probelauf=ORDNER --abschnitt=tempo` misst die Zeit je Bild mit verschiedenen Einstellungen.
+Voraussetzung ist eine Grafikkarte mit OpenGL 3.3. Beim ersten Start richtet sich die Grafikstufe nach der Karte: *hoch* auf eigenständigen Karten, *mittel* auf Grafikeinheiten im Prozessor. Läuft es zu langsam: *Optionen → Grafik* eine Stufe tiefer, Schatten aus. `-- --probelauf=ORDNER --abschnitt=tempo` misst die Zeit je Bild mit verschiedenen Einstellungen.
 Spielstände, Aufzeichnungen und Einstellungen: Linux `~/.local/share/godot/app_userdata/Grenzmark`, Windows `%APPDATA%\Godot\app_userdata\Grenzmark`.
 
 ## Bearbeiten und bauen

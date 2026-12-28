@@ -1,11 +1,12 @@
 // Gemeinsame Teile: Oberflächentexturen, Kriegsnebel, Wind, Wolken, Lampenschein.
-uniform sampler2DArray detail : filter_linear_mipmap_anisotropic, repeat_enable;   // im Code erzeugt: Rauschen und Wasser
+uniform sampler2DArray detail : filter_linear_mipmap, repeat_enable;   // im Code erzeugt: Rauschen und Wasser
 uniform sampler2DArray hue : filter_linear_mipmap_anisotropic, repeat_enable;      // Aufnahmen: Farbe im Verhältnis zur mittleren (Wurzel aus einem Viertel), A = Glanz, bei Böden die Höhe
 uniform sampler2DArray form : filter_linear_mipmap_anisotropic, repeat_enable;     // dazu die Neigung
 uniform sampler2D fog_map : filter_linear, repeat_disable;   // R = Sicht, G = bebaut/ausgetreten, B = Lampenschein
 uniform float fog_scale = 0.0;                               // 0 = ohne Kriegsnebel (Symbole)
 uniform vec3 tint = vec3(1.0);
 global uniform float night;
+global uniform float plain;  // 1 = Grafik niedrig: ohne Neigungskarten und feine Zusatzlagen
 global uniform vec3 wind;   // xy = wohin er weht (Welt x, z), z = Stärke von 0 bis 1
 
 global uniform vec3 sky_above;   // Himmelslicht auf Flächen, die nach oben schauen
@@ -67,7 +68,7 @@ void flutter(inout vec3 v, inout vec3 n, inout vec3 t, inout vec3 bi, vec2 uv, m
 vec3 fabric(int id, vec2 uv, out vec3 slope, out float gloss) {
 	vec3 at = vec3(uv * SCALE[id], LAYER[id]);
 	vec4 t = texture(hue, at);
-	slope = vec3(texture(form, at).rg, 1.0);
+	slope = plain > 0.5 ? vec3(0.5, 0.5, 1.0) : vec3(texture(form, at).rg, 1.0);
 	gloss = t.a;
 	vec3 c = t.rgb * t.rgb * 4.0;
 	if (id == DIRT) c /= 0.40 + 0.60 * dot(c, vec3(0.3, 0.6, 0.1));   // Erde: helle Steinchen zurücknehmen

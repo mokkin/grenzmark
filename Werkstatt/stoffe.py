@@ -113,7 +113,7 @@ BAU = dict(
     dach=dach, schindel=lambda: Stoff('roof_slates_02').hohl(.6), ziegel=lambda: Stoff('roof_09').hohl(.6).satt(.8),
     bretter=lambda: Stoff('Planks012').hohl(1.0).kontrast(1.1), balken=lambda: Stoff('Wood051').hohl(.8).kontrast(1.2),
     mauer=lambda: Stoff('Bricks113A').hohl(1.0), quader=lambda: Stoff('medieval_blocks_03').hohl(.7), putz=lambda: Stoff('Plaster006').hohl(.6).kontrast(1.3),
-    stroh=stroh, borke=lambda: Stoff('Bark012').hohl(.8), kiefer=lambda: Stoff('pine_bark').hohl(.7), birke=birke, fels=lambda: Stoff('rock_boulder_dry').hohl(.7).satt(.8), silber=silber, geflecht=lambda: Stoff('Wicker011B').hohl(.9))
+    stroh=stroh, borke=lambda: Stoff('Bark012').hohl(.8), kiefer=lambda: Stoff('pine_bark').hohl(.7), birke=birke, fels=lambda: Stoff('rock_boulder_dry').hohl(.7).satt(.8).eben(.05, .85).kontrast(.64), silber=silber, geflecht=lambda: Stoff('Wicker011B').hohl(.9))
 KLEID = dict(
     leinen=leinen, wolle=lambda: Stoff('Fabric044').hohl(.6).satt(.4), wams=wams, leder=leder, kette=lambda: Stoff('Chainmail004').hohl(1.0),
     stahl=lambda: Stoff('Metal055A').kontrast(1.4), haut=haut, haar=haar, fell=fell, vlies=lambda: Stoff('curly_teddy_natural').hohl(1.0))

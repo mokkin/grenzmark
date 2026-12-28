@@ -28,6 +28,10 @@ night={
 "type": "float",
 "value": 0.0
 }
+plain={
+"type": "float",
+"value": 0.0
+}
 wind={
 "type": "vec3",
 "value": Vector3(0.717, 0.697, 0.5)

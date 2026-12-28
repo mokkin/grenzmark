@@ -167,6 +167,15 @@ namespace Grenzmark.Art
             b.At(0, 0, 0);
         }
 
+        /// <summary>Kreuzförmige Schießscharte: der Schlitz liegt hinter hellen Gewändesteinen, darüber ein Sturz, darunter die Bank.</summary>
+        static void CrossSlit(MeshData b, int side, float a, float y, float face, int seed)
+        {
+            void Stone1(float x, float up, float w, float h, int i) { var q = Turn(side, a + x, y + up, face); b.At(q.X, q.Y, q.Z, FaceYaw[side]).Block(w, h, .055f, Rock * (1.03f + .12f * MeshData.Hash(seed, i)), seed + i, .04f); }
+            void Gap(float up, float w, float h) { var q = Turn(side, a, y + up, face - .013f); b.At(q.X, q.Y, q.Z, FaceYaw[side]).Box(w, h, .03f, Dark); }
+            Gap(0, .046f, .41f); Gap(.205f, .170f, .050f); foreach (int q in new[] { -1, 1 }) { Stone1(q * .072f, 0, .098f, .100f, 3 + q); Stone1(q * .063f, .103f, .080f, .099f, 7 + q); Stone1(q * .117f, .198f, .064f, .064f, 11 + q); Stone1(q * .066f, .258f, .086f, .074f, 15 + q); Stone1(q * .074f, .335f, .102f, .072f, 19 + q); }
+            Stone1(0, .410f, .260f, .078f, 23); Stone1(0, -.052f, .230f, .050f, 27);
+        }
+
         /// <summary>Efeu: ein paar Ranken klettern aus dem Boden die Mauer hoch, dicht besetzt mit einzelnen Blättern.</summary>
         static void Ivy(MeshData b, int side, float face, int seed)
         {
@@ -228,14 +237,14 @@ namespace Grenzmark.Art
                         for (int d = 0; d < 4; d++) for (int i = 0; i < 2; i++)
                             {
                                 float lo = i - 1, hi = i; bool open = (v >> (d * 2 + i) & 1) != 0; Ashlar(b, d, lo, hi, BastionTop - .04f, .99f, 11 + i * 3); for (int q = 0; q < 3; q++) { var p = Turn(d, lo + .17f + q * .33f, BastionTop - .16f, 1.02f); b.At(p.X, p.Y, p.Z, FaceYaw[d]).Block(.13f, .15f, .14f, Rock * .9f, q + d * 3 + i * 50, .06f); }
-                                if (open) { foreach (float a in new[] { lo + .08f, hi - .08f }) { var p = Turn(d, a, BastionTop, .97f); b.At(p.X, p.Y, p.Z, FaceYaw[d]).Block(.16f, .42f, .17f, Rock * 1.04f, d + i, .05f); } } else { Parapet(b, d, lo, hi, BastionTop, 1.06f, 21 + i * 7); var p = Turn(d, lo + .5f, .72f, 1.01f); b.At(p.X, p.Y, p.Z, FaceYaw[d]).Box(.06f, .38f, .05f, Dark); b.At(p.X, p.Y + .15f, p.Z, FaceYaw[d]).Box(.18f, .06f, .05f, Dark); }
+                                if (open) { foreach (float a in new[] { lo + .08f, hi - .08f }) { var p = Turn(d, a, BastionTop, .97f); b.At(p.X, p.Y, p.Z, FaceYaw[d]).Block(.16f, .42f, .17f, Rock * 1.04f, d + i, .05f); } } else { Parapet(b, d, lo, hi, BastionTop, 1.06f, 21 + i * 7); CrossSlit(b, d, lo + .5f, .70f, 1.028f, d * 20 + i * 9); }
                             }
                         foreach (int x in new[] { -1, 1 }) foreach (int z in new[] { -1, 1 })
                             {
                                 for (int i = 0; i < 8; i++) b.At(x * .95f, -.1f + i * .235f, z * .95f, i % 2 * 90).Block(.3f, .23f, .2f, Rock * 1.08f, i + x * 5 + z * 11 + 80, .05f);
                                 b.At(x * .96f, BastionTop - .3f, z * .96f).Lathe(10, Stone, 1, 1, (.06f, -.12f), (.2f, .12f), (.24f, .3f), (.24f, .62f)); for (int i = 0; i < 5; i++) { float a = i * 1.257f; b.At(x * .96f + MathF.Cos(a) * .19f, BastionTop + .3f, z * .96f + MathF.Sin(a) * .19f, 90 - a * 57.296f).Block(.13f, .16f, .09f, Rock * 1.05f, i, .05f); }
                             }
-                        for (int d = 0; d < 4; d++) { b.Group(0, 0, 0, FaceYaw[d]); Drape(b, 0, BastionTop - .2f, 1.0f, team, .8f); b.Group(); }
+                        for (int d = 0; d < 4; d++) { b.Group(0, 0, 0, FaceYaw[d]); Drape(b, 0, BastionTop - .2f, 1.045f, team, .8f); b.Group(); }
                         Banner(b, .72f, BastionTop, .72f, team, 1.15f); Barrel(b, -.72f, BastionTop, .7f, .11f, .26f); Crate(b, -.72f, BastionTop, -.72f, .24f, 15); foreach (var (x, z) in new[] { (.74f, -.74f), (-.45f, .76f) }) { b.At(x, BastionTop, z).Cone(.13f, .16f, .2f, 9, Iron * .5f); Coals(b, x, BastionTop + .178f, z, .115f, .115f, 14, 7); b.Flame(x, BastionTop + .19f, z, .27f, .42f); b.Flame(x + .05f, BastionTop + .19f, z + .04f, .17f, .26f); }
                         Fire(0, BastionTop, 0); m.Height = BastionTop + .6f; break;
                     }
@@ -292,7 +301,7 @@ namespace Grenzmark.Art
                             float sx = (x1 - x0) / nx, sz = (z1 - z0) / nx; V3 At3(int i, int j) => P(x0 + i * sx, h(x0 + i * sx, z0 + j * sz), z0 + j * sz); V3 Nm(int i, int j) { float x = x0 + i * sx, z = z0 + j * sz; const float e = .012f; return P(h(x - e, z) - h(x + e, z), 2 * e, h(x, z - e) - h(x, z + e)).Normalized(); }
                             for (int i = 0; i < nx; i++) for (int j = 0; j < nx; j++) { V3 p = At3(i, j), q = At3(i + 1, j), r = At3(i + 1, j + 1), s = At3(i, j + 1); if (MathF.Max(MathF.Max(p.Y, q.Y), MathF.Max(r.Y, s.Y)) <= 0) continue; b.Raw(p, s, r, Nm(i, j), c, c, c); int m = b.Nor.Count; b.Nor[m - 2] = Nm(i, j + 1); b.Nor[m - 1] = Nm(i + 1, j + 1); b.Raw(p, r, q, Nm(i, j), c, c, c); m = b.Nor.Count; b.Nor[m - 2] = Nm(i + 1, j + 1); b.Nor[m - 1] = Nm(i + 1, j); }
                         }
-                        b.At(0, 0, 0); int cells = MeshData.Coarse ? 10 : N; Sheet((x, z) => .010f * Math.Clamp((Fill(x, z) + .050f + .016f * MathF.Sin(x * 12.566f + z * 18.85f) + .013f * MathF.Sin(x * 31.416f - z * 25.133f + 1)) / .035f, -1, 1), damp, -.5f, -.5f, .5f, .5f, MeshData.Coarse ? 10 : 20); Sheet(Top, tar, -.5f, -.5f, .5f, .5f, cells);
+                        b.At(0, 0, 0); int cells = MeshData.Coarse ? 10 : N; Sheet((x, z) => { float k = Math.Clamp((Fill(x, z) + .050f + .016f * MathF.Sin(x * 12.566f + z * 18.85f) + .013f * MathF.Sin(x * 31.416f - z * 25.133f + 1)) / .035f, -2, 1); return k * (k < 0 ? .060f : .010f); }, damp, -.5f, -.5f, .5f, .5f, MeshData.Coarse ? 10 : 24); Sheet(Top, tar, -.5f, -.5f, .5f, .5f, cells);
                         if ((v & 64) != 0) Sheet((x, z) => { float r = MathF.Sqrt((x - .5f) * (x - .5f) + (z - .5f) * (z - .5f)); return (High + .001f) * Math.Clamp((.30f - r) / .03f, -1, 1); }, tar, .2f, .2f, .8f, .8f, 12);
                         for (int i = 0; i < 9; i++)
                         {

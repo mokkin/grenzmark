@@ -223,8 +223,18 @@ namespace Grenzmark.Game
         public static float UiScale { get => Get("ui", 1f); set => Set("ui", value); }
         public static float Scroll { get => Get("scroll", 1f); set => Set("scroll", value); }
         public static bool Edge { get => Get("edge", true); set => Set("edge", value); }
-        /// <summary>0 = niedrig (ohne Gras), 1 = mittel, 2 = hoch.</summary>
-        public static int Detail { get => Get("detail", 2); set => Set("detail", value); }
+        /// <summary>0 = niedrig (ohne Gras), 1 = mittel, 2 = hoch. Ohne eigene Wahl richtet sich die Stufe nach der Grafikkarte.</summary>
+        public static int Detail { get => Get("detail", fit < 0 ? fit = Probing ? 2 : Suits(RenderingServer.GetVideoAdapterName()) : fit); set => Set("detail", value); }
+        static int fit = -1;
+        /// <summary>Läuft gerade die Selbstprüfung?</summary>
+        public static readonly bool Probing = System.Array.Exists(OS.GetCmdlineUserArgs(), a => a.StartsWith("--probelauf="));
+        /// <summary>Welche Stufe zu einer Grafikkarte passt: ganz ohne Karte „niedrig“, Grafikeinheiten im Prozessor „mittel“, sonst „hoch“.</summary>
+        public static int Suits(string card)
+        {
+            card = card.ToLowerInvariant(); bool Is(string s) => card.Contains(s);
+            if (Is("llvmpipe") || Is("softpipe") || Is("swiftshader") || Is("basic render") || Is("swrast")) return 0;
+            return Is("intel") && !Is("arc") || Is("radeon") && Is("graphics") && !Is(" rx ") && !Is(" pro ") || Is("vega 3") || Is("vega 6") || Is("vega 7 ") || Is("vega 8") || Is("vega 10") || Is("vega 11") ? 1 : 2;
+        }
         /// <summary>Weiche Schatten in Ecken, unter Traufen und zwischen Halmen.</summary>
         public static bool Nooks => Detail > 1 && OS.GetEnvironment("OHNEAO") == "";
         /// <summary>Zuletzt gewählte Stärke für alle Computergegner.</summary>
@@ -244,7 +254,7 @@ namespace Grenzmark.Game
         {
             AudioServer.SetBusVolumeDb(0, Mathf.LinearToDb(Mathf.Max(.0001f, Volume)));
             int music = AudioServer.GetBusIndex("Musik"); if (music > 0) AudioServer.SetBusVolumeDb(music, Mathf.LinearToDb(Mathf.Max(.0001f, Music)));
-            if (App.I?.Sun == null) return; App.I.Sun.ShadowEnabled = Shadows; App.I.Env.GlowEnabled = Detail > 1; App.I.Env.SsaoEnabled = Nooks;
+            if (App.I?.Sun == null) return; App.I.Sun.ShadowEnabled = Shadows; App.I.Env.GlowEnabled = Detail > 1; App.I.Env.SsaoEnabled = Nooks; RenderingServer.GlobalShaderParameterSet("plain", Detail > 0 ? 0f : 1f);
             // Schwache Rechner sparen auch an Kantenglättung und Schattenschärfe
             App.I.GetViewport().Msaa3D = Detail > 0 ? Viewport.Msaa.Msaa4X : Viewport.Msaa.Msaa2X; RenderingServer.DirectionalShadowAtlasSetSize(Detail > 0 ? 4096 : 2048, true);
         }

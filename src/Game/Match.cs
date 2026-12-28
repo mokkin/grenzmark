@@ -154,10 +154,13 @@ namespace Grenzmark.Game
             shore = wet / (float)all; shoreSide = wet == 0 ? 0 : sum / wet;
         }
 
+        float drag; int dragging; static bool dragTold;
         /// <summary>Ein Bild: Eingaben auswerten, Darstellung nachführen.</summary>
         public void Frame(float dt)
         {
             if (W == null) return;
+            // Ruckelt das Bild länger, steht einmal da, wo man es umstellt
+            drag = Mathf.Lerp(drag, Mathf.Min(dt, .25f), .02f); if (!dragTold && drag > .055f && Options.Detail > 0 && !Options.Probing && ++dragging > 150) { dragTold = true; Note("Ruckelt das Bild? Unter Menü → Optionen läuft „Grafik: " + (Options.Detail > 1 ? "mittel“" : "niedrig“") + " flüssiger.", Ui.Gold); }
             Selection.RemoveAll(e => e.Dead || !View.Shown(e));
             if (Client.Chat.Count > chatSeen)
                 for (; chatSeen < Client.Chat.Count; chatSeen++)
