@@ -16,7 +16,7 @@ namespace Grenzmark.Game
             /// <summary>Lage der Figur und ihre Bewegung (Einheiten werden gebündelt gezeichnet).</summary>
             public Transform3D Pose; public Act Act; public Vector3 Last; public MeshInstance3D[] Parts; public float Gaze, GazeAt = -9;
             /// <summary>Nur Gebäude und Marksteine haben eigene Knoten.</summary>
-            public Node3D Go, Scaffold; public CpuParticles3D Smoke, Fire, Soot, Blaze;
+            public Node3D Go, Scaffold, Fire, Blaze; public CpuParticles3D Smoke, Soot;
             /// <summary>Im Bau: Haus und Gerüst werden nur bis zu der Höhe gezeichnet, die schon steht; Fill = Füllung zwischen den Schalen einer Mauer.</summary>
             public ShaderMaterial Site, Poles; public float Reach = -99; public Node3D Fill;
             /// <summary>Burgteile: Bauform nach den Nachbarn, Öffnung von Fallgitter und Brücke. Einheiten: Höhe auf Mauer, Treppe oder Leiter.</summary>
@@ -62,7 +62,8 @@ namespace Grenzmark.Game
             var jv = new MeshData(); jv.Limb(new V3(0, 0, -.38f), new V3(0, 0, .3f), .014f, .013f, new Rgb(0x9A7048, Mat.Planks), 6); jv.Limb(new V3(0, 0, .3f), new V3(0, 0, .44f), .024f, .001f, new Rgb(0xA3ADB4, Mat.Metal), 5); javelin = Util.ToMesh(jv);
             var ax = new MeshData(); ax.Group(0, 0, -.15f); Models.Francisca(ax); hatchet = Util.ToMesh(ax); bullet = Util.ToMesh(new MeshData().Limb(new V3(0, 0, -.34f), new V3(0, 0, 0), .002f, .011f, new Rgb(0xD8D4CC, Mat.Glow), 5).Blob(.017f, .017f, .017f, new Rgb(0x5A5E62, Mat.Metal), 0, 0, 7));
             var bo = new MeshData(); bo.Limb(new V3(0, 0, -.45f), new V3(0, 0, .4f), .024f, .024f, new Rgb(0xA87C50, Mat.Planks), 7); bo.Limb(new V3(0, 0, .4f), new V3(0, 0, .62f), .05f, .001f, new Rgb(0xA3ADB4, Mat.Metal), 6); foreach (int q in new[] { 0, 1, 2 }) bo.At(0, 0, 0).Beam(new V3(0, 0, -.44f), new V3((q - 1) * .07f, q == 1 ? .07f : -.03f, -.24f), .05f, .012f, new Rgb(0xE8DEC8)); bolt = Util.ToMesh(bo);
-            void Flames(MeshData d, float z, float s) { for (int i = 0; i < 6; i++) { float a = i * 1.047f; var root = new V3(MathF.Cos(a) * .02f * s, MathF.Sin(a) * .02f * s, z); d.At(0, 0, 0).Limb(root, root + new V3(MathF.Cos(a + .5f) * .035f * s, MathF.Sin(a + .5f) * .035f * s, -(.16f + .1f * MeshData.Hash(i, 3)) * s), .034f * s, .002f, new Rgb(i % 2 == 0 ? 0xFF7A20 : 0xFFC050, Mat.Glow), 5); } d.At(0, 0, z).Blob(.045f * s, .045f * s, .06f * s, new Rgb(0xFFDC80, Mat.Glow), 1, .1f, 7); } Flames(a, .24f, 1); fireArrow = Util.ToMesh(a); Flames(bo, .44f, 1.7f); fireBolt = Util.ToMesh(bo);
+// Brandgeschosse tragen getränktes Werg hinter der Spitze; der Flammenschweif hängt als eigene Karte daran
+            void Tow(MeshData d, float z, float s) => d.At(0, 0, z).Blob(.026f * s, .026f * s, .050f * s, new Rgb(.75f, .19f, .024f, Mat.Glow), 1, .18f, 9); Tow(a, .20f, 1); fireArrow = Util.ToMesh(a); Tow(bo, .36f, 1.8f); fireBolt = Util.ToMesh(bo);
             crowd = new Crowd(); AddChild(crowd); crowd.Material.SetShaderParameter("fog_map", fog); crowd.Material.SetShaderParameter("fog_scale", 1f / W.Size);
             var decor = (ShaderMaterial)lit.Duplicate(); decor.SetShaderParameter("decor", 1f); int trees = 1; foreach (var e in W.Nodes) if (e.Kind == Kind.Tree) trees++;
             stumps = new Herd { Mesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = Util.ToMesh(Models.Stump()), InstanceCount = trees, VisibleInstanceCount = 0 } }; AddChild(new MultiMeshInstance3D { Multimesh = stumps.Mesh, MaterialOverride = decor, CustomAabb = new Aabb(new Vector3(-10, -10, -400), new Vector3(420, 40, 420)) });
@@ -138,7 +139,7 @@ namespace Grenzmark.Game
                 if (Models.Fits(e.Kind)) { (v.Form, v.Yaw) = Models.Shape(W, e); v.Model = ModelCache.Get(e.Kind, e.Owner, W.Players[e.Owner].Faction, v.Form); }
                 v.Go = new Node3D { Position = PosOf(e, 1), Rotation = Util.Yaw(v.Yaw) }; AddChild(v.Go);
                 if (e.IsBuilding && !e.Built && !e.Def.Work && e.Kind != Kind.Weir && e.Kind != Kind.Palisade && e.Kind != Kind.Drawbridge) if (e.Def.Tilled) v.Site = Foggy(Util.Grown(e.Kind)); else { v.Site = Foggy(Util.Shaded("site")); v.Site.SetShaderParameter("massive", Models.Fits(e.Kind) || e.Kind == Kind.Tower ? 1f : 0f); v.Poles = Foggy(Util.Shaded("site")); Scaffold(v); }
-                v.Parts = ModelCache.Spawn(v.Model, v.Go, v.Site ?? Coat(e.Kind)); for (int i = 1; i < v.Parts.Length; i++) if (v.Site != null || v.Model.Source.Parts[i].Motion == Motion.Stage) v.Parts[i].Visible = false;
+                v.Parts = ModelCache.Spawn(v.Model, v.Go, v.Site ?? Coat(e.Kind)); if (v.Go.GetNodeOrNull<Node3D>(Blazes.Name) is Node3D glim) glim.Visible = v.Site == null; for (int i = 1; i < v.Parts.Length; i++) if (v.Site != null || v.Model.Source.Parts[i].Motion == Motion.Stage) v.Parts[i].Visible = false;
             }
         }
 
@@ -189,7 +190,7 @@ namespace Grenzmark.Game
             var e = v.E; float done = e.Built ? 1 : e.Progress / (float)e.Def.BuildTicks, sunk = e.Built || e.Kind != Kind.Palisade && e.Kind != Kind.Weir ? 0 : (.9f - .85f * done) * (v.Model.Source.Height + .1f), y = PosOf(e, 1).Y - sunk;
             if (!Mathf.IsEqualApprox(v.Go.Position.Y, y)) v.Go.Position = v.Go.Position with { Y = y };
             if (v.Site == null) return;
-            if (e.Built) { for (int i = 0; i < v.Parts.Length; i++) { v.Parts[i].MaterialOverride = Coat(e.Kind); v.Parts[i].Visible = v.Model.Source.Parts[i].Motion != Motion.Stage; } v.Site = v.Poles = null; v.Fill = null; return; }
+            if (e.Built) { for (int i = 0; i < v.Parts.Length; i++) { v.Parts[i].MaterialOverride = Coat(e.Kind); v.Parts[i].Visible = v.Model.Source.Parts[i].Motion != Motion.Stage; } v.Site = v.Poles = null; v.Fill = null; if (v.Go.GetNodeOrNull<Node3D>(Blazes.Name) is Node3D glim) glim.Visible = true; return; }
             float reach = e.Def.Tilled ? v.Model.Source.Height * .95f * (1 - done) : y + Mathf.Lerp(.07f, v.Model.Source.Height + .05f, done); if (Mathf.IsEqualApprox(reach, v.Reach)) return; v.Reach = reach;
             if (e.Def.Tilled) { v.Site.SetShaderParameter("sunk", reach); return; }
             v.Site.SetShaderParameter("reach", reach); v.Poles.SetShaderParameter("reach", reach + .4f); if (v.Fill != null) v.Fill.Position = Vector3.Up * Mathf.Min(reach - y, v.Model.Source.Height - .5f);
@@ -204,7 +205,7 @@ namespace Grenzmark.Game
             bool see = e.Built && v.Seen && Shown(e) && (Vision.RevealAll || Vision.Visible(e)); var src = v.Model.Source;
             if (v.Smoke == null && see && src.Smoke.Count > 0) v.Smoke = Chimney(v.Go, src.Smoke[0]);
             bool burn = see && e.Hp * 2 < e.MaxHp;
-            if (burn && v.Fire == null && src.Fire.Count > 0) { var at = Util.V(src.Fire[e.Id % src.Fire.Count]); v.Fire = Particles(v.Go, at, new Color(1, .72f, .25f, .9f), new Color(.95f, .2f, .05f), 22, .8f, .75f, .42f, true); v.Soot = Particles(v.Go, at + Vector3.Up * .35f, new Color(.16f, .15f, .14f, .7f), new Color(.3f, .29f, .28f), 18, 3f, .7f, .85f, false); }
+            if (burn && v.Fire == null && src.Fire.Count > 0) { var at = Util.V(src.Fire[e.Id % src.Fire.Count]); v.Go.AddChild(v.Fire = Blazes.Pyre(at - Vector3.Up * .06f, .24f, .62f, 7, e.Id, lit)); v.Soot = Particles(v.Go, at + Vector3.Up * .35f, new Color(.16f, .15f, .14f, .7f), new Color(.3f, .29f, .28f), 18, 3f, .7f, .85f, false); }
             if (v.Smoke != null) v.Smoke.Visible = see; if (v.Smoke != null && e.Def.Crafts) v.Smoke.Emitting = v.Busy > .4f; if (e.Def.Guests > 0) Party(v, see, dt); if (v.Fire != null) { v.Fire.Visible = burn; v.Soot.Visible = burn; }
         }
         /// <summary>Bewegte Teile: Wind und Pendel laufen immer, Blasebalg, Kräne und Drehpuppe legen los, sobald im Gebäude gearbeitet wird.</summary>
@@ -233,13 +234,13 @@ namespace Grenzmark.Game
             }
             // Esse, Backofen und Sudkessel: Flammen und Funken, solange gearbeitet wird
             if (!Hearth(e.Kind, out var hearth, out float glow)) return; bool hot = v.Busy > .5f && Shown(e);
-            if (hot && v.Blaze == null) { v.Blaze = Particles(v.Go, Util.V(hearth), new Color(1, .78f, .3f, .9f), new Color(.95f, .25f, .05f), 16, .5f, 4 * glow, glow, true); v.Blaze.EmissionSphereRadius = glow * .35f; }
+            if (hot && v.Blaze == null) { v.Go.AddChild(v.Blaze = Blazes.Pyre(Util.V(hearth) - Vector3.Up * glow * .55f, glow * .42f, glow * 1.35f, 4, e.Id, lit)); }
             if (v.Blaze != null) v.Blaze.Visible = hot; if (hot && e.Kind == Kind.Smithy && Distance < 26 && (frame + e.Id) % 70 == 0) Burst(v.Go.Transform * Util.V(new V3(.56f, .4f, .3f)), new Color(1, .85f, .45f, 1), new Color(1, .4f, .08f), 9, .45f, 1.7f, .05f, true);
         }
         static Vector3 Hang(float t) => new Vector3(.05f * Mathf.Sin(t * 1.9f), 0, .07f * Mathf.Sin(t * 1.5f));
 
         // ------------------------------------------------------------ Burgteile
-        MeshInstance3D[] Reshape(Visual v) { if (v.Parts != null) foreach (var p in v.Parts) p.QueueFree(); v.Go.Rotation = Util.Yaw(v.Yaw); v.Wide = true; return v.Parts = ModelCache.Spawn(v.Model, v.Go, v.Site ?? lit); }
+        MeshInstance3D[] Reshape(Visual v) { if (v.Parts != null) foreach (var p in v.Parts) p.QueueFree(); if (v.Go.GetNodeOrNull(Blazes.Name) is Node old) { v.Go.RemoveChild(old); old.QueueFree(); } if (v.E.Kind == Kind.Pitch && v.Blaze != null) { v.Blaze.QueueFree(); v.Blaze = null; } v.Go.Rotation = Util.Yaw(v.Yaw); v.Wide = true; return v.Parts = ModelCache.Spawn(v.Model, v.Go, v.Site ?? lit); }
         ArrayMesh chain, wallLadder, gateLadder, towerLadder; int frame;
         void Castle(Visual v, float dt)
         {
@@ -251,12 +252,12 @@ namespace Grenzmark.Game
             if (e.Kind == Kind.Moat || e.Kind == Kind.Pitch) { float k = e.Built ? 1 : Mathf.Max(.04f, e.Progress / (float)e.Def.BuildTicks); v.Go.Scale = e.Kind == Kind.Moat ? new Vector3(1, k, 1) : Vector3.One * (.3f + .7f * k); }
             if (e.Kind == Kind.Pitch)
             {
-                if (e.Burn > 0 && v.Blaze == null) { v.Blaze = Particles(v.Go, Vector3.Up * .1f, new Color(1, .7f, .22f, .95f), new Color(.95f, .16f, .03f), 26, .85f, .95f, .62f, true); v.Blaze.EmissionSphereRadius = .42f; v.Blaze.Preprocess = 0; if (e.Id % 2 == 0) v.Soot = Particles(v.Go, Vector3.Up * .8f, new Color(.1f, .09f, .09f, .75f), new Color(.25f, .24f, .23f), 16, 2.8f, .9f, 1.1f, false); }
+                if (e.Burn > 0 && v.Blaze == null) { v.Go.AddChild(v.Blaze = Blazes.Pool(v.Form, e.Id, lit)); if (v.Soot == null && MeshData.Hash(e.Id, 641) > .45f) v.Soot = Particles(v.Go, new Vector3(.7f * MeshData.Hash(e.Id, 642) - .35f, .62f, .7f * MeshData.Hash(e.Id, 643) - .35f), new Color(.1f, .09f, .09f, .75f), new Color(.25f, .24f, .23f), 16, 2.8f, .9f, 1.1f, false); }
                 if (v.Blaze != null) v.Blaze.Visible = Vision.RevealAll || Vision.Visible(e); return;
             }
             if (e.Kind == Kind.Brazier)
             {
-                if (v.Blaze == null && e.Built) { v.Blaze = Particles(v.Go, Vector3.Up * .72f, new Color(1, .74f, .28f, .95f), new Color(.95f, .22f, .04f), 20, .7f, .8f, .36f, true); v.Blaze.EmissionSphereRadius = .1f; v.Soot = Particles(v.Go, Vector3.Up * 1.15f, new Color(.3f, .28f, .27f, .35f), new Color(.5f, .49f, .48f), 8, 2.4f, .6f, .4f, false); }
+                if (v.Blaze == null && e.Built) { var sparks = Particles(v.Go, Vector3.Up * .85f, new Color(1, .72f, .30f, 1), new Color(1, .30f, .05f), 7, 1.7f, .75f, .030f, true); sparks.EmissionSphereRadius = .10f; sparks.Spread = 22; v.Blaze = sparks; v.Soot = Particles(v.Go, Vector3.Up * 1.15f, new Color(.3f, .28f, .27f, .35f), new Color(.5f, .49f, .48f), 8, 2.4f, .6f, .4f, false); }
                 if (v.Blaze != null) v.Blaze.Visible = v.Soot.Visible = Vision.RevealAll || Vision.Visible(e); return;
             }
             if (single || !e.Built) { if (!single) v.Parts[1].Visible = false; return; }
@@ -415,7 +416,7 @@ namespace Grenzmark.Game
             {
                 if (!Vision.Visible(p.X1, p.Y1) && !Vision.Visible(p.X0, p.Y0)) continue;
                 if (W.Tick < p.Born) continue; alive.Add(p.Id); bool big = p.Source == Kind.Catapult, shell = p.Source == Kind.Cannon || p.Source == Kind.ThunderCog; bool axe = p.Source == Kind.Axeman; var mesh = big ? stone : shell ? ball : p.Source == Kind.BoltThrower ? bolt : p.Source == Kind.Settler || p.Source == Kind.Longship || p.Source == Kind.Drekkar ? javelin : axe ? hatchet : p.Source == Kind.Janissary ? bullet : p.Fire ? fireArrow : arrow; if (p.Fire && mesh == bolt) mesh = fireBolt;
-                if (!shots.TryGetValue(p.Id, out var t)) { shots[p.Id] = t = new MeshInstance3D { Mesh = mesh, MaterialOverride = lit }; AddChild(t); if (Aloft(p, out var deckAt)) decks[p.Id] = deckAt; }
+                if (!shots.TryGetValue(p.Id, out var t)) { shots[p.Id] = t = new MeshInstance3D { Mesh = mesh, MaterialOverride = lit }; AddChild(t); if (mesh == fireArrow) t.AddChild(Blazes.Tail(.25f, .13f, .40f, lit)); else if (mesh == fireBolt) t.AddChild(Blazes.Tail(.44f, .24f, .72f, lit)); if (Aloft(p, out var deckAt)) decks[p.Id] = deckAt; }
                 float k = Util.Clamp01((W.Tick + alpha - p.Born) / Mathf.Max(1, p.Lands - p.Born));
                 float d = new Vector2(p.X1 - p.X0, p.Y1 - p.Y0).Length() * Util.F, h0 = p.Source == Kind.Tower ? 2.3f : p.Source == Kind.Hall ? 2.4f : p.Source == Kind.Fortress ? 2.7f : axe ? .88f : p.Source == Kind.Janissary ? .74f : .6f, h1 = axe ? .52f : .4f; if (p.High) h0 = Models.PlatformAt + .55f; else if (p.Source == Kind.Bastion) h0 = Models.BastionTop + .5f; else if (p.Source.Mobile() && W.Paths.Deck(p.X0 >> 10, p.Y0 >> 10) == 1) h0 += Models.Standing(W, p.X0 * Util.F, p.Y0 * Util.F); var aim = W.Get(p.Target); if (aim != null && aim.Up) h1 += Models.Standing(W, p.X1 * Util.F, p.Y1 * Util.F);
                 bool deck = decks.TryGetValue(p.Id, out var from); if (aim != null && aim.IsShip) h1 = Terrain.WaterLevel + .3f; else if (Wet(p.X1 * Util.F, p.Y1 * Util.F)) h1 = Terrain.WaterLevel;

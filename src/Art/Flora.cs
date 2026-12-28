@@ -145,7 +145,14 @@ namespace Grenzmark.Art
                 var o = P(MathF.Cos(a) * q, y, MathF.Sin(a) * q); var down = P(MathF.Cos(a) * y, -q, MathF.Sin(a) * y); var d = (shoot ? o + P(-o.Z, .25f, o.X) * (R(i + 60) - .3f) : down + o * (.25f + .45f * R(i + 60))).Normalized(); var side = V3.Cross(d, shoot ? P(0, 1, 0) : o); side = side.Length() < .2f ? P(1, 0, 0) : side.Normalized();
                 var p = mid + P(o.X * .31f * l, o.Y * .23f * l, o.Z * .31f * l); b.Spray(p - d * (s * (shoot ? .35f : .5f)), d, side, s, s, Quarter(n++ % 2), Light, w => Currant * (h * Math.Clamp(.45f + 1.7f * w.Y, .4f, 1.2f)), shoot ? .30f : .12f, .1f);
             }
-            var red = new Rgb(.42f, .018f, .022f, Mat.Skin); for (int i = 0; i < 26; i++) { float a = i * 2.39996f + .7f, y = .78f - .95f * (i + .5f) / 26, q = MathF.Sqrt(MathF.Max(0, 1 - y * y)), l = 1.02f + .12f * R(i + 200); var p = mid + P(MathF.Cos(a) * q * .35f * l, y * .27f * l, MathF.Sin(a) * q * .35f * l); for (int k = 0; k < 5; k++) b.At(p.X + .011f * (k % 2 == 0 ? 1 : -1), p.Y - .017f * k, p.Z + .010f * (k % 3 - 1)).Blob(.0125f - .001f * k, .0125f - .001f * k, .0125f - .001f * k, red * (.8f + .5f * R(i * 5 + k)), 0, 0, 5); } b.At(0, 0, 0); return .6f;
+            // Johannisbeeren: Trauben hängen unter dem Laub hervor, jede aus zwei gekreuzten Karten
+            int bunches = MeshData.Coarse ? 26 : 58; for (int i = 0; i < bunches; i++)
+            {
+                float a = i * 2.39996f + .7f, y = .72f - 1.16f * (i + .5f) / bunches, q = MathF.Sqrt(MathF.Max(0, 1 - y * y)), l = .97f + .13f * R(i + 200), s = (.100f + .035f * R(i + 240)) * (MeshData.Coarse ? 1.3f : 1); int k = (int)(R(i + 260) * 5.99f);
+                V3 o = P(MathF.Cos(a), 0, MathF.Sin(a)), across = P(-o.Z, 0, o.X), p = mid + P(o.X * q * .340f * l, y * .25f * l, o.Z * q * .340f * l); var tone = new Rgb(.225f, .235f, .078f, Mat.Crop) * (.82f + .40f * R(i + 280)); var tile = k < 4 ? Plot(3.5f + k % 2 * .25f, 2 + k / 2 * .5f, .25f, .5f) : Plot(3 + k % 2 * .25f, 2.5f, .25f, .5f);
+                for (int e = 0; e < 2; e++) { var w = e == 0 ? across : (o + across * .4f).Normalized(); b.Spray(p + o * .012f - P(0, s, 0), P(0, 1, 0), w, s, s * .5f, tile, _ => (o * .9f + P(0, .55f, 0)).Normalized(), _ => tone); }
+            }
+            b.At(0, 0, 0); return .6f;
         }
     }
 }

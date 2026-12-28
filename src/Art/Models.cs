@@ -12,8 +12,8 @@ namespace Grenzmark.Art
     /// </summary>
     public enum Motion { None, Turn, Spin, Sway, Pump, Grate, Bridge, Quintain, Nod, Hoist, Rope, Wind, Sails, Stage }
     public sealed class Part { public MeshData Mesh = new MeshData(); public V3 Pivot; public Motion Motion; public float Speed = 1; }
-    /// <summary>Smoke: Schornsteine; Fire: Stellen, an denen ein beschädigtes Gebäude brennt. Airy: wirft keinen Schatten, dichtes Korn läge sonst selbst im Dunkeln.</summary>
-    public sealed class Model { public Rig Rig; public readonly List<Part> Parts = new List<Part>(); public float Height = 1; public bool Airy; public readonly List<V3> Smoke = new List<V3>(), Fire = new List<V3>(); }
+    /// <summary>Smoke: Schornsteine; Fire: Stellen, an denen ein beschädigtes Gebäude brennt; Flames: Fackeln und Feuerkörbe, die immer brennen. Airy: wirft keinen Schatten, dichtes Korn läge sonst selbst im Dunkeln.</summary>
+    public sealed class Model { public Rig Rig; public readonly List<Part> Parts = new List<Part>(); public float Height = 1; public bool Airy; public readonly List<V3> Smoke = new List<V3>(), Fire = new List<V3>(); public readonly List<(V3 At, float W, float H)> Flames = new List<(V3, float, float)>(); }
 
     /// <summary>Alle Figuren und Gebäude, vollständig per Code entworfen. Blickrichtung +Z, ein Feld = 1 Einheit.</summary>
     public static partial class Models
@@ -21,10 +21,7 @@ namespace Grenzmark.Art
         public static readonly Rgb[] PlayerColors = { new Rgb(0x17A398), new Rgb(0xE4572E), new Rgb(0x8E5BD0), new Rgb(0xF2C230), new Rgb(0x3F6FD8), new Rgb(0xE77FB3), new Rgb(0xE8E6DF), new Rgb(0x4B5320) };
         /// <summary>Dieselben Farben als pflanzengefärbter Stoff: gedeckter, wie Krapp, Waid und Wau sie hergeben. Die Oberfläche nutzt die kräftigen.</summary>
         public static readonly Rgb[] Dyes = { new Rgb(0x2E7D76), new Rgb(0xA9432B), new Rgb(0x6B4B8A), new Rgb(0xC39A36), new Rgb(0x365490), new Rgb(0xB56E8B), new Rgb(0xD2CDBF), new Rgb(0x555B2C) };
-        public static readonly string[] PlayerColorNames = { "Türkis", "Rost", "Violett", "Gelb", "Blau", "Rosa", "Weiß", "Oliv" };
-        static readonly Rgb[] Hair = { new Rgb(0x5A3A24, Mat.Fur), new Rgb(0xB9853E, Mat.Fur), new Rgb(0x2E2620, Mat.Fur), new Rgb(0x8E4A28, Mat.Fur), new Rgb(0x9A948A, Mat.Fur) };
-        static readonly Rgb[] Skins = { new Rgb(0xE0AC84, Mat.Skin), new Rgb(0xC98F66, Mat.Skin), new Rgb(0xA87350, Mat.Skin) };
-        static readonly Rgb Trousers = new Rgb(0x6E6250, Mat.Cloth), Linen = new Rgb(0xECE4D0, Mat.Cloth);
+        static readonly Rgb Linen = new Rgb(0xECE4D0, Mat.Cloth);
         static V3 P(float x, float y, float z) => new V3(x, y, z);
 
         /// <summary>Als Besitzer: Spielerfarbe offen lassen, eingefärbt wird beim Zeichnen.</summary>
@@ -124,10 +121,10 @@ namespace Grenzmark.Art
                 case Kind.Smithy:
                     b.Group(-.28f, 0, -.15f); Walls(b, s, 1.0f, 1.35f, .74f, .56f, 21); Roof(b, s, 1.0f, 1.35f, .74f, .56f, .16f); Door(b, s, -.12f, .08f, .69f, 0, .3f, .5f); Window(b, s, -.51f, .28f, 0, -90, .24f, .24f); Window(b, s, 0, .8f, .685f, 0, .13f, .15f, false); Drape(b, .28f, .72f, .69f, team, .46f); b.Group();
                     // Esse mit Glut und offenem Vordach
-                    for (int i = 0; i < 5; i++) b.At(.58f, i * .17f - .04f, -.55f, i % 2 * 90).Block(.56f - .02f * i, .175f, .56f - .02f * i, Rock * .85f, i + 4, .05f); Chimney(b, s, .58f, .78f, -.55f, .85f, .3f); Smoke(.58f, 1.8f, -.55f); b.At(.58f, .22f, -.27f).Box(.32f, .26f, .05f, Dark); b.At(.58f, .22f, -.25f).Box(.28f, .13f, .05f, new Rgb(0xFF7A22, Mat.Glow)); b.At(.58f, .33f, -.235f).Blob(.08f, .07f, .03f, new Rgb(0xFFD060, Mat.Glow), 3, .2f, 7);
+                    for (int i = 0; i < 5; i++) b.At(.58f, i * .17f - .04f, -.55f, i % 2 * 90).Block(.56f - .02f * i, .175f, .56f - .02f * i, Rock * .85f, i + 4, .05f); Chimney(b, s, .58f, .78f, -.55f, .85f, .3f); Smoke(.58f, 1.8f, -.55f); b.At(.58f, .22f, -.27f).Box(.32f, .26f, .05f, Dark); Coals(b, .58f, .235f, -.235f, .125f, .030f, 15, 3);
                     b.At(0, 0, 0); foreach (float z in new[] { -.2f, .72f }) b.Beam(P(.88f, 0, z), P(.88f, .66f, z), .06f, .06f, s.Timber); b.Beam(P(.88f, .66f, -.28f), P(.88f, .66f, .8f), .06f, .07f, s.Timber); Lean(b, s, .985f, .715f, .24f, .935f, -.22f, .80f);
-                    b.At(.56f, 0, .3f).Lathe(10, new Rgb(0x7A5638, Mat.Bark), 1, 1, (.13f, -.02f), (.12f, .22f), (0, .22f)); b.At(.56f, .22f, .3f).Box(.13f, .05f, .2f, Iron * .5f, .7f); b.At(.56f, .27f, .3f).Box(.11f, .08f, .26f, Iron * .62f); b.At(0, 0, 0).Limb(P(.56f, .32f, .43f), P(.56f, .33f, .56f), .045f, .008f, Iron * .62f, 7); b.Beam(P(.56f, .36f, .2f), P(.56f, .36f, .42f), .03f, .015f, new Rgb(0xFF8A30, Mat.Glow));
-                    Barrel(b, .72f, 0, .64f, .11f, .24f); b.At(.72f, .225f, .64f).Cone(.085f, .085f, .012f, 10, new Rgb(0x3B5355)); for (int i = 0; i < 6; i++) b.At(.2f + .09f * (i % 3), -.02f + .07f * (i / 3), .82f + .05f * (i % 2)).Blob(.06f, .05f, .06f, new Rgb(0x34302E, Mat.Rock), i, .2f, 7, true); Shield(b, -.72f, .3f, .64f, .15f, paint); b.At(0, 0, 0); Fire(-.2f, 1.0f, 0); Fire(-.3f, .9f, -.4f); m.Height = 1.7f; break;
+                    b.At(.56f, 0, .3f).Lathe(10, new Rgb(0x7A5638, Mat.Bark), 1, 1, (.13f, -.02f), (.12f, .22f), (0, .22f)); Anvil(b, .56f, .22f, .30f);
+                    Barrel(b, .72f, 0, .64f, .11f, .24f); b.At(.72f, .226f, .64f).Cone(.082f, .082f, .006f, 16, new Rgb(.040f, .070f, .064f, Mat.Water)); for (int i = 0; i < 6; i++) b.At(.2f + .09f * (i % 3), -.02f + .07f * (i / 3), .82f + .05f * (i % 2)).Blob(.06f, .05f, .06f, new Rgb(0x34302E, Mat.Rock), i, .2f, 7, true); Shield(b, -.72f, .3f, .64f, .15f, paint); b.At(0, 0, 0); Fire(-.2f, 1.0f, 0); Fire(-.3f, .9f, -.4f); m.Height = 1.7f; break;
                 case Kind.Tower:
                     b.At(0, 0, 0).Lathe(16, s.Tower, 1, 1, (.5f, -.1f), (.48f, .1f), (.41f, .22f), (.36f, 1.5f), (.47f, 1.74f)); Dress(b, s, 0, 0, .41f, .362f, .22f, 1.46f, paint); for (int i = 0; i < 12; i++) b.At(MathF.Cos(i * .5236f) * .45f, -.05f, MathF.Sin(i * .5236f) * .45f, 90 - i * 30).Block(.24f, .2f, .13f, Rock, i + 80, .12f);
                     // Rundum auskragende Plattform, auf der die Besatzung zwischen Brüstung und Dachstütze steht
@@ -166,9 +163,29 @@ namespace Grenzmark.Art
                 case Kind.Marker:
                     var gray = new Rgb(0x9DA0A4, Mat.Rock); for (int i = 0; i < 9; i++) { float a = i * .698f; b.At(MathF.Cos(a) * .52f, -.05f, MathF.Sin(a) * .52f, 90 - i * 40).Block(.32f, .16f + .05f * (i % 2), .22f, Rock, i, .14f); } b.At(0, -.03f, 0).Cone(.5f, .46f, .15f, 14, new Rgb(0x8A8478, Mat.Masonry));
                     b.At(0, .1f, 0, 20).Lathe(6, gray, 1, .72f, (.33f, 0), (.31f, .3f), (.27f, 1.1f), (.21f, 1.72f), (.1f, 1.95f), (0, 1.99f)); b.At(0, 0, 0); foreach (float y in new[] { .68f, 1.22f }) { float r = y < 1 ? .31f : .278f; b.At(0, y, 0, 20).Lathe(6, team, 1, .74f, (r * .8f, 0), (r, .01f), (r * .985f, .13f), (r * .8f, .14f)); b.At(0, y - .02f, 0, 20).Lathe(6, Brass, 1, .74f, (r * .8f, 0), (r * 1.02f, 0), (r * 1.02f, .025f), (r * .8f, .025f)); }
-                    for (int i = 0; i < 5; i++) { b.At(-.05f + .025f * (i % 2), .9f + i * .06f, .2f - .008f * i, 20).Box(.06f - .01f * (i % 3), .02f, .02f, new Rgb(0xE8D49A, Mat.Glow)); }
-                    b.At(0, 2.22f, 0).Lathe(6, Rgb.Mix(team, new Rgb(0xFFFFFF), .25f).As(Mat.Glow), 1, 1, (0, -.17f), (.12f, 0), (0, .2f)); for (int i = 0; i < 3; i++) Torch(b, MathF.Cos(i * 2.094f) * .68f, 0, MathF.Sin(i * 2.094f) * .68f); m.Height = 2.5f; break;
+                    // Auf beiden Schauseiten das Wappen des Herrn, dem der Stein gehört, darüber eine Krone; auf der Spitze weht sein Banner
+                    foreach (int side in new[] { 0, 1 })
+                    {
+                        b.Group(0, .1f, 0, 20 + 180 * side); float Face(float y) => .6235f * (y < 1.1f ? .31f - .04f * (y - .3f) / .8f : .27f - .06f * (y - 1.1f) / .62f) + .003f; const float Head = 1.02f, Tall = .235f; float Half(float u) => .088f * (u < .42f ? 1 : MathF.Sqrt(MathF.Max(0, 1 - (u - .42f) * (u - .42f) / .3364f)));
+                        V3 On(float u, float w) { float y = Head - u * Tall; return P((2 * w - 1) * Half(u), y, Face(y) + .012f - .008f * (2 * w - 1) * (2 * w - 1)); } b.Shell(12, 4, On, (u, w) => MathF.Abs(w - .5f) < .1f ? Rgb.Mix(team, new Rgb(1, 1, 1), .55f) : team);
+                        for (int i = 0; i < 12; i++) foreach (int rim in new[] { 0, 1 }) b.Limb(On(i / 12f, rim), On((i + 1) / 12f, rim), .0075f, .0075f, Brass, 5); b.Limb(On(0, 0), On(0, 1), .0075f, .0075f, Brass, 5);
+                        float up = Head + .030f; b.Beam(P(-.052f, up, Face(up) + .004f), P(.052f, up, Face(up) + .004f), .018f, .016f, Brass); for (int i = -2; i <= 2; i++) { float high = i % 2 == 0 ? .046f : .028f; b.Limb(P(i * .024f, up, Face(up) + .005f), P(i * .026f, up + high, Face(up + high) + .005f), .0080f, .0030f, Brass, 5); if (i % 2 == 0) b.At(i * .026f, up + high, Face(up + high) + .005f).Blob(.0085f, .0085f, .0085f, Brass, 0, 0, 7); b.At(0, 0, 0); }
+                        b.Group();
+                    }
+                    b.At(0, 1.985f, 0).Lathe(12, Iron * .45f, 1, 1, (.02f, 0), (.066f, 0), (.052f, .075f), (.040f, .085f), (.020f, .15f)); Banner(b, 0, 2.02f, 0, team, .80f); for (int i = 0; i < 3; i++) Torch(b, MathF.Cos(i * 2.094f) * .68f, 0, MathF.Sin(i * 2.094f) * .68f); m.Height = 2.85f; break;
             }
+        }
+        /// <summary>Amboss auf dem Klotz: breiter Fuß, schmale Taille, Bahn mit Horn und Absatz. Quer darüber liegt ein Eisen, vorn noch glühend.</summary>
+        static void Anvil(MeshData b, float x, float y, float z)
+        {
+            var worn = Iron * .50f; var face = Iron * .78f;
+            V3 At(float px, float py, float pz) => P(x + px, y + py, z + pz);
+            // Schnitt von unten nach oben: halbe Breite und halbe Länge
+            (float w, float l, float h)[] cut = { (.062f, .090f, 0), (.060f, .088f, .016f), (.036f, .052f, .034f), (.032f, .046f, .052f), (.042f, .092f, .072f), (.043f, .098f, .080f), (.043f, .098f, .112f) };
+            for (int i = 0; i < cut.Length - 1; i++) { var (w, l, h) = cut[i]; var (v, m, g) = cut[i + 1]; V3[] p = { At(-w, h, -l), At(w, h, -l), At(w, h, l), At(-w, h, l) }, q = { At(-v, g, -m), At(v, g, -m), At(v, g, m), At(-v, g, m) }; var o = At(0, (h + g) / 2, 0); b.At(0, 0, 0); for (int k = 0; k < 4; k++) { int n = (k + 1) % 4; b.Triangle(p[k], p[n], q[n], o, worn); b.Triangle(p[k], q[n], q[k], o, worn); } }
+            b.At(x, y + .110f, z).Box(.087f, .006f, .197f, face); b.Tube(worn, 12, (At(0, .090f, .090f), .040f, .021f), (At(0, .093f, .118f), .034f, .019f), (At(0, .099f, .150f), .022f, .012f), (At(0, .106f, .178f), .009f, .005f), (At(0, .108f, .184f), .002f, .001f));
+            b.At(0, 0, 0).Limb(At(.235f, .134f, -.055f), At(.055f, .124f, -.022f), .0095f, .0095f, worn, 7); (float a, Rgb c)[] heat = { (.055f, new Rgb(.13f, .016f, .006f, Mat.Glow)), (.030f, new Rgb(.42f, .046f, .008f, Mat.Glow)), (.005f, new Rgb(.86f, .150f, .014f, Mat.Glow)), (-.020f, new Rgb(1, .40f, .055f, Mat.Glow)) };
+            foreach (var (a, c) in heat) b.Limb(At(a, .124f, -.022f * a / .055f), At(a - .026f, .124f, -.022f * (a - .026f) / .055f), .0098f, .0098f, c, 7);
         }
         /// <summary>Schlichte Häuser: bei den Osmanen verputzt mit Ziegeldach, bei den Wikingern unter Grassoden.</summary>
         static bool Homely(Kind k, Style s) => k is Kind.Hut or Kind.Bakery or Kind.Depot || k is Kind.Tavern or Kind.Mill && s.Manner == Manner.Ottoman;
@@ -193,10 +210,6 @@ namespace Grenzmark.Art
             var b = new MeshData(); var set = Shapes.All("felsen"); var c = new Rgb(.40f, .375f, .33f, Mat.Boulder); void Stone(float x, float z, float w, int kind, float turn, float tone) => b.At(x, -.16f * w, z, turn, 8).Shape(set["fels" + kind + "g"], c * tone, w, .85f);
             Stone(0, 0, .135f, 2, 30, 1); Stone(.105f, .035f, .080f, 5, 200, .86f); Stone(-.07f, .085f, .052f, 1, 95, 1.1f); return b.At(0, 0, 0);
         }
-        static void Frond(MeshData b, float x, float z, float size, int n, int seed, Rgb g)
-        { for (int i = 0; i < n; i++) { float a = i * 6.283f / n + seed; V3 o = P(MathF.Cos(a), 0, MathF.Sin(a)), side = P(-o.Z, 0, o.X), dir = (o + P(0, .75f, 0)).Normalized(), up = V3.Cross(side, dir); if (up.Y < 0) up = up * -1; b.At(0, 0, 0).Card(P(x, -.01f, z) + dir * (size * .5f), dir * (size * .5f), side * (size * .42f), P(0, 1, 0), g * (.85f + .25f * MeshData.Hash(seed, i))); } }
-        static void Mushrooms(MeshData b, float x, float z, int n, int seed)
-        { for (int i = 0; i < n; i++) { float a = i * 2.1f + seed, q = .035f * i, h = .04f + .03f * MeshData.Hash(seed, i), px = x + MathF.Cos(a) * q, pz = z + MathF.Sin(a) * q; b.At(0, 0, 0).Limb(P(px, -.02f, pz), P(px, h, pz), .009f, .008f, new Rgb(0xEFE6D2), 6); b.At(px, h, pz).Lathe(9, seed % 2 == 0 ? new Rgb(0xC4412E) : new Rgb(0xA9713E), 1, 1, (.0f, -.002f), (.03f, -.004f), (.027f, .012f), (.014f, .023f), (0, .026f)); if (seed % 2 == 0) for (int j = 0; j < 4; j++) b.At(px + MathF.Cos(j * 1.6f) * .016f, h + .019f, pz + MathF.Sin(j * 1.6f) * .016f).Blob(.004f, .003f, .004f, new Rgb(0xFFF8E8), 0, 0, 4); } b.At(0, 0, 0); }
         static void Nature(Model m, Kind k, int v)
         {
             var b = m.Parts[0].Mesh; float R(int i) => MeshData.Hash(v * 13 + 5, i); var bark = new Rgb(0x7A5C44, Mat.Bark);

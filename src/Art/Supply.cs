@@ -123,7 +123,7 @@ namespace Grenzmark.Art
                     }
                 case Kind.Brewery:
                     {
-                        Paving(b, .06f, .1f, .98f, .98f, 29, .3f); b.Group(-.4f, 0, -.22f); Walls(b, s, 1.06f, 1.38f, .84f, .72f, 37); Roof(b, s, 1.06f, 1.38f, .84f, .72f, .14f); Door(b, s, .1f, .08f, .695f, 0, .4f, .56f); Window(b, s, 0, 1.0f, .695f, 0, .2f, .22f, false); foreach (float z in new[] { -.4f, .3f }) Window(b, s, -.535f, .36f, z, -90, .2f, .26f); Window(b, s, -.33f, .36f, .695f, 0, .15f, .22f, false); b.Group();
+                        Paving(b, .06f, .1f, .98f, .98f, 29, .3f); b.Group(-.4f, 0, -.22f); Walls(b, s, 1.06f, 1.38f, .84f, .72f, 37); Roof(b, s, 1.06f, 1.38f, .84f, .72f, .14f); Door(b, s, .1f, .08f, .695f, 0, .4f, .56f); Window(b, s, 0, 1.0f, .695f, 0, .2f, .22f, false); foreach (float z in new[] { -.4f, .3f }) Window(b, s, -.535f, .36f, z, -90, .2f, .26f); b.Group();
                         // Darre: Laterne auf dem First, aus der es dampft
                         b.At(-.4f, 1.5f, -.4f).Box(.3f, .24f, .3f, s.Gable); foreach (int q in new[] { -1, 1 }) { b.At(-.4f + q * .155f, 1.56f, -.4f).Box(.012f, .13f, .2f, Dark); b.At(-.4f, 1.56f, -.4f + q * .155f).Box(.2f, .13f, .012f, Dark); } b.Group(-.4f, 0, -.4f); Pyramid(b, s.Lean(.04f, 3), .23f, 1.74f, .3f); b.Group();
                         // Sudkessel aus Kupfer über dem Feuer, davor ein Tritt für den Brauer
@@ -132,14 +132,14 @@ namespace Grenzmark.Art
                         b.At(.56f, 0, .33f).Box(.46f, .13f, .34f, DarkWood * 1.1f, .96f); b.At(.56f, .125f, .33f).Box(.5f, .025f, .36f, Wood); Smoke(.57f, .72f, -.24f);
                         // Fässer auf dem Lager, Hopfensäcke, Maischbottich
                         foreach (float z in new[] { .62f, .88f }) b.At(0, 0, 0).Beam(P(-.94f, .04f, z), P(-.18f, .04f, z), .07f, .08f, DarkWood); for (int i = 0; i < 3; i++) Cask(b, -.78f + i * .25f, .08f, .75f, .118f, .36f, 0); for (int i = 0; i < 2; i++) Cask(b, -.655f + i * .25f, .285f, .75f, .118f, .36f, 0); Sack(b, .15f, 0, .28f, .12f, 4, new Rgb(0xAFC46C)); Sack(b, .12f, 0, .5f, .11f, 1); b.At(.88f, 0, .52f).Lathe(14, Wood * .95f, 1, 1, (0, 0), (.13f, 0), (.15f, .2f), (.135f, .2f), (.125f, .16f), (0, .16f)); foreach (float y in new[] { .05f, .15f }) b.At(.88f, y, .52f).Lathe(14, Iron * .55f, 1, 1, (.13f + y * .1f, 0), (.14f + y * .1f, .002f), (.14f + y * .1f, .02f), (.13f + y * .1f, .022f)); b.At(0, 0, 0);
-                        Drape(b, -.84f, .84f, .485f, team, .44f); Sign(m, b, .02f, .9f, .46f, 0, team, 3); Weathervane(m, s, -.4f, 2.14f, -.4f, 2); Fire(-.4f, 1.2f, 0); Fire(-.3f, 1.0f, -.6f); m.Height = 1.9f; break;
+                        Drape(b, -.79f, .80f, .515f, team, .40f); Sign(m, b, .02f, .9f, .46f, 0, team, 3); Weathervane(m, s, -.4f, 2.14f, -.4f, 2); Fire(-.4f, 1.2f, 0); Fire(-.3f, 1.0f, -.6f); m.Height = 1.9f; break;
                     }
                 case Kind.Tavern:
                     {
                         Paving(b, -1.42f, .0f, 1.42f, 1.42f, 47, .37f); b.Group(-.12f, 0, -.74f, 90); Walls(b, s, 1.22f, 2.5f, 1.06f, .82f, 43); Roof(b, s, 1.22f, 2.5f, 1.06f, .82f, .18f); Window(b, s, 0, .5f, 1.26f, 0, .22f, .28f); Window(b, s, 0, 1.24f, 1.26f, 0, .16f, .2f, false); Window(b, s, 0, .5f, -1.26f, 180, .22f, .28f); Window(b, s, 0, 1.24f, -1.26f, 180, .16f, .2f, false); b.Group();
                         // Eingang mit Laternen, Fenster mit Blumenkästen, Zwerchgiebel
-                        Door(b, s, -.12f, .1f, -.115f, 0, .38f, .62f); foreach (float x in new[] { -1.02f, -.6f, .36f, .78f }) Window(b, s, x, .42f, -.125f, 0, .2f, .27f, x != -.6f && x != .36f, true); Lantern(m, -.42f, .86f, -.04f); Lantern(m, .18f, .86f, -.04f); foreach (float x in new[] { -.42f, .18f }) b.At(0, 0, 0).Limb(P(x, .86f, -.13f), P(x, .87f, -.03f), .009f, .009f, Iron * .5f, 5);
-                        if (!s.Homely) { b.Group(-.12f, 0, -.46f); b.At(0, 1.04f, .0f).Box(.62f, .5f, .62f, s.Wall); Window(b, s, 0, 1.14f, .315f, 0, .22f, .26f); b.Triangle(P(-.31f, 1.54f, .31f), P(.31f, 1.54f, .31f), P(0, 1.84f, .31f), P(0, 1.4f, 0), s.Gable); Roof(b, s.Lean(s.Thick, Math.Min(3, s.Courses)), .62f, .62f, 1.52f, .32f, .09f); b.Group(); } Chimney(b, s, .72f, 1.5f, -.86f, .72f, .26f); Smoke(.72f, 2.42f, -.86f); Drape(b, -.81f, .98f, -.1f, team, .5f); Drape(b, .57f, .98f, -.1f, team, .5f);
+                        Door(b, s, -.12f, .1f, -.115f, 0, .38f, .62f); foreach (float x in new[] { -1.04f, .80f }) Window(b, s, x, .42f, -.125f, 0, .24f, .29f, true, true); Lantern(m, -.42f, .86f, -.04f); Lantern(m, .18f, .86f, -.04f); foreach (float x in new[] { -.42f, .18f }) b.At(0, 0, 0).Limb(P(x, .86f, -.13f), P(x, .87f, -.03f), .009f, .009f, Iron * .5f, 5);
+                        if (!s.Homely) { b.Group(-.12f, 0, -.46f); b.At(0, 1.04f, .0f).Box(.62f, .56f, .62f, s.Wall); bool reed = s.Roof.M == Mat.Thatch; Window(b, s, 0, reed ? 1.375f : 1.24f, .315f, 0, .20f, reed ? .17f : .24f); b.Triangle(P(-.31f, 1.60f, .31f), P(.31f, 1.60f, .31f), P(0, 1.90f, .31f), P(0, 1.46f, 0), s.Gable); Roof(b, s.Lean(s.Thick, Math.Min(3, s.Courses)), .62f, .62f, 1.58f, .32f, .09f); b.Group(); } Chimney(b, s, .72f, 1.5f, -.86f, .72f, .26f); Smoke(.72f, 2.42f, -.86f); Drape(b, -.655f, .98f, -.1f, team, .5f); Drape(b, .415f, .98f, -.1f, team, .5f);
                         // Tische mit Bänken, darauf Krüge, Brot und Käse
                         foreach (var (x, z) in new[] { (-.72f, .81f), (.68f, .87f) })
                         {
@@ -189,7 +189,7 @@ namespace Grenzmark.Art
         {
             float H(int i) => MeshData.Hash(seed, i); var c = Rgb.Mix(new Rgb(.285f, .262f, .118f, Mat.Crop), new Rgb(.245f, .245f, .128f, Mat.Crop), H(1)); if (seed % 5 == 0) c = new Rgb(.26f, .128f, .140f, Mat.Crop); c *= .9f + .2f * H(2);
             b.At(0, 0, 0).Dish(P(x, y, z), .128f * s, .100f * s, Flora.Plot(2, 2 + (seed & 1)), p => c * (.62f + .38f * Math.Clamp((p.Y - y) / (.09f * s), 0, 1)), seed * 1.9f, 9, (0, 1), (.28f, .90f), (.46f, .52f), (.64f, .34f), (1, .18f));
-            for (int i = 0; i < 3; i++) { float a = i * 2.1f + seed; V3 o = P(MathF.Cos(a), 0, MathF.Sin(a)); b.Spray(P(x, y + .005f, z) + o * (.05f * s), (o + P(0, .32f, 0)).Normalized(), P(-o.Z, 0, o.X), .105f * s, .095f * s, Flora.Plot(3, 2), _ => (o * .3f + P(0, 1, 0)).Normalized(), _ => c * (.70f + .12f * H(i + 4)), .5f, .18f); }
+            for (int i = 0; i < 3; i++) { float a = i * 2.1f + seed; V3 o = P(MathF.Cos(a), 0, MathF.Sin(a)); b.Spray(P(x, y + .005f, z) + o * (.05f * s), (o + P(0, .32f, 0)).Normalized(), P(-o.Z, 0, o.X), .105f * s, .095f * s, Flora.Plot(3, 2, .5f, .5f), _ => (o * .3f + P(0, 1, 0)).Normalized(), _ => c * (.70f + .12f * H(i + 4)), .5f, .18f); }
         }
         static void Turnip(MeshData b, float x, float z, float s, int seed)
         {
@@ -226,15 +226,16 @@ namespace Grenzmark.Art
         /// <summary>Glut: dunkle Brocken, zwischen denen es orange und gelb leuchtet.</summary>
         static void Embers(MeshData b, float x, float y, float z, float w, int seed)
         {
-            for (int i = 0; i < 11; i++) { float u = (i - 5) / 5f, h = MeshData.Hash(seed, i); var c = i % 3 == 0 ? new Rgb(0x4A2A20, Mat.Bark) : i % 3 == 1 ? new Rgb(0xE8641C, Mat.Glow) : new Rgb(0xFFA63A, Mat.Glow); b.At(x + u * w, y + .012f + .022f * h * (1.3f - MathF.Abs(u)), z + .012f * h).Blob(.017f + .008f * h, .013f + .01f * h, .012f, c, i, .2f, 6); }
+            Coals(b, x, y + .012f, z, w, w * .36f, 14, seed);
             b.At(0, 0, 0);
         }
         static void Mug(MeshData b, float x, float y, float z) { b.At(x, y, z).Lathe(10, Wood * .9f, 1, 1, (0, 0), (.026f, 0), (.023f, .06f), (.019f, .06f), (.019f, .052f), (0, .052f)); b.At(x, y + .055f, z).Blob(.02f, .012f, .02f, new Rgb(0xF4ECD0), 1, .15f, 7); b.At(0, 0, 0).Limb(P(x + .024f, y + .046f, z), P(x + .042f, y + .034f, z), .005f, .005f, Wood * .8f, 4); b.Limb(P(x + .042f, y + .034f, z), P(x + .024f, y + .014f, z), .005f, .005f, Wood * .8f, 4); }
         /// <summary>Liegendes Fass, Achse entlang Z.</summary>
         static void Cask(MeshData b, float x, float y, float z, float r, float len, float yaw)
         {
-            b.Group(x, y + r, z, yaw); b.At(0, 0, -len / 2, 0, 90).Lathe(14, Wood * .92f, 1, 1, (0, -.0f), (r * .8f, 0), (r * .97f, len * .28f), (r, len * .5f), (r * .97f, len * .72f), (r * .8f, len), (r * .7f, len), (r * .7f, len * .955f), (0, len * .955f)); b.At(0, 0, -len / 2 + .002f, 0, 90).Lathe(14, Wood * .8f, 1, 1, (0, .0f), (r * .72f, 0), (r * .72f, .012f));
-            foreach (float k in new[] { .1f, .3f, .7f, .9f }) { float q = r * (1.02f - .72f * (k - .5f) * (k - .5f) * 1.1f); b.At(0, 0, -len / 2 + len * k - .01f, 0, 90).Lathe(14, Iron * .5f, 1, 1, (q * .94f, 0), (q + .007f, .002f), (q + .007f, .022f), (q * .94f, .024f)); } b.Group();
+            // Aufrecht gebaut und dann umgelegt; die Kennzahl steckt in der Lage, damit nicht alle Fässer gleich aussehen
+            var o = new MeshData(); float off = MathF.Floor(10 * MeshData.Hash((int)(x * 53), (int)(y * 71 + z * 37))) / 5; Barrel(o, off, 0, 0, r, len);
+            for (int i = 0; i < o.Pos.Count; i++) { var p = o.Pos[i]; var n = o.Nor[i]; o.Pos[i] = P(p.X - off, -p.Z, p.Y - len / 2); o.Nor[i] = P(n.X, -n.Z, n.Y); } b.At(0, 0, 0); b.Turn(o, P(x, y + r, z), yaw);
         }
         /// <summary>Durchhängende Schnur mit Wimpeln.</summary>
         static void Garland(MeshData b, V3 p, V3 q, Rgb team, int n, int seed)

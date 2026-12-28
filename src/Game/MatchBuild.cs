@@ -143,7 +143,7 @@ namespace Grenzmark.Game
                 {
                     ghostForm[i] = form; foreach (var c in ghosts[i].GetChildren()) c.Free();
                     // Ein Graben läge unter dem Boden: stattdessen das Feld markieren
-                    if (Placing == Kind.Moat) ghosts[i].AddChild(new MeshInstance3D { Mesh = tile ??= Util.ToMesh(new MeshData().Box(.94f, .05f, .94f, new Rgb(1, 1, 1))) }); else ModelCache.Spawn(ModelCache.Get(Placing, Me, P.Faction, form), ghosts[i], ghostOk);
+                    if (Placing == Kind.Moat) ghosts[i].AddChild(new MeshInstance3D { Mesh = tile ??= Util.ToMesh(new MeshData().Box(.94f, .05f, .94f, new Rgb(1, 1, 1))) }); else ModelCache.Spawn(ModelCache.Get(Placing, Me, P.Faction, form), ghosts[i], ghostOk, false);
                 }
                 var mat = Allowed(Placing, spots[i]) ? ghostOk : ghostBad;
                 foreach (var c in ghosts[i].GetChildren()) ((MeshInstance3D)c).MaterialOverride = mat;

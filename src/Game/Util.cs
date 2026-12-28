@@ -111,7 +111,7 @@ namespace Grenzmark.Game
             var m = Models.Build(k, Models.Dyeable, Faction.Boehmen, v); var near = new Weld(m.Parts[0].Mesh, true); m.Parts[0].Mesh = null;
             MeshData.Coarse = true; var far = new Weld(Models.Build(k, Models.Dyeable, Faction.Boehmen, v).Parts[0].Mesh, true); MeshData.Coarse = false; return (m, near, far);
         }
-        static (Model, Weld[]) Draft(Kind k, int owner, Faction f, int v) { var m = Models.Build(k, owner, f, v); var w = new Weld[m.Parts.Count]; for (int i = 0; i < w.Length; i++) { w[i] = new Weld(m.Parts[i].Mesh); m.Parts[i].Mesh = null; } return (m, w); }
+        static (Model, Weld[]) Draft(Kind k, int owner, Faction f, int v) { var m = Models.Build(k, owner, f, v); var w = new Weld[m.Parts.Count]; for (int i = 0; i < w.Length; i++) { foreach (var (at, wide, high) in m.Parts[i].Mesh.Fires) m.Flames.Add((at + m.Parts[i].Pivot, wide, high)); w[i] = new Weld(m.Parts[i].Mesh); m.Parts[i].Mesh = null; } return (m, w); }
         static readonly Dictionary<int, System.Threading.Tasks.Task<(Model, Weld[])>> drafts = new Dictionary<int, System.Threading.Tasks.Task<(Model, Weld[])>>();
         static int Key(Kind k, int owner, Faction f, int v) => (int)k | (owner + 1) << 8 | (int)f << 12 | v << 16;
         public static bool Has(Kind k, int owner, Faction f, int v = 0) => cache.ContainsKey(Key(k, owner, f, v));
@@ -139,8 +139,10 @@ namespace Grenzmark.Game
         /// <summary>Gröbere Fassung eines Gewächses oder Felsens für die Ferne.</summary>
         public static ArrayMesh Rough(Kind k, int variant) { var b = Get(k, -1, Faction.Boehmen, variant); if (b.Far != null) return b.Far; MeshData.Coarse = true; var m = Models.Build(k, -1, Faction.Boehmen, variant); MeshData.Coarse = false; return b.Far = Util.ToMesh(m.Parts[0].Mesh); }
         public static float Height(Entity e, World w) => Get(e.Kind, e.Owner, e.Owner < 0 ? Faction.Boehmen : w.Players[e.Owner].Faction, 0).Source.Height;
-        public static MeshInstance3D[] Spawn(Baked b, Node3D root, Material mat)
+        /// <summary>Stellt ein Modell auf; seine Flammen hängen als eigener Knoten <see cref="Blazes.Name"/> daneben.</summary>
+        public static MeshInstance3D[] Spawn(Baked b, Node3D root, Material mat, bool lit = true)
         {
+            if (lit && b.Source.Flames.Count > 0) { var fire = Blazes.Node(b.Source.Flames, mat); fire.Name = Blazes.Name; root.AddChild(fire); }
             if (b.Source.Rig != null) { var one = new MeshInstance3D { Mesh = Util.ToMesh(b.Posed), MaterialOverride = mat }; root.AddChild(one); return new[] { one }; }
             var t = new MeshInstance3D[b.Meshes.Length];
             for (int i = 0; i < t.Length; i++)
@@ -166,7 +168,7 @@ namespace Grenzmark.Game
             // Schiffe von der Seite, Leute und Tiere schräg von vorn, Gebäude mit der Vorderseite
             bool ship = k.Mobile() && Defs.Get(k).IsShip, unit = k.Mobile() || k.Beast(), wet = k == Kind.Harbor || k == Kind.Weir, long_ = k.Beast() || (Defs.Get(k).Tags & Tag.Mounted) != 0; var baked = ModelCache.Get(k, owner, f, variant); var root = new Node3D { Rotation = Util.Yaw(ship ? 262 : long_ ? 240 : unit ? 205 : 180) };
             if (wet) { root.AddChild(new MeshInstance3D { Mesh = Util.ToMesh(Afloat(Models.Build(k, owner, f, variant), k)), MaterialOverride = Calm() }); return Shoot(key, root, 28, 35, .5f); }
-            ModelCache.Spawn(baked, root, Calm(Defs.Get(k).Tilled ? Util.Grown(k) : null)); return Shoot(key, root, ship ? 16 : 28, unit ? 20 : 35, ship ? .62f : .45f);
+            var skin = Calm(Defs.Get(k).Tilled ? Util.Grown(k) : null); if (Defs.Get(k).Tilled) skin.SetShaderParameter("tint", k == Kind.Wheat ? new Vector3(1.75f, 1.62f, 1.40f) : new Vector3(1.70f, 1.70f, 1.60f)); ModelCache.Spawn(baked, root, skin); return Shoot(key, root, ship ? 16 : 28, unit ? 20 : 35, ship ? .62f : .45f);
         }
         /// <summary>Im Symbol stehen Fahnen still und breit, sonst sähe jedes Bild je nach Wetter anders aus.</summary>
         static ShaderMaterial Calm(ShaderMaterial m = null) { m ??= Util.Lit(); m.SetShaderParameter("calm", 1f); m.SetShaderParameter("studio", 1f); return m; }
@@ -174,7 +176,7 @@ namespace Grenzmark.Game
         static MeshData Afloat(Model src, Kind k)
         {
             const float tide = Terrain.WaterLevel; var m = new MeshData(); foreach (var p in src.Parts) for (int i = 0; i < p.Mesh.Pos.Count; i++) { var v = p.Mesh.Pos[i] + p.Pivot; m.Set(new V3(v.X, Mathf.Max(v.Y, tide - .02f), v.Z), p.Mesh.Nor[i], p.Mesh.Col[i], p.Mesh.Uv[i], 0, 0, 0); }
-            var sea = new Rgb(0x3E7E96, Mat.Plain); if (k == Kind.Weir) m.At(0, tide - .03f, 0).Lathe(40, sea, 1, 1, (0, -.06f), (1.12f, -.06f), (1.16f, .0f), (0, .012f)); else m.At(0, tide - .06f, 1.0f).Box(3.4f, .07f, 1.7f, sea); return m;
+            var sea = new Rgb(.095f, .172f, .205f, Mat.Plain); if (k == Kind.Weir) m.At(0, tide - .03f, 0).Lathe(40, sea, 1, 1, (0, -.06f), (1.12f, -.06f), (1.16f, .0f), (0, .012f)); else m.At(0, tide - .06f, 1.0f).Box(3.4f, .07f, 1.7f, sea); return m;
         }
         /// <summary>Sinnbild einer Forschung in den Farben des Spielers.</summary>
         public static Texture2D Of(Tech t, int owner)

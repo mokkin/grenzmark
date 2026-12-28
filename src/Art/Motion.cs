@@ -519,13 +519,9 @@ namespace Grenzmark.Art
                         a.R = P(.1f, .46f, .2f); a.RD = P(-.02f, .3f + .025f * nod - .06f * tug, 1); a.L = P(-.09f, .4f, .16f); a.LD = P(.6f, .3f, .7f); b = a; b.R = P(.13f, .62f, .13f); b.RD = P(-.02f, 1.05f, .62f); var c = a; c.R = P(.15f, .72f, -.02f); c.RD = P(.05f, .8f, -.75f);
                         if (take > 0) { b.L = V3.Mix(b.L, P(-.04f, .6f, .33f), take); b.LD = P(.3f, .8f, .5f); b.HeadP = 2; } a = Stance.Mix(a, b, hold); return Stance.Mix(a, c, swing);
                     }
-                case Models.Job.Paddle: // im Kessel rühren
+                default: // Paddel: im Kessel rühren
                     {
                         float c = Cos(Time * .42f + Rnd(18)), q = Sin(Time * .42f + Rnd(18)); two = -.17f; a = Stand(); a.FootR = P(.1f, Sole, -.07f); a.FootL = P(-.09f, Sole, .07f); a.TurnR = 24; a.Hip = P(.02f * c, -.015f, .02f + .014f * q); a.ChestP = 15 + 4 * q; a.ChestY = 9 * c; a.HeadP = 13; a.R = P(.05f + .075f * c, .6f, .27f + .05f * q); a.RD = P(-.2f * c, -1, .22f - .16f * q); return a;
-                    }
-                default: // Hacke: in den Boden und zu sich ziehen
-                    {
-                        two = -.22f; float drag = S01(.0f, .3f, Beat) * (1 - up); a = Lunge(f, .0f, .05f, 24 - 6 * drag, -6, P(.08f, .5f, .24f - .08f * drag), P(-.05f, -.72f - .12f * drag, .7f - .1f * drag)); b = Coil(f, .01f, 5, 12, P(.13f, .72f, .14f), P(.04f, .38f, .92f)); break;
                     }
             }
             a.HeadP = 8; b.HeadP = 4; return Stance.Mix(a, b, up);

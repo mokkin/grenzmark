@@ -63,6 +63,32 @@ namespace Grenzmark.Art
             if (c.M == Mat.Grass) c = c.As(Mat.Plain); var wing = V3.Cross(dir, face).Normalized(); V3 tip = foot + dir * size + face * (size * -.10f), l = foot + dir * (size * .42f) + wing * (size * .40f) + face * (size * .10f), r = foot + dir * (size * .42f) - wing * (size * .40f) + face * (size * .10f);
             void Half(V3 u, V3 w, float lean) { if (V3.Dot(V3.Cross(u - foot, w - foot), face) < 0) (u, w) = (w, u); b.Raw(foot, u, w, (face + wing * lean + P(0, .35f, 0)).Normalized(), c * .74f, c, c * 1.12f); } Half(l, tip, -.32f); Half(tip, r, .32f);
         }
+        /// <summary>Efeu, der sich um eine Säule nach oben windet: unten dicht, oben nur noch einzelne Triebe.</summary>
+        public static void Climber(MeshData b, float x, float z, float r, float h, int seed)
+        {
+            float R(int i, int j) => MeshData.Hash(seed * 43 + i, j + 650); int stems = 3, n = MeshData.Coarse ? 7 : 24; b.At(0, 0, 0);
+            for (int s = 0; s < stems; s++)
+            {
+                float top = h * (.55f + .42f * R(s, 1)), turn = s * 2.1f + seed; V3 Way(float t) { float a = turn + t * (1.6f + R(s, 2)) * (s % 2 == 0 ? 1 : -1); return P(x + MathF.Cos(a) * (r + .005f), top * t - .02f, z + MathF.Sin(a) * (r + .005f)); }
+                for (int k = 0; k < n; k++)
+                {
+                    float t = (k + R(s * 40 + k, 3)) / n; var p = Way(t); var o = P(p.X - x, 0, p.Z - z).Normalized(); var side = P(-o.Z, 0, o.X); if (k > 0 && !MeshData.Coarse) b.Limb(Way((k - 1f) / n), Way(k / (float)n), .0055f * (1.2f - t), .0050f * (1.2f - t), new Rgb(.120f, .090f, .062f, Mat.Bark), 4);
+                    for (int j = 0; j < 3; j++) { int q = s * 400 + k * 5 + j; float size = (.032f + .022f * R(q, 4)) * (1.1f - .45f * t) * (MeshData.Coarse ? 1.8f : 1); var dir = (P(0, -.8f, 0) + side * ((R(q, 5) - .5f) * 2.2f) + o * .30f).Normalized(); Leaflet(b, p + side * ((R(q, 6) - .5f) * .050f) + P(0, (R(q, 7) - .4f) * .045f, 0) + o * (.004f + .014f * R(q, 8)), dir, (o + P(0, .35f, 0)).Normalized(), size, (R(q, 9) > .93f ? new Rgb(.300f, .190f, .075f) : new Rgb(.158f, .238f, .082f)) * (.65f + .75f * R(q, 10))); }
+                }
+            }
+        }
+        /// <summary>Wiesenblume am Boden: fünf Blütenblätter um ein gelbes Auge, darunter zwei Laubblätter.</summary>
+        public static void Bloom(MeshData b, V3 at, float size, Rgb petal, int seed)
+        {
+            float R(int i) => MeshData.Hash(seed, i + 660); b.At(0, 0, 0); var head = at + P((R(1) - .5f) * size, size * (1.6f + R(2)), (R(3) - .5f) * size); b.Limb(at - P(0, .01f, 0), head, size * .10f, size * .07f, new Rgb(.150f, .205f, .075f), 3);
+            for (int i = 0; i < 5; i++) { float a = i * 1.2566f + 6 * R(4); Leaflet(b, head, P(MathF.Cos(a), .22f, MathF.Sin(a)).Normalized(), P(0, 1, 0), size, petal * (.86f + .20f * R(5 + i))); } b.At(head.X, head.Y + size * .10f, head.Z).Blob(size * .24f, size * .16f, size * .24f, new Rgb(.62f, .42f, .06f), 0, 0, 6); b.At(0, 0, 0);
+            for (int i = 0; i < 2; i++) { float a = i * 3.1f + 6 * R(9); Leaflet(b, at, P(MathF.Cos(a), .55f, MathF.Sin(a)).Normalized(), P(0, 1, 0), size * 1.5f, new Rgb(.150f, .215f, .078f) * (.8f + .4f * R(10 + i))); }
+        }
+        /// <summary>Grasbüschel: ein paar Halme, die nach allen Seiten überhängen.</summary>
+        public static void Tuft(MeshData b, V3 at, float high, int n, int seed)
+        {
+            b.At(0, 0, 0); for (int i = 0; i < n; i++) { float R(int j) => MeshData.Hash(seed * 29 + i, j + 670); float a = R(1) * 6.283f, l = high * (.65f + .7f * R(2)); var dir = P(MathF.Cos(a) * (.25f + .5f * R(3)), 1, MathF.Sin(a) * (.25f + .5f * R(3))).Normalized(); var o = at + P(MathF.Cos(a) * high * .22f * R(4), -.01f, MathF.Sin(a) * high * .22f * R(4)); b.Blade(o, o + dir * (l * .55f), o + dir * l + P(MathF.Cos(a) * l * .22f, -l * .10f, MathF.Sin(a) * l * .22f), V3.Cross(dir, P(MathF.Cos(a), 0, MathF.Sin(a))).Normalized(), high * .055f, high * .045f, (P(0, 1, 0) + dir * .4f).Normalized(), Rgb.Mix(new Rgb(.170f, .235f, .078f), new Rgb(.330f, .310f, .125f), R(5) * R(5)) * (.8f + .4f * R(6))); }
+        }
         /// <summary>Niedriger Rosenstock: Laub liegt wie Schindeln über einem dunklen Kern, dazwischen sitzen einzelne Blüten.</summary>
         public static void Bush(MeshData b, float x, float z, float r, int seed)
         {

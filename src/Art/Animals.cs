@@ -111,11 +111,19 @@ namespace Grenzmark.Art
         {
             var straw = new Rgb(0xE0B84E, Mat.Straw); switch (res)
             {
-                case 4: // Garbe
-                    b.At(0, 0, 0).Limb(P(0, -.19f, -.01f), P(0, .01f, 0), .088f, .058f, straw * .9f, 10); b.Limb(P(0, .01f, 0), P(0, .2f, -.03f), .058f, .105f, straw, 10); b.At(0, -.004f, 0).Lathe(10, Rope * .8f, 1, 1, (.05f, 0), (.069f, .005f), (.069f, .026f), (.05f, .03f));
-                    for (int i = 0; i < 14; i++) { float a = i * 2.4f, r = .1f * MathF.Sqrt((i + .5f) / 14); V3 o = P(MathF.Cos(a) * r, .2f, -.03f + MathF.Sin(a) * r); b.At(0, 0, 0).Limb(o, o + P(MathF.Cos(a) * .03f, .08f + .02f * (i % 3), MathF.Sin(a) * .03f), .014f, .005f, straw * (1 + .06f * (i % 3)), 4); } break;
+                case 4: // Garbe: Halme, in der Mitte gebunden, oben nicken die Ähren
+                    {
+                        bool rough = MeshData.Coarse; float R(int i, int j) => MeshData.Hash(i, j + 580); var stalk = new Rgb(.590f, .470f, .250f, Mat.Straw); var gold = new Rgb(.700f, .490f, .180f, Mat.Straw); b.At(0, 0, 0).Limb(P(0, -.195f, -.012f), P(0, .01f, 0), .066f, .036f, stalk * .72f, 8); b.Limb(P(0, .01f, 0), P(0, .17f, -.026f), .036f, .064f, stalk * .72f, 8); int n = rough ? 14 : 46;
+                        for (int i = 0; i < n; i++)
+                        {
+                            float a = i * 2.39996f, q = MathF.Sqrt((i + .5f) / n); var d = P(MathF.Cos(a), 0, MathF.Sin(a)); var side = P(-d.Z, 0, d.X); V3 foot = d * (.030f + .064f * q) + P(0, -.200f - .022f * R(i, 0), -.012f), waist = d * (.018f + .026f * q) + P(0, .01f, 0), neck = d * (.026f + .066f * q) + P(0, .150f + .050f * R(i, 1), -.028f); var c = stalk * (.78f + .42f * R(i, 2)); b.Blade(foot, waist, neck, side, rough ? .014f : .0062f, rough ? .010f : .0052f, (d + P(0, .25f, 0)).Normalized(), c);
+                            if (rough && i % 2 == 0) continue; var g = gold * (.80f + .38f * R(i, 3)); var lean = (d * (.25f + .55f * R(i, 4)) + P(0, 1 - .45f * R(i, 5), 0)).Normalized(); var tip = neck + lean * (.046f + .014f * R(i, 6)); b.Limb(neck - lean * .008f, V3.Mix(neck, tip, .55f), .0062f, .0092f, g, rough ? 3 : 5); b.Limb(V3.Mix(neck, tip, .55f), tip, .0092f, .0030f, g * 1.08f, rough ? 3 : 5); if (rough) continue;
+                            for (int e = 0; e < 3; e++) { var h = (lean + side * ((e - 1) * .42f) + d * (.18f * R(i, 7 + e))).Normalized(); var o = V3.Mix(neck, tip, .45f + .2f * e); b.Blade(o, o + h * .020f, o + h * .042f, side, .0016f, .0012f, d, g * 1.12f); }
+                        }
+                        foreach (float y in new[] { -.006f, .012f }) b.At(0, y, 0).Lathe(9, Rope * .8f, 1, 1, (.036f, 0), (.0475f, .004f), (.0475f, .013f), (.036f, .017f)); b.At(0, 0, 0); break;
+                    }
                 case 5: // Mehlsack quer über der Schulter
-                    { var c = new Rgb(0xEAE2D0, Mat.Cloth); b.At(0, .1f, .01f, 8).Blob(.18f, .085f, .1f, c, 3, .05f, 12); foreach (int s in new[] { -1, 1 }) b.At(0, 0, 0).Limb(P(s * .15f, .1f, .01f), P(s * .215f, .115f, .02f), .045f, .03f, c * .95f, 8); b.At(.17f, .105f, .015f, 90, 90).Lathe(9, Rope, 1, 1, (.03f, 0), (.048f, .004f), (.048f, .014f), (.03f, .018f)); break; }
+                    { var c = new Rgb(.560f, .485f, .365f, Mat.Cloth); b.At(0, .1f, .01f, 8).Blob(.18f, .085f, .1f, c, 3, .05f, 12); foreach (int s in new[] { -1, 1 }) b.At(0, 0, 0).Limb(P(s * .15f, .1f, .01f), P(s * .215f, .115f, .02f), .045f, .03f, c * .95f, 8); b.At(.17f, .105f, .015f, 90, 90).Lathe(9, Rope, 1, 1, (.03f, 0), (.048f, .004f), (.048f, .014f), (.03f, .018f)); break; }
                 case 8: // Fässchen auf dem Tragreff
                     foreach (int s in new[] { -1, 1 }) { b.At(0, 0, 0).Beam(P(s * .075f, -.17f, .045f), P(s * .07f, .2f, .06f), .02f, .022f, DarkWood); b.Beam(P(s * .075f, -.13f, .04f), P(s * .075f, -.13f, -.12f), .02f, .02f, DarkWood); } b.At(-.14f, -.015f, -.045f, 90, 90).Lathe(13, Wood * .95f, 1, 1, (0, 0), (.08f, 0), (.103f, .07f), (.108f, .14f), (.103f, .21f), (.08f, .28f), (0, .28f));
                     foreach (float k in new[] { .02f, .075f, .185f, .24f }) { float q = .108f * (1.0f - .7f * (k / .28f - .5f) * (k / .28f - .5f)); b.At(-.14f + k, -.015f, -.045f, 90, 90).Lathe(13, Iron * .55f, 1, 1, (q * .95f, 0), (q + .006f, .002f), (q + .006f, .019f), (q * .95f, .021f)); } break;

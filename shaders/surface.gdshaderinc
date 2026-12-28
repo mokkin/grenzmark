@@ -49,16 +49,17 @@ void fragment() {
 		vec2 a = texture(detail, vec3(p * 0.62 + vec2(0.020, 0.013) * TIME * stir, RIPPLES)).gb * 2.0 - 1.0, b = texture(detail, vec3(p.yx * 1.15 - vec2(0.017, 0.024) * TIME * stir, RIPPLES)).gb * 2.0 - 1.0;
 		vec2 tilt = vec2(a.x - b.y, b.x - a.y) * mix(0.045, 0.12, stir);
 		vec3 up = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz + vec3(tilt.x, 0.0, tilt.y)), eye = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
-		float mirror = (0.04 + 0.96 * pow(1.0 - clamp(dot(up, eye), 0.0, 1.0), 3.4)) * mix(0.35, 1.0, stir), scum = stir * smoothstep(0.50, 0.62, texture(detail, vec3(p * 0.33, NOISE)).r) * smoothstep(0.35, 0.60, texture(detail, vec3(p * 2.3, NOISE)).r) * step(world.y, -0.1);
+		float mirror = (0.04 + 0.96 * pow(1.0 - clamp(dot(up, eye), 0.0, 1.0), 3.4)) * mix(0.55, 1.0, stir), scum = stir * smoothstep(0.50, 0.62, texture(detail, vec3(p * 0.33, NOISE)).r) * smoothstep(0.35, 0.60, texture(detail, vec3(p * 2.3, NOISE)).r) * step(world.y, -0.1);
 		c = mix(c * (0.55 + 0.9 * texture(detail, vec3(p * 0.4, NOISE)).r), vec3(0.10, 0.145, 0.04), scum * 0.8) * clouds(world, TIME);
 		mirror *= 1.0 - 0.9 * scum;
 		ALBEDO = c * (1.0 - mirror) * seen;
-		EMISSION = (lamplight(c, f.b, world, TIME) + heaven(reflect(-eye, up)) * mix(vec3(0.44, 0.37, 0.29), vec3(1.0), stir) * mirror) * seen;
+		vec3 above = heaven(reflect(-eye, up));
+		EMISSION = (lamplight(c, f.b, world, TIME) + mix(vec3(dot(above, vec3(0.3333))) * vec3(0.52, 0.43, 0.34), above, stir) * mirror) * seen;
 		NORMAL = normalize((VIEW_MATRIX * vec4(up, 0.0)).xyz);
 		IRRADIANCE = dome(up);
 		METALLIC = 0.0;
-		ROUGHNESS = mix(0.13, 0.8, scum);
-		SPECULAR = 0.6 * seen;
+		ROUGHNESS = mix(mix(0.24, 0.13, stir), 0.8, scum);
+		SPECULAR = mix(0.20, 0.60, stir) * seen;
 	} else {
 		float gloss = 0.0;
 		NORMAL_MAP = vec3(0.5, 0.5, 1.0);

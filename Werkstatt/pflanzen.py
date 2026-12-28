@@ -116,7 +116,7 @@ def schreibe(nr, name, teile, mittel=None):
     """teile: (x, y, Farbe, Neigung, Deckkraft) in Bildpunkten."""
     f = np.zeros((N, N, 3), np.float32); n = np.zeros((N, N, 3), np.float32); d = np.zeros((N, N), np.float32)
     for x, y, a, b, c in teile: h, w = c.shape; f[y:y + h, x:x + w] = a; n[y:y + h, x:x + w] = b; d[y:y + h, x:x + w] = c
-    voll = d > .5; m = f[voll].mean(0); weit = nd.distance_transform_edt(~voll, return_distances=False, return_indices=True); f = f[weit[0], weit[1]]; n = n[weit[0], weit[1]]; g = np.clip(np.sqrt(np.clip(f / m, 0, 4) / 4), 0, 1); weich = nd.gaussian_filter((~voll).astype(np.float32), 6)[..., None]; g = g * (1 - weich) + .5 * weich * 1.0
+    voll = d > .5; m = f[voll].mean(0) if mittel is None else np.asarray(mittel, np.float32); weit = nd.distance_transform_edt(~voll, return_distances=False, return_indices=True); f = f[weit[0], weit[1]]; n = n[weit[0], weit[1]]; g = np.clip(np.sqrt(np.clip(f / m, 0, 4) / 4), 0, 1); weich = nd.gaussian_filter((~voll).astype(np.float32), 6)[..., None]; g = g * (1 - weich) + .5 * weich * 1.0
     n = n / np.maximum(np.linalg.norm(n, axis=-1, keepdims=True), 1e-4); b = lambda v: np.clip(v * 255 + .5, 0, 255).astype(np.uint8)
     Image.fromarray(b(g)).save(f'{ZIEL}/{nr:02}-{name}.farbe', 'WEBP', quality=86, method=6); Image.fromarray(np.vstack([b(n[..., 0] * .5 + .5), b(n[..., 1] * .5 + .5), b(d)])).save(f'{ZIEL}/{nr:02}-{name}.form', 'WEBP', quality=84, method=6)
     print(f'{nr} {name:9} {(os.path.getsize(f"{ZIEL}/{nr:02}-{name}.farbe") + os.path.getsize(f"{ZIEL}/{nr:02}-{name}.form")) // 1024:5} KB  mittlere Farbe linear ({m[0]:.3f}, {m[1]:.3f}, {m[2]:.3f})  gedeckt {voll.mean():.2f}', flush=True)
@@ -133,16 +133,6 @@ def spross(netz, vor, weg, r, stiel, laub, abstand, winkel, streu, ton, ende=1, 
         t = min(1, (i + .6) / n); p, d = entlang(weg, t); seite = (1 if i % 2 else -1) if i < n else zuf(-.5, .5); w = math.radians(winkel) * seite * (1 - .45 * t) + zuf(-streu, streu); quer = einheit(np.cross(d, (0, 0, 1))); ri = d * math.cos(w) + quer * math.sin(w) + np.array((0, 0, zuf(-.35, .35) - hang)); l = laub * zuf(.72, 1.12) * (1 - .25 * abs(t - .45)); h = zuf(.72, 1.18); fb = (ton[0] * h * zuf(.92, 1.1), ton[1] * h, ton[2] * h * zuf(.8, 1.1))
         netz.blatt(vor, int(rnd.integers(0, 99)), p, ri, np.array((zuf(-.45, .45), zuf(-.45, .45), 1)), l, zuf(.15, .75), zuf(.02, .16), fb, dreh=zuf(-.35, .35))
 
-def laubzweig(vor, stiel, laub, dicht, winkel=42, buschel=False, hang=0.0, ton=(1, 1, 1), rund=.86):
-    """Belaubter Ast in der Aufsicht: Hauptast von unten nach oben, Seitenäste in Fächern, in zwei Schichten übereinander."""
-    k = Netz(); achse = bogen((zuf(-.05, .05), -1.0, -.25), (zuf(-.08, .08), .62, .05), .06, 10, .07); k.rohr(achse, .022, .008, stiel); aeste = 11
-    for schicht in range(3):
-        for i in range(aeste):
-            t = .10 + .86 * (i + zuf(0, .7)) / aeste; p, d = entlang(achse, min(1, t)); seite = 1 if (i + schicht) % 2 else -1; w = math.radians(zuf(40, 68) * (1 - .55 * max(0, t - .5))) * seite; ri = np.array((d[0] * math.cos(w) + d[1] * math.sin(w), d[1] * math.cos(w) - d[0] * math.sin(w), 0)); weit = rund * math.sqrt(max(.06, 1 - ((t - .52) / .62) ** 2)) * zuf(.72, 1.02); hoehe = (schicht - 1) * .16 + zuf(-.05, .05)
-            ziel = p + ri * weit + np.array((0, 0, hoehe)); weg = bogen(p, ziel, .05, 7, .06); spross(k, vor, weg, .009, stiel, laub, laub * dicht, winkel, .35, ton, 3 if buschel else 1, hang)
-            for j in range(2): 
-                a, e = entlang(weg, zuf(.3, .75)); w2 = math.radians(zuf(30, 60)) * (1 if j else -1); r2 = np.array((e[0] * math.cos(w2) + e[1] * math.sin(w2), e[1] * math.cos(w2) - e[0] * math.sin(w2), zuf(-.15, .15))); spross(k, vor, bogen(a, a + r2 * weit * zuf(.3, .5), .02, 4, .03), .006, stiel, laub, laub * dicht, winkel, .35, ton, 3 if buschel else 1, hang)
-    return k
 def laubwolke(vor, stiel, laub, ballen=11, dicht=1.0, breit=.92, ton=(1, 1, 1), hang=0.0, locker=.0):
     """
     Großer belaubter Ast in der Aufsicht, wie ihn ein Baum im Kleinen trägt: viele Laubballen aus lauter kleinen Blättern in verschiedener Höhe, dazwischen dunkle
@@ -180,14 +170,6 @@ def nadelast(vor, stiel, wahl):
                 for s in (-1, 1):
                     if l > .2: u = zuf(.30, .62); a = math.radians(zuf(32, 52)) * s; r2 = np.array((ri[0] * math.cos(a) + ri[1] * math.sin(a), ri[1] * math.cos(a) - ri[0] * math.sin(a), ri[2])); zweig(p + ri * l * u, r2, l * zuf(.38, .56), h * 1.06, z + .02)
     k.blatt(vor, wahl[0], entlang(achse, .95)[0] + np.array((0, 0, .2)), (0, 1, .1), (0, 0, 1), .30, .1, 0, breit=.8); return k
-def kiefernast(vor, stiel):
-    """Kiefernzweig: Nadelbüschel an den Enden kurzer, aufstrebender Triebe."""
-    k = Netz(); achse = bogen((0, -1.0, -.3), (zuf(-.1, .1), .35, 0), .1, 9, .10); k.rohr(achse, .030, .012, stiel)
-    for i in range(30):
-        t = .22 + .78 * (i / 29) ** .8; p, d = entlang(achse, t); a = i * 2.4 + zuf(-.4, .4); weit = zuf(.12, .62) * (1.15 - .4 * t); ziel = p + np.array((math.cos(a) * weit, math.sin(a) * weit * .8 + .10, zuf(.0, .35))); ziel[1] = min(ziel[1], .62); weg = bogen(p, ziel, .03, 5, .05); k.rohr(weg, .011, .007, stiel); e = entlang(weg, 1)[1]
-        for j in range(4):
-            h = zuf(.72, 1.2); ri = e * .7 + np.array((zuf(-.7, .7), zuf(-.7, .7), zuf(.0, .8))); k.blatt(vor, j, ziel - e * .06, ri, (zuf(-.4, .4), zuf(-.4, .4), 1), zuf(.36, .50), zuf(-.3, .3), .0, (h * .95, h, h * .9), 1.05, zuf(-.9, .9))
-    return k
 def bueschel(halme, n, hoch, weit, ton, dicht=.10, aehren=None, zahl=0, blumen=None, blumenzahl=0, breite=1.0, stiel=None, kippen=.55):
     """Grasbüschel von der Seite, Fuß in der Mitte unten: Kachel 1 × 1, Boden bei y = -0,5. Gezeichnet wird in der x-y-Ebene, z zeigt zum Betrachter."""
     k = Netz()
@@ -252,6 +234,26 @@ def schopf(laub, ranke, zapfen):
     for i in range(34): a = i * 2.39996; q = .34 * math.sqrt(i / 34); h = zuf(.75, 1.2) * (1.12 - .9 * q); d = np.array((math.cos(a), math.sin(a), 0)); k.blatt(laub, int(rnd.integers(0, 99)), d * (q * .72 - .10) + np.array((0, 0, .25 - .5 * q)), d + np.array((zuf(-.4, .4), zuf(-.4, .4), -.1)), (0, 0, 1), zuf(.19, .27), zuf(.2, .9), .06, (h * zuf(.9, 1.15), h, h * .9), 1, zuf(-.4, .4), 5)
     for i in range(13): a = i * 2.39996 + .6; q = zuf(.10, .36); dolde(k, (math.cos(a) * q, math.sin(a) * q + .04, .30 - .3 * q), .085, zapfen)
     return k
+class Beere:
+    """Reife Beere: durchscheinend rot, oben ein Glanzlicht, unten vom Licht durchleuchtet."""
+    def __init__(s, dunkel, hell):
+        form = Stiel(dunkel).stoff[1]; m = bpy.data.materials.new('beere'); m.use_nodes = True; t = m.node_tree; t.nodes.clear(); L = t.links.new; aus = t.nodes.new('ShaderNodeOutputMaterial'); geo = t.nodes.new('ShaderNodeNewGeometry')
+        def richtung(v, hoch, mal):
+            p = t.nodes.new('ShaderNodeVectorMath'); p.operation = 'DOT_PRODUCT'; p.inputs[1].default_value = einheit(np.asarray(v, float)); L(geo.outputs['Normal'], p.inputs[0]); a = t.nodes.new('ShaderNodeMath'); a.operation = 'MAXIMUM'; a.inputs[1].default_value = 0; L(p.outputs['Value'], a.inputs[0]); q = t.nodes.new('ShaderNodeMath'); q.operation = 'POWER'; q.inputs[1].default_value = hoch; L(a.outputs[0], q.inputs[0]); r = t.nodes.new('ShaderNodeMath'); r.operation = 'MULTIPLY'; r.inputs[1].default_value = mal; r.use_clamp = True; L(q.outputs[0], r.inputs[0]); return r.outputs[0]
+        def misch(f, a, b): x = t.nodes.new('ShaderNodeMix'); x.data_type = 'RGBA'; L(f, x.inputs[0]); (L(a, x.inputs[6]) if hasattr(a, 'node') else setattr(x.inputs[6], 'default_value', (*a, 1))); x.inputs[7].default_value = (*b, 1); return x.outputs[2]
+        d = t.nodes.new('ShaderNodeBsdfDiffuse'); L(misch(richtung((-.38, .62, .68), 38, .80), misch(richtung((.30, -.62, .72), 2.2, 1.0), dunkel, hell), (1.0, .80, .74)), d.inputs['Color']); L(d.outputs[0], aus.inputs[0]); s.stoff = [m, form]
+def kugel(k, m, r, stoff, n=12):
+    """Kleine Kugel aus Ringen."""
+    p = np.zeros((n // 2 + 1, n + 1, 3))
+    for i in range(n // 2 + 1):
+        for j in range(n + 1): a, b = math.pi * i / (n // 2), 2 * math.pi * j / n; p[i, j] = np.asarray(m) + r * np.array((math.sin(a) * math.cos(b), math.cos(a), -math.sin(a) * math.sin(b)))
+    k.gitter(p, np.zeros((n // 2 + 1, n + 1, 2)), stoff)
+def rispe(rot, stiel, kelch, n):
+    """Johannisbeertraube, 1 breit und 2 hoch: oben dicke, reife Beeren, zur Spitze hin kleinere."""
+    k = Netz(); weg = bogen((zuf(-.05, .05), 1.02, 0), (zuf(-.12, .12), -.80, .02), 0, 14, .07); k.rohr(weg, .020, .010, stiel, 6)
+    for i in range(n):
+        t = .10 + .90 * i / (n - 1); p, d = entlang(weg, t); r = (.158 - .070 * t) * zuf(.88, 1.10); a = i * 2.39996 + zuf(-.3, .3); weit = (.205 - .125 * t) if i < n - 1 else 0; m = p + np.array((math.cos(a) * weit, -.05 - .04 * t, math.sin(a) * weit)); k.rohr([p, p * .5 + m * .5 + np.array((0, .02, 0)), m], .009, .007, stiel, 4); kugel(k, m, r, rot[int(rnd.integers(0, len(rot)))]); u = einheit(np.array((math.cos(a) * .55, -1, math.sin(a) * .55 + .35))); k.rohr([m + u * r * .93, m + u * r * 1.10, m + u * r * 1.24], r * .16, r * .07, kelch, 5)
+    return k
 def kohlkopf(laub, ton, kraus=0.0):
     """Kohl von oben: außen flache, geäderte Blätter, innen der geschlossene Kopf, um den sich die Blätter bis über den Scheitel legen."""
     k = Netz(); f = lambda h: (ton[0] * h, ton[1] * h, ton[2] * h)
@@ -268,6 +270,8 @@ def riemen(k, weg, breit, stoff, falz=.35):
         for j, e in enumerate((-1, 0, 1)): p[i, j] = np.asarray(weg[i]) + quer * (e * b / 2) + hoch * (falz * b * abs(e))
     k.gitter(p, np.zeros((n, 3, 2)), stoff)
 
+# Bezugsfarbe der Feldfrüchte: bleibt fest, damit neue Kacheln die alten nicht umfärben
+FELD = (.210, .232, .077)
 def lage(name):
     sc = szene(); braun, gruen, rinde = Stiel((.11, .075, .045)), Stiel((.13, .19, .05)), Stiel((.075, .055, .042)); t = []; vier = [(0, 0), (512, 0), (0, 512), (512, 512)]
     def zweige(mach, breit=2.36):
@@ -338,8 +342,11 @@ def lage(name):
         t.append((768, 768, *sc_(schopf(la, ra, za), 1.0, 1.0, 256, 256)))
         # Kohl von oben, zweimal, und ein einzelnes Außenblatt
         ko = Vorlage('LeafSet024', hell=1.15, satt=.62, ton=(.86, 1, 1.12)); t.append((512, 512, *sc_(kohlkopf(ko, (1, 1, 1)), 1.0, 1.0, 256, 256))); t.append((512, 768, *sc_(kohlkopf(ko, (1.05, 1, .8), .06), 1.0, 1.0, 256, 256)))
-        k = Netz(); k.blatt(ko, 1, (0, -.48, 0), (0, 1, 0), (0, 0, 1), .96, .15, .05, (.9, .9, .9), 1.25, 0, 9); t.append((768, 512, *sc_(k, 1.0, 1.0, 256, 256)))
-        schreibe(50, name, t)
+        k = Netz(); k.blatt(ko, 1, (0, -.48, 0), (0, 1, 0), (0, 0, 1), .96, .15, .05, (.9, .9, .9), 1.25, 0, 9); t.append((768, 512, *sc_(k, 1.0, 1.0, 128, 128)))
+        # Johannisbeeren: sechs Trauben zu 64 × 128
+        rot = [Beere((.235, .0060, .0100), (.560, .030, .022)), Beere((.180, .0040, .0090), (.450, .018, .018)), Beere((.290, .0085, .0100), (.640, .055, .030))]; ast, kelch = Stiel((.24, .30, .09)), Stiel((.050, .032, .020))
+        for i, (x, y) in enumerate([(896, 512), (960, 512), (896, 640), (960, 640), (768, 640), (832, 640)]): t.append((x, y, *sc_(rispe(rot, ast, kelch, 17 + i % 3 * 2), 1.0, 2.0, 64, 128)))
+        schreibe(50, name, t, FELD)
 
 ALLE = ['eiche', 'buche', 'birkenlaub', 'ahorn', 'fichte', 'kiefernadeln', 'strauch', 'halme', 'kraut', 'feldfrucht']
 if __name__ == '__main__':

@@ -15,7 +15,7 @@ namespace Grenzmark.Game
             bool see = Shown(v.E); if (v.Go.Visible != see) v.Go.Visible = see; if (!see) return;
             var at = PosOf(v.E, 1); if (!v.Go.Position.IsEqualApprox(at)) v.Go.Position = at;
             // Einzelne Goldfunken steigen auf und verglimmen; ein breiter Schein sähe über Gras wie Rauch aus
-            if (v.Blaze == null) { v.Blaze = Particles(v.Go, Vector3.Up * .42f, new Color(1, .84f, .5f, 1), new Color(1, .6f, .2f), 14, 2.6f, .26f, .07f, true); v.Blaze.EmissionSphereRadius = .4f; v.Blaze.Spread = 25; }
+            if (v.Blaze == null) { var gleam = Particles(v.Go, Vector3.Up * .42f, new Color(1, .84f, .5f, 1), new Color(1, .6f, .2f), 14, 2.6f, .26f, .07f, true); gleam.EmissionSphereRadius = .4f; gleam.Spread = 25; v.Blaze = gleam; }
             v.Blaze.Visible = Vision.RevealAll || Vision.Visible(v.E.X, v.E.Y);
         }
         /// <summary>Zeigt zu jedem ausgewählten Karren und zu jedem Handelsplatz mit Sammelpunkt, wohin die Fahrt geht.</summary>

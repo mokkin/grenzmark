@@ -2,7 +2,7 @@
 uniform sampler2D splat : filter_linear, repeat_disable;     // R trockene Wiese, G Erde, B Nähe zum Meer, A Wald
 uniform float map_size = 64.0;
 const vec3 LUSH = vec3(0.198, 0.228, 0.086);
-const vec3 PALE = vec3(0.350, 0.322, 0.158);
+const vec3 PALE = vec3(0.318, 0.292, 0.152);
 
 // x = Anteil trockene Wiese, y = Anteil Erde, z = Strand, w = Wald
 vec4 ground_mix(vec2 p, float n, float worn) {

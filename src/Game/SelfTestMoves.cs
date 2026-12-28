@@ -36,13 +36,13 @@ namespace Grenzmark.Game
                     for (int r = 0; r < rows.Length; r++) for (int c = 0; c < cols; c++)
                         {
                             var (k, seed, from, to, set) = rows[r]; float t = from + (to - from) * c / (cols - 1); var a = Until(k, seed, t, set); var baked = ModelCache.Get(k, r % 8, k == Kind.Lord ? (Faction)Math.Min(seed, 8) : Faction.Boehmen, seed); if (k >= Kind.Sheep && k != Kind.Lord) baked = ModelCache.Get(k, -1, Faction.Boehmen, seed); for (int i = 0; i < baked.Source.Rig.Count; i++) if (!a.Skin[i].Finite) broken++;
-crowd.Draw(baked, new Transform3D(Basis.FromEuler(Util.Yaw(spin ? yaw + 36 * c : yaw)), new Vector3(c * gap, -r * high, 0)), a, OS.GetEnvironment("GROB") != "", a.Loaded ? 1 : -1);
+crowd.Draw(baked, new Transform3D(Basis.FromEuler(Util.Yaw(spin ? yaw + 36 * c : yaw)), new Vector3(c * gap, -r * high, 0)), a, OS.GetEnvironment("GROB") != "", !a.Loaded ? -1 : OS.GetEnvironment("LAST") is string pack && pack != "" ? pack.Split(',')[r % pack.Split(',').Length].ToInt() : 1);
                         }
                     crowd.Flush();
                 }
                 float mid = (cols - 1) * gap / 2, midY = -(rows.Length - 1) * high / 2 + high * .4f; cam.Size = Mathf.Max(rows.Length * high + .1f, (cols * gap + .3f) / 1.8f); cam.Position = new Vector3(mid, midY, 0) + new Vector3(0, .32f, 1).Normalized() * 20; cam.LookAt(new Vector3(mid, midY, 0)); Fill(); await Frames(2); Fill(); await Frames(2); await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); vp.GetTexture().GetImage().SavePng(Folder + "/" + name + ".png"); foreach (var n in ground) n.QueueFree(); await Frames(1);
             }
-            // FOLGE=Art:Nummer:Ablauf:von:bis;… zeigt beliebige Abläufe aus der Richtung DREH im Abstand WEITE
+            // FOLGE=Art:Nummer:Ablauf:von:bis;… zeigt beliebige Abläufe aus der Richtung DREH im Abstand WEITE; LAST=Ware,… gibt je Zeile die Traglast vor
             if (OS.GetEnvironment("FOLGE") is string wish && wish != "")
             {
                 float F(string s, float d) => string.IsNullOrEmpty(s) ? d : s.ToFloat(); var list = new List<(Kind, int, float, float, Action<Act, float>)>(); foreach (var one in wish.Split(';'))

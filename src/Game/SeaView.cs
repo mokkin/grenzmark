@@ -77,7 +77,7 @@ namespace Grenzmark.Game
             var e = v.E; bool burn = see && e.Hp * 2 < e.MaxHp, fume = see && (e.Kind == Kind.Dromon || e.Kind == Kind.FireShip); if (!burn && !fume) { if (v.Deck != null) v.Deck.Visible = false; return; }
             if (v.Deck == null) { v.Deck = new Node3D(); AddChild(v.Deck); } v.Deck.Visible = true; v.Deck.Transform = v.Pose; var src = v.Model.Source;
             if (fume && v.Smoke == null && src.Smoke.Count > 0) v.Smoke = Particles(v.Deck, Util.V(src.Smoke[0]), new Color(.26f, .24f, .22f, .42f), new Color(.45f, .44f, .43f), 10, 2.2f, .5f, .34f, false);
-            if (burn && v.Fire == null) { var at = Util.V(new V3(.06f, .3f, -.15f * e.Def.Length * Util.F)); v.Fire = Particles(v.Deck, at, new Color(1, .72f, .25f, .9f), new Color(.95f, .2f, .05f), 24, .8f, .8f, .4f, true); v.Fire.EmissionSphereRadius = .2f; v.Soot = Particles(v.Deck, at + Vector3.Up * .4f, new Color(.13f, .12f, .12f, .72f), new Color(.3f, .29f, .28f), 20, 3.2f, .8f, .95f, false); }
+            if (burn && v.Fire == null) { var at = Util.V(new V3(.06f, .3f, -.15f * e.Def.Length * Util.F)); v.Deck.AddChild(v.Fire = Blazes.Pyre(at, .30f, .60f, 8, e.Id, lit)); v.Soot = Particles(v.Deck, at + Vector3.Up * .4f, new Color(.13f, .12f, .12f, .72f), new Color(.3f, .29f, .28f), 20, 3.2f, .8f, .95f, false); }
             if (v.Smoke != null) v.Smoke.Visible = fume; if (v.Fire != null) v.Fire.Visible = v.Soot.Visible = burn;
         }
 
@@ -105,10 +105,10 @@ namespace Grenzmark.Game
         void Sinking(Visual v, float t, float dt)
         {
             var e = v.E; float len = e.Def.Length * Util.F; if (v.Beat == 0) { v.Beat = 1; v.Rest = v.Pose; } float x = v.Rest.Origin.X, y = -v.Rest.Origin.Z; bool blown = e.Kind == Kind.FireShip;
-            if (v.Beat == 1 && t > (blown ? .05f : 1.3f)) { v.Beat = 2; Wreck(x, y, len * .5f, v.Yaw, blown ? 9 : 5 + (int)(len * 3), e.Id, false); if (!blown && v.Fire != null) { v.Fire.Emitting = false; v.Soot.Emitting = false; } }
+            if (v.Beat == 1 && t > (blown ? .05f : 1.3f)) { v.Beat = 2; Wreck(x, y, len * .5f, v.Yaw, blown ? 9 : 5 + (int)(len * 3), e.Id, false); if (!blown && v.Fire != null) { v.Fire.Visible = false; v.Soot.Emitting = false; } }
             if (blown && t > .12f) { if (v.Deck != null) v.Deck.Visible = false; return; } if (!InView(v.Rest.Origin)) return;
             float side = e.Id % 2 == 0 ? 1 : -1, nose = MeshData.Hash(e.Id, 12) < .5f ? 1 : -1, roll = side * (.3f * Ease(t / 2.4f) + .42f * Ease((t - 1.8f) / 4)), pitch = nose * (.12f * Ease(t / 2.6f) + .55f * Ease((t - 2) / 4.4f)), k = Util.Clamp01((t - 1.4f) / 8), down = .1f * Ease(t / 2) + 3.3f * k * k * (.4f + .6f * k);
-            v.Pose = new Transform3D(v.Rest.Basis * new Basis(Vector3.Right, pitch) * new Basis(Vector3.Back, roll), Util.At(x, v.Rest.Origin.Y - down + (Sea(x, y) - Terrain.WaterLevel) * .6f, y)); if (v.Deck != null) { v.Deck.Transform = v.Pose; if (t > 2.6f) foreach (var p in new[] { v.Smoke, v.Fire, v.Soot }) if (p != null) p.Emitting = false; }
+            v.Pose = new Transform3D(v.Rest.Basis * new Basis(Vector3.Right, pitch) * new Basis(Vector3.Back, roll), Util.At(x, v.Rest.Origin.Y - down + (Sea(x, y) - Terrain.WaterLevel) * .6f, y)); if (v.Deck != null) { v.Deck.Transform = v.Pose; if (t > 2.6f) { foreach (var p in new[] { v.Smoke, v.Soot }) if (p != null) p.Emitting = false; if (v.Fire != null) v.Fire.Visible = false; } }
             if (t > .6f && t < 10) Ring(x, y, .2f + .8f * Mathf.Max(0, t - 5) / 5, len * (.5f + .3f * Ease(t / 5)), .95f * Ease((t - .6f) / 1.5f), true); v.Act.Dead = t; v.Act.Time = now; v.Act.Dt = dt; v.Act.Step(v.Model.Source.Rig); Draw(v);
         }
         /// <summary>Streut Trümmer aufs Wasser: um einen Ort herum, entlang einer Richtung.</summary>
@@ -128,7 +128,7 @@ namespace Grenzmark.Game
                 var d = adrift[i]; float t = now - d.Born; if (t < 0) continue; if (t > d.Stay + 4) { adrift.RemoveAt(i); continue; } float far = 2.2f * (1 - Mathf.Exp(-t / 2.2f)) + .02f * t; var p = d.At + d.Go * far; if (!Wet(p.X, p.Y)) { d.Go = Vector2.Zero; d.At = p; adrift[i] = d; }
                 if (!InView(Util.At(p.X, 0, p.Y))) continue; float h = Sea(p.X, p.Y) - .3f * (1 - Ease(t / .9f)) - .45f * Ease((t - d.Stay) / 4), w = .06f + .05f * Mathf.Exp(-t * .4f); Put(d.Mesh, new Transform3D(new Basis(Vector3.Up, d.Yaw + d.Spin * far) * new Basis(Vector3.Right, w * Mathf.Sin(now * 1.6f + d.Yaw * 3)) * new Basis(Vector3.Back, w * Mathf.Sin(now * 1.25f + d.Yaw * 5)) * Basis.FromScale(Vector3.One * d.Size), Util.At(p.X, h, p.Y)));
             }
-            for (int i = flares.Count - 1; i >= 0; i--) { var (go, x, y, born, life) = flares[i]; float t = now - born; if (t > life + 1.6f) { go.QueueFree(); flares.RemoveAt(i); continue; } go.Position = Util.At(x, Top(x, y) + .03f, y); if (t > life) foreach (var c in go.GetChildren()) ((CpuParticles3D)c).Emitting = false; }
+            for (int i = flares.Count - 1; i >= 0; i--) { var (go, x, y, born, life) = flares[i]; float t = now - born; if (t > life + 1.6f) { go.QueueFree(); flares.RemoveAt(i); continue; } go.Position = Util.At(x, Top(x, y) + .03f, y); foreach (var c in go.GetChildren()) if (c is CpuParticles3D soot) soot.Emitting = t <= life; else if (c is Node3D fire) { float k = Mathf.SmoothStep(0, 1, Mathf.Min(t * 3, (life + .8f - t) * 1.25f)); fire.Visible = k > .02f; fire.Scale = Vector3.One * Mathf.Max(.02f, k); } }
         }
 
         // ------------------------------------------------------------ Schaum: Kielwasser, Ringe, aufgewühlte Stellen
@@ -250,7 +250,7 @@ namespace Grenzmark.Game
         /// <summary>Feuer, das eine Weile brennt: auf dem Wasser, an Trümmern.</summary>
         void Burn(float x, float y, float size, float life)
         {
-            if (flares.Count > 12) return; var go = new Node3D { Position = Util.At(x, Top(x, y) + .03f, y) }; AddChild(go); var f = Particles(go, Vector3.Zero, new Color(1, .72f, .25f, .95f), new Color(.95f, .18f, .04f), (int)(12 + 14 * size), .7f, .7f, .34f * size + .1f, true); f.EmissionSphereRadius = .24f * size; f.Preprocess = 0; var s = Particles(go, Vector3.Up * .4f, new Color(.12f, .11f, .11f, .5f), new Color(.3f, .29f, .28f), 9, 2.4f, .8f, .7f * size, false); s.Preprocess = 0; flares.Add((go, x, y, now, life));
+            if (flares.Count > 12) return; var go = new Node3D { Position = Util.At(x, Top(x, y) + .03f, y) }; AddChild(go); go.AddChild(Blazes.Pyre(Vector3.Zero, .34f * size, .46f * size + .12f, 6, (int)(x * 37 + y * 53) & 1023, lit)); var s = Particles(go, Vector3.Up * .4f, new Color(.12f, .11f, .11f, .5f), new Color(.3f, .29f, .28f), 9, 2.4f, .8f, .7f * size, false); s.Preprocess = 0; flares.Add((go, x, y, now, life));
         }
         /// <summary>Griechisches Feuer: ein Strahl aus dem Bugrohr, das Wasser brennt noch nach.</summary>
         public void Flame(int tx, int ty, int player)

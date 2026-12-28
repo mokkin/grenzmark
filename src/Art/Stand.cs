@@ -20,7 +20,7 @@ namespace Grenzmark.Art
             Paving(b, -6.9f, -3.1f, pond ? 2.2f : 6.9f, -2.35f, 88, .42f);
             if (pond)
             {
-                var sand = new Rgb(0xC2AB7E, Mat.Dirt); b.At(5.05f, 0, -.55f).Lathe(48, sand, 1, .86f, (2.86f, -.03f), (2.7f, .035f), (2.5f, .05f), (2.36f, .0f)); b.At(5.05f, 0, -.55f).Lathe(48, new Rgb(0x3E7E96, Mat.Water), 1, .86f, (2.46f, .018f), (0, .019f));
+                var sand = new Rgb(0xC2AB7E, Mat.Dirt); b.At(5.05f, 0, -.55f).Lathe(48, sand, 1, .86f, (2.86f, -.03f), (2.7f, .035f), (2.5f, .05f), (2.36f, .0f)); b.At(5.05f, 0, -.55f).Lathe(48, new Rgb(.040f, .086f, .080f, Mat.Water), 1, .86f, (2.46f, .018f), (0, .019f));
                 for (int i = 0; i < 9; i++) { float a = i * 2.4f, r = 2.62f + .2f * MeshData.Hash(i, 63); b.At(5.05f + MathF.Cos(a) * r, -.03f, -.55f + MathF.Sin(a) * r * .86f, i * 50).Block(.22f + .16f * MeshData.Hash(i, 64), .16f, .2f, rock * (.9f + .3f * MeshData.Hash(i, 65)), i + 500, .16f); }
                 for (int i = 0; i < 7; i++) { float a = 1.1f + i * .16f, r = 2.52f; float x = 5.05f + MathF.Cos(a) * r, z = -.55f + MathF.Sin(a) * r * .86f; for (int k = 0; k < 4; k++) { float q = MeshData.Hash(i * 5 + k, 66) - .5f, s = MeshData.Hash(i * 5 + k, 67) - .5f, h = .3f + .22f * MeshData.Hash(i * 5 + k, 68); b.At(0, 0, 0).Limb(new V3(x + q * .2f, 0, z + s * .2f), new V3(x + q * .5f, h, z + s * .5f), .012f, .005f, new Rgb(0x6E8C3E), 4); } }
             }

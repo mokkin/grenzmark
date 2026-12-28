@@ -79,6 +79,9 @@ namespace Grenzmark.Art
         public bool Fitted;
         public MeshData At(float x, float y, float z, float yawDeg = 0, float tiltDeg = 0)
         { origin = new V3(x, y, z); yaw = yawDeg * MathF.PI / 180; tilt = tiltDeg * MathF.PI / 180; return this; }
+        /// <summary>Flammen, die am Modell brennen: Fuß, Breite und Höhe. Sie gehören nicht zum Netz, sondern drehen sich als Karten zur Kamera.</summary>
+        public readonly List<(V3 At, float W, float H)> Fires = new List<(V3, float, float)>();
+        public MeshData Flame(float x, float y, float z, float w, float h) { Fires.Add((T(new V3(x, y, z)), w * gSize, h * gSize)); return this; }
         /// <summary>Verschiebt, dreht und vergrößert alles Folgende als Gruppe.</summary>
         public MeshData Group(float x = 0, float y = 0, float z = 0, float yawDeg = 0, float size = 1) { gOrigin = new V3(x, y, z); gYaw = yawDeg * MathF.PI / 180; gSize = size; return At(0, 0, 0); }
         static V3 RotY(V3 p, float a) { if (a == 0) return p; float c = MathF.Cos(a), s = MathF.Sin(a); return new V3(p.X * c + p.Z * s, p.Y, -p.X * s + p.Z * c); }
@@ -138,7 +141,7 @@ namespace Grenzmark.Art
         /// <summary>Fügt ein anderes Netz verschoben an.</summary>
         public void Add(MeshData o, V3 by) { for (int i = 0; i < o.Pos.Count; i++) Put(o.Pos[i] + by, o.Nor[i], o.Col[i], o.Uv[i]); }
         /// <summary>Setzt ein fertiges Teil um yaw Grad gedreht an die Stelle at; Rundung und Lage der Oberfläche bleiben erhalten.</summary>
-        public void Turn(MeshData o, V3 at, float yaw) { float a = yaw * MathF.PI / 180, k = MathF.Cos(a), s = MathF.Sin(a); V3 R(V3 p) => new V3(p.X * k + p.Z * s, p.Y, -p.X * s + p.Z * k); for (int i = 0; i < o.Pos.Count; i++) Put(T(R(o.Pos[i]) + at), Dir(R(o.Nor[i])).Normalized(), o.Col[i], o.Uv[i]); }
+        public void Turn(MeshData o, V3 at, float yaw) { float a = yaw * MathF.PI / 180, k = MathF.Cos(a), s = MathF.Sin(a); V3 R(V3 p) => new V3(p.X * k + p.Z * s, p.Y, -p.X * s + p.Z * k); for (int i = 0; i < o.Pos.Count; i++) Put(T(R(o.Pos[i]) + at), Dir(R(o.Nor[i])).Normalized(), o.Col[i], o.Uv[i]); foreach (var f in o.Fires) Fires.Add((T(R(f.At) + at), f.W * gSize, f.H * gSize)); }
 
         /// <summary>Quader, Ursprung mittig auf der Unterseite; top verjüngt die Oberseite.</summary>
         public MeshData Box(float w, float h, float d, Rgb c, float top = 1)

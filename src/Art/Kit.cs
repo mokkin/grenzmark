@@ -25,7 +25,7 @@ namespace Grenzmark.Art
             new Style { Roof = new Rgb(0xC09650, Mat.Thatch), Wall = new Rgb(0xE6D8B8, Mat.Plaster), Gable = new Rgb(0xE0D0AC, Mat.Plaster), Timber = new Rgb(0x6A4830, Mat.Planks), Shutter = new Rgb(.262f, .306f, .150f, Mat.Planks), Frame = true, Thick = .13f, Courses = 3 },
             new Style { Roof = new Rgb(.205f, .226f, .262f, Mat.Shingle), Wall = new Rgb(0xA9A79F, Mat.Masonry), Gable = new Rgb(0x7D5E45, Mat.Planks), Timber = new Rgb(0x4E3A2C, Mat.Planks), Shutter = new Rgb(.190f, .258f, .322f, Mat.Planks), Frame = false, Thick = .06f, Courses = 5 },
             new Style { Roof = new Rgb(.430f, .365f, .275f, Mat.Cloth), Wall = new Rgb(0xB48A5C, Mat.Planks), Gable = new Rgb(0xDCC59A, Mat.Cloth), Timber = new Rgb(0x7A4B2E, Mat.Planks), Shutter = new Rgb(.480f, .292f, .118f, Mat.Planks), Frame = true, Thick = .06f, Courses = 2 },
-            new Style { Roof = new Rgb(.300f, .312f, .276f, Mat.Shingle), Wall = new Rgb(0x9FAFB2, Mat.Planks), Gable = new Rgb(0x8FA2A8, Mat.Planks), Timber = new Rgb(0xE2DED0, Mat.Planks), Shutter = new Rgb(.128f, .226f, .284f, Mat.Planks), Frame = true, Thick = .06f, Courses = 5 },
+            new Style { Roof = new Rgb(.300f, .312f, .276f, Mat.Shingle), Wall = new Rgb(.440f, .425f, .385f, Mat.Planks), Gable = new Rgb(.390f, .374f, .334f, Mat.Planks), Timber = new Rgb(.500f, .470f, .410f, Mat.Planks), Shutter = new Rgb(.128f, .226f, .284f, Mat.Planks), Frame = true, Thick = .06f, Courses = 5 },
             new Style { Roof = new Rgb(.385f, .180f, .108f, Mat.Tile), Wall = new Rgb(0xEBC98E, Mat.Plaster), Gable = new Rgb(0xEBC98E, Mat.Plaster), Timber = new Rgb(0x8A5A3A, Mat.Planks), Shutter = new Rgb(.132f, .300f, .322f, Mat.Planks), Frame = false, Thick = .07f, Courses = 4 },
             new Style { Roof = new Rgb(.196f, .166f, .102f, Mat.Shingle), Wall = new Rgb(0x7E5B3E, Mat.Planks), Gable = new Rgb(0x8E6A48, Mat.Planks), Timber = new Rgb(0x5A412E, Mat.Planks), Shutter = new Rgb(.390f, .254f, .120f, Mat.Planks), Frame = true, Thick = .09f, Courses = 4 },
             new Style { Manner = Manner.Frankish, Roof = new Rgb(.292f, .140f, .100f, Mat.Tile), Wall = new Rgb(0xD9CBA8, Mat.Hewn), Gable = new Rgb(0xD6C8A6, Mat.Hewn), Timber = new Rgb(0x6B4A34, Mat.Planks), Shutter = new Rgb(.118f, .212f, .350f, Mat.Planks), Frame = false, Thick = .05f, Courses = 6, Body = new Rgb(0xD2C5A4, Mat.Masonry) },
@@ -119,8 +119,15 @@ namespace Grenzmark.Art
         // ------------------------------------------------------------ Gegenstände
         public static void Barrel(MeshData b, float x, float y, float z, float r = .13f, float h = .3f, bool open = false)
         {
-            b.At(x, y, z).Lathe(12, Wood * .9f, 1, 1, (0, 0), (r * .82f, 0), (r * .97f, h * .25f), (r, h * .5f), (r * .97f, h * .75f), (r * .82f, h), (r * .72f, h), (r * .72f, h * .94f), (0, h * .94f));
-            foreach (float k in new[] { .14f, .36f, .64f, .86f }) { float q = r * (1.02f - .72f * (k - .5f) * (k - .5f)); b.At(x, y + h * k - .012f, z).Lathe(12, Iron * .55f, 1, 1, (q * .95f, 0), (q + .008f, .002f), (q + .008f, .024f), (q * .95f, .026f)); }
+            // Dauben mit hellem Bauch und dunklen Fugen, oben ein eingelassener Boden aus Brettern, an den Enden Bünde aus Weidenreifen
+            int seed = (int)(MathF.Abs(x * 97 + z * 61 + y * 31)); float R(int i, int j) => MeshData.Hash(seed + i, j + 640); const int Staves = 13; b.At(x, y, z); float Wide(float u) => r * (.815f + .185f * MathF.Sqrt(MathF.Max(0, 1 - (2 * u - 1) * (2 * u - 1) * .98f)));
+            for (int i = 0; i < Staves; i++)
+            {
+                float a0 = i * MathF.Tau / Staves, wide = MathF.Tau / Staves, high = h * (1 + .012f * (R(i, 1) - .5f)); var c = new Rgb(.262f, .176f, .102f, Mat.Timber) * (.74f + .46f * R(i, 0));
+                b.Shell(4, 2, (u, v) => { float q = Wide(u) * (1 + .018f * (1 - (2 * v - 1) * (2 * v - 1))), a = a0 + wide * v; return P(MathF.Cos(a) * q, u * high, MathF.Sin(a) * q); }, (u, v) => c * (MathF.Abs(v - .5f) > .4f ? .42f : 1));
+            }
+            b.Lathe(Staves, new Rgb(.215f, .148f, .088f, Mat.Timber), 1, 1, (r * .815f, h), (r * .72f, h), (r * .72f, h * .93f)); float lid = r * .73f; if (!open) for (int i = 0; i < 4; i++) { float u0 = -lid + i * lid / 2, u1 = u0 + lid / 2, l0 = MathF.Sqrt(MathF.Max(0, lid * lid - u0 * u0)), l1 = MathF.Sqrt(MathF.Max(0, lid * lid - u1 * u1)); var c = new Rgb(.275f, .192f, .114f, Mat.Timber) * (.78f + .40f * R(i, 2)); b.Shell(2, 1, (u, v) => { float l = MathF.Max(i is 0 or 3 ? lid * .35f : 0, l0 + (l1 - l0) * v); return P(u0 + (u1 - u0) * v, h * .935f, l * (2 * u - 1)); }, (u, v) => c); }
+            foreach (float k in new[] { .055f, .125f, .195f, .755f, .825f, .895f }) { float q = Wide(k + .035f) * 1.012f, t = r * .040f, d = h * .030f; b.At(x, y + h * k, z).Lathe(Staves, new Rgb(.300f, .222f, .130f, Mat.Bark) * (.80f + .34f * R((int)(k * 100), 3)), 1, 1, (q * .92f, 0), (q + t, d * .5f), (q + t, d * 1.5f), (q * .92f, d * 2)); }
             if (open) for (int i = 0; i < 17; i++) { float a = i * 2.39996f, q = r * .60f * MathF.Sqrt((i + .4f) / 17), v = MeshData.Hash(i, (int)(x * 40)); b.At(x + MathF.Cos(a) * q, y + h * .97f + .020f * (1 - i / 17f) + .008f * v, z + MathF.Sin(a) * q, i * 70, 20 * v).Lathe(7, Rgb.Mix(new Rgb(.40f, .055f, .035f), new Rgb(.52f, .36f, .09f), v * v), 1, 1, (0, -.016f), (.019f, -.008f), (.022f, .004f), (.016f, .016f), (.005f, .013f)); } b.At(0, 0, 0);
         }
         public static void Crate(MeshData b, float x, float y, float z, float w, float yaw = 0)
@@ -170,7 +177,18 @@ namespace Grenzmark.Art
             for (int i = 0; i < 8; i++) { float a = i * MathF.PI / 4; b.Beam(Q(a, r * .12f, 0), Q(a, r * .85f, 0), w * .5f, r * .1f, Wood); }
             b.Limb(P(x - w * .8f, y, z), P(x + w * .8f, y, z), r * .2f, r * .2f, DarkWood, 8);
         }
-        public static void Torch(MeshData b, float x, float y, float z) { b.At(0, 0, 0).Limb(P(x, y, z), P(x, y + .5f, z), .02f, .026f, DarkWood, 6); b.At(x, y + .47f, z).Cone(.035f, .06f, .07f, 7, Iron * .5f); b.At(x, y + .58f, z).Lathe(7, new Rgb(0xFFA636, Mat.Glow), 1, 1, (0, -.05f), (.045f, 0), (.03f, .07f), (0, .15f)); b.At(0, 0, 0); }
+        /// <summary>Glut in einer Schale oder Esse: verkohlte Scheite und Kohlen, zwischen denen es rot und orange leuchtet.</summary>
+        public static void Coals(MeshData b, float x, float y, float z, float rx, float rz, int n, int seed)
+        {
+            float R(int i, int j) => MeshData.Hash(seed * 23 + i, j + 630); for (int i = 0; i < n; i++)
+            {
+                float a = i * 2.39996f + seed, q = MathF.Sqrt((i + .5f) / n), s = .030f + .018f * R(i, 1); bool dead = i % 4 == 0; int from = b.Col.Count; b.At(x + MathF.Cos(a) * rx * q, y + .020f * (1 - q) + .012f * R(i, 2), z + MathF.Sin(a) * rz * q, 360 * R(i, 3)).Block(s * 1.25f, s * .8f, s, dead ? new Rgb(.050f, .040f, .036f, Mat.Rock) : new Rgb(1, 1, 1, Mat.Glow), seed + i, .3f);
+                // Jede Kohle ist an einer Ecke weiß- bis gelbglühend, an der anderen schon schwarz
+                if (!dead) for (int k = from; k < b.Col.Count; k++) { var o = b.Pos[k]; float g = MeshData.Hash((int)MathF.Round(o.X * 260), (int)MathF.Round(o.Z * 260 + o.Y * 610)); b.Col[k] = (g < .45f ? Rgb.Mix(new Rgb(.055f, .010f, .004f), new Rgb(.90f, .150f, .014f), g / .45f) : Rgb.Mix(new Rgb(.90f, .150f, .014f), new Rgb(1, .52f, .10f), (g - .45f) / .55f)).As(Mat.Glow); }
+            }
+            b.At(0, 0, 0);
+        }
+        public static void Torch(MeshData b, float x, float y, float z) { b.At(0, 0, 0).Limb(P(x, y, z), P(x, y + .5f, z), .02f, .026f, DarkWood, 6); b.At(x, y + .47f, z).Cone(.035f, .06f, .07f, 7, Iron * .5f); b.At(x, y + .535f, z).Blob(.044f, .020f, .044f, new Rgb(.62f, .13f, .016f, Mat.Glow), 2, .2f, 7); b.At(0, 0, 0); b.Flame(x, y + .53f, z, .150f, .270f); }
         public static void Paving(MeshData b, float x0, float z0, float x1, float z1, int seed, float size = .34f)
         {
             int nx = Math.Max(1, (int)MathF.Round((x1 - x0) / size)), nz = Math.Max(1, (int)MathF.Round((z1 - z0) / size)); float dx = (x1 - x0) / nx, dz = (z1 - z0) / nz;
