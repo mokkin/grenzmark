@@ -7,7 +7,7 @@ namespace Grenzmark.Art
     /// <summary>Federvieh und Vögel: Hühner, Enten, Möwen und ziehende Graugänse, dazu Falter. Flügel aus einzelnen Schwingen, Leiber in den Farben ihres Gefieders.</summary>
     public static partial class Models
     {
-        static readonly Rgb Down = new Rgb(.640f, .665f, .680f), Mantled = new Rgb(.262f, .300f, .338f), Soot = new Rgb(.020f, .020f, .022f), Yellow = new Rgb(.700f, .430f, .060f), Pinkish = new Rgb(.560f, .330f, .270f);
+        static readonly Rgb Down = new Rgb(.640f, .665f, .680f), Mantled = new Rgb(.372f, .410f, .442f), Soot = new Rgb(.020f, .020f, .022f), Yellow = new Rgb(.700f, .430f, .060f), Pinkish = new Rgb(.560f, .330f, .270f);
 
         /// <summary>Vogelleib um eine Linie in der Längsebene (y, z, halbe Breite, halbe Höhe), vom Schwanz zum Kopf; dye färbt nach Lage und Drehwinkel (1 oben, −1 unten).</summary>
         static void Plume(MeshData b, (float y, float z, float rx, float ry)[] r, Func<V3, float, Rgb> dye, int around = 12)
@@ -24,7 +24,7 @@ namespace Grenzmark.Art
         // ------------------------------------------------------------ Schwingen
         /// <summary>Gefieder eines Flügels: Vorderkante, Deckfedern, Armschwingen mit Hinterrand, Handschwingen mit Spitze, dazu die Unterseite. Dark = ab wo nach außen die Handschwingen dunkel sind (0 innen, 1 außen).</summary>
         struct Pinions { public Rgb Lead, Cover, Arm, Rim, Hand, Tip, Below; public float Dark, Span, Chord; }
-        static readonly Pinions GullPinions = new Pinions { Lead = Down * .75f, Cover = Mantled, Arm = Mantled * .90f, Rim = Down, Hand = Soot, Tip = Down, Below = Down * .86f, Dark = .3f, Span = 1, Chord = 1 };
+        static readonly Pinions GullPinions = new Pinions { Lead = Down * .75f, Cover = Mantled, Arm = Mantled * .90f, Rim = Down, Hand = Soot, Tip = Down, Below = Down * .86f, Dark = .55f, Span = 1, Chord = 1 };
         static readonly Pinions GoosePinions = new Pinions { Lead = new Rgb(.430f, .440f, .440f), Cover = new Rgb(.265f, .245f, .218f), Arm = new Rgb(.118f, .104f, .092f), Rim = new Rgb(.098f, .086f, .076f), Hand = new Rgb(.062f, .056f, .052f), Tip = new Rgb(.070f, .062f, .056f), Below = new Rgb(.360f, .345f, .320f), Dark = -1, Span = 1.36f, Chord = 1.52f };
         /// <summary>Flügel (side 1 rechts, −1 links) in zwei Teilen: Arm (0) mit dem Drehpunkt an der Schulter, Hand (1) mit dem Drehpunkt am Bug. Die Handschwingen liegen einzeln gefächert.</summary>
         static MeshData Pinion(int part, int side, Pinions f)

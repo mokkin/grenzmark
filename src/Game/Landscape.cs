@@ -104,7 +104,7 @@ namespace Grenzmark.Game
         }
 
         // ------------------------------------------------------------ Bewuchs
-        static ArrayMesh sward, meadow, daisy, crowfoot, straw, sedge, blossom, rosette, nettle, sapling, hazel, pebble, reed, lily, fern, log, marram, drift, shell; static readonly ArrayMesh[] reef = new ArrayMesh[3];
+        static ArrayMesh sward, meadow, daisy, crowfoot, straw, sedge, rosette, nettle, sapling, hazel, pebble, reed, lily, fern, log, marram, drift, shell; static readonly ArrayMesh[] reef = new ArrayMesh[3], blossom = new ArrayMesh[3];
         /// <summary>Felsen in der Brandung, für den Schaum rundherum.</summary>
         public readonly List<Vector3> Skerries = new List<Vector3>();
         /// <summary>
@@ -129,9 +129,7 @@ namespace Grenzmark.Game
             if (sward == null)
             {
                 sward = Tuft(.30f, 0, 0, 4); meadow = Tuft(.36f, 1, 0, 2); daisy = Tuft(.32f, 1, 2, 1); crowfoot = Tuft(.32f, 1, 3, 1); straw = Tuft(.34f, 2, 0, 4); sedge = Tuft(.66f, 3, 0, 4, 3, .16f, .02f);
-                // Mohn und Kornblumen: Blüten auf dünnen Stängeln, gefärbt werden sie beim Zeichnen
-                var f = new MeshData(); for (int i = 0; i < 5; i++) { float a = i * 2.4f, r = .03f + .05f * i * .5f, x = MathF.Cos(a) * r, z = MathF.Sin(a) * r, h = .15f + .10f * MeshData.Hash(i, 61); f.Limb(new V3(x, -.02f, z), new V3(x * 1.4f, h, z * 1.4f), .0035f, .003f, new Rgb(.12f, .17f, .06f), 3); var o = new V3(MathF.Cos(a * 1.7f), 0, MathF.Sin(a * 1.7f)); f.Spray(new V3(x * 1.4f, h, z * 1.4f) - o * .019f, (o + new V3(0, .35f, 0)).Normalized(), new V3(-o.Z, 0, o.X), .041f, .041f, Flora.Plot(2 + i % 4 * .5f, 3.5f, .5f, .5f), p => new V3(0, 1, 0), p => new Rgb(1, 1, 1, Mat.Herb)); }
-                blossom = Util.ToMesh(f);
+                for (int i = 0; i < blossom.Length; i++) blossom[i] = Util.ToMesh(Kit.Wildflowers(i));
                 var ro = new MeshData(); ro.Spray(new V3(0, .025f, -.13f), new V3(0, .06f, 1).Normalized(), new V3(1, 0, 0), .26f, .26f, Flora.Plot(2, 2), p => new V3(0, 1, 0), p => Flora.Herb * .8f); ro.Spray(new V3(.15f, .02f, .05f), new V3(-.6f, .05f, .8f).Normalized(), new V3(.8f, 0, .6f), .2f, .2f, Flora.Plot(3, 2), p => new V3(0, 1, 0), p => Flora.Herb * .9f); rosette = Util.ToMesh(ro);
                 var ne = new MeshData(); Flora.Nettle(ne, new V3(0, 0, 0), .34f, 0); Flora.Nettle(ne, new V3(.14f, 0, .06f), .28f, 1); nettle = Util.ToMesh(ne);
                 var sa = new MeshData(); Flora.Sapling(sa, 3); sapling = Util.ToMesh(sa); var ha = new MeshData(); Flora.Coppice(ha, 2); hazel = Util.ToMesh(ha);
@@ -197,7 +195,7 @@ namespace Grenzmark.Game
                         var node = new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = mat, Position = origin, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeEnd = range, VisibilityRangeEndMargin = 4 }; AddChild(node); plants.Add(node);
                     }
                     if (density > 0) { Emit(g, sward, Grass, 56); Emit(me, meadow, Grass, 56); Emit(da, daisy, Grass, 56); Emit(cr, crowfoot, Grass, 56); Emit(sw, straw, Grass, 56); Emit(se, sedge, Grass, 70); Emit(ro, rosette, leafDecor ??= Decor(leaf), 52); Emit(ne, nettle, leafDecor, 52); Emit(sa, sapling, leafLarge ??= Decor(leaf, .5f), 90); Emit(ha, hazel, leafLarge, 90); }
-                    for (int i = 0; i < 3; i++) Emit(fl[i], blossom, petals[i] ??= Petal(leaf, i), 52); Emit(pb, pebble, litDecor ??= Decor(lit), 52); Emit(rs, reed, leaf, 70); Emit(li, lily, lit, 70); Emit(fe, fern, leafDecor ??= Decor(leaf), 52); Emit(lg, log, litLarge ??= Decor(lit, .5f), 70);
+                    for (int i = 0; i < 3; i++) Emit(fl[i], blossom[i], leafDecor ??= Decor(leaf), 52); Emit(pb, pebble, litDecor ??= Decor(lit), 52); Emit(rs, reed, leaf, 70); Emit(li, lily, lit, 70); Emit(fe, fern, leafDecor ??= Decor(leaf), 52); Emit(lg, log, litLarge ??= Decor(lit, .5f), 70);
                     if (sea) { if (density > 0) Emit(ma, marram, Dune, 60); Emit(dr, drift, litLarge, 80); Emit(sh, shell, litDecor, 26); for (int i = 0; i < re.Length; i++) Emit(re[i], reef[i], litLarge, 200); }
                 }
         }
@@ -205,8 +203,6 @@ namespace Grenzmark.Game
         bool Strand(int x, int y) { for (int b = -2; b <= 2; b++) for (int a = -2; a <= 2; a++) if (w.InMap(x + a, y + b) && land.Water(x + a, y + b)) return true; return false; }
         public ShaderMaterial Dune; ShaderMaterial litDecor, leafDecor, litLarge, leafLarge;
         static ShaderMaterial Decor(ShaderMaterial m, float small = 1) { m = (ShaderMaterial)m.Duplicate(); m.SetShaderParameter("decor", small); return m; }
-        readonly ShaderMaterial[] petals = new ShaderMaterial[3];
-        static ShaderMaterial Petal(ShaderMaterial leaf, int i) { var m = Decor(leaf); m.SetShaderParameter("tint", i == 0 ? new Vector3(.52f, .045f, .030f) : i == 1 ? new Vector3(.10f, .13f, .46f) : new Vector3(.34f, .17f, .40f)); return m; }
     }
 
     /// <summary>Zeichnet viele gleiche Netze in einem Aufruf; Lagen werden jedes Bild neu gesammelt.</summary>

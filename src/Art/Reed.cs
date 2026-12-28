@@ -77,6 +77,38 @@ namespace Grenzmark.Art
                 }
             }
         }
+        /// <summary>Eine Feldblume vom Fuß bis zum Kopf: Klatschmohn (0), Kornblume (1) oder Flockenblume (2). Stiel und Blätter sind grün, nur die Blüte trägt Farbe. dim gleicht aus, was der Stoff später aufhellt.</summary>
+        public static void Wildflower(MeshData b, V3 foot, V3 head, float wide, int which, int seed, float dim = 1)
+        {
+            float R(int i) => MeshData.Hash(seed * 31 + which, i + 690); b.At(0, 0, 0); var up = P(0, 1, 0); float turn = R(0) * 6.283f, high = (head - foot).Length(); var green = (which == 0 ? new Rgb(.170f, .235f, .072f) : new Rgb(.200f, .250f, .125f)) * dim;
+            // Der Stiel biegt sich unter der Last der Blüte und nimmt das Licht von oben wie das Gras; schmale Blätter stehen nach oben ab
+            var knee = V3.Mix(foot, head, .6f) + P(R(1) - .5f, .10f, R(2) - .5f) * (high * .10f); void Stem(V3 p, V3 q, float w0, float w1, Rgb c, Rgb e) { for (int k = 0; k < 2; k++) { var s = P(MathF.Cos(turn + k * 1.57f), 0, MathF.Sin(turn + k * 1.57f)); b.Raw(p - s * w0, q - s * w1, q + s * w1, up, c, e, e); b.Raw(p - s * w0, q + s * w1, p + s * w0, up, c, e, c); } } Stem(foot, knee, .0050f, .0042f, green * .6f, green * .95f); Stem(knee, head, .0042f, .0034f, green * .95f, green * 1.15f);
+            for (int k = 0; !MeshData.Coarse && k < 4; k++)
+            {
+                float a = turn + k * 2.2f, len = high * (.40f - .06f * k) * (.8f + .4f * R(k + 3)); V3 o = P(MathF.Cos(a), 0, MathF.Sin(a)), at = V3.Mix(foot, knee, .10f + .26f * k), way = (o + up * (.55f + .25f * k)).Normalized(), wing = P(-o.Z, 0, o.X) * (len * (which == 0 ? .13f : .065f)), mid = at + way * (len * .5f), tip = at + way * len - up * (len * .16f), n = (up + o * .3f).Normalized(); var c = green * (.75f + .3f * R(k + 8));
+                b.Raw(at, mid - wing, tip, n, c * .7f, c, c * 1.15f); b.Raw(at, tip, mid + wing, n, c * .7f, c * 1.15f, c);
+            }
+            V3 Rim(float a, float q, float h) => head + P(MathF.Cos(a) * q, h, MathF.Sin(a) * q); float r = wide * .5f; if (which == 0)
+            {
+                // Vier breite, knittrige Blütenblätter, zwei außen und zwei innen, um eine dunkle Mitte
+                var red = new Rgb(.600f, .034f, .016f) * dim; for (int k = 0; k < 4; k++)
+                {
+                    float a = turn + k * 1.5708f, l = k % 2 == 0 ? 1 : .88f, h = r * (k % 2 == 0 ? .34f : .62f); var n = (up - P(MathF.Cos(a), 0, MathF.Sin(a)) * .45f).Normalized(); V3 Edge(int j) => Rim(a + (j - 1.5f) * .62f, r * l * (j % 3 == 0 ? .84f : 1.04f), h * (.85f + .3f * R(k * 4 + j + 20)));
+                    for (int j = 0; j < 3; j++) b.Raw(head, Edge(j), Edge(j + 1), n, red * .42f, red * (.86f + .28f * R(k * 4 + j + 40)), red * (.86f + .28f * R(k * 4 + j + 41)));
+                }
+            }
+            else
+            {
+                var d = P(MathF.Cos(turn), 0, MathF.Sin(turn)); var hue = (which == 1 ? new Rgb(.074f, .094f, .310f, Mat.Herb) : new Rgb(.165f, .052f, .132f, Mat.Herb)) * dim; b.Spray(head - d * r, (d + up * .3f).Normalized(), P(-d.Z, 0, d.X), wide, wide, Flora.Plot(2 + (seed & 3) * .5f, 3.5f, .5f, .5f), _ => up, _ => hue);
+            }
+            // Blütenboden
+            var eye = (which == 0 ? new Rgb(.030f, .026f, .024f) : which == 1 ? new Rgb(.080f, .034f, .200f) : new Rgb(.230f, .050f, .170f)) * dim; float e = r * (which == 0 ? .26f : .34f), y = r * (which == 0 ? .30f : .36f); for (int k = 0; k < 5; k++) b.Raw(head + up * (y + e * .5f), Rim(k * 1.2566f, e, y - e * .3f), Rim((k + 1) * 1.2566f, e, y - e * .3f), (up + P(MathF.Cos(k * 1.2566f + .63f), 0, MathF.Sin(k * 1.2566f + .63f)) * .5f).Normalized(), eye * 1.3f, eye * .8f, eye * .8f);
+        }
+        /// <summary>Feldblumen derselben Art in einem lockeren Grüppchen.</summary>
+        public static MeshData Wildflowers(int which)
+        {
+            var b = new MeshData(); for (int i = 0; i < 5; i++) { float a = i * 2.4f + which, r = .03f + .025f * i, h = .15f + .10f * MeshData.Hash(i, 61 + which); var o = P(MathF.Cos(a), 0, MathF.Sin(a)); Wildflower(b, o * r - P(0, .02f, 0), o * (r * 1.3f) + P(0, h, 0), .040f + .010f * MeshData.Hash(i, 71 + which), which, i); } return b;
+        }
         /// <summary>Wiesenblume am Boden: fünf Blütenblätter um ein gelbes Auge, darunter zwei Laubblätter.</summary>
         public static void Bloom(MeshData b, V3 at, float size, Rgb petal, int seed)
         {

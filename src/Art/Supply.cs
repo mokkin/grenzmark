@@ -58,7 +58,7 @@ namespace Grenzmark.Art
                                 for (int q = 0; q < 2; q++) Stand(b, P(x, stub ? .045f : .02f, z), turn + q * 1.5708f, stub ? .20f : .30f, high, Flora.Plot(stub ? 0 : (i * 5 + j * 3 + q) & 3, stub ? 1 : 0), c, stub ? 0 : .10f, .55f);
                             }
                         // Mohn und Kornblumen am Rain
-                        for (int i = 0; i < 22; i++) { float a = -.90f + 1.8f * R(i, 7), side = (i % 4 < 2 ? 1 : -1) * (.86f + .08f * R(i, 11)); V3 o = i % 2 == 0 ? P(a, 0, side) : P(side, 0, a), t = o + P(.05f * (R(i, 8) - .5f), .15f + .13f * R(i, 9), .04f * (R(i, 10) - .5f)); float w = .034f + .012f * R(i, 12), y = i * 2.4f; V3 d = P(MathF.Cos(y), 0, MathF.Sin(y)); b.Limb(o, t, .0032f, .0026f, new Rgb(.12f, .17f, .06f), 3); b.Spray(t - d * (w * .5f), (d + P(0, .3f, 0)).Normalized(), P(-d.Z, 0, d.X), w, w, Flora.Plot(2 + i % 4 * .5f, 3.5f, .5f, .5f), _ => P(0, 1, 0), _ => i % 3 == 0 ? new Rgb(.10f, .16f, .62f, Mat.Herb) : new Rgb(.66f, .055f, .028f, Mat.Herb)); }
+                        for (int i = 0; i < 22; i++) { float a = -.90f + 1.8f * R(i, 7), side = (i % 4 < 2 ? 1 : -1) * (.86f + .08f * R(i, 11)); V3 o = i % 2 == 0 ? P(a, 0, side) : P(side, 0, a); Wildflower(b, o, o + P(.05f * (R(i, 8) - .5f), .15f + .13f * R(i, 9), .04f * (R(i, 10) - .5f)), .036f + .012f * R(i, 12), i % 3 == 0 ? 1 : 0, i + v * 22, .8f); }
                         Kerb(b, team); if (v % 3 == 1) { Shock(b, .66f, .66f, 1); Shock(b, .36f, .74f, 2, .8f); } else if (v % 3 == 2) Scarecrow(b, team, -.6f, .5f);
                         Fire(.3f, .3f, .2f); m.Height = .45f; m.Airy = true; break;
                     }
