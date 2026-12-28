@@ -501,7 +501,7 @@ def bart(name, lang=.010, dicke=.0055, saat=5, tiefe=.0013, wer='m', schmal=1.0,
 @teil
 def bart0(): return bart('bart0')
 @teil
-def bart1(): return bart('bart1', lang=.002, dicke=.0026, tiefe=.0008, saat=9)
+def bart1(): return bart('bart1', lang=.003, dicke=.0043, tiefe=.0011, saat=9)
 @teil
 def bart2(): return bart('bart2', lang=.034, dicke=.0075, tiefe=.0016, saat=13, felder=11, bild=(160, 160))
 @teil

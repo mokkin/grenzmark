@@ -159,17 +159,11 @@ namespace Grenzmark.Art
         static void Claymore(MeshData b, Faction folk)
         {
             var gem = folk == Faction.Boehmen ? Garnet : folk == Faction.Schotten ? Emerald : Sapphire; float droop = folk == Faction.Schotten ? .035f : folk == Faction.Franken ? -.018f : 0; Hilt(b, gem); foreach (int s in new[] { -1, 1 }) { V3 e = P(0, s * .1f, .062f + droop); b.At(0, 0, 0).Limb(P(0, 0, .058f), e, .0125f, .0085f, Gilded, 8); if (folk == Faction.Schotten) for (int i = 0; i < 4; i++) { float a = i * 1.5708f; b.At(0, e.Y + s * .01f + MathF.Cos(a) * .0085f, e.Z + MathF.Sin(a) * .0085f).Blob(.0055f, .008f, .008f, Gilded, 0, 0, 7); } else b.At(0, e.Y, e.Z).Blob(.0125f, .0125f, .0125f, Gilded * 1.06f, 0, 0, 9); }
-            b.At(0, 0, .058f).Blob(.0165f, .02f, .0165f, gem, 0, 0, 9); Edge(b, .064f, .5f, .0315f, Iron * 1.28f);
+            b.At(0, 0, .058f).Blob(.0165f, .02f, .0165f, gem, 0, 0, 9); Honed(b, .064f, .5f, .0275f, .0092f, Iron * 1.22f, .66f);
         }
         static void Hilt(MeshData b, Rgb gem)
         {
             Haft(b, -.118f, .055f, .0125f, Leather * .45f); for (int i = 0; i < 11; i++) b.At(0, 0, -.112f + i * .0145f, 0, 90).Lathe(8, Gilded * (i % 2 == 0 ? .95f : .7f), 1, 1, (.0115f, 0), (.0148f, .002f), (.0148f, .0055f), (.0115f, .0075f)); b.At(0, 0, -.138f, 90, 90).Lathe(14, Gilded, 1, 1, (0, -.0145f), (.017f, -.0125f), (.0245f, 0), (.017f, .0125f), (0, .0145f)); foreach (int s in new[] { -1, 1 }) b.At(s * .0145f, 0, -.138f).Blob(.0055f, .0095f, .0095f, gem, 0, 0, 7);
-        }
-        /// <summary>Zweischneidige Klinge mit Hohlkehle: vier Flächen, dazu die Spitze.</summary>
-        static void Edge(MeshData b, float z, float len, float w, Rgb c)
-        {
-            const int n = 7; b.At(0, 0, 0); for (int i = 0; i < n; i++) { float t = i / (float)n, u = (i + 1f) / n, z0 = z + len * .86f * t, z1 = z + len * .86f * u, h0 = w * (1 - .3f * t), h1 = w * (1 - .3f * u); foreach (int s in new[] { -1, 1 }) foreach (int f in new[] { -1, 1 }) { var k = c * (s > 0 ? 1 : .84f); V3 A = P(0, s * h0, z0), B = P(f * .0088f, 0, z0), C = P(f * .0084f, 0, z1), D = P(0, s * h1, z1), mid = P(0, 0, (z0 + z1) / 2); b.Triangle(A, B, C, mid, k); b.Triangle(A, C, D, mid, k); } }
-            float e = z + len * .86f; foreach (int s in new[] { -1, 1 }) foreach (int f in new[] { -1, 1 }) b.Triangle(P(0, s * w * .7f, e), P(f * .0084f, 0, e), P(0, 0, z + len), P(0, 0, e), c * (s > 0 ? 1.04f : .88f)); b.Beam(P(0, 0, z + .008f), P(0, 0, z + len * .62f), .0095f, .0195f, c * .62f);
         }
         /// <summary>Krummschwert: Die Klinge schwingt nach hinten aus und wird vor der Spitze noch einmal breit.</summary>
         static void Kilij(MeshData b, bool rich)

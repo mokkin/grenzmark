@@ -122,8 +122,7 @@ namespace Grenzmark.Art
             var h = f.Touch(v % 2 == 0 ? -76 : 76, .330f, out var n); var l = h + n * .022f; f.At(Bones.Hips, b => { b.Limb(P(h.X, .345f, h.Z), P(l.X, .312f, l.Z), .0032f, .0032f, Iron * .6f, 5); b.At(l.X, .252f, l.Z).Lathe(11, Iron * .5f, 1, 1, (0, 0), (.0215f, .0014f), (.0215f, .0080f), (.0130f, .0095f)); b.At(l.X, .260f, l.Z).Lathe(10, new Rgb(0xFFC060, Mat.Glow), 1, 1, (.0130f, 0), (.0155f, .013f), (.0110f, .030f)); b.At(l.X, .289f, l.Z).Cone(.0215f, .0050f, .018f, 11, Iron * .55f); for (int i = 0; i < 4; i++) { float a = i * 1.571f + .4f; b.At(0, 0, 0).Limb(P(l.X + MathF.Cos(a) * .0190f, .258f, l.Z + MathF.Sin(a) * .0190f), P(l.X + MathF.Cos(a) * .0190f, .291f, l.Z + MathF.Sin(a) * .0190f), .0022f, .0022f, Iron * .55f, 4); } });
             f.Hold(true, a =>
             {
-                Haft(a, -.34f, .42f, .0165f, Wood * .95f); Wrap(a, -.27f, -.14f, .018f, Leather, 5); a.At(0, -.03f, .385f).Box(.046f, .062f, .056f, Iron * .62f); a.At(0, 0, 0); var steel = Iron * .95f;
-                a.Limb(P(0, .01f, .412f), P(0, -.1f, .405f), .024f, .018f, steel * .8f, 6); a.Limb(P(0, -.1f, .405f), P(0, -.215f, .355f), .018f, .002f, steel, 6); a.Limb(P(0, 0, .412f), P(0, .09f, .403f), .023f, .017f, steel * .8f, 6); a.Limb(P(0, .09f, .403f), P(0, .165f, .375f), .017f, .009f, steel, 6); a.At(0, .172f, .372f, 0, -20).Box(.05f, .012f, .02f, steel);
+                Haft(a, -.34f, .42f, .0165f, Wood * .95f); Wrap(a, -.27f, -.14f, .018f, Leather, 5); PickHead(a, .400f, 1.06f, Iron * .9f);
             }, .80f);
         }
 

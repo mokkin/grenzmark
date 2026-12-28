@@ -174,7 +174,7 @@ namespace Grenzmark.Art
             const float Low = -.262f, Wide = .080f, Top = .232f, Half = .150f; bool fine = !MeshData.Coarse; c = c.As(Mat.Leather) * 1.04f; var ink = (second ?? Linen).As(Mat.Leather) * .94f;
             float W(float y) => y > Wide ? Half * MathF.Pow(MathF.Max(0, 1 - MathF.Pow((y - Wide) / (Top - Wide), 2.7f)), .52f) : Half * (1 - MathF.Pow((Wide - y) / (Wide - Low), 1.62f)); float Y(float t) => t < .62f ? Low + (Wide - Low) * MathF.Pow(MathF.Sin(t / .62f * MathF.PI / 2), 1.12f) : Wide + (Top - Wide) * MathF.Sin((t - .62f) / .38f * MathF.PI / 2);
             V3 At(float x, float y, float off = 0) { float q = x / .155f, k = y / .30f; return P(y, .055f - x, .035f + .046f * (1 - q * q) - .012f * k * k + off); } V3 Nor(float x, float y) => V3.Cross(At(x, y + .004f) - At(x, y - .004f), At(x - .004f, y) - At(x + .004f, y)).Normalized();
-            b.At(0, 0, 0).Shell(16, 8, (u, v) => { float y = Y(u); return At((1 - 2 * v) * W(y), y); }, (u, v) => c * (1 - .22f * MathF.Pow(MathF.Abs(1 - 2 * v), 6))); b.Shell(12, 6, (u, v) => { float y = Y(u); return At((1 - 2 * v) * W(y), y, -.010f); }, (u, v) => Wood * (.74f + .1f * MathF.Sin(v * 40)), true);
+            b.At(0, 0, 0).Shell(16, 8, (u, v) => { float y = Y(u); return At((1 - 2 * v) * W(y), y); }, (u, v) => c * (1 - .22f * MathF.Pow(MathF.Abs(1 - 2 * v), 6))); b.Shell(12, 6, (u, v) => { float y = Y(u); return At((1 - 2 * v) * W(y), y, -.010f); }, (u, v) => new Rgb(0x8C6C4A, Mat.Leather) * (.82f + .05f * MathF.Sin(v * 40)), true);
             void Stroke(float x0, float y0, float x1, float y1, float w, Rgb k) { int n = fine ? 9 : 3; var p = new V3[n + 1]; var q = new V3[n + 1]; for (int i = 0; i <= n; i++) { float t = i / (float)n, x = Lerp(x0, x1, t), y = Lerp(y0, y1, t); p[i] = At(x, y, .0004f); q[i] = Nor(x, y); } b.Band(p, q, w, .0011f, k); }
             switch (charge)
             {
@@ -185,19 +185,13 @@ namespace Grenzmark.Art
             }
             // Rand, Nägel und Buckel; hinten Armriemen und Polster
             int rim = fine ? 44 : 12; var edge = new Rgb(0x7E6547, Mat.Leather); V3 Rim(int i) { float t = (i % rim) / (float)rim * 2; bool right = t < 1; float y = Y(right ? t : 2 - t); return At((right ? -1 : 1) * W(y), y, -.004f); } b.At(0, 0, 0); for (int i = 0; i < rim; i++) b.Limb(Rim(i), Rim(i + 1), .0062f, .0062f, edge, 5);
-            var h = At(0, .085f); b.At(h.X, h.Y, h.Z - .002f, 0, 90).Lathe(14, Iron * .95f, 1, 1, (.036f, 0), (.036f, .0030f), (.026f, .0050f), (.024f, .014f), (.013f, .024f), (0, .027f)); if (!fine) { b.At(0, 0, 0); return; }
+            var h = At(0, .085f); b.At(h.X, h.Y, h.Z + .0005f, 0, 90).Lathe(14, Iron * .95f, 1, 1, (.036f, 0), (.036f, .0030f), (.026f, .0050f), (.024f, .014f), (.013f, .024f), (0, .027f)); if (!fine) { b.At(0, 0, 0); return; }
             for (int i = 0; i < 14; i++) { float y = Y((i % 7 + .7f) / 7.4f), x = (i < 7 ? 1 : -1) * MathF.Max(0, W(y) - .013f); var n = At(x, y, .001f); b.At(n.X, n.Y, n.Z).Blob(.0034f, .0034f, .0026f, Iron * .72f, 0, 0, 5); }
             b.At(0, 0, 0); foreach (float d in new[] { -.055f, .060f }) b.Beam(At(.036f, .055f + d, -.016f), At(-.036f, .055f + d, -.016f), .018f, .006f, Leather * .75f);
         }
         // ------------------------------------------------------------ Waffen, Griff im Ursprung, Schaft entlang +Z, Schneide nach unten
         static void Haft(MeshData b, float z0, float z1, float r, Rgb c) { r *= .76f; var mid = P(r * .22f, r * .12f, z0 + (z1 - z0) * .52f); b.At(0, 0, 0).Limb(P(0, 0, z0), mid, r, r * 1.03f, c, 8); b.Limb(mid, P(0, 0, z1), r * 1.03f, r * .90f, c, 8); }
         static void Wrap(MeshData b, float z0, float z1, float r, Rgb c, int n = 5) { r *= .78f; for (int i = 0; i < n; i++) { float t = (i + .5f) / n, h = (z1 - z0) / n; b.At(0, 0, z0 + (z1 - z0) * t - h * .45f, 0, 90).Lathe(8, c * (i % 2 == 0 ? 1 : .85f), 1, 1, (r * .9f, 0), (r * 1.12f, h * .2f), (r * 1.12f, h * .7f), (r * .9f, h * .9f)); } b.At(0, 0, 0); }
-        static void Point(MeshData b, float z, float l, float w, Rgb c) { w *= .80f; b.At(0, 0, z, 0, 90).Lathe(4, c, .35f, 1, (w * .5f, 0), (w, l * .32f), (w * .62f, l * .65f), (0, l)); b.At(0, 0, 0).Limb(P(0, 0, z - .06f), P(0, 0, z + .02f), w * .55f, w * .42f, Iron * .75f, 7); }
-        static void Blade(MeshData b)
-        {
-            Haft(b, -.055f, .045f, .013f, Leather * .7f); Wrap(b, -.05f, .04f, .013f, Leather * .75f); b.At(0, 0, -.068f).Blob(.019f, .021f, .017f, Brass, 1, 0, 9); b.At(0, 0, 0).Limb(P(0, -.062f, .056f), P(0, 0, .05f), .009f, .013f, Brass, 7); b.Limb(P(0, .062f, .056f), P(0, 0, .05f), .009f, .013f, Brass, 7);
-            b.At(0, 0, .055f, 0, 90).Lathe(4, Iron * 1.22f, .3f, 1, (.026f, 0), (.029f, .03f), (.024f, .34f), (.018f, .4f), (0, .47f)); b.At(0, 0, 0).Beam(P(0, 0, .065f), P(0, 0, .33f), .02f, .012f, Iron * .72f);
-        }
         static void Pike(MeshData b, float z0, float z1, Rgb team, bool pennon) { Haft(b, z0, z1, .0155f, Wood); Wrap(b, -.06f, .07f, .0165f, Leather, 6); Point(b, z1, .19f, .029f, Iron * 1.12f); b.At(0, 0, z0).Blob(.02f, .02f, .024f, Iron * .7f, 0, 0, 7); foreach (int s in new[] { -1, 1 }) b.At(0, 0, 0).Limb(P(0, 0, z1 + .015f), P(0, s * .052f, z1 + .045f), .009f, .003f, Iron, 5); if (pennon) { for (int i = 0; i < 6; i++) { float a = i * 1.047f; b.At(0, 0, 0).Limb(P(MathF.Cos(a) * .014f, MathF.Sin(a) * .014f, z1 - .05f), P(MathF.Cos(a) * .034f, MathF.Sin(a) * .034f, z1 - .13f), .012f, .003f, team.As(Mat.Fur), 5); } } b.At(0, 0, 0); }
 
         /// <summary>
@@ -213,18 +207,6 @@ namespace Grenzmark.Art
         }
         /// <summary>Pfeil auf der Sehne; wird zum Verstecken am Gelenk auf null geschrumpft.</summary>
         static void Nocked(Model m, int o, float len) { var b = m.Parts[0].Mesh; On(b, o + Bones.Extra); var h = m.Rig.Joint[o + Bones.Extra]; b.Group(h.X, h.Y, h.Z); Arrow(b, P(.013f, 0, 0), P(.013f, -len, 0)); b.Group(); }
-        static void CrossbowIn(Model m, int o, Rgb team)
-        {
-            var b = m.Parts[0].Mesh; InHand(b, o, true, a =>
-            {
-                a.At(0, 0, 0).Beam(P(0, .026f, -.2f), P(0, .036f, .02f), .0215f, .0360f, Wood); a.Beam(P(0, .040f, .0f), P(0, .049f, .3f), .0205f, .0270f, Wood * 1.05f); a.Beam(P(0, .060f, -.02f), P(0, .064f, .3f), .0100f, .0060f, Iron * .75f); a.Limb(P(0, .0f, .02f), P(0, -.024f, -.05f), .006f, .005f, Iron * .7f, 5); a.At(0, .062f, .01f).Blob(.014f, .016f, .016f, Brass, 0, 0, 7);
-                foreach (int s in new[] { -1, 1 }) { a.At(0, 0, 0).Limb(P(0, .05f, .29f), P(s * .09f, .052f, .284f), .0128f, .0118f, DarkWood, 7); a.Limb(P(s * .09f, .052f, .284f), P(s * .17f, .054f, .245f), .0118f, .0092f, DarkWood, 7); a.Limb(P(s * .17f, .054f, .245f), P(s * .215f, .055f, .19f), .0092f, .0055f, DarkWood, 6); for (int i = 0; i < 3; i++) a.Limb(P(s * (.03f + .014f * i), .05f, .289f), P(s * (.036f + .014f * i), .05f, .2885f), .0155f, .0155f, Rope, 7); }
-                for (int i = 0; i < 6; i++) { float q = i * 1.047f, w = (i + 1) * 1.047f; a.Limb(P(MathF.Cos(q) * .036f, .045f, .335f + MathF.Sin(q) * .036f), P(MathF.Cos(w) * .036f, .045f, .335f + MathF.Sin(w) * .036f), .0046f, .0046f, Iron * .8f, 6); } a.At(.021f, .035f, .14f, 90).Box(.07f, .022f, .004f, team.As(Mat.Planks));
-            });
-            var hook = P(0, .07f, .19f); m.Rig.Joint[o + Bones.Extra] = GripR + hook; b.Group(GripR.X, GripR.Y, GripR.Z); b.Weigh = p => (o + Bones.HandR, o + Bones.Extra, MathF.Abs(p.X - GripR.X) < .02f ? 1 : 0); foreach (int s in new[] { -1, 1 }) b.At(0, 0, 0).Beam(P(s * .213f, .058f, .19f), P(s * .003f, .07f, .19f), .0036f, .0036f, new Rgb(0xD8CFB8)); b.Group();
-            On(b, o + Bones.Extra); b.Group(GripR.X, GripR.Y + .07f, GripR.Z + .19f); Arrow(b, P(0, .008f, 0), P(0, .008f, .25f)); b.Group();
-        }
-
         // ------------------------------------------------------------ Pferd
         static V3 Flip(V3 p) => P(-p.X, p.Y, p.Z);
 

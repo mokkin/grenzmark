@@ -71,12 +71,12 @@ namespace Grenzmark.Art
             var a = new MeshData { Bone = Bones.HandR }; a.Group(GripR.X, GripR.Y, GripR.Z);
             switch (j)
             {
-                case Job.Hoe: Haft(a, -.26f, .46f, .0145f, Wood); a.At(0, 0, .45f).Box(.03f, .035f, .04f, Iron * .8f); a.At(0, 0, 0).Slab(P(-.055f, -.005f, .47f), P(.055f, -.005f, .47f), P(.066f, -.12f, .43f), P(-.066f, -.12f, .43f), .01f, P(0, -.06f, .2f), Iron, Iron * 1.2f); break;
-                case Job.Axe: Haft(a, -.2f, .36f, .0155f, Wood * 1.05f); Wrap(a, -.17f, -.07f, .017f, Leather, 4); a.At(0, -.03f, .315f).Box(.036f, .06f, .055f, Iron * .7f); foreach (int s in new[] { -1, 1 }) a.At(0, 0, 0).Slab(P(0, -.02f, .295f), P(0, -.02f, .335f), P(0, -.13f, .375f), P(0, -.13f, .25f), .011f, P(-s, -.07f, .315f), Iron * .95f, Iron * 1.25f); a.At(0, .03f, .315f).Box(.03f, .025f, .045f, Iron * .6f); break;
-                case Job.Pick: Haft(a, -.22f, .38f, .0155f, Wood); Wrap(a, -.19f, -.08f, .017f, Leather, 4); a.At(0, -.028f, .355f).Box(.04f, .056f, .05f, Iron * .7f); a.At(0, 0, 0).Limb(P(0, 0, .36f), P(0, -.1f, .35f), .02f, .014f, Iron, 6); a.Limb(P(0, -.1f, .35f), P(0, -.19f, .315f), .014f, .002f, Iron * 1.1f, 6); a.Limb(P(0, 0, .36f), P(0, .1f, .35f), .02f, .013f, Iron, 6); a.Limb(P(0, .1f, .35f), P(0, .17f, .325f), .013f, .003f, Iron * 1.1f, 6); break;
-                case Job.Hammer: Haft(a, -.08f, .24f, .0135f, Wood * 1.1f); a.At(0, -.075f, .215f).Block(.055f, .15f, .06f, Iron * .72f, 5, .02f); a.At(0, -.02f, .215f).Box(.062f, .04f, .067f, Brass * .8f); break;
-                case Job.Javelin: Haft(a, -.36f, .42f, .0125f, Wood * 1.1f); Wrap(a, -.05f, .05f, .014f, Rope, 5); a.At(0, 0, 0).Limb(P(0, 0, .42f), P(0, 0, .56f), .024f, .001f, Iron, 6); break;
-                case Job.Knife: Haft(a, -.045f, .04f, .012f, DarkWood * 1.2f); a.At(0, 0, .04f, 0, 90).Lathe(4, Iron * 1.2f, .3f, 1, (.016f, 0), (.018f, .05f), (.012f, .11f), (0, .15f)); break;
+                case Job.Hoe: Haft(a, -.26f, .46f, .0145f, Wood); HoeHead(a, .46f, Iron * .95f); break;
+                case Job.Axe: Haft(a, -.2f, .35f, .0155f, Wood * 1.05f); Wrap(a, -.17f, -.07f, .017f, Leather, 4); AxeHead(a, .315f, 1.08f, Iron * .92f, 3); break;
+                case Job.Pick: Haft(a, -.22f, .38f, .0155f, Wood); Wrap(a, -.19f, -.08f, .017f, Leather, 4); PickHead(a, .355f, .92f, Iron * .9f); break;
+                case Job.Hammer: Haft(a, -.08f, .22f, .0135f, Wood * 1.1f); HammerHead(a, .212f, 1.02f, Iron * .82f); break;
+                case Job.Javelin: Haft(a, -.36f, .42f, .0125f, Wood * 1.1f); Wrap(a, -.05f, .05f, .014f, Rope, 5); Point(a, .42f, .13f, .026f, Iron); break;
+                case Job.Knife: Haft(a, -.045f, .04f, .012f, DarkWood * 1.2f); Honed(a, .038f, .135f, .0135f, .0030f, Iron * 1.15f, 0); break;
                 case Job.Scythe: // Blatt nach links, damit der Schwung von rechts schneidet
                     {
                         a.At(0, 0, 0).Limb(P(0, 0, -.36f), P(0, .012f, .06f), .0135f, .0135f, Wood, 7); a.Limb(P(0, .012f, .06f), P(0, -.02f, .47f), .0135f, .012f, Wood, 7); foreach (float z in new[] { -.2f, .02f }) a.Limb(P(0, .004f, z), P(0, .062f, z), .009f, .01f, DarkWood * 1.3f, 6); a.At(0, -.02f, .45f).Box(.03f, .03f, .045f, Iron * .7f);

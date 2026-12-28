@@ -189,7 +189,7 @@ namespace Grenzmark.Art
         }
         public static void Shield(MeshData b, float x, float y, float z, float r, Rgb c, int pattern = -1, Rgb? mark = null, Rgb? rim = null)
         {
-            bool fine = !MeshData.Coarse; var ink = mark ?? c * .42f; if (ink.M == Mat.Plain) ink = ink.As(c.M); float High(float q) => .006f + r * .17f * (1 - q * q);
+            bool fine = !MeshData.Coarse; if (c.M == Mat.Planks || c.M == Mat.Plain) c = c.As(Mat.Leather) * 1.02f; var ink = (mark ?? c * .42f).As(c.M); float High(float q) => .006f + r * .17f * (1 - q * q);
             Rgb Paint(int i, int k) => k == 5 && pattern < 0 ? ink : pattern switch { 0 => (i / 8) % 2 == 0 ? ink : c, 1 => i / 4 % 2 == 0 ? ink : c, 2 => k == 4 || k == 2 && i % 4 < 2 ? ink : c, 3 => (i + 2) % 8 < 4 ? ink : c, 4 => i / 2 % 2 == 0 ? ink : c, _ => c };
             b.At(x, y, z).Disc(r, 6, High, Paint, 4.6f, false, pattern == 1 ? 1.15f : 0); b.Disc(r, 3, q => High(q) - .009f, (i, k) => Kit.Wood * .8f, 4.6f, true);
             // Rand aus genähter Rohhaut, Buckel mit Flansch und Nägeln, hinten die Griffleiste

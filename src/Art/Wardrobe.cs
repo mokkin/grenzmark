@@ -18,7 +18,7 @@ namespace Grenzmark.Art
         /// </summary>
         sealed class Folk
         {
-            public readonly Model M; public readonly MeshData B; public readonly int O, V; public Rgb Skin; string torso = "kittelkurz", shell, cowl; float cowlWide = 1, hem = .185f, plated = 9, rim = 9; bool hooded, faceless; int drape = -1; Func<V3, V3> cloak; (int a, int b, float w) hit;
+            public readonly Model M; public readonly MeshData B; public readonly int O, V; public Rgb Skin; string torso = "kittelkurz", shell, cowl; float cowlWide = 1, hem = .185f, plated = 9, rim = 9; bool hooded, faceless; int drape = -1; Func<V3, V3> cloak; (int a, int b, float w) hit; readonly System.Collections.Generic.List<(int from, int to)> sleeves = new System.Collections.Generic.List<(int, int)>();
             public Folk(Model m, int v, int tone = -1) { m.Rig ??= new Rig(); M = m; B = m.Parts[0].Mesh; V = v; O = AddMan(m.Rig); if (m.Rig.Man < 0) m.Rig.Man = O; else m.Rig.Mate = O; Skin = Tones[(tone < 0 ? v * 3 + 1 : tone) % Tones.Length]; }
             static Func<int, Rgb?> Dye(Rgb cloth, Rgb? trim = null, Rgb? belt = null, Rgb? extra = null) => z => z == 1 ? trim ?? cloth : z == 2 ? belt ?? cloth : z == 3 ? extra ?? cloth : cloth;
             /// <summary>Beide Seiten: links genäht, rechts gespiegelt.</summary>
@@ -45,15 +45,15 @@ namespace Grenzmark.Art
             // ---- Beine
             public Folk Legs(Rgb hose, string shoe, Rgb boot, Rgb? cuff = null, string cut = "hose", Rgb? wraps = null)
             {
-                float top = torso == "rock" ? drape < 0 ? .20f : .158f : hem + .030f; bool tall = shoe == "stiefel"; Func<V3, V3> to = drape < 0 ? null : Under; if (top > .0f) Pair(cut, Dye(hose, hose), p => p.Y < top && (!tall || p.Y > .042f) && (wraps == null || p.Y > .108f), to); if (wraps is Rgb w && hem > .05f) Pair("wickel", Dye(w), null, to); Pair(shoe, Dye(boot, cuff ?? boot * 1.15f), null, to); return this;
+                float top = torso == "rock" ? drape < 0 ? .20f : .158f : hem + .030f; bool tall = shoe == "stiefel"; Func<V3, V3> to = drape < 0 ? null : Under; if (top > .0f) Pair(cut, Dye(hose, hose), p => p.Y < top && (!tall || p.Y > .059f) && (wraps == null || p.Y > .108f), to); if (wraps is Rgb w && hem > .05f) Pair("wickel", Dye(w), null, to); Pair(shoe, Dye(boot, cuff ?? boot * 1.15f), null, to); return this;
             }
             public Folk Greaves(Rgb iron) { Pair("beinschiene", Dye(iron)); return this; }
             // ---- Arme
             /// <summary>Ärmel samt Hand; glove = Handschuh statt bloßer Haut.</summary>
-            public Folk Sleeves(string cut, Rgb cloth, Rgb? trim = null, Rgb? glove = null) { Pair(cut, Dye(cloth, trim)); if (cut == "krempel" || cut == "aermelweit" || cut == "kettenarm") Pair("unterarm", Dye(glove ?? Skin), cut == "krempel" ? p => p.Y < .396f : cut == "kettenarm" ? p => p.Y < .322f : p => p.Y < .305f); Fists(glove ?? Skin); return this; }
+            public Folk Sleeves(string cut, Rgb cloth, Rgb? trim = null, Rgb? glove = null) { int from = B.Pos.Count; Pair(cut, Dye(cloth, trim)); sleeves.Add((from, B.Pos.Count)); if (cut == "krempel" || cut == "aermelweit" || cut == "kettenarm") Pair("unterarm", Dye(glove ?? Skin), cut == "krempel" ? p => p.Y < .396f : cut == "kettenarm" ? p => p.Y < .322f : p => p.Y < .305f); Fists(glove ?? Skin); return this; }
             /// <summary>Kürzerer oder weiterer Ärmel über dem ersten, um grow vom Arm abgehoben.</summary>
             public Folk Over(string cut, Rgb cloth, Rgb? trim = null, float grow = .004f)
-            { Func<V3, V3> Off(float s) => p => { float t = Math.Clamp((.553f - p.Y) / .275f, 0, 1); V3 c = P(s * Lerp(.094f, .113f, t), p.Y, 0), d = p - c; return p + d.Normalized() * (grow * Step(.60f, .56f, p.Y)); }; B.Wear(Stock(cut), O, Dye(cloth, trim), false, null, Off(-1)); B.Wear(Stock(cut), O, Dye(cloth, trim), true, null, Off(1)); return this; }
+            { Func<V3, V3> Off(float s) => p => { float t = Math.Clamp((.553f - p.Y) / .275f, 0, 1); V3 c = P(s * Lerp(.094f, .113f, t), p.Y, 0), d = p - c; return p + d.Normalized() * (grow * Step(.60f, .56f, p.Y)); }; int from = B.Pos.Count; B.Wear(Stock(cut), O, Dye(cloth, trim), false, null, Off(-1)); B.Wear(Stock(cut), O, Dye(cloth, trim), true, null, Off(1)); sleeves.Add((from, B.Pos.Count)); return this; }
             public Folk Bare() { Pair("nacktarm", Dye(Skin)); Fists(Skin); return this; }
             /// <summary>Fäuste; innen gefüllt, damit sie auch ohne Schaft geschlossen aussehen.</summary>
             void Fists(Rgb c) { Pair("faust", Dye(c)); B.Group(); B.Fitted = true; foreach (int s in new[] { -1, 1 }) { B.Bone = O + (s > 0 ? Bones.HandR : Bones.HandL); var g = Bones.Grip; B.At(g.X * s, g.Y, g.Z).Limb(P(0, 0, -.0125f), P(0, 0, .0125f), .0092f, .0092f, c * .8f, 6); } B.Fitted = false; B.Group(); }
@@ -62,7 +62,13 @@ namespace Grenzmark.Art
             public Folk Cuffs(Rgb c) { Pair("stulpe", Dye(c)); return this; }
             // ---- Schultern
             /// <summary>Kragen, Kettenkragen oder Pelz über den Schultern; wide drückt ihn über eine Rüstung hinaus.</summary>
-            public Folk Cowl(string cut, Rgb cloth, Rgb? trim = null, float wide = 1) { cowl = cut; cowlWide = wide; B.Wear(Stock(cut), O, Dye(cloth, trim), false, null, Widened(wide)); return this; }
+            public Folk Cowl(string cut, Rgb cloth, Rgb? trim = null, float wide = 1) { Tuck(); cowl = cut; cowlWide = wide; B.Wear(Stock(cut), O, Dye(cloth, trim), false, null, Widened(wide)); return this; }
+            /// <summary>Unter einem Kragen liegen die Ärmel an der Schulter flach an, damit sie auch bei erhobenem Arm darunter bleiben.</summary>
+            void Tuck()
+            {
+                foreach (var (from, to) in sleeves) for (int i = from; i < to; i++) { V3 p = B.Pos[i], n = B.Nor[i]; float t = Step(.455f, .508f, p.Y); if (t <= 0) continue; float side = p.X < 0 ? -.090f : .090f, thin = 1 - .44f * t, slim = 1 - .10f * t; B.Pos[i] = P(side + (p.X - side) * slim, p.Y - .006f * Step(.540f, .585f, p.Y), .004f + (p.Z - .004f) * thin); B.Nor[i] = P(n.X / slim, n.Y, n.Z / thin).Normalized(); }
+                sleeves.Clear();
+            }
             /// <summary>Zurückgeschlagene Kapuze.</summary>
             public Folk Cast(Rgb cloth) { B.Wear(Stock("gugelab"), O, Dye(cloth)); return this; }
             public Folk Cape(Rgb cloth, Rgb? trim = null, float wide = 1, float length = 1) { var w = Widened(wide); cloak = p => { p = w(p); if (length != 1 && p.Y < .5f) p.Y = .5f - (.5f - p.Y) * length; return p; }; int from = B.Pos.Count; B.Wear(Stock("umhang"), O, Dye(cloth, trim), false, null, cloak).Lining(from, .62f); return this; }
@@ -72,7 +78,7 @@ namespace Grenzmark.Art
             public Folk Hood(string cut, Rgb cloth, Rgb? trim = null) { hooded = true; B.Wear(Stock(cut), O, Dye(cloth, trim)); B.Wear(Stock(cut + ".a"), O, Dye(cloth, trim)); return this; }
             public Folk Cap(string cut, Rgb cloth, Rgb? trim = null)
             {
-                rim = cut switch { "lederkappe" => .679f, "nasalhelm" or "spangenhelm" => .680f, "pelzmuetze" => .684f, "eisenhut" => .694f, _ => .692f }; if (cut == "topfhelm") faceless = true; if (cut == "bundhaube" || cut == "kopftuch") hooded = true; B.Wear(Stock(cut), O, Dye(cloth, trim));
+                rim = cut switch { "lederkappe" => .679f, "nasalhelm" or "spangenhelm" => .680f, "pelzmuetze" => .684f, "eisenhut" => .694f, _ => .692f }; if (cut == "topfhelm") faceless = true; if (cut == "bundhaube" || cut == "kopftuch") hooded = true; if (cut == "strohhut") cloth = Rgb.Mix(cloth, new Rgb(0xB49A68), .62f).As(Mat.Plain); B.Wear(Stock(cut), O, Dye(cloth, trim));
                 if (cut == "nasalhelm") B.Wear(Stock("nasalhelm.a"), O, Dye(cloth)); if (cut == "spangenhelm") Pair("spangenhelm.a", Dye(cloth)); return this;
             }
             /// <summary>Gesicht 0 bis 3 (jung, wettergegerbt, kantig, alt) oder 5 (Frau) mit Haar und Bart; hue zählt die Farben in <see cref="Tresses"/>.</summary>
@@ -113,10 +119,14 @@ namespace Grenzmark.Art
             /// <summary>Hängende Stoffbahn am Gürtel: Schurz, Lendentuch, Arschleder. w0 und w1 sind die Breiten oben und unten.</summary>
             public Folk Flap(float deg, float y0, float y1, float w0, float w1, Rgb cloth, Rgb? trim = null, float off = .004f, float flare = .018f, float ragged = 0)
             {
-                int o = O; B.Group(); B.Fitted = true; B.Weigh = p => { if (drape >= 0) return p.Y < .341f ? Hanging(p) : (o + Bones.Hips, o + Bones.Hips, 0f); float t = Step(.335f, .20f, p.Y) * .92f * Step(0, .03f, MathF.Abs(p.X)); return (o + Bones.Hips, o + (p.X > 0 ? Bones.LegR : Bones.LegL), t); }; float a = deg * MathF.PI / 180; V3 side = P(MathF.Cos(a), 0, -MathF.Sin(a)), out_ = P(MathF.Sin(a), 0, MathF.Cos(a)); var c0 = Touch(deg, y0, out _); float far = V3.Dot(c0 - P(0, y0, .012f), out_);
+                int o = O; B.Group(); B.Fitted = true; B.Weigh = p => { if (drape >= 0) return p.Y < .341f ? Hanging(p) : (o + Bones.Hips, o + Bones.Hips, 0f); float t = Step(.335f, .20f, p.Y) * .92f * Step(0, .03f, MathF.Abs(p.X)); return (o + Bones.Hips, o + (p.X > 0 ? Bones.LegR : Bones.LegL), t); }; float a = deg * MathF.PI / 180; V3 side = P(MathF.Cos(a), 0, -MathF.Sin(a)), out_ = P(MathF.Sin(a), 0, MathF.Cos(a)); const int NU = 8, NV = 7; var lie = new float[NU + 1, NV + 1];
+                // Wie weit das Kleid darunter an jeder Stelle nach außen reicht
+                for (int j = 0; j <= NV; j++) for (int i = 0; i <= NU; i++) { float v = j / (float)NV, x = (i / (float)NU - .5f) * Lerp(w0, w1, v); var k = P(0, .0f, .012f) + side * x + out_ * .09f; var q = Touch(MathF.Atan2(k.X, k.Z - .012f) * 180 / MathF.PI, y0 + (y1 - y0) * v, out _); float d = V3.Dot(q - P(0, q.Y, .012f), out_); lie[i, j] = MathF.Max(d, j > 0 ? lie[i, j - 1] - .010f : 0); }
+                float Lies(float u, float t) { float a = Math.Clamp(u, 0, 1) * NU, b = Math.Clamp(t, 0, 1) * NV; int i = Math.Min(NU - 1, (int)a), j = Math.Min(NV - 1, (int)b); a -= i; b -= j; return Lerp(Lerp(lie[i, j], lie[i + 1, j], a), Lerp(lie[i, j + 1], lie[i + 1, j + 1], a), b); }
+                float Out(float u, float t) => (2 * Lies(u, t) + Lies(u - .09f, t) + Lies(u + .09f, t)) * .25f;
                 V3 F(float u, float t)
                 {
-                    float x = (u - .5f) * Lerp(w0, w1, t), y = y0 + (y1 - y0) * t + (t > .99f ? ragged * (MeshData.Hash((int)(u * 8 + .5f), 7) - .3f) : 0), d = far + off + flare * t - 3.2f * x * x + .0022f * MathF.Cos(x * 260) * t; return P(0, y, .012f) + side * x + out_ * d;
+                    float x = (u - .5f) * Lerp(w0, w1, t), y = y0 + (y1 - y0) * t + (t > .99f ? ragged * (MeshData.Hash((int)(u * 8 + .5f), 7) - .3f) : 0), d = MathF.Max(Out(u, t), Lies(u, t)) + off + flare * .35f * t + .0022f * MathF.Cos(x * 260) * t; return P(0, y, .012f) + side * x + out_ * d;
                 }
                 B.At(0, 0, 0).Sheet(8, 7, F, cloth, cloth * .7f); if (trim is Rgb c) for (int i = 0; i < 8; i++) B.Limb(F(i / 8f, .985f), F((i + 1) / 8f, .985f), .0032f, .0032f, c, 5); B.Fitted = false; B.Weigh = null; return this;
             }

@@ -19,12 +19,12 @@ namespace Grenzmark.Art
         }
 
         // ------------------------------------------------------------ Äxte
-        /// <summary>Axtblatt am Schaft bei z, Schneide nach -Y. type 0 = Franziska mit hochgezogener Spitze, 1 = Bartaxt, 2 = breite Dänenaxt.</summary>
+        /// <summary>Axtblatt am Schaft bei z, Schneide nach -Y. type 0 = Franziska mit hochgezogener Spitze, 1 = Bartaxt, 2 = breite Dänenaxt, 3 = Holzfälleraxt.</summary>
         public static void AxeHead(MeshData b, float z, float s, Rgb iron, int type)
         {
-            float len = (type == 0 ? .118f : type == 1 ? .098f : .125f) * s;
-            float Hi(float u) => s * (type == 0 ? .019f + .078f * MathF.Pow(u, 1.6f) : type == 1 ? .02f + .02f * u * u : .017f + .072f * MathF.Pow(u, 2.3f));
-            float Lo(float u) => -s * (type == 0 ? .02f - .026f * MathF.Sin(MathF.PI * MathF.Min(1, u * 1.15f)) + .012f * u * u : type == 1 ? .02f + .082f * Step(.28f, .62f, u) : .017f + .078f * MathF.Pow(u, 2.3f));
+            float len = (type == 0 ? .118f : type == 1 ? .098f : type == 3 ? .108f : .125f) * s;
+            float Hi(float u) => s * (type == 0 ? .019f + .078f * MathF.Pow(u, 1.6f) : type == 1 ? .02f + .02f * u * u : type == 3 ? .021f + .022f * u * u : .017f + .072f * MathF.Pow(u, 2.3f));
+            float Lo(float u) => -s * (type == 0 ? .02f - .026f * MathF.Sin(MathF.PI * MathF.Min(1, u * 1.15f)) + .012f * u * u : type == 1 ? .02f + .082f * Step(.28f, .62f, u) : type == 3 ? .021f + .040f * MathF.Pow(u, 1.7f) : .017f + .078f * MathF.Pow(u, 2.3f));
             float Thick(float u) => s * Lerp(.0165f, .0012f, MathF.Pow(u, .62f));
             V3 At(float u, float v, float side) { float bow = 1 - .13f * u * (2 * v - 1) * (2 * v - 1); return P(side * Thick(u), -u * len * bow, z + Lo(u) + (Hi(u) - Lo(u)) * v); }
             Rgb C(float u, float v) => u > .84f ? iron * 1.5f : iron * (.78f + .24f * u);
@@ -44,7 +44,7 @@ namespace Grenzmark.Art
             f.Brooch(38, .575f, .0165f, Gilded, new Rgb(0xB02A2E, Mat.Metal));
             // Zwei Äxte stecken griffbereit im Gürtel
             for (int i = 0; i < 2; i++) { var p = f.Touch(112 + 34 * i, .345f, out var n); f.Stick(Bones.Hips, p + n * .009f + P(0, -.120f + .012f * i, 0), P(-.10f, 1, -.12f), n + P(0, 0, -.55f), Francisca, .78f); }
-            f.Hold(false, a => Shield(a, 0, .05f, .035f, .165f, Paint(team), v == 1 ? 4 : 1, v == 1 ? Gilded.As(Mat.Planks) * .8f : Linen.As(Mat.Planks) * .92f));
+            f.Hold(false, a => Shield(a, 0, .05f, .035f, .165f, Paint(team), v == 1 ? 4 : 1, v == 1 ? Gilded.As(Mat.Leather) * .8f : Linen.As(Mat.Leather) * .92f));
             On(b, f.O + Bones.Extra); b.Group(0, .255f, 0); Francisca(b); b.Group();
         }
 

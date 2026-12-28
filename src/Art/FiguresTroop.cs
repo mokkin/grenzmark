@@ -9,7 +9,8 @@ namespace Grenzmark.Art
     {
         /// <summary>So viele Gesichter und Trachten gibt es je Einheit.</summary>
         public static int Looks(Kind k) => k == Kind.Settler ? 6 : k.Beast() ? 9 : 3;
-        static Rgb Paint(Rgb team) => team.As(Mat.Planks);
+        /// <summary>Bemaltes Leder oder Leinen auf Holz: Schilde, Sattelbögen, Lanzenschäfte.</summary>
+        static Rgb Paint(Rgb team) => team.As(Mat.Leather);
 
         static void Settler(Model m, Rgb team, int v)
         {
@@ -72,7 +73,7 @@ namespace Grenzmark.Art
         {
             var mail = Mailed * .72f; var steel = Iron * .86f; var f = new Folk(m, v).Gown("rock", team, team * .7f, Strapped, mail, true).Armor("brustpanzer", steel, steel * .75f, Strapped * .8f, mail).Legs(mail, "schuh", Strapped * .6f).Greaves(steel).Sleeves("kettenarm", mail, null, Strapped * .6f).Shoulders(steel * 1.04f).Bracers(steel, Brass).Cuffs(steel * .9f);
             f.Cowl("kettenkragen", mail, null, 1.12f).Hood("kettenhaube", mail).Cap(v == 1 ? "spangenhelm" : "nasalhelm", steel, v == 1 ? Brass : (Rgb?)null).Head(v == 0 ? 2 : v == 1 ? 1 : 3, beard: "bart2", hue: v == 0 ? 3 : v == 1 ? 0 : 4).Buckle(Brass, Strapped, 0);
-            f.Hold(true, a => { Haft(a, -.36f, .49f, .0145f, DarkWood * 1.1f); Wrap(a, -.27f, -.12f, .0165f, Leather, 6); Wrap(a, -.06f, .07f, .0165f, Leather, 6); a.At(0, -.085f, .465f).Block(.056f, .14f, .062f, Iron * .7f, 8, .02f); a.At(0, -.092f, .465f).Box(.066f, .024f, .072f, Iron * .9f); a.At(0, 0, 0).Limb(P(0, .05f, .465f), P(0, .125f, .445f), .024f, .003f, Iron * .85f, 6); foreach (int s in new[] { -1, 1 }) a.Beam(P(s * .02f, 0, .44f), P(s * .02f, 0, .3f), .012f, .006f, Iron * .6f); a.Limb(P(0, 0, .49f), P(0, 0, .56f), .014f, .002f, Iron, 6); a.At(0, 0, 0); }, .84f, .94f);
+            f.Hold(true, a => { Haft(a, -.36f, .49f, .0145f, DarkWood * 1.1f); Wrap(a, -.27f, -.12f, .0165f, Leather, 6); Wrap(a, -.06f, .07f, .0165f, Leather, 6); a.At(0, -.100f, .465f).Lathe(12, Iron * .78f, 1, 1.06f, (0, 0), (.0315f, .0006f), (.0360f, .0050f), (.0360f, .0240f), (.0285f, .0330f), (.0270f, .0640f), (.0300f, .0760f), (.0300f, .1240f), (.0255f, .1300f), (0, .1310f)); a.At(0, 0, 0).Tube(Iron * .86f, 8, (P(0, .028f, .465f), .0190f, .0190f), (P(0, .070f, .461f), .0130f, .0130f), (P(0, .108f, .450f), .0062f, .0062f), (P(0, .132f, .440f), .0006f, .0006f)); foreach (int s in new[] { -1, 1 }) a.Beam(P(s * .02f, 0, .44f), P(s * .02f, 0, .3f), .012f, .006f, Iron * .6f); a.Limb(P(0, 0, .49f), P(0, 0, .56f), .014f, .002f, Iron, 6); a.At(0, 0, 0); }, .84f, .94f);
         }
         static void Harpooner(Model m, Rgb team, int v)
         {
@@ -97,7 +98,7 @@ namespace Grenzmark.Art
             var mail = Mailed * .9f; var f = new Folk(m, v + 2).Gown("wams", team, Strapped, Strapped).Legs(v == 1 ? Umber * .75f : mail, "stiefel", Strapped * .75f).Sleeves("wamsarm", team * .95f, Strapped, Strapped * .8f).Cowl("kettenkragen", mail).Hood("kettenhaube", mail, Strapped * .8f).Cap("eisenhut", Iron).Head(v == 0 ? 1 : v == 1 ? 0 : 2, beard: v == 0 ? "bart0" : v == 1 ? "" : "schnurrbart", hue: v + 1);
             f.Buckle(Brass, Strapped).Strap(1, .017f, Strapped * .8f).Quiver(team, true).Pouch(-116, 1, Waxed); var paint = Paint(team);
             // Setzschild auf dem Rücken
-            f.At(Bones.Chest, b => { b.Group(0, 0, .055f, 0, .82f); for (int i = 0; i < 5; i++) { float x = (i - 2) * .058f, dz = -.016f * MathF.Abs(i - 2); b.At(x, .23f + .012f * MathF.Abs(i - 2), -.190f - dz).Box(.057f, .46f - .03f * MathF.Abs(i - 2), .018f, i == 2 ? Linen.As(Mat.Planks) : paint); } b.At(0, .45f, -.204f).Blob(.026f, .026f, .013f, Brass, 1, 0, 8); foreach (float y in new[] { .27f, .62f }) b.At(0, y, -.202f).Box(.27f, .018f, .008f, Iron * .7f); });
+            f.At(Bones.Chest, b => { b.Group(0, 0, .055f, 0, .82f); for (int i = 0; i < 5; i++) { float x = (i - 2) * .058f, dz = -.016f * MathF.Abs(i - 2), d2 = -.016f * MathF.Max(0, MathF.Abs(i - 2) - 1); b.At(x, .23f + .012f * MathF.Abs(i - 2), -.190f - dz).Box(.0572f, .46f - .03f * MathF.Abs(i - 2), .018f, i == 2 ? Linen.As(Mat.Leather) : paint); foreach (float y in new[] { .275f, .625f }) { float s = MathF.Sign(i - 2); V3 e0 = P(x - .029f, y, -.2015f - (i < 2 ? dz : i > 2 ? (dz + d2) / 2 : dz)), e1 = P(x + .029f, y, -.2015f - (i > 2 ? dz : i < 2 ? (dz + d2) / 2 : dz)); b.At(0, 0, 0).Beam(e0, e1, .0060f, .0170f, Iron * .7f); if (i != 2) b.At(x, y, -.2050f - dz).Blob(.0050f, .0050f, .0030f, Iron * .55f, 0, 0, 6); } } b.At(0, .45f, -.204f).Blob(.026f, .026f, .013f, Brass, 1, 0, 10); });
             CrossbowIn(m, f.O, team);
         }
 
@@ -132,7 +133,7 @@ namespace Grenzmark.Art
             f.Stripe(0, .562f, 0, .385f, .0165f, Linen).Stripe(-33, .492f, 33, .492f, .0165f, Linen).Buckle(Brass, Strapped).Scabbard(Strapped * .6f, Brass, .3f).Hold(false, a => KiteShield(a, Paint(team), 3 - v), 1, .92f);
             // Federbusch
             f.At(Bones.Head, b => { b.At(0, .752f, .020f).Lathe(8, Brass * .9f, 1, 1, (.012f, 0), (.014f, .008f), (.006f, .018f), (0, .02f)); b.At(0, 0, 0); for (int q = 0; q < 5; q++) for (int i = 0; i < 7; i++) { float t = i / 7f, t2 = (i + 1) / 7f, s = (q - 2) * .5f; V3 A(float k) => P(s * .034f * MathF.Sin(k * 2.2f) + s * .012f, .766f + (.075f - .012f * MathF.Abs(s)) * MathF.Sin(k * 2.5f), .018f - .135f * k * (1 - .12f * MathF.Abs(s))); b.Limb(A(t), A(t2), .0155f * MathF.Sin(.5f + 2.3f * t), .0155f * MathF.Sin(.5f + 2.3f * t2), (q % 2 == 0 ? team : Linen).As(Mat.Hair) * (.9f + .15f * (q % 2)), 5); } });
-            f.Hold(true, a => { a.At(0, 0, 0).Limb(P(0, 0, -.5f), P(0, 0, .06f), .018f, .023f, Paint(team), 9); a.At(0, 0, .055f, 0, 90).Lathe(13, Iron, 1, 1, (.024f, 0), (.066f, .012f), (.059f, .03f), (.021f, .1f)); for (int i = 0; i < 9; i++) { float t = i / 9f, t2 = (i + 1) / 9f; a.At(0, 0, 0).Limb(P(0, 0, .1f + 1.05f * t), P(0, 0, .1f + 1.05f * t2), .021f - .009f * t, .021f - .009f * t2, i % 2 == 0 ? Paint(team) : Linen.As(Mat.Planks), 9); } Point(a, 1.15f, .2f, .024f, Iron * 1.12f); a.Group(GripR.X, GripR.Y, GripR.Z); FlagOn(a, .92f, .34f, .18f, team); });
+            f.Hold(true, a => { a.At(0, 0, 0).Limb(P(0, 0, -.5f), P(0, 0, .06f), .018f, .023f, Paint(team), 9); a.At(0, 0, .055f, 0, 90).Lathe(13, Iron, 1, 1, (.024f, 0), (.066f, .012f), (.059f, .03f), (.021f, .1f)); for (int i = 0; i < 9; i++) { float t = i / 9f, t2 = (i + 1) / 9f; a.At(0, 0, 0).Limb(P(0, 0, .1f + 1.05f * t), P(0, 0, .1f + 1.05f * t2), .021f - .009f * t, .021f - .009f * t2, i % 2 == 0 ? Paint(team) : Linen.As(Mat.Leather), 9); } Point(a, 1.15f, .2f, .024f, Iron * 1.12f); a.Group(GripR.X, GripR.Y, GripR.Z); FlagOn(a, .92f, .34f, .18f, team); });
             Steed(m, v == 0 ? Coat.Black(0) : v == 1 ? Coat.Grey(1) : Coat.DarkBay(0), new Tack { Team = team, Leather = Strapped * .7f, Metal = Brass, Trim = Brass, Saddle = Strapped * .8f, Pommel = Paint(team), War = true, Dress = team, DressHem = Linen, DressSign = Linen, Face = steel, Crest = steel }, v);
         }
     }
