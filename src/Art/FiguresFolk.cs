@@ -43,7 +43,7 @@ namespace Grenzmark.Art
             var b = m.Parts[0].Mesh; if (v != 1) for (int k = 0; k < 3; k++) for (int i = 0; i < 12; i++) { var p = f.Touch(i * 30 + k * 15, .405f + .042f * k, out var n); f.Stud(p, n, q => q.At(0, 0, .0006f).Blob(.0042f, .0042f, .0026f, Gilded, 0, 0, 6)); }
             f.Brooch(38, .575f, .0165f, Gilded, new Rgb(0xB02A2E, Mat.Metal));
             // Zwei Äxte stecken griffbereit im Gürtel
-            for (int i = 0; i < 2; i++) { var p = f.Touch(112 + 34 * i, .345f, out var n); f.Stick(Bones.Hips, p + n * .009f + P(0, -.120f + .012f * i, 0), P(-.10f, 1, -.12f), n + P(0, 0, -.55f), Francisca, .78f); }
+            foreach (int s in new[] { 1, -1 }) { var p = f.Touch(s * 36, .345f, out var n); f.Stick(Bones.Hips, p + n * .010f + P(0, s > 0 ? -.120f : -.110f, 0), P(s * .10f, 1, .02f), n + P(s * .60f, 0, .12f), Francisca, .74f); }
             f.Hold(false, a => Shield(a, 0, .05f, .035f, .165f, Paint(team), v == 1 ? 4 : 1, v == 1 ? Gilded.As(Mat.Leather) * .8f : Linen.As(Mat.Leather) * .92f));
             On(b, f.O + Bones.Extra); b.Group(0, .255f, 0); Francisca(b); b.Group();
         }

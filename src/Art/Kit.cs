@@ -173,13 +173,14 @@ namespace Grenzmark.Art
             for (int i = 0; i <= n; i++) { var a = V3.Mix(p, q, i / (float)n); b.Limb(a - P(0, .1f, 0), a + P(0, h * (.95f + .12f * MeshData.Hash(i, (int)(p.X * 10))), 0), .038f, .03f, c, 6); }
             for (int i = 0; i < n; i++) { V3 a = V3.Mix(p, q, i / (float)n), d = V3.Mix(p, q, (i + 1f) / n); foreach (float k in new[] { .4f, .78f }) b.Beam(a + P(0, h * (k + .03f * (i % 2)), 0), d + P(0, h * (k + .04f * ((i + 1) % 2)), 0), .03f, .055f, c * 1.08f); }
         }
+        /// <summary>Speichenrad, Achse entlang X, Mitte bei x, y, z: Felgenkranz mit Eisenreifen, verjüngte Speichen, gedrechselte Nabe mit Ringen.</summary>
         public static void Wheel(MeshData b, float x, float y, float z, float r, float w = .07f)
         {
-            // Achse entlang X
-            b.At(0, 0, 0); const int n = 14; V3 Q(float a, float rr, float xx) => P(x + xx, y + MathF.Cos(a) * rr, z + MathF.Sin(a) * rr);
-            for (int i = 0; i < n; i++) { float a = i * MathF.PI * 2 / n, c = (i + 1) * MathF.PI * 2 / n; b.Beam(Q(a, r * .9f, 0), Q(c, r * .9f, 0), w, r * .2f, DarkWood * 1.1f); b.Beam(Q(a, r, 0), Q(c, r, 0), w * 1.05f, .012f, Iron * .55f); }
-            for (int i = 0; i < 8; i++) { float a = i * MathF.PI / 4; b.Beam(Q(a, r * .12f, 0), Q(a, r * .85f, 0), w * .5f, r * .1f, Wood); }
-            b.Limb(P(x - w * .8f, y, z), P(x + w * .8f, y, z), r * .2f, r * .2f, DarkWood, 8);
+            int n = MeshData.Coarse ? 24 : 28, spokes = r < .16f ? 6 : r < .27f ? 8 : 10; float h = w * .5f, tyre = MathF.Min(.013f, r * .055f), ra = r - tyre, ri = r * .795f; Rgb iron = Iron * .52f, rim = (DarkWood * 1.12f).As(Mat.Timber), hub = (DarkWood * .95f).As(Mat.Timber);
+            b.At(x, y, z); void Ring(float r0, float x0, float r1, float x1, Rgb c) => b.Shell(n, 1, (u, v) => { float a = u * MathF.PI * 2, q = r0 + (r1 - r0) * v; return P(x0 + (x1 - x0) * v, MathF.Cos(a) * q, MathF.Sin(a) * q); }, (u, v) => c);
+            Ring(ra, -h * 1.05f, r, -h * 1.02f, iron); Ring(r, -h * 1.02f, r, h * 1.02f, iron); Ring(r, h * 1.02f, ra, h * 1.05f, iron); Ring(ra, h, ri, h * .92f, rim); Ring(ri, h * .92f, ri, -h * .92f, rim * .8f); Ring(ri, -h * .92f, ra, -h, rim);
+            for (int i = 0; i < spokes; i++) { float a = (i + .25f) * MathF.PI * 2 / spokes, c = MathF.Cos(a), s = MathF.Sin(a); b.Limb(P(0, c * r * .13f, s * r * .13f), P(0, c * ri * 1.02f, s * ri * 1.02f), MathF.Min(r * .062f, h * .72f), MathF.Min(r * .046f, h * .6f), Wood * (.94f + .12f * MeshData.Hash(i, 57)), 6); }
+            b.Spun(P(0, 0, 0), P(1, 0, 0), 12, (-w * .84f, 0, hub * .7f), (-w * .84f, r * .135f, hub), (-w * .82f, r * .160f, iron), (-w * .62f, r * .172f, iron), (-w * .60f, r * .178f, hub), (-w * .2f, r * .215f, hub), (w * .2f, r * .215f, hub), (w * .60f, r * .178f, hub), (w * .62f, r * .172f, iron), (w * .82f, r * .160f, iron), (w * .84f, r * .135f, hub), (w * .84f, 0, hub * .7f)); b.At(0, 0, 0);
         }
         /// <summary>Glut in einer Schale oder Esse: verkohlte Scheite und Kohlen, zwischen denen es rot und orange leuchtet.</summary>
         public static void Coals(MeshData b, float x, float y, float z, float rx, float rz, int n, int seed)
@@ -208,13 +209,24 @@ namespace Grenzmark.Art
         {
             bool fine = !MeshData.Coarse; if (c.M == Mat.Planks || c.M == Mat.Plain) c = c.As(Mat.Leather) * 1.02f; var ink = (mark ?? c * .42f).As(c.M); float High(float q) => .006f + r * .17f * (1 - q * q);
             Rgb Paint(int i, int k) => k == 5 && pattern < 0 ? ink : pattern switch { 0 => (i / 8) % 2 == 0 ? ink : c, 1 => i / 4 % 2 == 0 ? ink : c, 2 => k == 4 || k == 2 && i % 4 < 2 ? ink : c, 3 => (i + 2) % 8 < 4 ? ink : c, 4 => i / 2 % 2 == 0 ? ink : c, _ => c };
-            b.At(x, y, z).Disc(r, 6, High, Paint, 4.6f, false, pattern == 1 ? 1.15f : 0); b.Disc(r, 3, q => High(q) - .009f, (i, k) => Kit.Wood * .8f, 4.6f, true);
+            b.At(x, y, z).Disc(r, 6, High, Paint, 4.6f, false, pattern == 1 ? 1.15f : 0); if (!fine) b.Disc(r, 3, q => High(q) - .009f, (i, k) => Kit.Wood * .8f, 4.6f, true);
             // Rand aus genähter Rohhaut, Buckel mit Flansch und Nägeln, hinten die Griffleiste
             var hide = rim ?? new Rgb(0x8E7352, Mat.Leather); b.At(x, y, z, 0, 90).Lathe(32, hide, 1, 1, (r * .955f, -.0045f), (r * 1.005f, -.0062f), (r * 1.026f, .0015f), (r * 1.005f, .0092f), (r * .950f, .0105f + r * .010f));
             b.At(x, y, z + High(0) - .002f - r * .012f, 0, 90).Lathe(18, Iron * .92f, 1, 1, (r * .315f, 0), (r * .315f, .0035f), (r * .215f, .0055f), (r * .200f, r * .075f), (r * .150f, r * .145f), (r * .070f, r * .180f), (0, r * .188f));
             if (fine) for (int i = 0; i < 6; i++) { float a = i * 1.0472f + .26f, q = r * .268f; b.At(x + MathF.Cos(a) * q, y + MathF.Sin(a) * q, z + High(.268f) + .004f).Blob(r * .024f, r * .024f, r * .016f, Iron * .7f, 0, 0, 6); }
             if (fine) for (int i = 0; i < 16; i++) { float a = i * .3927f, q = r * .905f; b.At(x + MathF.Cos(a) * q, y + MathF.Sin(a) * q, z + High(.905f)).Blob(r * .016f, r * .016f, r * .010f, Iron * .62f, 0, 0, 5); }
-            b.At(0, 0, 0).Beam(P(x, y - r * .72f, z - .004f), P(x, y + r * .72f, z - .004f), r * .11f, .008f, Kit.Wood * .7f);
+            b.At(0, 0, 0); if (fine)
+            {
+                // Rückseite: sieben Bretter, quer darüber die Griffleiste, von zwei Leisten gehalten
+                const int boards = 7, rows = 6; for (int j = 0; j < boards; j++)
+                {
+                    float x0 = -r + 2 * r * j / boards - .003f, x1 = -r + 2 * r * (j + 1) / boards + .003f, tone = .82f + .34f * MeshData.Hash(j, (int)(r * 900)); var g = new V3[rows + 1, 3]; float wide = r * 1.02f;
+                    for (int i = 0; i <= rows; i++) for (int k = 0; k < 3; k++) { float px = Math.Clamp(x0 + (x1 - x0) * k / 2, -wide, wide), e = MathF.Sqrt(MathF.Max(0, wide * wide - px * px)), py = -e + 2 * e * i / rows, q = MathF.Min(1, MathF.Sqrt(px * px + py * py) / r); g[i, k] = P(x + px, y + py, z + High(q) - .0085f - .0010f * (j * 5 % 3)); }
+                    b.Mantle(g, (i, k) => new Rgb(.245f, .172f, .108f, Mat.Timber) * tone, P(0, 0, -1), (i, k) => (i * r / 3 + j * .29f, k * .025f + j * .13f), .5f);
+                }
+                foreach (int s in new[] { -1, 1 }) { float yy = y + s * r * .56f, half = r * .66f; for (int i = 0; i < 4; i++) { float a = -half + half * .5f * i, c2 = a + half * .5f; float Z(float px) => z + High(MathF.Min(1, MathF.Sqrt(px * px + r * r * .31f) / r)) - .0125f; b.Beam(P(x + a, yy, Z(a)), P(x + c2, yy, Z(c2)), r * .10f, .007f, Kit.Wood.As(Mat.Timber) * .72f); } }
+            }
+            b.Beam(P(x, y - r * .72f, z - .004f), P(x, y + r * .72f, z - .004f), r * .11f, .008f, Kit.Wood.As(Mat.Timber) * .78f);
         }
         /// <summary>Bogen samt Sehne und aufgelegtem Pfeil; Ebene YZ, Wölbung nach +Z.</summary>
         public static void Bow(MeshData a, float x, float y, float z, float r, Rgb wood)

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using static Grenzmark.Art.Kit;
 
 namespace Grenzmark.Art
@@ -45,9 +46,16 @@ namespace Grenzmark.Art
             // ---- Beine
             public Folk Legs(Rgb hose, string shoe, Rgb boot, Rgb? cuff = null, string cut = "hose", Rgb? wraps = null)
             {
-                float top = torso == "rock" ? drape < 0 ? .20f : .158f : hem + .030f; bool tall = shoe == "stiefel"; Func<V3, V3> to = drape < 0 ? null : Under; if (top > .0f) Pair(cut, Dye(hose, hose), p => p.Y < top && (!tall || p.Y > .059f) && (wraps == null || p.Y > .108f), to); if (wraps is Rgb w && hem > .05f) Pair("wickel", Dye(w), null, to); Pair(shoe, Dye(boot, cuff ?? boot * 1.15f), null, to); return this;
+                float top = torso == "rock" ? drape < 0 ? .20f : .158f : hem + .030f; bool tall = shoe == "stiefel"; Func<V3, V3> to = drape < 0 ? null : Under; int from = B.Pos.Count; if (top > .0f) Pair(cut, Dye(hose, hose), p => p.Y < top && (!tall || p.Y > .028f) && (wraps == null || p.Y > .108f), to);
+                // Im Stiefelschaft wird das Beinkleid schmal, so ragt nichts über den Rand
+                if (tall) for (int i = from; i < B.Pos.Count; i++) { var p = B.Pos[i]; float t = 1 - Step(.062f, .092f, p.Y); if (t <= 0 || p.X == 0) continue; float x = MathF.Sign(p.X) * .0512f, q = 1 - .20f * t; B.Pos[i] = P(x + (p.X - x) * q, p.Y, -.0105f + (p.Z + .0105f) * q); } if (wraps is Rgb w && hem > .05f) Pair("wickel", Dye(w), null, to); Pair(shoe, Dye(boot, cuff ?? boot * 1.15f), null, to); return this;
             }
-            public Folk Greaves(Rgb iron) { Pair("beinschiene", Dye(iron)); return this; }
+            /// <summary>Beinschienen; das Beinkleid darunter liegt enger an, damit es nicht durch das Blech sticht.</summary>
+            public Folk Greaves(Rgb iron)
+            {
+                for (int i = 0; i < B.Pos.Count; i++) { int k = B.Skin[i].a - O; if (k != Bones.LegR && k != Bones.LegL && k != Bones.ShinR && k != Bones.ShinL) continue; var p = B.Pos[i]; float t = Step(.030f, .070f, p.Y) * (1 - Step(.250f, .300f, p.Y)); if (t <= 0 || p.X == 0) continue; float x = MathF.Sign(p.X) * .0500f, q = 1 - .13f * t; B.Pos[i] = P(x + (p.X - x) * q, p.Y, -.004f + (p.Z + .004f) * q); }
+                int from = B.Pos.Count; Pair("beinschiene", Dye(iron)); B.Lining(from, .45f); return this;
+            }
             // ---- Arme
             /// <summary>Ärmel samt Hand; glove = Handschuh statt bloßer Haut.</summary>
             public Folk Sleeves(string cut, Rgb cloth, Rgb? trim = null, Rgb? glove = null) { int from = B.Pos.Count; Pair(cut, Dye(cloth, trim)); sleeves.Add((from, B.Pos.Count)); if (cut == "krempel" || cut == "aermelweit" || cut == "kettenarm") Pair("unterarm", Dye(glove ?? Skin), cut == "krempel" ? p => p.Y < .396f : cut == "kettenarm" ? p => p.Y < .322f : p => p.Y < .305f); Fists(glove ?? Skin); return this; }
@@ -71,7 +79,16 @@ namespace Grenzmark.Art
             }
             /// <summary>Zurückgeschlagene Kapuze.</summary>
             public Folk Cast(Rgb cloth) { B.Wear(Stock("gugelab"), O, Dye(cloth)); return this; }
-            public Folk Cape(Rgb cloth, Rgb? trim = null, float wide = 1, float length = 1) { var w = Widened(wide); cloak = p => { p = w(p); if (length != 1 && p.Y < .5f) p.Y = .5f - (.5f - p.Y) * length; return p; }; int from = B.Pos.Count; B.Wear(Stock("umhang"), O, Dye(cloth, trim), false, null, cloak).Lining(from, .62f); return this; }
+            public Folk Cape(Rgb cloth, Rgb? trim = null, float wide = 1, float length = 1) { var w = Widened(wide); cloak = p => { p = w(p); if (length != 1 && p.Y < .5f) p.Y = .5f - (.5f - p.Y) * length; return p; }; int from = B.Pos.Count; Slip(from); B.Wear(Stock("umhang"), O, Dye(cloth, trim), false, null, cloak).Lining(from, .62f); return this; }
+            /// <summary>Rücken von Kleid und Harnisch liegen unter dem Umhang flach an, statt durch das Tuch zu stechen.</summary>
+            void Slip(int to)
+            {
+                var seen = new Dictionary<(float, float, float), float>(); var cape = Stock("umhang"); for (int i = 0; i < to; i++)
+                {
+                    var p = B.Pos[i]; if (p.Z > -.030f || p.Y < .350f || p.Y > .600f || MathF.Abs(p.X) > .125f || B.Skin[i].a != O + Bones.Hips && B.Skin[i].a != O + Bones.Chest) continue; if (!seen.TryGetValue((p.X, p.Y, p.Z), out float z)) { float best = -1; V3 d = P(0, 0, -1), n = d, from = P(p.X, p.Y, -.010f); Cast(cape, cloak, from, d, ref best, ref n); seen[(p.X, p.Y, p.Z)] = z = best > 0 ? MathF.Max(p.Z, MathF.Min(-.026f, .0065f - .010f - best)) : p.Z; }
+                    if (z != p.Z) B.Pos[i] = P(p.X, p.Y, z);
+                }
+            }
             static Func<V3, V3> Widened(float w) => p => { p.X *= w; p.Z = .012f + (p.Z - .012f) * w; if (w > 1 && p.Y > .55f) p.Y += .010f * (w - 1) * 6 * Step(.55f, .60f, p.Y); return p; };
             // ---- Kopf
             /// <summary>Kapuze oder Kettenhaube: Nur das Gesicht bleibt frei.</summary>

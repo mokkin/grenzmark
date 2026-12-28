@@ -181,7 +181,7 @@ namespace Grenzmark.Art
                     {
                         int q = n++ * 5 + 40; float spread = .15f * (1.05f - .55f * t), size = (.050f + .032f * R(q)) * (MeshData.Coarse ? 1.9f : 1); var foot = At(t) + along * ((R(q + 1) - .5f) * 2 * spread) + P(0, (R(q + 2) - .35f) * .12f, 0) + outward * (.012f + .03f * R(q + 3)); if (foot.Y < -.03f) continue;
                         var dir = (P(0, -.9f, 0) + along * ((R(q + 4) - .5f) * 1.7f) + outward * .22f).Normalized(); var wing = V3.Cross(dir, outward).Normalized(); V3 tip = foot + dir * size, l = foot + dir * (size * .36f) + wing * (size * .56f) + outward * (.01f * (R(q + 1) - .3f)), r = foot + dir * (size * .36f) - wing * (size * .56f) + outward * (.01f * (R(q + 2) - .3f));
-                        float tone = .62f + .75f * R(q + 3); var leaf = (R(q + 4) > .93f ? new Rgb(.27f, .16f, .06f, Mat.Grass) : new Rgb(.098f, .150f, .052f, Mat.Grass)) * tone; void Half(V3 u, V3 w) { var m = V3.Cross(u - foot, w - foot); if (m.X * outward.X + m.Y * outward.Y + m.Z * outward.Z < 0) (u, w) = (w, u); b.Raw(foot, u, w, (outward + P(0, .45f, 0) + (l - r) * (u.Y + w.Y > l.Y + tip.Y ? 4 : -4)).Normalized(), leaf * .8f, leaf, leaf * 1.1f); }
+                        float tone = .62f + .75f * R(q + 3); var leaf = (R(q + 4) > .93f ? new Rgb(.330f, .200f, .080f) : new Rgb(.168f, .250f, .088f)) * tone; void Half(V3 u, V3 w) { var m = V3.Cross(u - foot, w - foot); if (m.X * outward.X + m.Y * outward.Y + m.Z * outward.Z < 0) (u, w) = (w, u); b.Raw(foot, u, w, (outward + P(0, .45f, 0) + (l - r) * (u.Y + w.Y > l.Y + tip.Y ? 4 : -4)).Normalized(), leaf * .8f, leaf, leaf * 1.1f); }
                         Half(l, tip); Half(tip, r);
                     }
                 }
