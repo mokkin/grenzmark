@@ -21,6 +21,13 @@ namespace Grenzmark.Game
             bool Tree(int x, int y) => w.Get(w.Occ[y * n + x])?.Kind == Kind.Tree; bool Wet(int x, int y) => w.Ground[y * n + x] == Ground.Water; int Edge(int x, int y) => Tree(x, y) ? x % 2 * 2 : w.Occ[y * n + x] == 0 && !Wet(x, y) ? y % 2 * 2 : 0;
             var wood = Find((x, y) => Tree(x, y) ? 1 : 0, 6); var rim = Find((x, y) => { int trees = 0; for (int i = 0; i < 4; i++) { int a = x + (i & 1) * 2, b = y + (i >> 1) * 2; if (w.InMap(a, b) && Tree(a, b)) trees++; } return trees is 1 or 2 ? 1 : 0; }, 5); var bank = Find((x, y) => Wet(x, y) && w.InMap(x + 2, y + 2) && !Wet(x + 2, y + 2) ? 1 : 0, 6);
             async Task Look(string name, (float x, float y) at, float zoom, float yaw = 0) { if (!Wants(name)) return; m.Rig.JumpTo(at.x, at.y); m.Rig.Zoom(zoom); m.Rig.Yaw = yaw; await Frames(2); await Shot(name, 2); Clock(name); }
+            if (Film > 0)
+            {
+                // Drei Reiter traben an der Schafherde vorbei auf das Rotwild zu, das vor ihnen flieht
+                var game = new Vector2(); int count = 0; foreach (var a in w.Animals) if (a.Kind == Kind.Deer && new Vector2(a.X * Util.F - sx, a.Y * Util.F - sy).Length() < 18) { game += new Vector2(a.X, a.Y) * Util.F; count++; } game = count > 0 ? game / count : new(sx + 12, sy + 6);
+                int nr = 0; foreach (var kind2 in new[] { Kind.Scout, Kind.Rider, Kind.Lancer }) { var u = w.AddUnit(kind2, m.Me, (int)((sx + 2.6f - nr * 1.3f) * 1024), (int)((sy + 5 + nr % 2 * .9f) * 1024)); u.Course = 0; w.Execute(new Command { Type = Cmd.Move, Player = (byte)m.Me, Ids = new[] { u.Id }, X = (int)((game.X + 3.5f - nr * 1.2f) * 1024), Y = (int)((game.Y + nr % 2 * 1.2f) * 1024) }); nr++; }
+                await Reel("weide", 7.6f, new(sx + 3.6f, sy + 5.6f, 10.5f, -12), new(game.X + 1.8f, game.Y + .2f, 9, 10)); return;
+            }
             await Look("l1-dorf", (sx, sy), 24); await Look("l2-waldrand", rim, 24); await Look("l3-waldrand-nah", rim, 11); await Look("l4-wald", wood, 24, 40); await Look("l5-ufer", bank, 18); await Look("l6-weit", (sx + 6, sy + 6), 42); await Look("l7-boden", (sx + 5, sy + 5), 9); App.Clean = false;
         }
         async Task Shore()
