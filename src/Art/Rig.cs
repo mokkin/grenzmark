@@ -50,6 +50,8 @@ namespace Grenzmark.Art
         public readonly V3[] Tread = new V3[8];
         /// <summary>Erste der vier Bahnen eines Rosskleids (vorn links, vorn rechts, hinten links, hinten rechts) oder -1; DressHem = Höhe des Saums, DressStiff = Steife des Harnischs. Drop: Aufhängepunkte.</summary>
         public int Dress = -1; public float DressHem = .24f, DressStiff; public static readonly V3[] Drop = { new V3(-.10f, .50f, .35f), new V3(.10f, .50f, .35f), new V3(-.10f, .50f, -.34f), new V3(.10f, .50f, -.34f) };
+        /// <summary>Enden der Riemen, die der Reiter hält: Zügel in der Linken, rechter und linker Steigbügel; beim Karren die Leinen rechts und links. Stürzt er, bleiben sie am Pferd. -1 = keine.</summary>
+        public int Tie = -1;
         /// <summary>Schiffe: Standplätze der Mannschaft an Deck und ihre Größe dort.</summary>
         public bool Ship; public readonly Xf[] Berth = { Xf.Id, Xf.Id }; public float Crew = 1;
         /// <summary>Segel: Richtung, in der das Tuch von der Rah hängt, und die, in die es sich bläht. Tiller: Griff des Ruders; Lever: Übersetzung vom Riemen auf den Ruderer.</summary>

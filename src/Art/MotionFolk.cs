@@ -12,12 +12,9 @@ namespace Grenzmark.Art
         static readonly V3 LeftGrip = P(-Bones.Grip.X, Bones.Grip.Y, Bones.Grip.Z);
 
         // ------------------------------------------------------------ Wurfaxt
-        static void ThrowPoses(int n, out Stance idle, out Stance march, out Stance guard, out Stance back, out Stance hit, out Stance after)
+        static void ThrowPoses(out Stance idle, out Stance march, out Stance guard)
         {
             idle = Stand(); march = idle; idle.R = P(.225f, .37f, .08f); idle.RD = P(.05f, -.42f, .9f); march.R = P(.2f, .5f, .13f); march.RD = P(.08f, .78f, -.62f); guard = Fight(.035f, 30, 22, P(.23f, .7f, .0f), P(-.08f, .92f, .32f)); guard.HeadY = -6;
-            back = Coil(guard, .075f, -11, 48, P(.2f, .9f, -.15f), P(.02f, .42f, -.9f)); back.FootL += P(0, .035f, .03f); back.ToeL = -14; back.HeadP = 4;
-            if (n % 3 == 1) { back.R = P(.3f, .8f, -.12f); back.RD = P(.62f, .5f, -.6f); }     // seitlich ausgeholt
-            hit = Lunge(guard, .12f, .05f, 19, -30, P(.03f, .77f, .33f), P(-.02f, .28f, 1)); after = Lunge(guard, .11f, .075f, 32, -46, P(-.1f, .4f, .22f), P(-.45f, -.72f, .5f)); after.HeadP = -10; after.HeadY = 12;
         }
         /// <summary>Nach dem Wurf greift die Hand hinter sich an den Gürtel und zieht die nächste Axt.</summary>
         Stance Redraw(Stance s)
@@ -57,20 +54,9 @@ namespace Grenzmark.Art
 
         // ------------------------------------------------------------ Schwert für zwei Hände
         /// <summary>In Ruhe steht die Klinge mit der Spitze am Boden, beide Hände auf dem Heft; auf dem Marsch liegt sie über der Schulter.</summary>
-        static void NoblePoses(int n, out Stance idle, out Stance march, out Stance guard, out Stance back, out Stance hit, out Stance after, out float two)
+        static void NoblePoses(out Stance idle, out Stance march, out Stance guard, out float two)
         {
             two = Models.HiltFore; idle = Stand(); idle.FootR = P(.115f, Sole, -.015f); idle.FootL = P(-.115f, Sole, .02f); idle.ChestP = -3; idle.HeadP = -2; idle.R = P(.012f, .53f, .225f); idle.RD = P(0, -1, .035f); march = Stand(); march.R = P(.165f, .5f, .15f); march.RD = P(.16f, .72f, -.68f); march.ChestP = -1; guard = Fight(.04f, 26, 16, P(.15f, .57f, .16f), P(-.2f, .86f, .42f)); guard.ChestP = 4;
-            switch (n % 4)
-            {
-                case 0:     // Oberhau
-                    back = Coil(guard, .035f, -12, 26, P(.1f, .95f, -.03f), P(.06f, .42f, -.9f)); hit = Lunge(guard, .1f, .07f, 26, -14, P(.03f, .52f, .31f), P(0, -.04f, 1)); after = Lunge(guard, .09f, .085f, 31, -20, P(-.03f, .38f, .25f), P(-.18f, -.55f, .8f)); break;
-                case 1:     // Mittelhau von rechts
-                    back = Coil(guard, .025f, 0, 52, P(.27f, .66f, -.06f), P(.78f, .32f, -.54f)); hit = Lunge(guard, .08f, .055f, 12, -18, P(.07f, .57f, .32f), P(-.2f, .02f, 1)); after = Lunge(guard, .06f, .055f, 12, -50, P(-.14f, .55f, .24f), P(-.96f, .08f, .22f)); break;
-                case 2:     // Unterhau von links
-                    back = Coil(guard, .02f, 8, -34, P(-.08f, .45f, .19f), P(-.72f, -.5f, .4f)); hit = Lunge(guard, .08f, .045f, 10, 8, P(.09f, .56f, .32f), P(.12f, .12f, 1)); after = Lunge(guard, .05f, .03f, 0, 34, P(.2f, .78f, .16f), P(.5f, .84f, .15f)); break;
-                default:    // Stich
-                    back = Coil(guard, .06f, 2, 36, P(.2f, .6f, -.02f), P(-.12f, .06f, 1)); hit = Lunge(guard, .13f, .07f, 16, -22, P(.03f, .6f, .37f), P(0, 0, 1)); after = Stance.Mix(hit, guard, .5f); break;
-            }
         }
 
         // ------------------------------------------------------------ Muskete

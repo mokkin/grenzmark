@@ -1,4 +1,4 @@
-"""Holt die gemeinfreien Vorlagen (CC0) von ambientCG, Poly Haven und OpenGameArt und legt sie in ein Lager außerhalb des Projekts."""
+"""Holt die frei verwendbaren Vorlagen von ambientCG, Poly Haven, OpenGameArt und aus der Bewegungssammlung der Carnegie Mellon University und legt sie in ein Lager außerhalb des Projekts."""
 import io, json, os, time, urllib.request, zipfile
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image
@@ -54,6 +54,10 @@ def modell(name, stufe='1k'):
     with ThreadPoolExecutor(6) as ex:
         list(ex.map(lambda kv: _datei(f'{ort}/{kv[0]}', lambda: hole(kv[1]['url'], 300)), g['include'].items()))
     return pfad
+
+def bewegung(name):
+    """Bewegungsaufnahme als BVH-Datei; 07_08 heißt Person 7, Aufnahme 8."""
+    return _datei(f'{LAGER}/bvh/roh/{name}.bvh', lambda: hole(f'https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/master/data/{name.split("_")[0].zfill(3)}/{name}.bvh', 300))
 
 def karten(name, stufe='2K'):
     """Oberfläche nach Namen: Großbuchstabe am Anfang = ambientCG, sonst Poly Haven."""

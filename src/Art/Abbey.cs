@@ -96,11 +96,11 @@ namespace Grenzmark.Art
             Pair(b, axle, .345f, .31f, CartAxle, .31f, .06f); b.Bone = g.Cart;
             // Fuhrmann mit Hut und Umhang
             int o = Carter(m, team, v).O;
-            int h = DraughtHorse(m, v % 3 == 0 ? Coat.Chestnut(0) : v % 3 == 1 ? Coat.Grey(0) : Coat.DarkBay(0), team, out var ring, out var eye, out var hook);
+            int h = DraughtHorse(m, v % 3 == 0 ? Coat.Chestnut(0) : v % 3 == 1 ? Coat.Grey(0) : Coat.DarkBay(0), team, out var ring, out var eye, out var hook); m.Rig.Tie = m.Rig.Count; foreach (int k in new[] { Bones.HandR, Bones.HandL }) { var j = m.Rig.Joint[o + k]; m.Rig.Add(j.X, j.Y, j.Z); }
             foreach (int s in new[] { -1, 1 })
             {
                 // Leinen: vom Gebiss durch das Auge am Kumt zur Hand; Zugstrang vom Kumt zur Deichsel
-                int hand = o + (s > 0 ? Bones.HandR : Bones.HandL); var rein = Leather * .55f; Cord(b, h + Bones.Skull, Side(ring, s), h + Bones.Body, Side(eye, s), .0045f, rein); Cord(b, h + Bones.Body, Side(eye, s), hand, P(s * Bones.Grip.X, Bones.Grip.Y, Bones.Grip.Z), .0045f, rein);
+                int hand = m.Rig.Tie + (s > 0 ? 0 : 1); var rein = Leather * .55f; Cord(b, h + Bones.Skull, Side(ring, s), h + Bones.Body, Side(eye, s), .0045f, rein); Cord(b, h + Bones.Body, Side(eye, s), hand, P(s * Bones.Grip.X, Bones.Grip.Y, Bones.Grip.Z), .0045f, rein);
                 Cord(b, h + Bones.Body, Side(hook, s), h + Bones.Body, P(s * .175f, .58f, .02f), .0085f, rein); Cord(b, h + Bones.Body, P(s * .175f, .58f, .02f), g.Cart, P(s * .195f, .50f, .06f), .0085f, rein); Cord(b, h + Bones.Body, P(s * .158f, .60f, -.02f), g.Cart, P(s * .185f, .54f, .46f), .010f, rein);
             }
             b.Weigh = null; b.Bone = 0; b.At(0, 0, 0); m.Height = 1.15f;

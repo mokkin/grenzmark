@@ -97,13 +97,20 @@ namespace Grenzmark.Art
             int h = r.Horse, o = r.Man;
             if (Dead >= 0)
             {
-                Limbs(r, h, Topple(Dead, .19f, out var d, r, h), d); float u = S01(.08f, .55f, Dead); var off = Xf.Move(P(.72f * u, Lerp(r.Seat.Y - Saddle, 0, u) + .14f * MathF.Sin(MathF.PI * u), .18f * u)) * Xf.Rot(0, 70 * u + 20 * (Seed % 3)); FallOver(r, o, off, MathF.Max(0, Dead - .12f), Seed % 2, StyleOf(Kind)); return;
+                Limbs(r, h, Topple(Dead, .19f, out var d, r, h), d); float u = S01(.08f, .55f, Dead); var off = Xf.Move(P(.72f * u, Lerp(r.Seat.Y - Saddle, 0, u) + .14f * MathF.Sin(MathF.PI * u), .18f * u)) * Xf.Rot(0, 70 * u + 20 * (Seed % 3)); FallOver(r, o, off, MathF.Max(0, Dead - .06f), (Seed & 1) * 3, StyleOf(Kind), .3f); return;
             }
             var q = Paces(r, 2, out float gal, out float trot, out float idle); Limbs(r, h, Xf.Id, q);
             // Reiter: sitzt im Sattel, geht federnd mit
             var e = new Extra(); Breathe(ref e, idle); e.HipR = 0; e.Hip = P(0, .008f * trot * Cos(phase * 2 - .1f) + .012f * gal * (1 + Cos(phase - .8f)), 0); var s = Armed(r, true, ref e, out float two, out _); s.Hip = P(0, 0, 0); s.HipP = 7 * gal; s.HipY = s.HipR = 0; s.ChestP += 9 * gal + 3 * trot + 4 * gal * Cos(phase - .9f) - q.Pitch * .5f; s.HeadP -= 5 * gal;
             if (V3.Dot(s.LU, s.LU) < .01f && ready < .4f) { s.L = P(-.045f, .54f, .24f); s.LD = P(.2f, .9f, .3f); }
             s.FootR = P(r.FootX, .095f, .1f); s.FootL = P(-r.FootX, .095f, .1f); s.ToeR = s.ToeL = -8 + 6 * gal * Cos(phase); s.TurnR = 9; s.TurnL = -9; var seat = Skin[h] * Xf.Move(0, r.Seat.Y - Saddle, r.Seat.Z); var arm = StyleOf(Kind); flag = arm == Style.Lance || arm == Style.Banner ? P(0, -.5f, -1) : default; Man(r, o, seat, s, e, two, 24, 1); Finish(r, seat);
+        }
+        /// <summary>Zügel, Leinen und Bügel gehen mit Hand und Fuß; ohne Reiter liegen sie auf dem Widerrist und hängen am Sattel, die Leinen auf dem Fußbrett.</summary>
+        void Knot(Rig r)
+        {
+            int o = r.Man, h = r.Horse, k = r.Tie; bool cart = r.Cart >= 0; if (Dead < 0) { if (cart) { Skin[k] = Skin[o + Bones.HandR]; Skin[k + 1] = Skin[o + Bones.HandL]; } else { Skin[k] = Skin[o + Bones.HandL]; Skin[k + 1] = Skin[o + Bones.FootR]; Skin[k + 2] = Skin[o + Bones.FootL]; } return; }
+            if (cart) { for (int i = 0; i < 2; i++) { float s = i == 0 ? 1 : -1; Skin[k + i] = Skin[r.Cart] * Xf.Move(P(s * .09f, .45f, Models.CartBench + .24f) - P(s * Bones.Grip.X, Bones.Grip.Y, Bones.Grip.Z)); } return; }
+            Skin[k] = Skin[h + Bones.Neck] * Xf.Move(P(0, .806f, .25f) - LeftGrip); for (int i = 1; i < 3; i++) { float s = i == 1 ? 1 : -1; Skin[k + i] = Skin[h] * Xf.Move(P(s * .172f, .30f, r.Seat.Z + .04f) - P(s * .056f, -.002f, .036f)); }
         }
         /// <summary>Gangart eines Pferdes vom Schritt bis zum Galopp, dazu Kopf, Schweif und Ruhe; top 0 = nur Schritt, 1 = bis Trab, 2 = bis Galopp.</summary>
         Quad Paces(Rig r, float top, out float gal, out float trot, out float idle)
@@ -128,7 +135,7 @@ namespace Grenzmark.Art
             {
                 // Pferd stürzt, der Karren kippt auf ein Rad, der Fuhrmann springt ab
                 Limbs(r, h, ahead * Topple(Dead, .19f, out var d, r, h), d); float side = Seed % 2 == 0 ? 1 : -1, k = Ramp(.2f, .95f, Dead); k *= k; float hit = MathF.Max(0, Dead - .95f), jump = Dead > .95f ? MathF.Exp(-5 * hit) * MathF.Abs(MathF.Sin(hit * 13)) : 0; var tilt = Xf.Rot(6 * S01(0, .4f, Dead), 0, -side * (62 * k - 6 * jump)).Around(P(side * .38f, 0, Models.CartAxle)); Skin[c] = tilt; Skin[c + 1] = tilt * Xf.Rot(wheel + 200 * (1 - MathF.Exp(-1.2f * Dead))).Around(J[c + 1]);
-                float u = S01(.05f, .5f, Dead); FallOver(r, o, Xf.Move(P(-side * .7f * u, Lerp(Models.CartSeat, 0, u) + .16f * MathF.Sin(MathF.PI * u), Models.CartBench + .1f * u)) * Xf.Rot(0, -side * 60 * u), MathF.Max(0, Dead - .16f), Seed % 2, Style.Tool); return;
+                float u = S01(.05f, .5f, Dead); FallOver(r, o, Xf.Move(P(-side * .7f * u, Lerp(Models.CartSeat, 0, u) + .16f * MathF.Sin(MathF.PI * u), Models.CartBench + .1f * u)) * Xf.Rot(0, -side * 60 * u), MathF.Max(0, Dead - .08f), (Seed & 1) * 3, Style.Tool, .3f); return;
             }
             var q = Paces(r, 1, out _, out float trot, out float idle); q.HeadP += 3 * go; Limbs(r, h, ahead, q); wheel += Moved / r.WheelRadius * 57.3f; float bump = go * (.5f * Sin(phase * 2 + .4f) + .8f * Sin(Time * 1.9f + Rnd(70)) + .5f * Sin(Time * 3.1f + Rnd(71)));
             var body = Xf.Move(P(0, .004f * go * Sin(Time * 2.7f), 0)) * Xf.Rot(.5f * bump, 0, .9f * go * Sin(Time * 1.3f + Rnd(72))).Around(P(0, .31f, Models.CartAxle)); Skin[c] = body; Skin[c + 1] = Xf.Rot(wheel).Around(J[c + 1]);
@@ -168,11 +175,11 @@ namespace Grenzmark.Art
         Xf Post(int i, V3 to, float yaw, float speed = 1.25f)
         {
             var w = crew[i]; if (!w.Set) { w.Set = true; w.Pos = to; w.Yaw = yaw; w.Phase = Rnd(50 + i); } var d = to - w.Pos; float len = d.Length(), step = MathF.Min(len, speed * Dt); bool walk = len > .02f; if (walk) { w.Pos += d * (step / len); if (len > .12f) yaw = MathF.Atan2(d.X, d.Z) * 180 / MathF.PI; }
-            float turn = yaw - w.Yaw; turn -= 360 * MathF.Round(turn / 360); w.Yaw += turn * (1 - MathF.Exp(-11 * Dt)); float moved = step; if (Moving) moved = MathF.Max(moved, Moved); w.Phase += moved / StrideOf(0); w.Go += ((walk && len > .03f || Moving ? 1 : 0) - w.Go) * (1 - MathF.Exp(-10 * Dt)); return Xf.Move(w.Pos) * Xf.Rot(0, w.Yaw);
+            float turn = yaw - w.Yaw; turn -= 360 * MathF.Round(turn / 360); w.Yaw += turn * (1 - MathF.Exp(-11 * Dt)); float moved = step; if (Moving) moved = MathF.Max(moved, Moved); w.Tread(moved, Dt); w.Go += ((walk && len > .03f || Moving ? 1 : 0) - w.Go) * (1 - MathF.Exp(-10 * Dt)); return Xf.Move(w.Pos) * Xf.Rot(0, w.Yaw);
         }
         void Crewman(Rig r, int i, in Xf at, Stance s, float two = 0)
         {
-            var w = crew[i]; var e = new Extra(); float b = Sin(Time * .3f + Rnd(60 + i)); e.ChestP = 1.2f * b - 10 * Hurt * Hurt; e.HeadY = 14 * MathF.Tanh(2 * Sin(Time * .07f + Rnd(62 + i))) * (1 - w.Go); Gait(ref s, ref e, w.Phase, w.Go, 0, two != 0 ? .1f : .8f * w.Go); int o = i == 0 ? r.Man : r.Mate; float g = go; go = 0; Man(r, o, at, s, e, two); go = g;
+            var w = crew[i]; var e = new Extra(); float b = Sin(Time * .3f + Rnd(60 + i)); e.ChestP = 1.2f * b - 10 * Hurt * Hurt; e.HeadY = 14 * MathF.Tanh(2 * Sin(Time * .07f + Rnd(62 + i))) * (1 - w.Go); Gait(ref s, ref e, w.Phase, w.Go, 0, w.Speed, two != 0 ? .1f : .8f * w.Go); int o = i == 0 ? r.Man : r.Mate; float g = go; go = 0; Man(r, o, at, s, e, two); go = g;
         }
         /// <summary>Beide Hände an Punkten des Geräts.</summary>
         static Stance Reach(in Xf at, V3 r, V3 l, V3 axis, float lean, float down = 0) { var inv = at.Inv(); var s = Stand(); s.Fix = 1; s.R = inv.At(r); s.L = inv.At(l); s.RD = s.LD = inv.Dir(axis); s.ChestP = lean; s.HeadP = lean * .3f; s.Hip = P(0, -down, 0); s.FootL.Z += .07f; s.FootR.Z -= .07f; return s; }

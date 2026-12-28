@@ -52,13 +52,13 @@ namespace Grenzmark.Art
         Xf Berth(Rig r, int i, V3 to, float yaw, float speed = .55f)
         {
             var w = crew[i]; if (!w.Set) { w.Set = true; w.Pos = to; w.Yaw = yaw; w.Phase = Rnd(50 + i); } var d = to - w.Pos; float len = d.Length(), step = MathF.Min(len, speed * Dt); bool walk = len > .02f; if (walk) { w.Pos += d * (step / len); if (len > .07f) yaw = MathF.Atan2(d.X, d.Z) * 180 / MathF.PI; }
-            Swing(ref w.Yaw, yaw, 9); w.Phase += step / (StrideOf(0) * r.Crew); w.Go += ((walk ? 1 : 0) - w.Go) * (1 - MathF.Exp(-10 * Dt)); return Xf.Move(w.Pos) * Xf.Rot(0, w.Yaw).Scaled(r.Crew);
+            Swing(ref w.Yaw, yaw, 9); w.Tread(step / r.Crew, Dt); w.Go += ((walk ? 1 : 0) - w.Go) * (1 - MathF.Exp(-10 * Dt)); return Xf.Move(w.Pos) * Xf.Rot(0, w.Yaw).Scaled(r.Crew);
         }
         /// <summary>Haltung mit beiden Händen an Punkten des Schiffs; at ist verkleinert, deshalb eigene Umrechnung.</summary>
         static Stance Grasp(in Xf at, float size, V3 r, V3 l, V3 axis, float lean) { var t = at; t.X *= 1 / size; t.Y *= 1 / size; t.Z *= 1 / size; var inv = t.Inv(); var s = Stand(); s.Fix = 1; s.R = inv.At(r) * (1 / size); s.L = inv.At(l) * (1 / size); s.RD = s.LD = inv.Dir(axis); s.ChestP = lean; s.HeadP = -lean * .4f; s.FootL.Z += .07f; s.FootR.Z -= .06f; return s; }
         void Sailor(Rig r, int i, in Xf at, Stance s, float two = 0, float calm = 1)
         {
-            var w = crew[i]; var e = new Extra(); float b = Sin(Time * .28f + Rnd(60 + i)), roll = Sin(Time * .19f + Rnd(64 + i)); e.ChestP = 1.4f * b - 10 * Hurt * Hurt; e.HeadY = 34 * MathF.Tanh(2 * Sin(Time * .06f + Rnd(62 + i))) * calm * (1 - w.Go); e.Hip = P(.012f * roll, -.004f, 0); e.ChestR = -2.4f * roll; Gait(ref s, ref e, w.Phase, w.Go, 0, .6f * w.Go); int o = i == 0 ? r.Man : r.Mate; float g = go; go = 0; Man(r, o, at, s, e, two, 3 + 5 * Gust * S01(0, 1, g)); go = g; Skin[o + Bones.Extra] = Skin[o + Bones.HandR];
+            var w = crew[i]; var e = new Extra(); float b = Sin(Time * .28f + Rnd(60 + i)), roll = Sin(Time * .19f + Rnd(64 + i)); e.ChestP = 1.4f * b - 10 * Hurt * Hurt; e.HeadY = 34 * MathF.Tanh(2 * Sin(Time * .06f + Rnd(62 + i))) * calm * (1 - w.Go); e.Hip = P(.012f * roll, -.004f, 0); e.ChestR = -2.4f * roll; Gait(ref s, ref e, w.Phase, w.Go, 0, w.Speed, .6f * w.Go); int o = i == 0 ? r.Man : r.Mate; float g = go; go = 0; Man(r, o, at, s, e, two, 3 + 5 * Gust * S01(0, 1, g)); go = g; Skin[o + Bones.Extra] = Skin[o + Bones.HandR];
         }
         /// <summary>Führt etwas so aus, als wäre dieser Mann eine eigene Einheit der Art k.</summary>
         void As(Rig r, int i, Kind k, float lag, Action<int> what)

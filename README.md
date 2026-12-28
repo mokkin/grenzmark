@@ -1,7 +1,7 @@
 # Grenzmark
 
 Eigenständiges Echtzeit-Strategiespiel für Linux und Windows, gebaut mit Godot 4.6 (.NET). Freie Partien ohne Kampagne für bis zu acht Spieler, jeder gegen jeden oder in Teams; oder gemeinsam: bis zu fünf halten eine Burg gegen Angriffswellen des Computers.
-Name, Völker, Einheiten, Karten, Modelle, Regeln, Geräusche und Musik sind eigens für dieses Projekt entstanden. Modelle und Geräusche entstehen beim Start im Code. Die Oberflächen (`stoffe`) und einige Formen (`formen`) sind aus gemeinfreien Aufnahmen und Scans gewonnen (CC0, Quellen in [`Werkstatt/README.md`](Werkstatt/README.md)). Die Musik und die kurzen Signale liegen als Ogg-Dateien in `musik`: eigene Sätze, eingespielt aus gemeinfreien Aufnahmen echter Instrumente (CC0, Quellen in [`Kapelle/README.md`](Kapelle/README.md)).
+Name, Völker, Einheiten, Karten, Modelle, Regeln, Geräusche und Musik sind eigens für dieses Projekt entstanden. Modelle und Geräusche entstehen beim Start im Code. Die Oberflächen (`stoffe`) und viele Formen (`formen`) sind aus gemeinfreien Aufnahmen und Scans gewonnen (CC0), Gang, Arbeit und Kampf der Figuren aus Bewegungsaufnahmen der Carnegie Mellon University (Quellen in [`Werkstatt/README.md`](Werkstatt/README.md)). Die Musik und die kurzen Signale liegen als Ogg-Dateien in `musik`: eigene Sätze, eingespielt aus gemeinfreien Aufnahmen echter Instrumente (CC0, Quellen in [`Kapelle/README.md`](Kapelle/README.md)).
 
 ## Spielen
 
