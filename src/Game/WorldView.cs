@@ -88,11 +88,16 @@ namespace Grenzmark.Game
             if (e.IsShip) return Util.At(x, visuals.TryGetValue(e.Id, out var s) && s.Afloat ? s.Tilt.Z : Terrain.WaterLevel, y); if (e.Kind == Kind.Harbor || e.Kind == Kind.Weir) return Util.At(x, 0, y); if (e.Kind.Fishy()) return Util.At(x, Terrain.WaterLevel, y);
             if (e.IsBuilding && Models.Fits(e.Kind))
             {
-                if (e.Kind != Kind.Trap && e.Kind != Kind.Pitch) return Util.At(x, Base, y);
+                if (e.Kind == Kind.Pitch) return Util.At(x, Slab(x, y, out _, out _), y); if (e.Kind != Kind.Trap) return Util.At(x, Base, y);
                 float top = -.1f; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) top = Mathf.Max(top, Land.Height(x + i * .42f, y + j * .42f)); return Util.At(x, top + .012f, y);     // liegen auf dem Boden auf
             }
             float h = Mathf.Max(Land.Height(x, y), -.1f); if (e.IsUnit && visuals.TryGetValue(e.Id, out var v)) { if (v.Lift > .001f) h = Mathf.Lerp(h, Base, Mathf.Min(1, v.Lift * 2)) + v.Lift; else if (v.Step > 0) h = Mathf.Lerp(h, v.Floor, v.Step); }
             return Util.At(x, h, y);
+        }
+        /// <summary>Pechfelder liegen alle auf derselben glatten Fläche und neigen sich mit ihr. So geht eine Lache ohne Stufen durch.</summary>
+        static float Slab(float x, float y, out float east, out float north)
+        {
+            float a = Terrain.Smooth(x - .5f, y - .5f), b = Terrain.Smooth(x + .5f, y - .5f), c = Terrain.Smooth(x - .5f, y + .5f), d = Terrain.Smooth(x + .5f, y + .5f); east = (b + d - a - c) / 2; north = (c + d - a - b) / 2; return (a + b + c + d) / 4;
         }
         /// <summary>Burgteile stehen alle auf gleicher Höhe, damit Mauern ohne Stufen durchlaufen.</summary>
         const float Base = .03f;
@@ -249,10 +254,14 @@ namespace Grenzmark.Game
             // Gleiche fertige Stücke werden gebündelt gezeichnet
             bool single = v.Parts.Length == 1, pack = single && e.Built; if (pack == v.Wide && single) { v.Wide = !pack; v.Parts[0].Visible = v.Wide; } if (pack && InView(v.Go.Position)) Put(v.Model.Meshes[0], v.Go.Transform);
             if (e.Kind == Kind.Tunnel) { float k = Util.Clamp01(e.WorkAcc / (100f * World.MineStart)); v.Go.Scale = new Vector3(.7f + .3f * k, .12f + .88f * k, .7f + .3f * k); return; }     // wird erst ausgehoben
-            if (e.Kind == Kind.Moat || e.Kind == Kind.Pitch) { float k = e.Built ? 1 : Mathf.Max(.04f, e.Progress / (float)e.Def.BuildTicks); v.Go.Scale = e.Kind == Kind.Moat ? new Vector3(1, k, 1) : Vector3.One * (.3f + .7f * k); }
+            if (e.Kind == Kind.Moat || e.Kind == Kind.Pitch)
+            {
+                float k = e.Built ? 1 : Mathf.Max(.04f, e.Progress / (float)e.Def.BuildTicks); if (e.Kind == Kind.Moat) v.Go.Scale = new Vector3(1, k, 1);
+                else { Slab(e.X * Util.F, e.Y * Util.F, out float east, out float north); var lie = new Basis(new Vector3(1, east, 0), Vector3.Up, new Vector3(0, -north, 1)) * Basis.FromEuler(Util.Yaw(v.Yaw)).Scaled(Vector3.One * (.3f + .7f * k)); if (!v.Go.Basis.IsEqualApprox(lie)) v.Go.Basis = lie; }
+            }
             if (e.Kind == Kind.Pitch)
             {
-                if (e.Burn > 0 && v.Blaze == null) { v.Go.AddChild(v.Blaze = Blazes.Pool(v.Form, e.Id, lit)); if (v.Soot == null && MeshData.Hash(e.Id, 641) > .45f) v.Soot = Particles(v.Go, new Vector3(.7f * MeshData.Hash(e.Id, 642) - .35f, .62f, .7f * MeshData.Hash(e.Id, 643) - .35f), new Color(.1f, .09f, .09f, .75f), new Color(.25f, .24f, .23f), 16, 2.8f, .9f, 1.1f, false); }
+                if (e.Burn > 0 && v.Blaze == null) { v.Go.AddChild(v.Blaze = Blazes.Pool(v.Form, e.Id, lit)); if (v.Soot == null && MeshData.Hash(e.Id, 641) > .45f) { v.Soot = Particles(v.Go, new Vector3(.7f * MeshData.Hash(e.Id, 642) - .35f, .66f, .7f * MeshData.Hash(e.Id, 643) - .35f), new Color(.105f, .095f, .09f, .50f), new Color(.27f, .26f, .25f), 18, 3.4f, .95f, 1.75f, false); v.Soot.EmissionSphereRadius = .40f; v.Soot.ColorRamp.SetColor(0, new Color(.20f, .12f, .08f, 0)); } }
                 if (v.Blaze != null) v.Blaze.Visible = Vision.RevealAll || Vision.Visible(e); return;
             }
             if (e.Kind == Kind.Brazier)

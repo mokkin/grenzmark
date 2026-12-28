@@ -252,7 +252,7 @@ namespace Grenzmark.Art
         public Terrain(World world)
         {
             // Stützpunkte im halben Feldabstand: Feldecken, Kanten und Feldmitten. Land und Grund haben je eigene Höhen, dazwischen vermittelt die Uferlinie.
-            w = world; n = w.Size; m = 2 * n + 1; land = new float[m * m]; floor = new float[m * m]; wet = new bool[n * n]; float Land(int x, int y) => .07f * MathF.Sin(x * .55f) * MathF.Cos(y * .47f) + .05f * MeshData.Hash(x, y);
+            w = world; n = w.Size; m = 2 * n + 1; land = new float[m * m]; floor = new float[m * m]; wet = new bool[n * n]; float Land(int x, int y) => Roll(x, y) + .05f * MeshData.Hash(x, y);
             for (int i = 0; i < wet.Length; i++) wet[i] = w.Ground[i] == Ground.Water; flat = w.Setup.Maritime ? .62f : .42f; steep = w.Setup.Maritime ? .34f : .46f;
             // Vor der Küste flach und hell, dann stetig tiefer; Lachen und Flüsse haben ein festes Bett
             var off = w.Nautical ? Offshore(true) : null; float Floor(int i, int j, bool open)
@@ -277,6 +277,9 @@ namespace Grenzmark.Art
                 }
             return d;
         }
+        static float Roll(float x, float y) => .07f * MathF.Sin(x * .55f) * MathF.Cos(y * .47f);
+        /// <summary>Glatte Fläche dicht über dem Land, ohne dessen kleine Unebenheiten. Darauf liegt, was über mehrere Felder durchgeht.</summary>
+        public static float Smooth(float x, float y) => Roll(x, y) + .060f;
         bool Is(int x, int y) => w.InMap(x, y) && w.Ground[y * w.Size + x] == Ground.Water;
         /// <summary>Weicher Verlauf zwischen den Stützpunkten.</summary>
         float At(float[] h, float x, float z)
