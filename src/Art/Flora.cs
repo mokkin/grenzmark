@@ -10,7 +10,7 @@ namespace Grenzmark.Art
     public static class Flora
     {
         /// <summary>Mittlere Farben der Lagen, linear.</summary>
-        public static readonly Rgb Oak = new Rgb(.205f, .245f, .080f, Mat.Oak), Beech = new Rgb(.190f, .250f, .085f, Mat.Beech), Birch = new Rgb(.300f, .325f, .120f, Mat.BirchLeaf), Maple = new Rgb(.215f, .255f, .075f, Mat.Maple), Spruce = new Rgb(.155f, .205f, .105f, Mat.Spruce), Pine = new Rgb(.205f, .240f, .140f, Mat.PineLeaf), Currant = new Rgb(.170f, .225f, .070f, Mat.Shrub), Hazel = new Rgb(.170f, .225f, .080f, Mat.Shrub), Herb = new Rgb(.215f, .255f, .095f, Mat.Herb);
+        public static readonly Rgb Oak = new Rgb(.205f, .245f, .080f, Mat.Oak), Beech = new Rgb(.190f, .250f, .085f, Mat.Beech), Birch = new Rgb(.300f, .325f, .120f, Mat.BirchLeaf), Maple = new Rgb(.215f, .255f, .075f, Mat.Maple), Spruce = new Rgb(.155f, .205f, .105f, Mat.Spruce), Pine = new Rgb(.205f, .240f, .140f, Mat.PineLeaf), Crop = new Rgb(.210f, .232f, .077f, Mat.Crop), Currant = new Rgb(.170f, .225f, .070f, Mat.Shrub), Hazel = new Rgb(.170f, .225f, .080f, Mat.Shrub), Herb = new Rgb(.215f, .255f, .095f, Mat.Herb);
         static V3 P(float x, float y, float z) => new V3(x, y, z);
         const float Pad = .003f;
         public static (float u, float v, float w, float h) Quarter(int i) { i &= 3; return (i % 2 * .5f + Pad, i / 2 * .5f + Pad, .5f - 2 * Pad, .5f - 2 * Pad); }
@@ -138,7 +138,13 @@ namespace Grenzmark.Art
         {
             float R(int i) => MeshData.Hash(v * 29 + 4, i); var wood = new Rgb(.17f, .13f, .10f, Mat.Bark); var mid = P(0, .24f, 0); V3 Light(V3 p) => ((p - mid) * 2.4f + P(0, .7f, 0)).Normalized(); int n = 0;
             for (int i = 0; i < 9; i++) { float a = i * 2.4f + v, q = i == 0 ? .04f : .20f + .14f * R(i); var end = P(MathF.Cos(a) * q, .34f + .14f * R(i + 9) - .4f * q * q, MathF.Sin(a) * q); b.Limb(P(MathF.Cos(a) * .04f, -.03f, MathF.Sin(a) * .04f), end, .012f, .005f, wood, 4); }
-            for (int i = 0; i < 34; i++) { float y = 1 - 1.15f * (i + .5f) / 34, q = MathF.Sqrt(MathF.Max(0, 1 - y * y)), a = i * 2.39996f + v, l = .78f + .4f * R(i + 30); var o = P(MathF.Cos(a) * q, y, MathF.Sin(a) * q); var p = mid + P(o.X * .33f * l, o.Y * .25f * l, o.Z * .33f * l); var d = (o * .8f + P(-o.Z, .1f - .5f * (1 - y), o.X) * (R(i + 60) - .3f)).Normalized(); var side = V3.Cross(d, P(0, 1, 0)); side = side.Length() < .2f ? P(1, 0, 0) : side.Normalized(); float h = .82f + .36f * R(i + 90), s = .25f + .07f * R(i + 120); b.Spray(p - d * (s * .5f), d, side, s, s, Quarter(n++ % 2), Light, w => Currant * (h * Math.Clamp(.45f + 1.7f * w.Y, .4f, 1.2f)), .35f, .1f); }
+            // Das Laub deckt wie Schindeln vom Scheitel nach außen, einzelne Triebe stehen heraus
+            int many = MeshData.Coarse ? 15 : 30, all = MeshData.Coarse ? 20 : 42; for (int i = 0; i < all; i++)
+            {
+                bool shoot = i >= many; float y = shoot ? .85f - .9f * (i - many + .5f) / (all - many) : 1 - 1.22f * (i + .35f) / many, q = MathF.Sqrt(MathF.Max(0, 1 - y * y)), a = i * 2.39996f + v, l = .80f + .32f * R(i + 30), s = (.26f + .08f * R(i + 120)) * (MeshData.Coarse ? 1.45f : 1), h = .80f + .40f * R(i + 90);
+                var o = P(MathF.Cos(a) * q, y, MathF.Sin(a) * q); var down = P(MathF.Cos(a) * y, -q, MathF.Sin(a) * y); var d = (shoot ? o + P(-o.Z, .25f, o.X) * (R(i + 60) - .3f) : down + o * (.25f + .45f * R(i + 60))).Normalized(); var side = V3.Cross(d, shoot ? P(0, 1, 0) : o); side = side.Length() < .2f ? P(1, 0, 0) : side.Normalized();
+                var p = mid + P(o.X * .31f * l, o.Y * .23f * l, o.Z * .31f * l); b.Spray(p - d * (s * (shoot ? .35f : .5f)), d, side, s, s, Quarter(n++ % 2), Light, w => Currant * (h * Math.Clamp(.45f + 1.7f * w.Y, .4f, 1.2f)), shoot ? .30f : .12f, .1f);
+            }
             var red = new Rgb(.42f, .018f, .022f, Mat.Skin); for (int i = 0; i < 26; i++) { float a = i * 2.39996f + .7f, y = .78f - .95f * (i + .5f) / 26, q = MathF.Sqrt(MathF.Max(0, 1 - y * y)), l = 1.02f + .12f * R(i + 200); var p = mid + P(MathF.Cos(a) * q * .35f * l, y * .27f * l, MathF.Sin(a) * q * .35f * l); for (int k = 0; k < 5; k++) b.At(p.X + .011f * (k % 2 == 0 ? 1 : -1), p.Y - .017f * k, p.Z + .010f * (k % 3 - 1)).Blob(.0125f - .001f * k, .0125f - .001f * k, .0125f - .001f * k, red * (.8f + .5f * R(i * 5 + k)), 0, 0, 5); } b.At(0, 0, 0); return .6f;
         }
     }

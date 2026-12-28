@@ -5,7 +5,7 @@ Mit diesen Werkzeugen entstehen die Oberflächen, Pflanzen, fertigen Formen und 
     python -m venv umgebung && . umgebung/bin/activate
     pip install bpy numpy pillow scipy            # bpy ist Blender als Python-Paket
     python stoffe.py                              # Böden, Mauerwerk, Holz, Gewebe, Metall
-    python pflanzen.py                            # Zweige, Halme und Kräuter
+    python pflanzen.py                            # Zweige, Halme, Kräuter und Feldfrüchte
     python felsen.py                              # Findlinge
     python leute.py                               # Körper, Kleider, Haare und Rüstungen
     python tiere.py                               # Pferde samt Geschirr, Rotwild, Wildschwein und Schaf
@@ -17,7 +17,7 @@ Mit diesen Werkzeugen entstehen die Oberflächen, Pflanzen, fertigen Formen und 
 |---|---|
 | `quellen.py` | Holt die Vorlagen und legt sie ins Lager |
 | `stoffe.py` | Kachelbare Oberflächen: Farbe im Verhältnis zur mittleren, Neigung, Glanz oder Höhe |
-| `pflanzen.py` | Setzt aus einzelnen Blättern, Nadeln und Halmen ganze Zweige und Büschel zusammen und zeichnet sie als Kacheln für die Laubkarten |
+| `pflanzen.py` | Setzt aus einzelnen Blättern, Nadeln und Halmen ganze Zweige und Büschel zusammen und zeichnet sie als Kacheln für die Laubkarten; Ähren, Garben und Hopfendolden für die Feldfrüchte (Lage 50) sind modelliert |
 | `felsen.py` | Verkleinert gescannte Felsen auf wenige hundert Dreiecke |
 | `mensch.py` | Bringt die Körpervorlage auf das Maß der Figuren und verteilt sie auf deren Gelenke |
 | `schneider.py` | Schneidet Kleider zu und lässt den Stoff mit Blenders Tuchrechnung über den Körper fallen |

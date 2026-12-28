@@ -21,6 +21,8 @@ void lay(float l, vec2 p, float size, vec2 turn, vec2 dx, vec2 dy, out vec3 c, o
 	n = textureGrad(form, at, gx, gy).rg * 2.0 - 1.0;
 	n = vec2(n.x, -n.y) * r;
 }
+// Nimmt der Aufnahme die Spitzen: Helle Steine und Halme stechen nicht mehr heraus, die Schatten bleiben.
+vec3 calm(vec3 c, float k) { return c / (1.0 - k + k * dot(c, vec3(0.3, 0.6, 0.1))); }
 // Legt eine Lage mit dem Anteil w darüber: Was höher liegt, schaut zuerst heraus, Vertiefungen füllen sich zuletzt.
 float over(inout vec3 c, inout vec2 n, inout float h, vec3 c2, vec2 n2, float h2, float w, float soft) {
 	float e = smoothstep(0.5 - soft, 0.5 + soft, w + (h2 - h) * 2.6 * w * (1.0 - w));
@@ -44,18 +46,18 @@ void fragment() {
 	over(c, n, h, c2, m, h2, smoothstep(0.36, 0.56, n3), 0.35);
 	c = mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 0.75) * meadow(p, w.x);
 	// Magere Stellen: Moos, Kräuter, blanke Krume
-	float lean = smoothstep(0.42, 0.95, w.x * 0.75 + n2 * 0.55 + (n3 - 0.45) * 0.8);
+	float lean = smoothstep(0.42, 0.95, w.x * 0.75 + n2 * 0.55 + (n3 - 0.45) * 0.8 + smoothstep(0.02, 0.45, w.y) * 0.55);
 	if (lean > 0.01) { lay(TRIFT, p, 0.36, vec2(0.71, 0.71), dx, dy, c2, m, h2); over(c, n, h, c2 * vec3(0.285, 0.258, 0.128), m, h2, lean, 0.30); }
 	// Erde, wo viel gelaufen wird mit eingetretenem Stroh
 	float e = 0.0;
 	if (w.y > 0.02) {
 		lay(ERDE, p, 0.40, vec2(0.80, -0.60), dx, dy, c2, m, h2);
-		vec3 soil = c2 * mix(vec3(0.290, 0.225, 0.152), vec3(0.365, 0.298, 0.212), smoothstep(0.36, 0.58, n2));
+		vec3 soil = calm(c2, 0.62) * mix(vec3(0.222, 0.170, 0.112), vec3(0.330, 0.268, 0.186), smoothstep(0.34, 0.60, n2 + (n1 - 0.45) * 0.4));
 		vec3 c3; vec2 m3; float h3;
 		float yard = smoothstep(0.12, 0.55, f.g + (n1 - 0.45) * 0.5) * 0.9 + smoothstep(0.50, 0.62, n3) * 0.35;
 		lay(HOF, p, 0.42, vec2(-0.31, 0.95), dx, dy, c3, m3, h3);
-		over(soil, m, h2, c3 * vec3(0.345, 0.272, 0.182), m3, h3, clamp(yard, 0.0, 1.0), 0.30);
-		e = over(c, n, h, soil, m, h2, clamp(w.y * 0.95 + (n1 - 0.45) * 0.7 * w.y + (n3 - 0.45) * 0.9 * w.y, 0.0, 1.0), 0.30);
+		over(soil, m, h2, calm(c3, 0.45) * vec3(0.310, 0.245, 0.162), m3, h3, clamp(yard, 0.0, 1.0), 0.30);
+		e = over(c, n, h, soil, m * 0.8, h2, clamp(w.y * 0.95 + (n1 - 0.45) * 0.7 * w.y + (n3 - 0.45) * 1.2 * w.y, 0.0, 1.0), 0.40);
 	}
 	// Waldboden: Laub, Moos, Nadeln, Zweige
 	float wood = clamp(w.w * 1.25 + (n1 - 0.45) * 0.5, 0.0, 1.0) * (1.0 - 0.75 * e);
@@ -67,15 +69,17 @@ void fragment() {
 	if (beach > 0.01 || bank * sea > 0.01) { lay(SAND, p, 0.50, vec2(0.60, 0.80), dx, dy, c2, m, h2); over(c, n, h, c2 * vec3(0.56, 0.465, 0.315) * (0.80 + 0.45 * n2), m * 0.8, h2, max(beach * smoothstep(0.02, 0.2, w.y + bank), bank * sea), 0.30); }
 	if (bank * (1.0 - sea) > 0.01) { lay(MATSCH, p, 0.45, vec2(0.60, 0.80), dx, dy, c2, m, h2); over(c, n, h, c2 * vec3(0.205, 0.162, 0.108), m, h2, bank * (1.0 - sea), 0.25); }
 	float stones = smoothstep(0.02, -0.16, world.y) * smoothstep(0.34, 0.56, n3 + 0.16 * (1.0 - sea));
-	if (stones > 0.01) { lay(KIESEL, p, 0.62, vec2(-0.71, 0.71), dx, dy, c2, m, h2); over(c, n, h, c2 * vec3(0.330, 0.300, 0.250), m, h2, stones, 0.22); }
+	float under = smoothstep(-0.150, -0.235, world.y), low = smoothstep(-0.26, -0.95, world.y);
+	stones *= 1.0 - 0.75 * low;
+	if (stones > 0.01) { lay(KIESEL, p, 0.86, vec2(-0.71, 0.71), dx * (1.0 + 2.0 * under), dy * (1.0 + 2.0 * under), c2, m, h2); over(c, n, h, calm(c2, 0.30 + 0.40 * under) * vec3(0.300, 0.272, 0.226), m, h2, stones, 0.22); }
 	// Nass zum Wasser hin; unter Wasser Lichtnetze im Flachen, dunkel und algig in der Tiefe
 	float wet = smoothstep(-0.05, -0.16, world.y + (n1 - 0.45) * 0.05);
 	c *= mix(1.0, 0.62, wet);
-	float under = smoothstep(-0.150, -0.235, world.y);
 	if (under > 0.0) {
-		float low = smoothstep(-0.34, -1.0, world.y);
-		c *= mix(1.0, mix(1.35, 0.50, low), under);
-		c += under * vec3(0.16, 0.17, 0.12) * pow(texture(detail, vec3(p * 0.5 + vec2(TIME * 0.022, TIME * 0.014), WAVES)).a * texture(detail, vec3(p.yx * 0.8 - vec2(TIME * 0.018, TIME * 0.02), WAVES)).a, 7.0) * (1.0 - low);
+		// Wo sich zwei gegeneinander laufende Lichtnetze decken, tanzt das Licht über den Grund
+		float net = min(texture(detail, vec3(p * 0.36 + vec2(TIME * 0.022, TIME * 0.014), RIPPLES)).a, texture(detail, vec3(p.yx * 0.47 - vec2(TIME * 0.018, TIME * 0.021), RIPPLES)).a);
+		c *= mix(1.0, mix(1.25, 0.50, low), under);
+		c *= 1.0 + under * (1.0 - low) * (net * 6.0 - 0.8) * 0.55 * (1.0 - 0.8 * night);
 	}
 	// Spülsaum: Tang und Treibgut an der Hochwasserlinie
 	float wrack = smoothstep(0.022, 0.004, abs(world.y + 0.058 + (n2 - 0.45) * 0.07)) * smoothstep(0.44, 0.58, n1) * step(0.5, w.z);

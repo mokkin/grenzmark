@@ -154,14 +154,39 @@ namespace Grenzmark.Art
                 // Kragsteine tragen die Brustwehr
                 for (int i = 0; i < 3; i++) { var p = Turn(d, -.33f + i * .33f, WallTop - .13f, .52f); b.At(p.X, p.Y, p.Z, FaceYaw[d]).Block(.12f, .12f, .12f, Rock * .9f, seed + i + d * 3, .06f); }
                 if (d == skip) { foreach (int q in new[] { -1, 1 }) Parapet(b, d, q < 0 ? -.5f : .3f, q < 0 ? -.3f : .5f, WallTop, .55f, seed + q); } else Parapet(b, d, -.5f, .5f, WallTop, .55f, seed);
-                if (d != skip && MeshData.Hash(seed, d + 70) > .45f) { var p = Turn(d, 0, .52f, .515f); b.At(p.X, p.Y, p.Z, FaceYaw[d]).Box(.055f, .32f, .05f, Dark); }
+                if (d != skip && MeshData.Hash(seed, d + 70) > .45f)
+                {
+                    // Schießscharte: schmaler Schlitz zwischen hellen Gewändesteinen, darüber ein Sturz, darunter die schräge Bank
+                    void Stone1(float a, float y, float w, float h, int i) { var q = Turn(d, a, y, .525f); b.At(q.X, q.Y, q.Z, FaceYaw[d]).Block(w, h, .05f, Rock * (1.06f + .1f * MeshData.Hash(seed, i + d * 7)), seed + i, .04f); }
+                    var p = Turn(d, 0, .52f, .512f); b.At(p.X, p.Y, p.Z, FaceYaw[d]).Box(.045f, .34f, .03f, Dark); for (int i = 0; i < 3; i++) foreach (int q in new[] { -1, 1 }) Stone1(q * (i % 2 == 0 ? .062f : .070f), .52f + i * .114f, i % 2 == 0 ? .072f : .090f, .110f, i * 2 + q + 5); Stone1(0, .864f, .22f, .075f, 11); Stone1(0, .472f, .20f, .050f, 12);
+                }
             }
             for (int i = 0; i < 4; i++) if ((f >> (4 + i) & 1) != 0) { float x = DX[i % 2] * .42f, z = DY[2 + i / 2] * .42f; b.At(x, WallTop, z).Block(.17f, .37f, .17f, Rock * 1.04f, seed + i, .05f); }
-            // Moos und Efeu an manchen Stücken
-            if (seed % 3 == 1) for (int d = 0; d < 4; d++) { if ((f >> d & 1) != 0) continue; for (int i = 0; i < 9; i++) { float a = -.4f + .1f * i + .05f * MeshData.Hash(seed, i), y = .02f + .62f * MeshData.Hash(seed + 1, i + d * 9) * MathF.Sin(i * .39f + .2f); var p = Turn(d, a, y, .54f); b.At(p.X, p.Y, p.Z, i * 40).Blob(.075f, .09f, .05f, new Rgb(0x5E8A3E, Mat.Grass) * (.85f + .3f * MeshData.Hash(i, d)), i + seed, .3f, 6); } }
+            // Efeu an manchen Stücken
+            if (seed % 3 == 1) for (int d = 0; d < 4; d++) if ((f >> d & 1) == 0 && MeshData.Hash(seed, d + 20) > .3f) Ivy(b, d, .515f, seed);
             b.At(0, 0, 0);
         }
 
+        /// <summary>Efeu: ein paar Ranken klettern aus dem Boden die Mauer hoch, dicht besetzt mit einzelnen Blättern.</summary>
+        static void Ivy(MeshData b, int side, float face, int seed)
+        {
+            float R(int i) => MeshData.Hash(seed * 61 + side * 17, i); var outward = Turn(side, 0, 0, 1); var along = Turn(side, 1, 0, 0); var wood = new Rgb(.15f, .115f, .08f, Mat.Bark); int stems = MeshData.Coarse ? 2 : 3, n = 0; float left = -.38f + .22f * R(1); b.At(0, 0, 0);
+            for (int s = 0; s < stems; s++)
+            {
+                float x = left + s * (MeshData.Coarse ? .34f : .22f) * (.8f + .5f * R(s + 2)), high = .45f + .62f * R(s + 5), lean = .28f * (R(s + 8) - .5f); int steps = MeshData.Coarse ? 4 : 9; V3 At(float t) => Turn(side, x + lean * t + .05f * MathF.Sin(t * 6 + s * 2), high * t - .06f, face + .012f);
+                for (int k = 0; k <= steps; k++)
+                {
+                    float t = k / (float)steps; if (k > 0 && !MeshData.Coarse) b.Limb(At(t - 1f / steps), At(t), .010f * (1.1f - t), .010f * (1.1f - t - .1f), wood, 4);
+                    for (int j = 0; j < (MeshData.Coarse ? 3 : 8); j++)
+                    {
+                        int q = n++ * 5 + 40; float spread = .15f * (1.05f - .55f * t), size = (.050f + .032f * R(q)) * (MeshData.Coarse ? 1.9f : 1); var foot = At(t) + along * ((R(q + 1) - .5f) * 2 * spread) + P(0, (R(q + 2) - .35f) * .12f, 0) + outward * (.012f + .03f * R(q + 3)); if (foot.Y < -.03f) continue;
+                        var dir = (P(0, -.9f, 0) + along * ((R(q + 4) - .5f) * 1.7f) + outward * .22f).Normalized(); var wing = V3.Cross(dir, outward).Normalized(); V3 tip = foot + dir * size, l = foot + dir * (size * .36f) + wing * (size * .56f) + outward * (.01f * (R(q + 1) - .3f)), r = foot + dir * (size * .36f) - wing * (size * .56f) + outward * (.01f * (R(q + 2) - .3f));
+                        float tone = .62f + .75f * R(q + 3); var leaf = (R(q + 4) > .93f ? new Rgb(.27f, .16f, .06f, Mat.Grass) : new Rgb(.098f, .150f, .052f, Mat.Grass)) * tone; void Half(V3 u, V3 w) { var m = V3.Cross(u - foot, w - foot); if (m.X * outward.X + m.Y * outward.Y + m.Z * outward.Z < 0) (u, w) = (w, u); b.Raw(foot, u, w, (outward + P(0, .45f, 0) + (l - r) * (u.Y + w.Y > l.Y + tip.Y ? 4 : -4)).Normalized(), leaf * .8f, leaf, leaf * 1.1f); }
+                        Half(l, tip); Half(tip, r);
+                    }
+                }
+            }
+        }
         static void Raise(Model m, Kind k, Rgb team, Style s, int v)
         {
             var b = m.Parts[0].Mesh; var paint = team.As(Mat.Planks); void Fire(float x, float y, float z) => m.Fire.Add(P(x, y, z));
@@ -258,9 +283,22 @@ namespace Grenzmark.Art
                     }
                 case Kind.Pitch:
                     {
-                        int seed = v >> 4 & 3, f = v & 15; var tar = new Rgb(0x1B1613, Mat.Metal); float y = .012f; void Pool(float x, float z, float r, float q, int i) => b.At(x, y + .002f * (i % 5), z, i * 47).Lathe(12, tar * (1 + .5f * MeshData.Hash(seed, i)), 1, q, (r, -.05f), (r * .96f, .012f), (r * .7f, .02f), (0, .022f));
-                        b.At(0, -.05f, 0).Lathe(14, new Rgb(0x4A3A2A, Mat.Dirt), 1, 1, (.5f, 0), (.44f, .055f), (0, .057f)); Pool(0, 0, .36f, .9f, 1); for (int i = 0; i < 6; i++) { float a = i * 1.05f + seed; Pool(MathF.Cos(a) * .3f, MathF.Sin(a) * .3f, .1f + .1f * MeshData.Hash(seed, i + 9), .8f, i + 2); } for (int d = 0; d < 4; d++) if ((f >> d & 1) != 0) { var p = Turn(d, .05f * (seed - 1), 0, .42f); Pool(p.X, p.Z, .24f, .95f, d + 11); p = Turn(d, -.18f, 0, .46f); Pool(p.X, p.Z, .13f, .9f, d + 17); }
-                        if ((v & 64) != 0) { Pool(.5f, .5f, .35f, .92f, 21); Pool(.44f, .57f, .19f, .85f, 23); }
+                        // Zähe Lache mit gewulstetem Rand; an den Kanten zum Nachbarfeld ist sie überall gleich breit
+                        int seed = v >> 4 & 3, f = v & 15; var tar = new Rgb(.020f, .016f, .013f, Mat.Water); var damp = new Rgb(.115f, .088f, .060f, Mat.Dirt); const int N = 22; const float High = .026f;
+                        float Fill(float x, float z)
+                        {
+                            float a = MathF.Atan2(z, x), r = MathF.Sqrt(x * x + z * z), k = .37f + .030f * MathF.Sin(a * 3 + seed * 2.1f) + .020f * MathF.Sin(a * 5 + seed) + .010f * MathF.Sin(a * 9 + seed * 4) - r;
+                            for (int d = 0; d < 4; d++) if ((f >> d & 1) != 0) { float o = d == 0 ? x : d == 1 ? -x : d == 2 ? z : -z, c = d < 2 ? z : x; if (o > -.1f) k = MathF.Max(k, .335f + .05f * Math.Clamp(o * 2, 0, 1) - MathF.Abs(c)); }
+                            return k;
+                        }
+                        float Top(float x, float z) { float k = Math.Clamp(Fill(x, z) / .075f, -.6f, 1); return k < 0 ? k * .05f : High * MathF.Sqrt(k * (2 - k)) + .004f * MathF.Sin(x * 12.566f) * MathF.Sin(z * 18.85f) * k; }
+                        void Sheet(Func<float, float, float> h, Rgb c, float x0, float z0, float x1, float z1, int nx)
+                        {
+                            float sx = (x1 - x0) / nx, sz = (z1 - z0) / nx; V3 At3(int i, int j) => P(x0 + i * sx, h(x0 + i * sx, z0 + j * sz), z0 + j * sz); V3 Nm(int i, int j) { float x = x0 + i * sx, z = z0 + j * sz; const float e = .012f; return P(h(x - e, z) - h(x + e, z), 2 * e, h(x, z - e) - h(x, z + e)).Normalized(); }
+                            for (int i = 0; i < nx; i++) for (int j = 0; j < nx; j++) { V3 p = At3(i, j), q = At3(i + 1, j), r = At3(i + 1, j + 1), s = At3(i, j + 1); if (MathF.Max(MathF.Max(p.Y, q.Y), MathF.Max(r.Y, s.Y)) <= 0) continue; b.Raw(p, s, r, Nm(i, j), c, c, c); int m = b.Nor.Count; b.Nor[m - 2] = Nm(i, j + 1); b.Nor[m - 1] = Nm(i + 1, j + 1); b.Raw(p, r, q, Nm(i, j), c, c, c); m = b.Nor.Count; b.Nor[m - 2] = Nm(i + 1, j + 1); b.Nor[m - 1] = Nm(i + 1, j); }
+                        }
+                        b.At(0, 0, 0); int cells = MeshData.Coarse ? 10 : N; Sheet((x, z) => .010f * Math.Clamp((Fill(x, z) + .055f) / .05f, -1, 1), damp, -.5f, -.5f, .5f, .5f, 10); Sheet(Top, tar, -.5f, -.5f, .5f, .5f, cells);
+                        if ((v & 64) != 0) Sheet((x, z) => { float r = MathF.Sqrt((x - .5f) * (x - .5f) + (z - .5f) * (z - .5f)); return (High + .001f) * Math.Clamp((.30f - r) / .03f, -1, 1); }, tar, .2f, .2f, .8f, .8f, 12);
                         for (int i = 0; i < 12; i++) { float a = i * 2.4f, r = .1f + .32f * MeshData.Hash(seed + 3, i); b.At(0, 0, 0).Limb(P(MathF.Cos(a) * r, .035f, MathF.Sin(a) * r), P(MathF.Cos(a) * r + .13f * MathF.Cos(a * 3), .05f, MathF.Sin(a) * r + .13f * MathF.Sin(a * 3)), .009f, .006f, i % 3 == 0 ? Straw * .8f : Wood * .6f, 4); } if (seed == 0) Barrel(b, .3f, 0, .32f, .08f, .19f); m.Height = .3f; break;
                     }
             }
@@ -289,7 +327,7 @@ namespace Grenzmark.Art
                 for (int i = 0; i < 7; i++) { int k = d * 11 + i; float a = -.45f + i * .15f; var p = Turn(d, a, .02f, .46f + .05f * MeshData.Hash(k, 1)); if (MeshData.Hash(k, 2) > .55f) b.At(p.X, p.Y, p.Z, k * 31).Block(.09f, .07f, .08f, Rock * .9f, k, .25f); else b.At(p.X, p.Y, p.Z, k * 31).Blob(.08f, .045f, .06f, MeshData.Hash(k, 3) > .5f ? turf : soil, k, .25f, 7); }
                 if (!stakes) for (int i = 0; i < 4; i++) { var p = Turn(d, -.36f + i * .24f, -.12f, .33f); var q = Turn(d, -.36f + i * .24f + .02f, .2f, .5f); if (MeshData.Hash(d, i + 40) > .25f) { b.At(0, 0, 0).Limb(p, q, .02f, .017f, Wood * .75f, 5); b.Limb(q, q + (q - p).Normalized() * .07f, .016f, .001f, Wood * 1.15f, 5); } }
             }
-            b.At(0, 0, 0); if (!stakes) { var w = new Rgb(0x35555A, Mat.Water); float y = -.34f; b.Raw(P(-.5f, y, -.5f), P(-.5f, y, .5f), P(.5f, y, .5f), P(0, 1, 0), w, w, w); b.Raw(P(-.5f, y, -.5f), P(.5f, y, .5f), P(.5f, y, -.5f), P(0, 1, 0), w, w, w); return; }
+            b.At(0, 0, 0); if (!stakes) { var w = new Rgb(.042f, .088f, .074f, Mat.Water); float y = -.34f; b.Raw(P(-.5f, y, -.5f), P(-.5f, y, .5f), P(.5f, y, .5f), P(0, 1, 0), w, w, w); b.Raw(P(-.5f, y, -.5f), P(.5f, y, .5f), P(.5f, y, -.5f), P(0, 1, 0), w, w, w); return; }
             for (int i = 0; i < 9; i++) { float x = -.24f + .24f * (i % 3) + .05f * (MeshData.Hash(i, 1) - .5f), z = -.24f + .24f * (i / 3) + .05f * (MeshData.Hash(i, 2) - .5f); b.Limb(P(x, -PitDepth, z), P(x + .02f, -.22f, z), .032f, .026f, Wood * .8f, 6); b.Limb(P(x + .02f, -.22f, z), P(x + .025f, -.06f, z), .025f, .002f, Wood * 1.2f, 6); }
             for (int i = 0; i < 10; i++) { float a = i * .628f; b.Limb(P(MathF.Cos(a) * .47f, .05f, MathF.Sin(a) * .47f), P(MathF.Cos(a) * .3f, -.05f - .1f * MeshData.Hash(i, 7), MathF.Sin(a) * .3f), .013f, .008f, Wood * .75f, 4); }
         }

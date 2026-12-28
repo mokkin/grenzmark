@@ -43,7 +43,7 @@ namespace Grenzmark.Art
                     b.At(0, 0, 0).Limb(P(.66f, QuayTop + y, z + dz), P(1.42f, QuayTop + y, z + dz), .011f, .009f, Wood, 5); for (int i = 0; i < 9; i++)
                     {
                         if (R(i + r * 9, (int)(y * 50 + dz * 90)) < .14f) continue; float x = .73f + .076f * i, len = .115f + .03f * R(i, r + 3); var c = new Rgb(0xC9B99A, Mat.Leather) * (.8f + .35f * R(i, r * 5 + 4)); var p = P(x, QuayTop + y - .012f, z + dz + .012f);
-                        b.At(p.X, p.Y - len * .55f, p.Z, 90 + 25 * (R(i, 8) - .5f)).Blob(.011f, len * .5f, .024f, c, 0, 0, 6); b.At(0, 0, 0).Triangle(p + P(0, -.018f, 0), p + P(-.004f, .016f, -.022f), p + P(-.004f, .016f, .022f), p + P(-1, 0, 0), c * .8f); b.Triangle(p + P(0, -.018f, 0), p + P(.004f, .016f, -.022f), p + P(.004f, .016f, .022f), p + P(1, 0, 0), c * .8f);
+                        DryCod(b, p.X, p.Y + .012f, p.Z - .012f, len * 1.1f, 90 + 40 * (R(i, 8) - .5f), c.As(Mat.Plain));
                     }
                 }
             }

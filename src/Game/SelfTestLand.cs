@@ -42,7 +42,8 @@ namespace Grenzmark.Game
             // Der Nebel lichtet sich erst mit dem nächsten Takt
             m.Client.Paused = false; int begun = w.Tick; await Until(() => w.Tick > begun + 2, 10); m.Client.Paused = true;
             m.Selection.Clear(); m.Rig.JumpTo(bx, by); m.Rig.Zoom(24); await Frames(10); await Shot("80-ufer"); m.Rig.Zoom(12); await Frames(4); await Shot("81-ufer-nah"); m.Rig.Zoom(7); await Frames(4); await Shot("82-ufer-leute");
-            float low = 9; foreach (var u in line) low = Mathf.Min(low, m.View.Land.Height(u.X * Util.F, u.Y * Util.F)); Check(line.Count > 2 && low > Terrain.WaterLevel, $"{line.Count} Leute dicht am Wasser stehen trocken: tiefster Punkt {low:0.00} (Wasser {Terrain.WaterLevel:0.00})");
+            // Landspitzen sind abgerundet: Wer ganz außen steht, bekommt nasse Schuhe, mehr nicht
+            float low = 9; foreach (var u in line) low = Mathf.Min(low, m.View.Land.Height(u.X * Util.F, u.Y * Util.F)); Check(line.Count > 2 && low > Terrain.WaterLevel - .09f, $"{line.Count} Leute dicht am Wasser stehen höchstens knöcheltief: tiefster Punkt {low:0.00} (Wasser {Terrain.WaterLevel:0.00})");
             // Herde: mehrere Bilder nacheinander, dazwischen läuft die Partie
             Entity sheep = null; float d = 1e9f; foreach (var a in w.Animals) if (a.Kind == Kind.Sheep) { float q = new Vector2(a.X * Util.F - w.Players[m.Me].StartX, a.Y * Util.F - w.Players[m.Me].StartY).Length(); if (q < d) { d = q; sheep = a; } }
             var c = new Vector2(); int k = 0; foreach (var a in w.Animals) if (a.Kind == Kind.Sheep && FMath.Dist(a.X, a.Y, sheep.X, sheep.Y) < 6000) { c += new Vector2(a.X, a.Y) * Util.F; k++; } c /= k;

@@ -11,9 +11,9 @@ namespace Grenzmark.Game
     static class Fabrics
     {
         /// <summary>Lagen in fester Reihenfolge; die Nummern stehen auch in common.gdshaderinc.</summary>
-        public static readonly string[] Names = { "wiese", "trift", "erde", "hof", "wald", "matsch", "sand", "kiesel", "dach", "schindel", "ziegel", "bretter", "balken", "mauer", "quader", "putz", "stroh", "borke", "kiefer", "birke", "fels", "silber", "geflecht", "leinen", "wolle", "wams", "leder", "kette", "stahl", "haut", "haar", "fell", "vlies", "eiche", "buche", "birkenlaub", "ahorn", "fichte", "kiefernadeln", "strauch", "halme", "kraut", "findling", "leute0", "leute1", "leute2", "tiere0", "tiere1", "tiere2", "tiere3" };
+        public static readonly string[] Names = { "wiese", "trift", "erde", "hof", "wald", "matsch", "sand", "kiesel", "dach", "schindel", "ziegel", "bretter", "balken", "mauer", "quader", "putz", "stroh", "borke", "kiefer", "birke", "fels", "silber", "geflecht", "leinen", "wolle", "wams", "leder", "kette", "stahl", "haut", "haar", "fell", "vlies", "eiche", "buche", "birkenlaub", "ahorn", "fichte", "kiefernadeln", "strauch", "halme", "kraut", "findling", "leute0", "leute1", "leute2", "tiere0", "tiere1", "tiere2", "tiere3", "feldfrucht" };
         /// <summary>In diesen Lagen steckt im vierten Kanal die Deckkraft von Laub.</summary>
-        static bool Leafy(int i) => i >= 33 && i <= 41;
+        static bool Leafy(int i) => i >= 33 && i <= 41 || i == 50;
         const int N = 1024;
         static Texture2DArray hue, form; static Task work; static Image[] hues, forms;
 

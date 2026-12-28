@@ -51,12 +51,8 @@ namespace Grenzmark.Game
             m.SetShaderParameter("detail", Detail); Fabrics.Give(m);
             return m;
         }
-        /// <summary>Bewuchs: wie weit er sich im Wind neigt und in welcher Höhe er ganz im Licht steht.</summary>
-        public static ShaderMaterial Grown(Kind k)
-        {
-            var (sway, crown) = k == Kind.Wheat ? (24f, .32f) : k == Kind.Field ? (7f, .3f) : k == Kind.Hopyard ? (1.8f, 1.1f) : (1f, 1.1f);
-            var m = Shaded("foliage"); m.SetShaderParameter("sway", sway); m.SetShaderParameter("crown", crown); return m;
-        }
+        /// <summary>Bewuchs eines Feldes: wie weit er sich im Wind neigt.</summary>
+        public static ShaderMaterial Grown(Kind k) { var m = Shaded("foliage"); m.SetShaderParameter("sway", k == Kind.Wheat ? 24f : k == Kind.Field ? 7f : k == Kind.Hopyard ? 1.8f : 1f); return m; }
         public static ShaderMaterial Lit(Color? tint = null)
         {
             var m = Shaded("lit");
@@ -170,10 +166,10 @@ namespace Grenzmark.Game
             // Schiffe von der Seite, Leute und Tiere schräg von vorn, Gebäude mit der Vorderseite
             bool ship = k.Mobile() && Defs.Get(k).IsShip, unit = k.Mobile() || k.Beast(), wet = k == Kind.Harbor || k == Kind.Weir, long_ = k.Beast() || (Defs.Get(k).Tags & Tag.Mounted) != 0; var baked = ModelCache.Get(k, owner, f, variant); var root = new Node3D { Rotation = Util.Yaw(ship ? 262 : long_ ? 240 : unit ? 205 : 180) };
             if (wet) { root.AddChild(new MeshInstance3D { Mesh = Util.ToMesh(Afloat(Models.Build(k, owner, f, variant), k)), MaterialOverride = Calm() }); return Shoot(key, root, 28, 35, .5f); }
-            ModelCache.Spawn(baked, root, Calm()); return Shoot(key, root, ship ? 16 : 28, unit ? 20 : 35, ship ? .62f : .45f);
+            ModelCache.Spawn(baked, root, Calm(Defs.Get(k).Tilled ? Util.Grown(k) : null)); return Shoot(key, root, ship ? 16 : 28, unit ? 20 : 35, ship ? .62f : .45f);
         }
         /// <summary>Im Symbol stehen Fahnen still und breit, sonst sähe jedes Bild je nach Wetter anders aus.</summary>
-        static ShaderMaterial Calm() { var m = Util.Lit(); m.SetShaderParameter("calm", 1f); m.SetShaderParameter("studio", 1f); return m; }
+        static ShaderMaterial Calm(ShaderMaterial m = null) { m ??= Util.Lit(); m.SetShaderParameter("calm", 1f); m.SetShaderParameter("studio", 1f); return m; }
         /// <summary>Bauten im Wasser: Pfähle enden an der Oberfläche, darunter liegt ein Stück See.</summary>
         static MeshData Afloat(Model src, Kind k)
         {

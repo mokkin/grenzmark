@@ -22,6 +22,43 @@ void fragment() {
 #ifdef SITE
 		EMISSION *= 0.05;   // im Rohbau brennt noch kein Licht
 #endif
+	} else if (id == PANE) {
+		// Bleiverglasung aus Rauten, jede etwas anders geneigt: tagsüber dunkel mit dem Hof im Spiegel, abends scheint das Licht von innen heraus
+		vec2 q = vec2(UV.x + UV.y * 0.72, UV.x - UV.y * 0.72) * 15.0, cell = floor(q), g = abs(fract(q) - 0.5), w = fwidth(q);
+		float blur = max(max(w.x, w.y), 0.01), fine = 1.0 - smoothstep(0.35, 0.9, blur), lead = mix(0.20, smoothstep(0.445 - blur, 0.445 + blur, max(g.x, g.y)), fine);
+		float h = fract(sin(dot(cell, vec2(12.99, 78.23))) * 43758.55), k = fract(h * 91.7);
+		vec3 up = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), eye = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
+		up = normalize(up + (vec3(up.z, 0.0, -up.x) * (h - 0.5) + vec3(0.0, k - 0.5, 0.0)) * 0.26 * fine);
+		vec3 beam = reflect(-eye, up), yard = mix(vec3(0.17, 0.16, 0.11) * (0.35 + 1.3 * dot(sky_above, vec3(0.4))), heaven(beam), smoothstep(-0.15, 0.15, beam.y));
+		float mirror = 0.10 + 0.90 * pow(1.0 - clamp(dot(up, eye), 0.0, 1.0), 4.0);
+		vec3 inside = vec3(0.020, 0.027, 0.025) * (0.6 + 1.1 * k), shine = c * mix(0.075, 1.40, night) * (0.70 + 0.55 * h) * (0.95 + 0.05 * sin(TIME * 5.0 + world.x * 9.0));
+#ifdef SITE
+		shine *= 0.0;
+#endif
+		ALBEDO = mix(vec3(0.012), vec3(0.085, 0.088, 0.092), lead) * seen;
+		EMISSION = (1.0 - lead) * (inside * (1.0 - night) + shine + yard * mirror) * seen;
+		NORMAL = normalize((VIEW_MATRIX * vec4(up, 0.0)).xyz);
+		IRRADIANCE = dome(up);
+		METALLIC = 0.0;
+		ROUGHNESS = mix(0.24, 0.75, lead);
+		SPECULAR = 0.55 * seen;
+	} else if (id == WATER) {
+		// Stehendes Wasser in Gräben, Brunnen und Trögen. Sehr dunkle Flächen sind Pech: zäh und fast ohne Wellen.
+		vec2 p = world.xz;
+		float stir = smoothstep(0.03, 0.10, COLOR.g);
+		vec2 a = texture(detail, vec3(p * 0.62 + vec2(0.020, 0.013) * TIME * stir, RIPPLES)).gb * 2.0 - 1.0, b = texture(detail, vec3(p.yx * 1.15 - vec2(0.017, 0.024) * TIME * stir, RIPPLES)).gb * 2.0 - 1.0;
+		vec2 tilt = vec2(a.x - b.y, b.x - a.y) * mix(0.045, 0.12, stir);
+		vec3 up = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz + vec3(tilt.x, 0.0, tilt.y)), eye = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
+		float mirror = (0.04 + 0.96 * pow(1.0 - clamp(dot(up, eye), 0.0, 1.0), 3.4)) * mix(0.35, 1.0, stir), scum = stir * smoothstep(0.50, 0.62, texture(detail, vec3(p * 0.33, NOISE)).r) * smoothstep(0.35, 0.60, texture(detail, vec3(p * 2.3, NOISE)).r) * step(world.y, -0.1);
+		c = mix(c * (0.55 + 0.9 * texture(detail, vec3(p * 0.4, NOISE)).r), vec3(0.10, 0.145, 0.04), scum * 0.8) * clouds(world, TIME);
+		mirror *= 1.0 - 0.9 * scum;
+		ALBEDO = c * (1.0 - mirror) * seen;
+		EMISSION = (lamplight(c, f.b, world, TIME) + heaven(reflect(-eye, up)) * mix(vec3(0.44, 0.37, 0.29), vec3(1.0), stir) * mirror) * seen;
+		NORMAL = normalize((VIEW_MATRIX * vec4(up, 0.0)).xyz);
+		IRRADIANCE = dome(up);
+		METALLIC = 0.0;
+		ROUGHNESS = mix(0.13, 0.8, scum);
+		SPECULAR = 0.6 * seen;
 	} else {
 		float gloss = 0.0;
 		NORMAL_MAP = vec3(0.5, 0.5, 1.0);
@@ -50,7 +87,7 @@ void fragment() {
 		c *= mix(vec3(0.72, 0.68, 0.62), vec3(1.0), smoothstep(-0.03, 0.11, foot));
 #else
 		c *= mix(vec3(0.70, 0.67, 0.62), vec3(1.10, 1.09, 1.06), smoothstep(0.22, 0.72, age));
-		if (id >= THATCH && id < PLANKS) {
+		if (id >= THATCH && id < PLANKS || id == SHAKE || id == CLAY) {
 			// Moos und Flechten auf den Dächern, vor allem dort, wo es lange feucht bleibt
 			float damp = texture(detail, vec3(world.xz * 1.3 + world.y * 0.7, NOISE)).r;
 			float moss = smoothstep(0.50, 0.26, age) * smoothstep(0.42, 0.62, damp + 0.25 * (0.5 - age));

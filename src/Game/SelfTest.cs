@@ -208,7 +208,7 @@ namespace Grenzmark.Game
             // TAFEL=Art:Spielart:Besitzer:Drehung;… stellt beliebige Modelle im Abstand WEITE nebeneinander
             if (OS.GetEnvironment("TAFEL") is string wish && wish != "")
             {
-                var list = wish.Split(';'); float step = OS.GetEnvironment("WEITE") is string wide && wide != "" ? wide.ToFloat() : .8f; foreach (var one in list) { var q = one.Split(':'); int v = q.Length > 1 ? q[1].ToInt() : 0; var k = Enum.Parse<Kind>(q[0]); l.Add((k, q.Length > 2 ? q[2].ToInt() : i % 8, k == Kind.Lord ? (Faction)Math.Min(v, 8) : Faction.Boehmen, v, (i++ - (list.Length - 1) * .5f) * step, 0, q.Length > 3 ? q[3].ToFloat() : 172)); }
+                var list = wish.Split(';'); float step = OS.GetEnvironment("WEITE") is string wide && wide != "" ? wide.ToFloat() : .8f; foreach (var one in list) { var q = one.Split(':'); int v = q.Length > 1 ? q[1].ToInt() : 0; var k = Enum.Parse<Kind>(q[0]); l.Add((k, q.Length > 2 ? q[2].ToInt() : i % 8, k == Kind.Lord ? (Faction)Math.Min(v, 8) : q.Length > 4 ? (Faction)q[4].ToInt() : Faction.Boehmen, v, (i++ - (list.Length - 1) * .5f) * step, 0, q.Length > 3 ? q[3].ToFloat() : 172)); }
                 await Take("tafel", new Vector3(0, .42f, 0), step * list.Length * .92f + 1, .2f, l); return;
             }
             foreach (var k in new[] { Kind.Settler, Kind.Spearman, Kind.Swordsman, Kind.Archer, Kind.Healer, Kind.Thresher, Kind.Hammerer, Kind.Harpooner, Kind.Stalker, Kind.Axeman, Kind.Berserker, Kind.Janissary }) l.Add((k, i % 8, Faction.Boehmen, i, -4.4f + .8f * i++, 0, 165 + 8 * (i % 3)));

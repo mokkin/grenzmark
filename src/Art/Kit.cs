@@ -19,42 +19,29 @@ namespace Grenzmark.Art
     static partial class Kit
     {
         public static readonly Rgb Skin = new Rgb(0xD9A47C, Mat.Skin), Wood = new Rgb(0x9A7048, Mat.Planks), DarkWood = new Rgb(0x6A4B34, Mat.Planks), Iron = new Rgb(0xA3ADB4, Mat.Metal), Stone = new Rgb(0xB4AD9F, Mat.Masonry),
-            Rock = new Rgb(0xA8A294, Mat.Rock), Cloth = new Rgb(0xC2AE8A, Mat.Cloth), Leather = new Rgb(0x7A5236, Mat.Leather), Straw = new Rgb(0xDDBC5E, Mat.Straw), Dark = new Rgb(0x2A2523), Brass = new Rgb(0xD0A848, Mat.Metal), Rope = new Rgb(0xC0A878, Mat.Cloth), Glow = new Rgb(0xF6C46A, Mat.Glow);
+            Rock = new Rgb(0xA8A294, Mat.Rock), Cloth = new Rgb(0xC2AE8A, Mat.Cloth), Leather = new Rgb(0x7A5236, Mat.Leather), Straw = new Rgb(0xDDBC5E, Mat.Straw), Dark = new Rgb(0x2A2523), Brass = new Rgb(0xD0A848, Mat.Metal), Rope = new Rgb(0xC0A878, Mat.Cloth), Glow = new Rgb(0xF6C46A, Mat.Glow), Glazing = new Rgb(0xF6C46A, Mat.Pane);
         static readonly Style[] styles =
         {
-            new Style { Roof = new Rgb(0xC09650, Mat.Thatch), Wall = new Rgb(0xE6D8B8, Mat.Plaster), Gable = new Rgb(0xE0D0AC, Mat.Plaster), Timber = new Rgb(0x6A4830, Mat.Planks), Shutter = new Rgb(0x7E8F4E, Mat.Planks), Frame = true, Thick = .13f, Courses = 3 },
-            new Style { Roof = new Rgb(0x6B7886, Mat.Shingle), Wall = new Rgb(0xA9A79F, Mat.Masonry), Gable = new Rgb(0x7D5E45, Mat.Planks), Timber = new Rgb(0x4E3A2C, Mat.Planks), Shutter = new Rgb(0x4F6478, Mat.Planks), Frame = false, Thick = .06f, Courses = 5 },
-            new Style { Roof = new Rgb(0xA3694F, Mat.Cloth), Wall = new Rgb(0xB48A5C, Mat.Planks), Gable = new Rgb(0xDCC59A, Mat.Cloth), Timber = new Rgb(0x7A4B2E, Mat.Planks), Shutter = new Rgb(0xC98A3C, Mat.Planks), Frame = true, Thick = .06f, Courses = 2 },
-            new Style { Roof = new Rgb(0x7C9086, Mat.Shingle), Wall = new Rgb(0x9FAFB2, Mat.Planks), Gable = new Rgb(0x8FA2A8, Mat.Planks), Timber = new Rgb(0xE2DED0, Mat.Planks), Shutter = new Rgb(0x35596B, Mat.Planks), Frame = true, Thick = .06f, Courses = 5 },
-            new Style { Roof = new Rgb(0xC67C54, Mat.Tile), Wall = new Rgb(0xEBC98E, Mat.Plaster), Gable = new Rgb(0xEBC98E, Mat.Plaster), Timber = new Rgb(0x8A5A3A, Mat.Planks), Shutter = new Rgb(0x3E7D86, Mat.Planks), Frame = false, Thick = .07f, Courses = 4 },
-            new Style { Roof = new Rgb(0x75734C, Mat.Shingle), Wall = new Rgb(0x7E5B3E, Mat.Planks), Gable = new Rgb(0x8E6A48, Mat.Planks), Timber = new Rgb(0x4C3526, Mat.Bark), Shutter = new Rgb(0xA0713A, Mat.Planks), Frame = true, Thick = .09f, Courses = 4 },
-            new Style { Manner = Manner.Frankish, Roof = new Rgb(0x8A4338, Mat.Tile), Wall = new Rgb(0xD9CBA8, Mat.Hewn), Gable = new Rgb(0xD6C8A6, Mat.Hewn), Timber = new Rgb(0x6B4A34, Mat.Planks), Shutter = new Rgb(0x34588A, Mat.Planks), Frame = false, Thick = .05f, Courses = 6, Body = new Rgb(0xD2C5A4, Mat.Masonry) },
-            new Style { Manner = Manner.Stave, Roof = new Rgb(0x7C6A58, Mat.Planks), Wall = new Rgb(0x8F6A49, Mat.Planks), Gable = new Rgb(0xA0764E, Mat.Planks), Timber = new Rgb(0x5F4432, Mat.Planks), Shutter = new Rgb(0xAE4430, Mat.Planks), Frame = true, Thick = .06f, Courses = 5, Body = new Rgb(0x86634A, Mat.Planks) },
-            new Style { Manner = Manner.Ottoman, Roof = new Rgb(0x93A0A8, Mat.Plaster), Wall = new Rgb(0xDCCDAF, Mat.Hewn), Gable = new Rgb(0xE6DAC2, Mat.Plaster), Timber = new Rgb(0x6E4030, Mat.Planks), Shutter = new Rgb(0x2C8C94, Mat.Planks), Frame = false, Thick = .05f, Courses = 5, Body = new Rgb(0xDACBAA, Mat.Masonry), Tile = new Rgb(0xB5603F, Mat.Leather) },
+            new Style { Roof = new Rgb(0xC09650, Mat.Thatch), Wall = new Rgb(0xE6D8B8, Mat.Plaster), Gable = new Rgb(0xE0D0AC, Mat.Plaster), Timber = new Rgb(0x6A4830, Mat.Planks), Shutter = new Rgb(.262f, .306f, .150f, Mat.Planks), Frame = true, Thick = .13f, Courses = 3 },
+            new Style { Roof = new Rgb(.205f, .226f, .262f, Mat.Shingle), Wall = new Rgb(0xA9A79F, Mat.Masonry), Gable = new Rgb(0x7D5E45, Mat.Planks), Timber = new Rgb(0x4E3A2C, Mat.Planks), Shutter = new Rgb(.190f, .258f, .322f, Mat.Planks), Frame = false, Thick = .06f, Courses = 5 },
+            new Style { Roof = new Rgb(.430f, .365f, .275f, Mat.Cloth), Wall = new Rgb(0xB48A5C, Mat.Planks), Gable = new Rgb(0xDCC59A, Mat.Cloth), Timber = new Rgb(0x7A4B2E, Mat.Planks), Shutter = new Rgb(.480f, .292f, .118f, Mat.Planks), Frame = true, Thick = .06f, Courses = 2 },
+            new Style { Roof = new Rgb(.300f, .312f, .276f, Mat.Shingle), Wall = new Rgb(0x9FAFB2, Mat.Planks), Gable = new Rgb(0x8FA2A8, Mat.Planks), Timber = new Rgb(0xE2DED0, Mat.Planks), Shutter = new Rgb(.128f, .226f, .284f, Mat.Planks), Frame = true, Thick = .06f, Courses = 5 },
+            new Style { Roof = new Rgb(.385f, .180f, .108f, Mat.Tile), Wall = new Rgb(0xEBC98E, Mat.Plaster), Gable = new Rgb(0xEBC98E, Mat.Plaster), Timber = new Rgb(0x8A5A3A, Mat.Planks), Shutter = new Rgb(.132f, .300f, .322f, Mat.Planks), Frame = false, Thick = .07f, Courses = 4 },
+            new Style { Roof = new Rgb(.196f, .166f, .102f, Mat.Shingle), Wall = new Rgb(0x7E5B3E, Mat.Planks), Gable = new Rgb(0x8E6A48, Mat.Planks), Timber = new Rgb(0x5A412E, Mat.Planks), Shutter = new Rgb(.390f, .254f, .120f, Mat.Planks), Frame = true, Thick = .09f, Courses = 4 },
+            new Style { Manner = Manner.Frankish, Roof = new Rgb(.292f, .140f, .100f, Mat.Tile), Wall = new Rgb(0xD9CBA8, Mat.Hewn), Gable = new Rgb(0xD6C8A6, Mat.Hewn), Timber = new Rgb(0x6B4A34, Mat.Planks), Shutter = new Rgb(.118f, .212f, .350f, Mat.Planks), Frame = false, Thick = .05f, Courses = 6, Body = new Rgb(0xD2C5A4, Mat.Masonry) },
+            new Style { Manner = Manner.Stave, Roof = new Rgb(.262f, .216f, .164f, Mat.Planks), Wall = new Rgb(0x8F6A49, Mat.Planks), Gable = new Rgb(0xA0764E, Mat.Planks), Timber = new Rgb(0x5F4432, Mat.Planks), Shutter = new Rgb(.420f, .130f, .084f, Mat.Planks), Frame = true, Thick = .06f, Courses = 5, Body = new Rgb(0x86634A, Mat.Planks) },
+            new Style { Manner = Manner.Ottoman, Roof = new Rgb(0x93A0A8, Mat.Plaster), Wall = new Rgb(0xDCCDAF, Mat.Hewn), Gable = new Rgb(0xE6DAC2, Mat.Plaster), Timber = new Rgb(0x6E4030, Mat.Planks), Shutter = new Rgb(.092f, .292f, .304f, Mat.Planks), Frame = false, Thick = .05f, Courses = 5, Body = new Rgb(0xDACBAA, Mat.Masonry), Tile = new Rgb(.430f, .215f, .130f, Mat.Tile) },
         };
         public static Style Of(int faction) => styles[faction % styles.Length];
         static V3 P(float x, float y, float z) => new V3(x, y, z);
 
         // ------------------------------------------------------------ Gebäudeteile
-        /// <summary>Satteldach, First entlang Z, Traufe auf Höhe y, mit Lagen, Ortgang, Sparrenköpfen und Firstbalken.</summary>
+        /// <summary>Satteldach, First entlang Z, Traufe auf Höhe y; Bauweise und Deckung bestimmt der Stil.</summary>
         public static void Roof(MeshData b, Style s, float w, float d, float y, float h, float over = .2f)
         {
             if (s.Manner != Manner.Plain) { if (s.Manner == Manner.Frankish) Glazed(b, s, w, d, y, h, over); else if (s.Manner == Manner.Stave) Keel(b, s, w, d, y, h, over); else Domes(b, s, w, d, y, h, over); return; }
-            float slope = h / (w / 2), ex = w / 2 + over, ey = y - over * slope, z = d / 2 + over * .9f; var inside = P(0, y - 1, 0);
-            foreach (int sx in new[] { -1, 1 })
-            {
-                b.Slab(P(sx * ex, ey, -z), P(0, y + h, -z), P(0, y + h, z), P(sx * ex, ey, z), .035f, inside, s.Timber * .8f, s.Timber * .8f);
-                for (int i = 0; i < s.Courses; i++)
-                {
-                    // Jede Lage liegt etwas über der unteren, dadurch entstehen echte Schattenkanten
-                    float a = i / (float)s.Courses, c = (i + 1.18f) / s.Courses; c = MathF.Min(1.0f, c); float la = .035f + s.Thick * .55f, lc = .035f; float zz = z + .015f * (i % 2);
-                    float ax = sx * ex * (1 - a), cx = sx * ex * (1 - c), ay = ey + (y + h - ey) * a, cy = ey + (y + h - ey) * c;
-                    b.Slab(P(ax, ay + la, -zz), P(cx, cy + lc, -zz), P(cx, cy + lc, zz), P(ax, ay + la, zz), s.Thick, inside, s.Roof * (.95f + .1f * MeshData.Hash(i, sx + 5)), s.Roof * .72f);
-                }
-                foreach (int sz in new[] { -1, 1 }) b.Beam(P(sx * (ex + .02f), ey + .01f, sz * (z + .02f)), P(-sx * .06f, y + h + .06f + s.Thick, sz * (z + .02f)), .05f, .12f, s.Timber);
-                for (float q = -d / 2; q <= d / 2 + .01f; q += d / MathF.Max(3, MathF.Round(d / .42f))) b.Beam(P(sx * (w / 2 - .02f), y - .02f, q), P(sx * (ex + .03f), ey - .035f, q), .05f, .06f, s.Timber * .9f);
-            }
-            b.Limb(P(0, y + h + s.Thick + .05f, -z - .03f), P(0, y + h + s.Thick + .05f, z + .03f), .055f + s.Thick * .25f, .055f + s.Thick * .25f, s.Roof * .8f, 6);
+            if (s.Roof.M == Mat.Thatch) { Reed(b, s, w, d, y, h, over); return; }
+            if (s.Roof.M == Mat.Cloth) Felted(b, s, w, d, y, h, over); else Laid(b, s, w, d, y, h, over);
         }
         /// <summary>Wände mit Sockel, Fachwerk und Giebeln; Ursprung Mitte Boden, First entlang Z.</summary>
         public static void Walls(MeshData b, Style s, float w, float d, float h, float rh, int seed, float y0 = 0)
@@ -101,17 +88,17 @@ namespace Grenzmark.Art
         {
             if (s.Manner != Manner.Plain) { FolkWindow(b, s, x, y, z, yaw, w, h, shutters, flowers); return; }
             float a = yaw * MathF.PI / 180, c = MathF.Cos(a), q = MathF.Sin(a); MeshData L(float lx, float ly, float lz) => b.At(x + lx * c + lz * q, y + ly, z - lx * q + lz * c, yaw);
-            L(0, 0, .0f).Box(w, h, .05f, Glow); L(0, 0, .02f).Box(.025f, h, .04f, s.Timber); L(0, h * .5f, .02f).Box(w, .025f, .04f, s.Timber);
+            L(0, 0, .0f).Box(w, h, .05f, Glazing); L(0, 0, .02f).Box(.025f, h, .04f, s.Timber); L(0, h * .5f, .02f).Box(w, .025f, .04f, s.Timber);
             L(-w / 2, -.02f, .02f).Box(.045f, h + .05f, .08f, s.Timber); L(w / 2, -.02f, .02f).Box(.045f, h + .05f, .08f, s.Timber); L(0, h, .02f).Box(w + .08f, .05f, .09f, s.Timber); L(0, -.045f, .035f).Box(w + .12f, .045f, .12f, s.Timber);
-            if (shutters) foreach (int k in new[] { -1, 1 }) { L(k * (w * .78f + .03f), 0, .03f).Box(w * .46f, h, .03f, s.Shutter); L(k * (w * .78f + .03f), h * .2f, .04f).Box(w * .46f, .025f, .03f, s.Timber); L(k * (w * .78f + .03f), h * .75f, .04f).Box(w * .46f, .025f, .03f, s.Timber); }
-            if (flowers) { L(0, -.09f, .09f).Box(w + .04f, .08f, .09f, DarkWood); for (int i = 0; i < 5; i++) { L((i - 2) * w * .22f, .01f, .1f).Blob(.035f, .04f, .035f, new Rgb(0x4F8A3A), i, .2f, 6); L((i - 2) * w * .22f, .045f, .11f).Blob(.022f, .022f, .022f, i % 2 == 0 ? new Rgb(0xD8483E) : new Rgb(0xF0D060), i, .1f, 5); } }
+            if (shutters) foreach (int k in new[] { -1, 1 }) { Boards(b, L, k * (w * .78f + .03f), 0, .03f, w * .46f, h, .026f, 3, s.Shutter, (int)(x * 17 + z * 5) + k); L(k * (w * .78f + .03f), h * .2f, .04f).Box(w * .46f, .025f, .03f, s.Timber); L(k * (w * .78f + .03f), h * .75f, .04f).Box(w * .46f, .025f, .03f, s.Timber); }
+            if (flowers) { L(0, -.09f, .09f).Box(w + .04f, .08f, .09f, DarkWood); Posy(b, L, w, (int)(x * 13 + z * 7)); }
             b.At(0, 0, 0);
         }
         public static void Door(MeshData b, Style s, float x, float y, float z, float yaw, float w = .4f, float h = .62f)
         {
             if (s.Manner != Manner.Plain) { FolkDoor(b, s, x, y, z, yaw, w, h); return; }
             float a = yaw * MathF.PI / 180, c = MathF.Cos(a), q = MathF.Sin(a); MeshData L(float lx, float ly, float lz) => b.At(x + lx * c + lz * q, y + ly, z - lx * q + lz * c, yaw);
-            L(0, 0, .0f).Box(w, h, .06f, DarkWood * 1.15f); int n = Math.Max(3, (int)(w / .11f)); for (int i = 0; i < n; i++) L(-w / 2 + (i + .5f) * w / n, .01f, .03f).Box(w / n * .9f, h - .02f, .04f, Wood * (.82f + .1f * (i % 2)));
+            L(0, 0, .0f).Box(w, h, .06f, DarkWood * 1.15f); Boards(b, L, 0, .01f, .03f, w, h - .02f, .04f, Math.Max(3, (int)(w / .095f)), Wood * .92f, (int)(x * 19 + z * 7));
             foreach (float yy in new[] { .2f, .72f }) L(-.02f, h * yy, .055f).Box(w * .8f, .035f, .02f, Iron * .55f); L(w * .3f, h * .45f, .07f).Blob(.022f, .022f, .022f, Brass, 1, 0, 6);
             foreach (int k in new[] { -1, 1 }) L(k * (w / 2 + .03f), 0, .02f).Box(.075f, h + .04f, .1f, s.Timber); L(0, h + .02f, .02f).Box(w + .2f, .08f, .12f, s.Timber); L(0, -.08f, .12f).Block(w + .2f, .12f, .26f, Rock, 7, .06f); b.At(0, 0, 0);
         }
@@ -134,7 +121,7 @@ namespace Grenzmark.Art
         {
             b.At(x, y, z).Lathe(12, Wood * .9f, 1, 1, (0, 0), (r * .82f, 0), (r * .97f, h * .25f), (r, h * .5f), (r * .97f, h * .75f), (r * .82f, h), (r * .72f, h), (r * .72f, h * .94f), (0, h * .94f));
             foreach (float k in new[] { .14f, .36f, .64f, .86f }) { float q = r * (1.02f - .72f * (k - .5f) * (k - .5f)); b.At(x, y + h * k - .012f, z).Lathe(12, Iron * .55f, 1, 1, (q * .95f, 0), (q + .008f, .002f), (q + .008f, .024f), (q * .95f, .026f)); }
-            if (open) b.At(x, y + h * .95f, z).Blob(r * .7f, .04f, r * .7f, new Rgb(0xB8442E), 3, .1f, 8); b.At(0, 0, 0);
+            if (open) for (int i = 0; i < 17; i++) { float a = i * 2.39996f, q = r * .60f * MathF.Sqrt((i + .4f) / 17), v = MeshData.Hash(i, (int)(x * 40)); b.At(x + MathF.Cos(a) * q, y + h * .97f + .020f * (1 - i / 17f) + .008f * v, z + MathF.Sin(a) * q, i * 70, 20 * v).Lathe(7, Rgb.Mix(new Rgb(.40f, .055f, .035f), new Rgb(.52f, .36f, .09f), v * v), 1, 1, (0, -.016f), (.019f, -.008f), (.022f, .004f), (.016f, .016f), (.005f, .013f)); } b.At(0, 0, 0);
         }
         public static void Crate(MeshData b, float x, float y, float z, float w, float yaw = 0)
         {
@@ -145,16 +132,21 @@ namespace Grenzmark.Art
         /// <summary>Sack: zugebunden mit Strick und Rüsche oder, wenn etwas darin zu sehen sein soll, offen mit umgeschlagenem Rand.</summary>
         public static void Sack(MeshData b, float x, float y, float z, float s = .14f, int seed = 1, Rgb? fill = null)
         {
-            var c = Cloth * (.86f + .2f * MeshData.Hash(seed, 3)); float yaw = seed * 50; b.At(x, y, z, yaw, seed % 3 * 3 - 3);
+            var c = new Rgb(.45f, .375f, .255f, Mat.Cloth) * (.84f + .26f * MeshData.Hash(seed, 3)); float yaw = seed * 50; b.At(x, y, z, yaw, seed % 3 * 3 - 3);
             if (fill is Rgb f)
             {
                 b.Lathe(11, c, 1.04f, .9f, (0, 0), (s * .78f, 0), (s * 1.02f, s * .26f), (s * 1.0f, s * .8f), (s * .84f, s * 1.16f), (s * .96f, s * 1.24f), (s * .94f, s * 1.38f), (s * .8f, s * 1.4f), (s * .72f, s * 1.22f)); b.At(x, y + s * 1.24f, z, yaw).Blob(s * .76f, s * .3f, s * .68f, f, seed, .12f, 9);
             }
             else
             {
-                b.Lathe(11, c, 1.1f, .86f, (0, 0), (s * .8f, 0), (s * 1.04f, s * .24f), (s * 1.0f, s * .72f), (s * .84f, s * 1.06f), (s * .5f, s * 1.32f), (s * .2f, s * 1.42f), (s * .19f, s * 1.5f), (s * .44f, s * 1.72f), (s * .36f, s * 1.76f), (0, s * 1.6f)); b.Lathe(8, Leather * .8f, 1.1f, .95f, (s * .19f, s * 1.41f), (s * .27f, s * 1.43f), (s * .27f, s * 1.5f), (s * .19f, s * 1.52f));
-                // Falten laufen vom Strick über die Schultern
-                for (int i = 0; i < 6; i++) { float a = i * 1.047f + seed, u = MathF.Cos(a), w = MathF.Sin(a); b.Limb(P(u * s * .24f, s * 1.38f, w * s * .2f), P(u * s * .9f, s * 1.0f, w * s * .72f), s * .05f, s * .012f, c * .8f, 4); }
+                // Prall gefüllt, unten breit gesackt, oben mit einem Strick gerafft; der Zipfel darüber steht auf
+                (float t, float r, float y)[] cut = { (0, 0, .015f), (.10f, .74f, 0), (.22f, 1.00f, .16f), (.38f, 1.05f, .46f), (.54f, .97f, .82f), (.68f, .74f, 1.10f), (.78f, .40f, 1.28f), (.84f, .20f, 1.36f), (.90f, .24f, 1.46f), (1, .40f, 1.66f) };
+                V3 Skin2(float u, float t)
+                {
+                    int i = 0; while (i < cut.Length - 2 && t > cut[i + 1].t) i++; float k = (t - cut[i].t) / (cut[i + 1].t - cut[i].t), r = cut[i].r + (cut[i + 1].r - cut[i].r) * k, high = cut[i].y + (cut[i + 1].y - cut[i].y) * k, a = u * 6.28318f, pleat = Math.Clamp((t - .46f) / .32f, 0, 1);
+                    r *= 1 + .05f * MathF.Sin(a * 2 + seed) + .10f * pleat * MathF.Sin(a * 7 + seed * 2) * (.6f + .4f * MathF.Sin(a * 3 + seed)); return P(MathF.Cos(a) * r * s * 1.06f, (high + (t > .92f ? .10f * MathF.Sin(a * 2 + seed) : 0)) * s, MathF.Sin(a) * r * s * .90f);
+                }
+                b.Hull(MeshData.Coarse ? 10 : 18, 13, Skin2, (u, t) => c * ((t < .2f ? .72f : 1) * (1 - .20f * Math.Clamp((t - .46f) / .32f, 0, 1) * (.5f - .5f * MathF.Sin(u * 43.98f + seed * 2))))); b.Lathe(8, Leather * .8f, 1.1f, .95f, (s * .17f, s * 1.33f), (s * .25f, s * 1.35f), (s * .25f, s * 1.41f), (s * .17f, s * 1.43f));
             }
             b.At(0, 0, 0);
         }
@@ -179,8 +171,6 @@ namespace Grenzmark.Art
             b.Limb(P(x - w * .8f, y, z), P(x + w * .8f, y, z), r * .2f, r * .2f, DarkWood, 8);
         }
         public static void Torch(MeshData b, float x, float y, float z) { b.At(0, 0, 0).Limb(P(x, y, z), P(x, y + .5f, z), .02f, .026f, DarkWood, 6); b.At(x, y + .47f, z).Cone(.035f, .06f, .07f, 7, Iron * .5f); b.At(x, y + .58f, z).Lathe(7, new Rgb(0xFFA636, Mat.Glow), 1, 1, (0, -.05f), (.045f, 0), (.03f, .07f), (0, .15f)); b.At(0, 0, 0); }
-        public static void Hay(MeshData b, float x, float y, float z, float yaw, float w = .42f) { b.At(x, y, z, yaw).Block(w, w * .62f, w * .7f, Straw, 4, .05f); b.Group(x, y, z, yaw); foreach (int k in new[] { -1, 1 }) b.Beam(P(k * w * .25f, w * .632f, -w * .36f), P(k * w * .25f, w * .632f, w * .36f), .02f, .012f, Rope * .8f); b.Group(); }
-        public static void Bush(MeshData b, float x, float z, float r, int seed) { b.At(x, r * .5f, z, seed * 40).Blob(r, r * .8f, r * .95f, new Rgb(0x5C8A3C, Mat.Grass), seed, .16f, 9); for (int i = 0; i < 6; i++) { float a = i * 1.05f + seed; b.At(x + MathF.Cos(a) * r * .8f, r * (.5f + .5f * MeshData.Hash(seed, i)), z + MathF.Sin(a) * r * .8f).Blob(.028f, .028f, .028f, i % 2 == 0 ? new Rgb(0xEDE6D0) : new Rgb(0xD86A8A), i, 0, 5); } b.At(0, 0, 0); }
         public static void Paving(MeshData b, float x0, float z0, float x1, float z1, int seed, float size = .34f)
         {
             int nx = Math.Max(1, (int)MathF.Round((x1 - x0) / size)), nz = Math.Max(1, (int)MathF.Round((z1 - z0) / size)); float dx = (x1 - x0) / nx, dz = (z1 - z0) / nz;

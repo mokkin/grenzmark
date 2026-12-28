@@ -64,7 +64,7 @@ namespace Grenzmark.Art
                     // Rundturm mit Wehrgang
                     b.At(-1.12f, 0, -1.05f).Lathe(18, s.Tower, 1, 1, (.66f, -.1f), (.64f, .12f), (.56f, .22f), (.52f, 2.2f), (.62f, 2.34f)); Dress(b, s, -1.12f, -1.05f, .56f, .522f, .22f, 2.14f, paint); b.At(-1.12f, 2.34f, -1.05f).Lathe(18, s.Timber, 1, 1, (0, 0), (.68f, 0), (.68f, .07f), (0, .07f));
                     for (int i = 0; i < 10; i++) { float a = i * .628f, c = MathF.Cos(a), q = MathF.Sin(a); b.At(0, 0, 0).Beam(P(-1.12f + c * .62f, 2.4f, -1.05f + q * .62f), P(-1.12f + c * .62f, 2.86f, -1.05f + q * .62f), .06f, .06f, s.Timber); b.Beam(P(-1.12f + c * .54f, 2.1f, -1.05f + q * .54f), P(-1.12f + c * .66f, 2.36f, -1.05f + q * .66f), .06f, .06f, s.Timber); b.At(-1.12f + MathF.Cos(a + .314f) * .62f, 2.41f, -1.05f + MathF.Sin(a + .314f) * .62f, 90 - (a + .314f) * 57.296f).Box(.36f, .2f, .035f, i % 2 == 0 ? paint : s.Timber * 1.2f); }
-                    if (!plain) Cap(b, s, -1.12f, 2.84f, -1.05f, .82f, s.Manner == Manner.Frankish ? 1.35f : 1.12f, false); else for (int i = 0; i < 4; i++) b.At(-1.12f, 2.82f + i * .24f, -1.05f).Lathe(18, s.Roof * (1 - .03f * i), 1, 1, (.0f, -.02f), (.82f - i * .2f, -.05f), (.84f - i * .2f, .0f), (.56f - i * .185f, .3f)); Banner(b, -1.12f, 3.72f, -1.05f, team, .95f);
+                    if (!plain) Cap(b, s, -1.12f, 2.84f, -1.05f, .82f, s.Manner == Manner.Frankish ? 1.35f : 1.12f, false); else Spire(b, s, -1.12f, 2.79f, -1.05f, .82f, 1.02f); Banner(b, -1.12f, 3.72f, -1.05f, team, .95f);
                     for (int i = 0; i < 3; i++) { float a = 2.2f + i * 1.2f; Window(b, s, -1.12f + MathF.Cos(a) * .54f, .8f + i * .5f, -1.05f + MathF.Sin(a) * .54f, 90 - a * 57.296f, .13f, .26f, false); }
                     // Tor mit Vordach
                     Door(b, s, 0, .12f, 1.37f, 0, .62f, .82f); foreach (int q in new[] { -1, 1 }) { b.At(0, 0, 0).Beam(P(q * .5f, .02f, 1.78f), P(q * .5f, 1.02f, 1.78f), .09f, .09f, s.Timber); Torch(b, q * .5f, .55f, 1.86f); Drape(b, q * .78f, 1.08f, 1.36f, team, .75f); Window(b, s, q * .42f, 1.42f, 1.36f, 0, .17f, .24f, false); }
@@ -100,7 +100,7 @@ namespace Grenzmark.Art
                     b.Group(0, 0, -.62f, 90); Walls(b, s, 1.15f, 2.6f, .85f, .7f, 13); Roof(b, s, 1.15f, 2.6f, .85f, .7f, .2f); Window(b, s, 0, 1.0f, 1.31f, 0, .22f, .24f, false); Window(b, s, 0, 1.0f, -1.31f, 180, .22f, .24f, false); b.Group();
                     for (int i = 0; i < 3; i++) { float x = -.84f + i * .84f; b.At(x, .08f, -.05f).Box(.52f, .64f, .05f, Dark); b.At(x, .08f, -.01f).Box(.52f, .3f, .04f, Wood); b.At(0, 0, 0).Beam(P(x - .24f, .1f, .02f), P(x + .24f, .36f, .02f), .02f, .045f, s.Timber); foreach (int q in new[] { -1, 1 }) b.Beam(P(x + q * .28f, .06f, -.02f), P(x + q * .28f, .78f, -.02f), .07f, .07f, s.Timber); b.Beam(P(x - .32f, .76f, -.02f), P(x + .32f, .76f, -.02f), .07f, .08f, s.Timber); }
                     b.At(0, 0, 0); Fence(b, P(-1.35f, 0, .1f), P(-1.35f, 0, 1.35f), s.Timber); Fence(b, P(-1.35f, 0, 1.35f), P(.35f, 0, 1.35f), s.Timber); Fence(b, P(.95f, 0, 1.35f), P(1.35f, 0, 1.35f), s.Timber); Fence(b, P(1.35f, 0, 1.35f), P(1.35f, 0, .1f), s.Timber);
-                    Hay(b, .95f, 0, .55f, 15); Hay(b, 1.05f, .26f, .5f, 40, .36f); Hay(b, 1.0f, 0, .92f, 80); b.At(-.75f, 0, .85f).Box(.7f, .2f, .26f, Wood, 1.12f); b.At(-.75f, .185f, .85f).Box(.7f, .02f, .24f, new Rgb(0x40595A)); Barrel(b, -1.12f, 0, .4f, .12f, .28f, true); Banner(b, -1.32f, 0, .02f, team, 1.7f); Drape(b, .42f, .82f, -.02f, team, .45f); Drape(b, -.42f, .82f, -.02f, team, .45f); Fire(.5f, 1.3f, -.6f); Fire(-.6f, 1.3f, -.6f); m.Height = 1.7f; break;
+                    Hay(b, .95f, 0, .55f, 15); Hay(b, 1.05f, .26f, .5f, 40, .36f); Hay(b, 1.0f, 0, .92f, 80); Trough(b, -.75f, .85f, .74f, .21f, .27f, Wood * .9f); Barrel(b, -1.12f, 0, .4f, .12f, .28f, true); Banner(b, -1.32f, 0, .02f, team, 1.7f); Drape(b, .42f, .82f, -.02f, team, .45f); Drape(b, -.42f, .82f, -.02f, team, .45f); Fire(.5f, 1.3f, -.6f); Fire(-.6f, 1.3f, -.6f); m.Height = 1.7f; break;
                 case Kind.Workshop:
                     b.Group(-.32f, 0, -.42f, 90); Walls(b, s, 1.6f, 2.0f, 1.12f, .78f, 15); Roof(b, s, 1.6f, 2.0f, 1.12f, .78f, .2f); Window(b, s, 0, .5f, 1.01f, 0, .28f, .34f); Window(b, s, 0, 1.32f, 1.01f, 0, .18f, .2f, false); Window(b, s, 0, .5f, -1.01f, 180, .28f, .34f); b.Group();
                     b.At(-.32f, .06f, .385f).Box(1.02f, .84f, .05f, Dark); b.At(0, 0, 0); foreach (int q in new[] { -1, 1 }) { b.Group(-.32f + q * .52f, .06f, .42f, q * -62 + (q < 0 ? 0 : 0)); b.At(-q * .25f, 0, 0).Box(.5f, .82f, .05f, Wood); b.At(0, 0, 0).Beam(P(0, .08f, .04f), P(-q * .5f, .74f, .04f), .02f, .06f, s.Timber); b.Beam(P(0, .72f, .04f), P(-q * .5f, .72f, .04f), .02f, .06f, s.Timber); b.Beam(P(0, .1f, .04f), P(-q * .5f, .1f, .04f), .02f, .06f, s.Timber); b.Group(); } b.Beam(P(-.9f, .94f, .42f), P(.26f, .94f, .42f), .1f, .1f, s.Timber);
@@ -112,20 +112,20 @@ namespace Grenzmark.Art
                     {
                         float x = i == 0 ? -.78f : i == 1 ? .78f : 0, z = i == 2 ? -.8f : .5f; var cl = (i == 0 ? team : i == 1 ? Linen.As(Mat.Cloth) : s.Roof.As(Mat.Cloth)); b.Group(x, 0, z, i == 0 ? 8 : i == 1 ? -8 : 180);
                         foreach (int u in new[] { -1, 1 }) foreach (int w in new[] { -1, 1 }) b.Beam(P(u * .46f, .03f, w * .36f), P(u * .46f, w > 0 ? .82f : 1.02f, w * .36f), .05f, .05f, s.Timber);
-                        // Gestreifte Markise mit Zackenrand
-                        for (int q = 0; q < 6; q++) { float a = -.54f + q * .18f; var c = (q % 2 == 0 ? cl : Rgb.Mix(cl, i == 1 ? team : new Rgb(0xFFF8E8), i == 1 ? .8f : .75f)).As(Mat.Cloth); b.Slab(P(a, .8f, .52f), P(a, 1.06f, -.46f), P(a + .18f, 1.06f, -.46f), P(a + .18f, .8f, .52f), .02f, P(0, 0, 0), c, c * .85f); b.Triangle(P(a, .81f, .525f), P(a + .18f, .81f, .525f), P(a + .09f, .7f, .53f), P(a, .8f, .4f), c * .92f); b.Triangle(P(a, .81f, .525f), P(a + .18f, .81f, .525f), P(a + .09f, .7f, .53f), P(a, .8f, .7f), c * .8f); }
+                        // Gestreifte Markise mit ausgebogtem Rand
+                        Awning(b, 1.10f, 1.07f, -.47f, .84f, .52f, cl.As(Mat.Cloth), Rgb.Mix(cl, i == 1 ? team : new Rgb(.62f, .57f, .46f), i == 1 ? .8f : .82f).As(Mat.Cloth), 7, i + 3);
                         b.At(0, .03f, .2f).Box(.92f, .36f, .3f, Wood); b.At(0, .39f, .2f).Box(1f, .035f, .38f, DarkWood * 1.2f);
                         for (int q = 0; q < 3; q++) { b.At(-.31f + q * .31f, .42f, .2f).Box(.25f, .06f, .26f, Wood * 1.1f, 1.1f); for (int r = 0; r < 9; r++) b.At(-.31f + q * .31f + (r % 3 - 1) * .075f, .5f + .015f * (r % 2), .2f + (r / 3 - 1) * .075f).Blob(.042f, .04f, .042f, fruit[(q + i) % 4] * (.9f + .2f * MeshData.Hash(q, r)), r, 0, 7); }
                         b.Group();
                     }
                     Barrel(b, -1.12f, .04f, -1f, .15f, .36f); Barrel(b, -.82f, .04f, -1.14f, .13f, .3f, true); Crate(b, 1.06f, .04f, -.95f, .36f, 10); Crate(b, 1.02f, .38f, -.97f, .26f, 30); Sack(b, .72f, .04f, -1.12f, .14f, 3, Straw); Sack(b, -1.2f, .04f, -.6f, .13f, 5); Sack(b, 1.2f, .04f, -.5f, .13f, 6);
                     // Brunnen in der Mitte
-                    b.At(0, .02f, -.05f).Lathe(14, Stone, 1, 1, (.27f, 0), (.27f, .24f), (.2f, .24f), (.2f, .1f), (0, .1f)); b.At(0, .13f, -.05f).Cone(.2f, .2f, .02f, 14, new Rgb(0x3B5355)); foreach (int q in new[] { -1, 1 }) b.At(0, 0, 0).Beam(P(q * .24f, .2f, -.05f), P(q * .24f, .72f, -.05f), .05f, .05f, s.Timber); b.Limb(P(-.26f, .62f, -.05f), P(.26f, .62f, -.05f), .03f, .03f, Wood, 7); b.Group(0, 0, -.05f, 90); Roof(b, s.Lean(.03f, 2), .38f, .5f, .74f, .2f, .06f); b.Group(); Banner(b, 1.28f, 0, 1.25f, team, 1.6f); Fire(-.8f, .9f, .5f); Fire(0, .9f, -.8f); m.Height = 1.5f; break;
+                    b.At(0, .02f, -.05f).Lathe(14, Stone, 1, 1, (.27f, 0), (.27f, .24f), (.2f, .24f), (.2f, .1f), (0, .1f)); b.At(0, .13f, -.05f).Cone(.2f, .2f, .02f, 14, new Rgb(.040f, .070f, .064f, Mat.Water)); foreach (int q in new[] { -1, 1 }) b.At(0, 0, 0).Beam(P(q * .24f, .2f, -.05f), P(q * .24f, .72f, -.05f), .05f, .05f, s.Timber); b.Limb(P(-.26f, .62f, -.05f), P(.26f, .62f, -.05f), .03f, .03f, Wood, 7); b.Group(0, 0, -.05f, 90); Roof(b, s.Lean(.03f, 2), .38f, .5f, .74f, .2f, .06f); b.Group(); Banner(b, 1.28f, 0, 1.25f, team, 1.6f); Fire(-.8f, .9f, .5f); Fire(0, .9f, -.8f); m.Height = 1.5f; break;
                 case Kind.Smithy:
                     b.Group(-.28f, 0, -.15f); Walls(b, s, 1.0f, 1.35f, .74f, .56f, 21); Roof(b, s, 1.0f, 1.35f, .74f, .56f, .16f); Door(b, s, -.12f, .08f, .69f, 0, .3f, .5f); Window(b, s, -.51f, .28f, 0, -90, .24f, .24f); Window(b, s, 0, .8f, .685f, 0, .13f, .15f, false); Drape(b, .28f, .72f, .69f, team, .46f); b.Group();
                     // Esse mit Glut und offenem Vordach
                     for (int i = 0; i < 5; i++) b.At(.58f, i * .17f - .04f, -.55f, i % 2 * 90).Block(.56f - .02f * i, .175f, .56f - .02f * i, Rock * .85f, i + 4, .05f); Chimney(b, s, .58f, .78f, -.55f, .85f, .3f); Smoke(.58f, 1.8f, -.55f); b.At(.58f, .22f, -.27f).Box(.32f, .26f, .05f, Dark); b.At(.58f, .22f, -.25f).Box(.28f, .13f, .05f, new Rgb(0xFF7A22, Mat.Glow)); b.At(.58f, .33f, -.235f).Blob(.08f, .07f, .03f, new Rgb(0xFFD060, Mat.Glow), 3, .2f, 7);
-                    b.At(0, 0, 0); foreach (float z in new[] { -.2f, .72f }) b.Beam(P(.88f, 0, z), P(.88f, .66f, z), .06f, .06f, s.Timber); b.Beam(P(.88f, .66f, -.28f), P(.88f, .66f, .8f), .06f, .07f, s.Timber); b.Slab(P(.96f, .66f, -.24f), P(.28f, .86f, -.24f), P(.28f, .86f, .8f), P(.96f, .66f, .8f), .05f, P(.5f, 0, 0), s.Roof, s.Roof * .7f);
+                    b.At(0, 0, 0); foreach (float z in new[] { -.2f, .72f }) b.Beam(P(.88f, 0, z), P(.88f, .66f, z), .06f, .06f, s.Timber); b.Beam(P(.88f, .66f, -.28f), P(.88f, .66f, .8f), .06f, .07f, s.Timber); Lean(b, s, .985f, .715f, .24f, .935f, -.22f, .80f);
                     b.At(.56f, 0, .3f).Lathe(10, new Rgb(0x7A5638, Mat.Bark), 1, 1, (.13f, -.02f), (.12f, .22f), (0, .22f)); b.At(.56f, .22f, .3f).Box(.13f, .05f, .2f, Iron * .5f, .7f); b.At(.56f, .27f, .3f).Box(.11f, .08f, .26f, Iron * .62f); b.At(0, 0, 0).Limb(P(.56f, .32f, .43f), P(.56f, .33f, .56f), .045f, .008f, Iron * .62f, 7); b.Beam(P(.56f, .36f, .2f), P(.56f, .36f, .42f), .03f, .015f, new Rgb(0xFF8A30, Mat.Glow));
                     Barrel(b, .72f, 0, .64f, .11f, .24f); b.At(.72f, .225f, .64f).Cone(.085f, .085f, .012f, 10, new Rgb(0x3B5355)); for (int i = 0; i < 6; i++) b.At(.2f + .09f * (i % 3), -.02f + .07f * (i / 3), .82f + .05f * (i % 2)).Blob(.06f, .05f, .06f, new Rgb(0x34302E, Mat.Rock), i, .2f, 7, true); Shield(b, -.72f, .3f, .64f, .15f, paint); b.At(0, 0, 0); Fire(-.2f, 1.0f, 0); Fire(-.3f, .9f, -.4f); m.Height = 1.7f; break;
                 case Kind.Tower:
@@ -134,11 +134,11 @@ namespace Grenzmark.Art
                     b.At(0, TowerTop - .07f, 0).Lathe(24, s.Timber, 1, 1, (0, 0), (.64f, 0), (.64f, .07f), (0, .07f)); for (int i = 0; i < 16; i++) { float a = i * .3927f; b.At(0, 0, 0).Beam(P(MathF.Cos(a) * .2f, TowerTop + .004f, MathF.Sin(a) * .2f), P(MathF.Cos(a) * .63f, TowerTop + .004f, MathF.Sin(a) * .63f), .012f, .012f, s.Timber * .62f); }
                     for (int i = 0; i < 8; i++) { float a = i * .7854f; V3 At(float r, float y, float o = 0) => P(MathF.Cos(a + o) * r, y, MathF.Sin(a + o) * r); b.At(0, 0, 0).Beam(At(.38f, 1.38f), At(.58f, TowerTop - .06f), .055f, .055f, s.Timber); b.Beam(At(.6f, TowerTop), At(.6f, TowerTop + .33f), .05f, .05f, s.Timber); for (int j = 0; j < 3; j++) { float o = .3927f + (j - 1) * .235f; b.At(MathF.Cos(a + o) * .605f, TowerTop, MathF.Sin(a + o) * .605f, 90 - (a + o) * 57.296f).Box(.135f, j == 1 ? .2f : .29f, .03f, (i % 2 == 0 ? paint : s.Timber * 1.25f) * (.94f + .1f * MeshData.Hash(i, j))); } b.At(0, 0, 0).Beam(At(.6f, TowerTop + .19f), At(.6f, TowerTop + .19f, .7854f), .03f, .045f, s.Timber * .85f); }
                     for (int i = 0; i < 4; i++) { float a = i * 1.5708f + .7854f, c = MathF.Cos(a), q = MathF.Sin(a); b.At(0, 0, 0).Beam(P(c * .17f, TowerTop, q * .17f), P(c * .17f, 2.8f, q * .17f), .055f, .055f, s.Timber); b.Beam(P(c * .17f, 2.52f, q * .17f), P(c * .32f, 2.76f, q * .32f), .04f, .04f, s.Timber); }
-                    if (!plain) Cap(b, s, 0, 2.78f, 0, .43f, s.Manner == Manner.Frankish ? .82f : .68f, false); else for (int i = 0; i < 3; i++) b.At(0, 2.76f + i * .17f, 0).Lathe(16, s.Roof * (1 - .03f * i), 1, 1, (0, -.01f), (.41f - i * .125f, -.035f), (.425f - i * .125f, 0), (.27f - i * .118f, .21f)); Banner(b, 0, 3.24f, 0, team, .55f); Door(b, s, 0, .06f, .42f, 0, .24f, .44f); foreach (float a in new[] { 90f, 200f, 300f }) Window(b, s, MathF.Sin(a / 57.296f) * .375f, 1f, MathF.Cos(a / 57.296f) * .375f, a, .07f, .24f, false); Drape(b, 0, 1.4f, .38f, team, .62f); Torch(b, .33f, .1f, .5f); Fire(0, 2.2f, 0); m.Height = 3.1f; break;
+                    if (!plain) Cap(b, s, 0, 2.78f, 0, .43f, s.Manner == Manner.Frankish ? .82f : .68f, false); else Spire(b, s, 0, 2.73f, 0, .42f, .58f); Banner(b, 0, 3.24f, 0, team, .55f); Door(b, s, 0, .06f, .42f, 0, .24f, .44f); foreach (float a in new[] { 90f, 200f, 300f }) Window(b, s, MathF.Sin(a / 57.296f) * .375f, 1f, MathF.Cos(a / 57.296f) * .375f, a, .07f, .24f, false); Drape(b, 0, 1.4f, .425f, team, .62f); Torch(b, .33f, .1f, .5f); Fire(0, 2.2f, 0); m.Height = 3.1f; break;
                 case Kind.Fortress:
                     {
                         // Stroh und Zeltbahnen taugen nicht für eine Feste
-                        s.Roof = s.Roof.M == Mat.Thatch ? new Rgb(0x9C6B42, Mat.Shingle) : s.Roof.M == Mat.Cloth ? new Rgb(0xB0604A, Mat.Tile) : s.Roof;
+                        s.Roof = s.Roof.M == Mat.Thatch ? new Rgb(.250f, .152f, .086f, Mat.Shingle) : s.Roof.M == Mat.Cloth ? new Rgb(.360f, .135f, .075f, Mat.Tile) : s.Roof;
                         var wall = s.Manner == Manner.Stave ? new Rgb(0x9A958A, Mat.Masonry) : s.Tower * 1.02f; var Rock = plain || s.Manner == Manner.Stave ? Kit.Rock : Rgb.Mix(Kit.Rock, s.Tower.As(Mat.Rock), .72f); Paving(b, -1.8f, -1.8f, 1.8f, 1.8f, 41, .4f); void Merlons(float x, float z, float yaw, float len, float y, int n) { float a = yaw * MathF.PI / 180; for (int i = 0; i < n; i++) { float t = -len / 2 + (i + .5f) * len / n; b.At(x + t * MathF.Cos(a), y, z - t * MathF.Sin(a), yaw).Block(len / n * .58f, .24f, .17f, Rock * 1.04f, i + (int)(x * 9 + z * 5) + 40, .05f); } }
                         // Ringmauer mit Strebepfeilern und Wehrgang
                         for (int side = 0; side < 4; side++)
@@ -150,7 +150,7 @@ namespace Grenzmark.Art
                         int tw = 0; foreach (var (x, z) in new[] { (-1.42f, 1.42f), (1.42f, 1.42f), (1.42f, -1.42f), (-1.42f, -1.42f) })
                         {
                             float up = tw < 2 ? 0 : .35f; b.At(x, 0, z).Lathe(16, wall, 1, 1, (.5f, -.1f), (.48f, .12f), (.4f, .26f), (.37f, 1.9f + up), (.47f, 2.08f + up), (.47f, 2.16f + up)); Dress(b, s, x, z, .4f, .372f, .28f, 1.84f + up, paint); b.At(x, 2.16f + up, z).Lathe(16, Rock * .9f, 1, 1, (0, 0), (.5f, 0), (.5f, .06f), (0, .06f)); for (int i = 0; i < 8; i++) { float a = i * .7854f + .39f; b.At(x + MathF.Cos(a) * .42f, 2.21f + up, z + MathF.Sin(a) * .42f, 90 - a * 57.296f).Block(.2f, .26f, .12f, Rock * 1.04f, i + tw * 9, .05f); b.At(0, 0, 0).Beam(P(x + MathF.Cos(a) * .37f, 1.86f + up, z + MathF.Sin(a) * .37f), P(x + MathF.Cos(a) * .47f, 2.12f + up, z + MathF.Sin(a) * .47f), .07f, .07f, Rock * .85f); if (i % 2 == 0) b.Beam(P(x + MathF.Cos(a - .39f) * .33f, 2.2f + up, z + MathF.Sin(a - .39f) * .33f), P(x + MathF.Cos(a - .39f) * .33f, 2.66f + up, z + MathF.Sin(a - .39f) * .33f), .06f, .06f, s.Timber); }
-                            if (!plain) Cap(b, s, x, 2.66f + up, z, .56f, s.Manner == Manner.Frankish ? 1.05f : .86f, false); else for (int i = 0; i < 4; i++) b.At(x, 2.64f + up + i * .19f, z).Lathe(16, s.Roof * (1 - .03f * i), 1, 1, (0, -.02f), (.56f - i * .135f, -.04f), (.575f - i * .135f, 0), (.38f - i * .125f, .24f)); Banner(b, x, 3.36f + up, z, team, .55f); for (int i = 0; i < 3; i++) { float a = i * 2.1f + tw * 1.57f; Window(b, s, x + MathF.Cos(a) * .375f, .85f + i * .32f, z + MathF.Sin(a) * .375f, 90 - a * 57.296f, .08f, .22f, false); } tw++;
+                            if (!plain) Cap(b, s, x, 2.66f + up, z, .56f, s.Manner == Manner.Frankish ? 1.05f : .86f, false); else Spire(b, s, x, 2.61f + up, z, .565f, .82f); Banner(b, x, 3.36f + up, z, team, .55f); for (int i = 0; i < 3; i++) { float a = i * 2.1f + tw * 1.57f; Window(b, s, x + MathF.Cos(a) * .375f, .85f + i * .32f, z + MathF.Sin(a) * .375f, 90 - a * 57.296f, .08f, .22f, false); } tw++;
                         }
                         // Bergfried mit steilem Dach und Erkern
                         b.At(0, -.05f, -.25f).Box(1.42f, 2.75f, 1.3f, wall, .97f); if (!plain) DressBox(b, s, 0, -.25f, 1.39f, 1.27f, 1.0f, 2.6f); foreach (int x in new[] { -1, 1 }) foreach (int z in new[] { -1, 1 }) Quoins(b, x * .69f, 0, -.25f + z * .63f, 2.6f, x * 3 + z + 70, Rock); foreach (float y in new[] { .95f, 1.85f }) b.At(0, y, -.25f).Box(1.47f, .06f, 1.35f, Rock * .88f); b.At(0, 2.62f, -.25f).Box(1.62f, .1f, 1.5f, Rock * .92f);
@@ -175,11 +175,7 @@ namespace Grenzmark.Art
         static void Pyramid(MeshData b, Style s, float e, float y, float h)
         {
             if (s.Manner != Manner.Plain) { Canopy(b, s, e, y, h); return; }
-            for (int side = 0; side < 4; side++) for (int i = 0; i < s.Courses; i++)
-                {
-                    float a = side * MathF.PI / 2, t0 = i / (float)s.Courses, t1 = MathF.Min(1, (i + 1.15f) / s.Courses), e0 = e * (1 - t0) + .015f, e1 = e * (1 - t1) + .004f, y0 = y + h * t0 + s.Thick * .4f, y1 = y + h * t1;
-                    V3 R(float x, float yy, float z) => P(x * MathF.Cos(a) + z * MathF.Sin(a), yy, -x * MathF.Sin(a) + z * MathF.Cos(a)); b.At(0, 0, 0).Slab(R(-e0, y0, e0), R(-e1, y1, e1), R(e1, y1, e1), R(e0, y0, e0), s.Thick, P(0, y - .5f, 0), s.Roof * (.95f + .1f * MeshData.Hash(i, side)), s.Roof * .7f);
-                }
+            Spire(b, s, 0, y, 0, e, h, true);
         }
 
         // ------------------------------------------------------------ Umgebung
@@ -232,28 +228,29 @@ namespace Grenzmark.Art
     /// <summary>Geländenetz und Geländehöhen; rein optisch.</summary>
     public sealed class Terrain
     {
-        readonly World w; readonly float[] h; readonly int m;
+        readonly World w; readonly float[] land, floor; readonly bool[] wet; readonly int m, n; readonly float flat, steep;
         public const float WaterLevel = -.16f;
-        /// <summary>Höhe der Uferkante und Tiefe des Grunds. Die Kante bleibt trocken: Wasser steht nur auf Wasserfeldern, sonst liefe jeder am Ufer durchs Nasse.</summary>
-        const float Bank = -.09f, Bed = -.42f, Deep = -.55f, Abyss = -1.75f;
+        const float Bed = -.42f, Deep = -.55f, Abyss = -1.75f;
+        /// <summary>
+        /// Anteil des Wassers ringsum, bei dem die Uferlinie liegt. An einer geraden Küste ist er genau auf der Feldgrenze ½: Mit diesem Wert liegt das Ufer ein Stück im Wasserfeld, und niemand läuft durchs Nasse.
+        /// </summary>
+        const float Brink = .66f;
 
         public Terrain(World world)
         {
-            // Stützpunkte im halben Feldabstand: Feldecken, Kanten und Feldmitten
-            w = world; int n = w.Size; m = 2 * n + 1; h = new float[m * m]; float Land(int x, int y) => .07f * MathF.Sin(x * .55f) * MathF.Cos(y * .47f) + .05f * MeshData.Hash(x, y);
+            // Stützpunkte im halben Feldabstand: Feldecken, Kanten und Feldmitten. Land und Grund haben je eigene Höhen, dazwischen vermittelt die Uferlinie.
+            w = world; n = w.Size; m = 2 * n + 1; land = new float[m * m]; floor = new float[m * m]; wet = new bool[n * n]; float Land(int x, int y) => .07f * MathF.Sin(x * .55f) * MathF.Cos(y * .47f) + .05f * MeshData.Hash(x, y);
+            for (int i = 0; i < wet.Length; i++) wet[i] = w.Ground[i] == Ground.Water; flat = w.Setup.Maritime ? .62f : .42f; steep = w.Setup.Maritime ? .34f : .46f;
             // Vor der Küste flach und hell, dann stetig tiefer; Lachen und Flüsse haben ein festes Bett
             var off = w.Nautical ? Offshore(true) : null; float Floor(int i, int j, bool open)
             {
                 if (off == null) return open ? Deep : Bed; float sum = 0; int c = 0; for (int y = (j - 1) >> 1; y <= j >> 1; y++) for (int x = (i - 1) >> 1; x <= i >> 1; x++) if (w.InMap(x, y)) { sum += off[y * n + x]; c++; }
-                float d = sum / c - 1; return MathF.Max(Abyss, -.33f - .12f * d - .11f * MathF.Max(0, d - 1)) + .06f * MathF.Min(1, d * .4f) * MathF.Sin(i * .21f + 1) * MathF.Sin(j * .17f);
+                float d = MathF.Max(0, sum / c - 1); return MathF.Max(Abyss, -.33f - .12f * d - .11f * MathF.Max(0, d - 1)) + .06f * MathF.Min(1, d * .4f) * MathF.Sin(i * .21f + 1) * MathF.Sin(j * .17f);
             }
-            // In der Ecke zwischen zwei Landfeldern reicht das Ufer bis zur Feldmitte: So läuft die Küste schräg statt in Stufen
-            bool Nook(int x, int y) { bool e = Is(x + 1, y), o = Is(x - 1, y), u = Is(x, y + 1), s = Is(x, y - 1); return e != o && u != s && (!w.InMap(x, y) || Is(x + (e ? 1 : -1), y + (u ? 1 : -1))); }
             for (int j = 0; j < m; j++) for (int i = 0; i < m; i++)
                 {
-                    int wet = 0, all = 0; for (int y = (j - 1) >> 1; y <= j >> 1; y++) for (int x = (i - 1) >> 1; x <= i >> 1; x++) if (w.InMap(x, y)) { all++; if (Is(x, y)) wet++; }
-                    bool open = wet == all; if (open) for (int y = (j - 2) >> 1; y <= (j + 1) >> 1; y++) for (int x = (i - 2) >> 1; x <= (i + 1) >> 1; x++) if (w.InMap(x, y) && !Is(x, y)) open = false;
-                    int a = i >> 1, b = j >> 1, c = (i + 1) >> 1, d = (j + 1) >> 1, x0 = a, y0 = b; h[j * m + i] = wet == all ? (i & j & 1) == 1 && x0 > 0 && y0 > 0 && x0 < n - 1 && y0 < n - 1 && Nook(x0, y0) ? -.147f : Floor(i, j, open) : wet > 0 ? Bank : (Land(a, b) + Land(c, b) + Land(a, d) + Land(c, d)) / 4;
+                    bool open = true; for (int y = (j - 2) >> 1; open && y <= (j + 1) >> 1; y++) for (int x = (i - 2) >> 1; x <= (i + 1) >> 1; x++) if (w.InMap(x, y) && !Is(x, y)) open = false;
+                    int a = i >> 1, b = j >> 1, c = (i + 1) >> 1, d = (j + 1) >> 1; land[j * m + i] = (Land(a, b) + Land(c, b) + Land(a, d) + Land(c, d)) / 4; floor[j * m + i] = Floor(i, j, open);
                 }
         }
         /// <summary>Abstand jedes Wasserfelds vom Land in Feldern, oder umgekehrt jedes Landfelds vom Wasser.</summary>
@@ -268,13 +265,28 @@ namespace Grenzmark.Art
             return d;
         }
         bool Is(int x, int y) => w.InMap(x, y) && w.Ground[y * w.Size + x] == Ground.Water;
-        float C(int x, int y) => h[Math.Clamp(y, 0, m - 1) * m + Math.Clamp(x, 0, m - 1)];
-        /// <summary>Geländehöhe an beliebiger Stelle: weich zwischen den Stützpunkten, Uferlinien leicht verschlungen.</summary>
+        /// <summary>Weicher Verlauf zwischen den Stützpunkten.</summary>
+        float At(float[] h, float x, float z)
+        {
+            int ix = (int)MathF.Floor(2 * x), iz = (int)MathF.Floor(2 * z); float fx = 2 * x - ix, fz = 2 * z - iz; fx = fx * fx * (3 - 2 * fx); fz = fz * fz * (3 - 2 * fz);
+            int a = Math.Clamp(ix, 0, m - 1), b = Math.Clamp(ix + 1, 0, m - 1), c = Math.Clamp(iz, 0, m - 1) * m, d = Math.Clamp(iz + 1, 0, m - 1) * m; return (h[c + a] * (1 - fx) + h[c + b] * fx) * (1 - fz) + (h[d + a] * (1 - fx) + h[d + b] * fx) * fz;
+        }
+        /// <summary>Anteil des Wassers ringsum, 0 bis 1: halb aus den vier, halb aus den neun nächsten Feldern, das eine hält schmale Bäche offen, das andere rundet die Ufer.</summary>
+        float Share(float x, float z)
+        {
+            int cx = (int)MathF.Floor(x), cz = (int)MathF.Floor(z); bool W(int a, int b) => wet[Math.Clamp(cz + b, 0, n - 1) * n + Math.Clamp(cx + a, 0, n - 1)];
+            int all = 0; for (int b = -1; b <= 1; b++) for (int a = -1; a <= 1; a++) if (W(a, b)) all++; if (all == 0) return 0; if (all == 9) return 1;
+            float u = x - cx - .5f, v = z - cz - .5f, sum = 0; for (int b = -1; b <= 1; b++) for (int a = -1; a <= 1; a++) if (W(a, b)) sum += (Near(a, u) * Near(b, v) + Tent(a, u) * Tent(b, v)) * .5f; return sum;
+        }
+        static float Near(int a, float u) => a == 0 ? .75f - u * u : a < 0 ? .5f * (.5f - u) * (.5f - u) : .5f * (.5f + u) * (.5f + u);
+        static float Tent(int a, float u) => MathF.Max(0, 1 - MathF.Abs(u - a));
+        /// <summary>Geländehöhe an beliebiger Stelle. Die Ufer schwingen in kleinen Buchten und laufen flach aus.</summary>
         public float Height(float x, float z)
         {
-            float wx = 2 * (x + .1f * MathF.Sin(z * 2.3f + x * .7f) + .04f * MathF.Sin(z * 5.1f)), wz = 2 * (z + .1f * MathF.Sin(x * 2.1f - z * .6f) + .04f * MathF.Sin(x * 4.7f));
-            int ix = (int)MathF.Floor(wx), iz = (int)MathF.Floor(wz); float fx = wx - ix, fz = wz - iz; fx = fx * fx * (3 - 2 * fx); fz = fz * fz * (3 - 2 * fz);
-            return (C(ix, iz) * (1 - fx) + C(ix + 1, iz) * fx) * (1 - fz) + (C(ix, iz + 1) * (1 - fx) + C(ix + 1, iz + 1) * fx) * fz;
+            float bx = x + .065f * MathF.Sin(z * 2.3f + x * .7f) + .04f * MathF.Sin(z * 5.1f - x * 1.3f) + .02f * MathF.Sin(z * 11.3f + x * 3.1f), bz = z + .065f * MathF.Sin(x * 2.1f - z * .6f) + .04f * MathF.Sin(x * 4.7f + z * 1.6f) + .02f * MathF.Sin(x * 10.7f - z * 2.7f), s = Share(bx, bz);
+            if (s <= 0) return At(land, x, z); if (s >= 1) return At(floor, x, z);
+            float k = s - Brink + .05f * MathF.Sin(x * 1.3f + z * .4f) * MathF.Sin(z * 1.1f - x * .5f), wide = k < 0 ? flat : .30f, q = MathF.Min(1, MathF.Abs(k) / wide), to = At(k < 0 ? land : floor, x, z);
+            return WaterLevel * (2 * q * q * q - 3 * q * q + 1) - steep * k / MathF.Max(.0001f, MathF.Abs(k)) * wide * (q * q * q - 2 * q * q + q) + to * (3 * q * q - 2 * q * q * q);
         }
         public V3 Normal(float x, float z) { const float e = .12f; return new V3(Height(x - e, z) - Height(x + e, z), 2 * e, Height(x, z - e) - Height(x, z + e)).Normalized(); }
         /// <summary>Bodenart je Feld als Anteile: R Wiese, G Erde, B Nähe zum Meer (Strand), A Wald.</summary>

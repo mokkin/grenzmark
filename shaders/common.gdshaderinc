@@ -14,25 +14,32 @@ global uniform vec3 sunward;     // waagerecht zur Sonne hin; dort ist der Himme
 uniform float studio = 0.0;      // 1 = Symbolbild: gleichmäßiges Licht statt der Tageszeit
 
 // Ebenen in „detail“
-const float NOISE = 0.0; const float WAVES = 1.0;
+const float NOISE = 0.0; const float WAVES = 1.0; const float RIPPLES = 2.0;   // RIPPLES: R Höhe, G/B Neigung, A Lichtnetz (ein Viertel = mittlere Helligkeit)
 // Böden in „hue“ und „form“
 const float WIESE = 0.0; const float TRIFT = 1.0; const float ERDE = 2.0; const float HOF = 3.0; const float WALD = 4.0; const float MATSCH = 5.0; const float SAND = 6.0; const float KIESEL = 7.0; const float ADERN = 21.0;
 // Stoffe, Nummern wie Art.Mat
-const int PLAIN = 0; const int THATCH = 1; const int PLANKS = 4; const int MASONRY = 5; const int CLOTH = 7; const int METAL = 8; const int SKIN = 9; const int ROCK = 12; const int LEAF = 14; const int NEEDLE = 15; const int GLOW = 16; const int FLAG = 18; const int GRASS = 19; const int DIRT = 20; const int WATER = 21; const int SILVER = 22; const int HEWN = 23; const int TIMBER = 24; const int MAIL = 26; const int HAIR = 27; const int OAK = 33; const int SPRUCE = 37; const int HERB = 41; const int BOULDER = 42;
-//                                Plain Thatch Shingle Tile Planks Masonry Plaster Cloth Metal Skin Leather Bark Rock Straw Leaf Needle Glow Fur Flag Grass Dirt Water Silver Hewn Timber Wool Mail Hair Wicker Quilt Pine Birch Fleece, dann Laub: Oak Beech BirchLeaf Maple Spruce PineLeaf Shrub Blades Herb, zuletzt Boulder
-const float LAYER[43] = float[43](0.0, 8.0, 9.0, 10.0, 11.0, 13.0, 15.0, 23.0, 28.0, 29.0, 26.0, 17.0, 20.0, 16.0, 0.0, 0.0, 0.0, 31.0, 23.0, 0.0, 2.0, 0.0, 42.0, 14.0, 12.0, 24.0, 27.0, 30.0, 22.0, 25.0, 18.0, 19.0, 32.0, 33.0, 34.0, 35.0, 36.0, 37.0, 38.0, 39.0, 40.0, 41.0, 42.0);
-const float SCALE[43] = float[43](1.0, 0.70, 0.42, 0.95, 0.62, 0.62, 0.55, 2.4, 1.4, 3.0, 2.2, 1.4, 0.55, 1.1, 1.0, 1.0, 1.0, 2.4, 1.0, 0.8, 0.8, 1.0, 1.0, 1.15, 1.3, 2.2, 5.0, 3.0, 2.4, 2.8, 1.4, 1.2, 3.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0);
-const float BUMP[43] = float[43](0.0, 1.00, 1.00, 1.00, 1.00, 1.00, 0.80, 0.9, 0.5, 0.4, 0.8, 1.2, 1.00, 1.0, 0.5, 0.5, 0.0, 0.8, 0.5, 0.8, 1.0, 0.0, 1.00, 1.00, 1.0, 0.9, 1.0, 0.9, 1.0, 1.0, 1.2, 0.9, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0);
+const int PLAIN = 0; const int THATCH = 1; const int PLANKS = 4; const int MASONRY = 5; const int CLOTH = 7; const int METAL = 8; const int SKIN = 9; const int ROCK = 12; const int LEAF = 14; const int PANE = 15; const int GLOW = 16; const int FLAG = 18; const int GRASS = 19; const int DIRT = 20; const int WATER = 21; const int SILVER = 22; const int HEWN = 23; const int TIMBER = 24; const int MAIL = 26; const int HAIR = 27; const int OAK = 33; const int SPRUCE = 37; const int HERB = 41; const int CROP = 43; const int SHAKE = 44; const int CLAY = 45; const int FELT = 46; const int BOULDER = 42;
+//                                Plain Thatch Shingle Tile Planks Masonry Plaster Cloth Metal Skin Leather Bark Rock Straw Leaf Pane Glow Fur Flag Grass Dirt Water Silver Hewn Timber Wool Mail Hair Wicker Quilt Pine Birch Fleece, dann Laub: Oak Beech BirchLeaf Maple Spruce PineLeaf Shrub Blades Herb, Boulder, Feldfrucht, einzelne Schindel, Tonziegel, Filz
+const float LAYER[47] = float[47](0.0, 8.0, 9.0, 10.0, 11.0, 13.0, 15.0, 23.0, 28.0, 29.0, 26.0, 17.0, 20.0, 16.0, 0.0, 0.0, 0.0, 31.0, 23.0, 0.0, 2.0, 0.0, 42.0, 14.0, 12.0, 24.0, 27.0, 30.0, 22.0, 25.0, 18.0, 19.0, 32.0, 33.0, 34.0, 35.0, 36.0, 37.0, 38.0, 39.0, 40.0, 41.0, 42.0, 50.0, 12.0, 15.0, 24.0);
+const float SCALE[47] = float[47](1.0, 0.70, 0.42, 0.95, 0.62, 0.62, 0.55, 2.4, 1.4, 3.0, 2.2, 1.4, 0.55, 1.1, 1.0, 1.0, 1.0, 2.4, 1.0, 0.8, 0.8, 1.0, 1.0, 1.15, 1.3, 2.2, 5.0, 3.0, 2.4, 2.8, 1.4, 1.2, 3.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.5, 1.1, 1.3);
+const float BUMP[47] = float[47](0.0, 1.00, 1.00, 1.00, 1.00, 1.00, 0.80, 0.9, 0.5, 0.4, 0.8, 1.2, 1.00, 1.0, 0.5, 0.5, 0.0, 0.8, 0.5, 0.8, 1.0, 0.0, 1.00, 1.00, 1.0, 0.9, 1.0, 0.9, 1.0, 1.0, 1.2, 0.9, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.9, 0.7, 1.1);
 // Wie viel von der Buntheit der Aufnahme bleibt; gefärbte Stoffe behalten die Farbe des Modells
-const float VIVID[43] = float[43](0.0, 0.70, 0.80, 0.90, 0.80, 0.90, 0.60, 0.1, 0.2, 0.5, 0.5, 0.9, 0.80, 0.8, 0.0, 0.0, 0.0, 0.2, 0.1, 0.8, 0.9, 0.0, 0.35, 0.90, 0.6, 0.1, 0.2, 0.2, 0.8, 0.1, 0.9, 0.8, 0.3, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.8);
+const float VIVID[47] = float[47](0.0, 0.70, 0.80, 0.90, 0.80, 0.90, 0.60, 0.1, 0.2, 0.5, 0.5, 0.9, 0.80, 0.8, 0.0, 0.0, 0.0, 0.2, 0.1, 0.8, 0.9, 0.0, 0.35, 0.90, 0.6, 0.1, 0.2, 0.2, 0.8, 0.1, 0.9, 0.8, 0.3, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.8, 1.0, 0.35, 0.5, 0.1);
 const vec3 LAMP = vec3(1.0, 0.60, 0.27);
 
 // Umgebungslicht einer Fläche mit der Richtung n (Welt): oben kühler Himmel, unten der warme Widerschein des Bodens
 vec4 dome(vec3 n) {
 	return vec4(mix(sky_below, sky_above, 0.5 + 0.5 * n.y) * (1.0 + 0.35 * dot(n, sunward)), 1.0 - studio);
 }
+// Der Himmel im Spiegel des Wassers: am Horizont heller Dunst, darüber Blau, zur Sonne hin heller
+vec3 heaven(vec3 beam) {
+	return mix(vec3(0.82, 0.88, 0.93), vec3(0.42, 0.60, 0.88), sqrt(clamp(beam.y, 0.0, 1.0))) * (0.25 + 2.2 * dot(sky_above, vec3(0.3, 0.5, 0.2))) * (1.0 + 0.45 * dot(beam, sunward)) * mix(1.0, 0.55, night);
+}
 vec3 fog_at(vec3 w) {
-	return fog_scale > 0.0 ? texture(fog_map, vec2(w.x, -w.z) * fog_scale).rgb : vec3(1.0, 0.0, 0.0);
+	if (fog_scale <= 0.0) return vec3(1.0, 0.0, 0.0);
+	vec2 q = vec2(w.x, -w.z) * fog_scale, e = min(q, 1.0 - q);
+	// Am Kartenrand verliert sich das Land auf einem halben Feld im Dunkeln
+	return texture(fog_map, q).rgb * vec3(smoothstep(-0.10, 0.50, min(e.x, e.y) / fog_scale), 1.0, 1.0);
 }
 float gust(vec3 w, float t) {
 	return sin(t * 1.3 + w.x * 0.35 + w.z * 0.21) * 0.6 + sin(t * 2.9 + w.x * 0.9 - w.z * 0.7) * 0.25;
@@ -63,6 +70,7 @@ vec3 fabric(int id, vec2 uv, out vec3 slope, out float gloss) {
 	slope = vec3(texture(form, at).rg, 1.0);
 	gloss = t.a;
 	vec3 c = t.rgb * t.rgb * 4.0;
+	if (id == DIRT) c /= 0.40 + 0.60 * dot(c, vec3(0.3, 0.6, 0.1));   // Erde: helle Steinchen zurücknehmen
 	return mix(vec3(dot(c, vec3(0.3, 0.55, 0.15))), c, VIVID[id]);
 }
 // Ziehende Wolkenschatten, nachts kaum sichtbar

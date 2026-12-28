@@ -18,7 +18,7 @@ namespace Grenzmark.Art
     }
 
     /// <summary>Oberfläche; bestimmt Textur und Glanz. Reihenfolge wie die Felder in common.gdshaderinc, höchstens 63.</summary>
-    public enum Mat : byte { Plain, Thatch, Shingle, Tile, Planks, Masonry, Plaster, Cloth, Metal, Skin, Leather, Bark, Rock, Straw, Leaf, Needle, Glow, Fur, Flag, Grass, Dirt, Water, Silver, Hewn, Timber, Wool, Mail, Hair, Wicker, Quilt, Pine, Birch, Fleece, Oak, Beech, BirchLeaf, Maple, Spruce, PineLeaf, Shrub, Blades, Herb, Boulder }
+    public enum Mat : byte { Plain, Thatch, Shingle, Tile, Planks, Masonry, Plaster, Cloth, Metal, Skin, Leather, Bark, Rock, Straw, Leaf, Pane, Glow, Fur, Flag, Grass, Dirt, Water, Silver, Hewn, Timber, Wool, Mail, Hair, Wicker, Quilt, Pine, Birch, Fleece, Oak, Beech, BirchLeaf, Maple, Spruce, PineLeaf, Shrub, Blades, Herb, Boulder, Crop, Shake, Clay, Felt }
 
     /// <summary>Farbe samt Oberfläche.</summary>
     public struct Rgb
@@ -31,7 +31,7 @@ namespace Grenzmark.Art
             // Naturstoffe: weniger bunt und dunkler, als man sie mischt; (Entsättigung, Helligkeit)
             var (mute, dim) = m switch
             {
-                Mat.Leaf or Mat.Needle or Mat.Grass => (.24f, .70f), Mat.Thatch or Mat.Straw => (.42f, .74f), Mat.Tile or Mat.Shingle => (.34f, .84f), Mat.Masonry or Mat.Rock => (.15f, .74f), Mat.Plaster or Mat.Hewn => (.22f, .84f),
+                Mat.Leaf or Mat.Grass => (.24f, .70f), Mat.Thatch or Mat.Straw => (.42f, .74f), Mat.Tile or Mat.Shingle => (.34f, .84f), Mat.Masonry or Mat.Rock => (.15f, .74f), Mat.Plaster or Mat.Hewn => (.22f, .84f),
                 Mat.Planks or Mat.Timber or Mat.Bark or Mat.Pine or Mat.Birch or Mat.Wicker => (.2f, .88f), Mat.Fur or Mat.Fleece or Mat.Hair or Mat.Leather => (.18f, .92f), Mat.Cloth or Mat.Wool or Mat.Quilt => (.12f, .92f), Mat.Metal or Mat.Mail => (.2f, .94f), _ => (0f, 1f)
             };
             float l = .3f * R + .55f * G + .15f * B; R = (R + (l - R) * mute) * dim; G = (G + (l - G) * mute) * dim; B = (B + (l - B) * mute) * dim;
@@ -110,9 +110,35 @@ namespace Grenzmark.Art
             for (int i = 0; i < nx; i++) for (int j = 0; j < nz; j++) { float u = i / (float)nx, v = j / (float)nz, u2 = (i + 1f) / nx, v2 = (j + 1f) / nz; void Corner(float a, float b) => Put(T(f(a, b)), Dir(N(a, b)), c(a, b), Auto); Corner(u, v); Corner(u, v2); Corner(u2, v2); Corner(u, v); Corner(u2, v2); Corner(u2, v); }
             return this;
         }
+        /// <summary>Ebenes Stück einer Deckung (Schindel, Schiefer, Brett) mit eigener Lage der Maserung; die Ecken laufen reihum, lay verschiebt den Ausschnitt.</summary>
+        public void Shake(V3[] p, (float u, float v)[] uv, V3 n, Rgb c, float lay)
+        {
+            bool turn = V3.Dot(V3.Cross(p[1] - p[0], p[2] - p[0]), n) < 0; void Corner(int i) => Put(T(p[i]), Dir(n), c, (uv[i].u + lay, uv[i].v + lay * 2.7f)); for (int i = 1; i + 1 < p.Length; i++) { Corner(0); if (turn) { Corner(i + 1); Corner(i); } else { Corner(i); Corner(i + 1); } }
+        }
+        /// <summary>Gewölbter Streifen a–b (unten) nach d–c (oben), auf der Seite von a mit der Normalen na, auf der von b mit nb.</summary>
+        public void Shake(V3 a, V3 b, V3 c, V3 d, V3 na, V3 nb, Rgb col, (float u, float v) ua, (float u, float v) ub, (float u, float v) uc, (float u, float v) ud, float lay)
+        {
+            Lay L((float u, float v) q) => (q.u + lay, q.v + lay * 2.7f); bool turn = V3.Dot(V3.Cross(b - a, c - a), na + nb) < 0; void Three(V3 p, V3 q, V3 r, V3 np, V3 nq, V3 nr, Lay up, Lay uq, Lay ur) { Put(T(p), Dir(np), col, up); if (turn) { Put(T(r), Dir(nr), col, ur); Put(T(q), Dir(nq), col, uq); } else { Put(T(q), Dir(nq), col, uq); Put(T(r), Dir(nr), col, ur); } }
+            Three(a, b, c, na, nb, nb, L(ua), L(ub), L(uc)); Three(a, c, d, na, nb, na, L(ua), L(uc), L(ud));
+        }
+        /// <summary>Fläche über einem Punktgitter: flache Übergänge werden weich schattiert, Kanten bleiben Kanten. facing zeigt grob nach außen, uv gibt die Lage der Oberfläche in Feldern, closed schließt die letzte Spalte an die erste an.</summary>
+        public MeshData Mantle(V3[,] p, Func<int, int, Rgb> c, V3 facing, Func<int, int, (float, float)> uv, float crease = .72f, bool closed = false)
+        {
+            int a = p.GetLength(0) - 1, b = p.GetLength(1) - 1; var n = new V3[a, b]; var sum = new V3(0, 0, 0); for (int i = 0; i < a; i++) for (int j = 0; j < b; j++) { n[i, j] = V3.Cross(p[i + 1, j + 1] - p[i, j], p[i, j + 1] - p[i + 1, j]); sum += n[i, j]; }
+            bool turn = V3.Dot(sum, facing) < 0; for (int i = 0; i < a; i++) for (int j = 0; j < b; j++) n[i, j] = V3.Dot(n[i, j], n[i, j]) < 1e-16f ? new V3(0, 0, 0) : n[i, j].Normalized() * (turn ? -1 : 1);
+            for (int i = 0; i < a; i++) for (int j = 0; j < b; j++)
+                {
+                    var o = n[i, j]; if (V3.Dot(o, o) < .5f) continue;
+                    void Corner(int r, int s) { var m = new V3(0, 0, 0); for (int x = r - 1; x <= r; x++) for (int e = s - 1; e <= s; e++) { int y = closed ? (e + b) % b : e; if (x >= 0 && y >= 0 && x < a && y < b && V3.Dot(n[x, y], o) > crease) m += n[x, y]; } Put(T(p[r, s]), Dir(m).Normalized(), c(r, s), uv(r, s)); }
+                    if (turn) { Corner(i, j); Corner(i + 1, j + 1); Corner(i + 1, j); Corner(i, j); Corner(i, j + 1); Corner(i + 1, j + 1); } else { Corner(i, j); Corner(i + 1, j); Corner(i + 1, j + 1); Corner(i, j); Corner(i + 1, j + 1); Corner(i, j + 1); }
+                }
+            return this;
+        }
         void Quad(V3 a, V3 b, V3 c, V3 d, V3 inside, Rgb col) { Tri(a, b, c, inside, col); Tri(a, c, d, inside, col); }
         /// <summary>Fügt ein anderes Netz verschoben an.</summary>
         public void Add(MeshData o, V3 by) { for (int i = 0; i < o.Pos.Count; i++) Put(o.Pos[i] + by, o.Nor[i], o.Col[i], o.Uv[i]); }
+        /// <summary>Setzt ein fertiges Teil um yaw Grad gedreht an die Stelle at; Rundung und Lage der Oberfläche bleiben erhalten.</summary>
+        public void Turn(MeshData o, V3 at, float yaw) { float a = yaw * MathF.PI / 180, k = MathF.Cos(a), s = MathF.Sin(a); V3 R(V3 p) => new V3(p.X * k + p.Z * s, p.Y, -p.X * s + p.Z * k); for (int i = 0; i < o.Pos.Count; i++) Put(T(R(o.Pos[i]) + at), Dir(R(o.Nor[i])).Normalized(), o.Col[i], o.Uv[i]); }
 
         /// <summary>Quader, Ursprung mittig auf der Unterseite; top verjüngt die Oberseite.</summary>
         public MeshData Box(float w, float h, float d, Rgb c, float top = 1)
@@ -164,6 +190,8 @@ namespace Grenzmark.Art
         /// <summary>Dreieckige Wand (Giebel) in der Ebene z, beidseitig sichtbar.</summary>
         public MeshData Triangle(V3 a, V3 b, V3 c, V3 inside, Rgb col) { Tri(a, b, c, inside, col); return this; }
 
+        /// <summary>Dreieck einer Geländefläche: Normale und Farbe je Ecke, die Oberfläche liegt von oben darauf.</summary>
+        public MeshData Patch(V3 a, V3 b, V3 c, V3 na, V3 nb, V3 nc, Rgb ca, Rgb cb, Rgb cc) { void On(V3 p, V3 n, Rgb k) => Put(T(p), Dir(n).Normalized(), k, (p.X, p.Z)); On(a, na, ca); On(b, nb, cb); On(c, nc, cc); return this; }
         /// <summary>Glatte Hülle aus einer Fläche F(u, t), u und t von 0 bis 1, Farbe je Ecke; Vorderseite zeigt von der Mitte weg.</summary>
         public MeshData Hull(int nu, int nt, Func<float, float, V3> F, Func<float, float, Rgb> C)
         {
@@ -384,17 +412,29 @@ namespace Grenzmark.Art
         }
         /// <summary>
         /// Zweigkarte: beginnt am Fuß, läuft in Richtung dir und hängt um droop ihrer Länge durch; die Ränder liegen um fold tiefer als die Mittelrippe.
-        /// tile ist der Ausschnitt der Laublage (Stiel unten), light die Lichtrichtung und shade die Farbe an einem Punkt. Einseitig, foliage.gdshader zeichnet beide Seiten.
+        /// slim ist die Breite am Fuß im Verhältnis zu der an der Spitze, tile der Ausschnitt der Laublage (Stiel unten), light die Lichtrichtung und shade die Farbe an einem Punkt. Einseitig, foliage.gdshader zeichnet beide Seiten.
         /// </summary>
-        public MeshData Spray(V3 foot, V3 dir, V3 side, float len, float wide, (float u, float v, float w, float h) tile, Func<V3, V3> light, Func<V3, Rgb> shade, float droop = 0, float fold = 0, int seg = 1)
+        public MeshData Spray(V3 foot, V3 dir, V3 side, float len, float wide, (float u, float v, float w, float h) tile, Func<V3, V3> light, Func<V3, Rgb> shade, float droop = 0, float fold = 0, int seg = 1, float slim = 1)
         {
             var up = V3.Cross(side, dir).Normalized(); if (up.Y < 0) up = up * -1; int cols = fold > 0 ? 2 : 1; var p = new V3[(seg + 1) * (cols + 1)]; var uv = new (float, float)[p.Length];
             for (int i = 0; i <= seg; i++) for (int j = 0; j <= cols; j++)
                 {
-                    float t = i / (float)seg, e = j * 2f / cols - 1; int k = i * (cols + 1) + j; p[k] = foot + dir * (len * t * (1 - .25f * droop * t)) - up * (droop * len * t * t * .6f + fold * wide * .5f * MathF.Abs(e)) + side * (e * wide * .5f); uv[k] = (tile.u + tile.w * (e + 1) * .5f, tile.v + tile.h * (1 - t));
+                    float t = i / (float)seg, e = j * 2f / cols - 1; int k = i * (cols + 1) + j; p[k] = foot + dir * (len * t * (1 - .25f * droop * t)) - up * (droop * len * t * t * .6f + fold * wide * .5f * MathF.Abs(e)) + side * (e * wide * .5f * (slim + (1 - slim) * t)); uv[k] = (tile.u + tile.w * (e + 1) * .5f, tile.v + tile.h * (1 - t));
                 }
             void Corner(int k) { var q = p[k]; Put(T(q), Dir(light(q)).Normalized(), shade(q), uv[k]); }
             for (int i = 0; i < seg; i++) for (int j = 0; j < cols; j++) { int a = i * (cols + 1) + j, b = a + 1, c = b + cols + 1, d = a + cols + 1; Corner(a); Corner(b); Corner(c); Corner(a); Corner(c); Corner(d); }
+            return this;
+        }
+        /// <summary>Gewölbte Scheibe mit einem Ausschnitt der Laublage, von oben gesehen: Kohlköpfe, Blattrosetten, Kronen von Ranken. shape nennt Halbmesser und Höhe je Ring, vom Scheitel zum Rand.</summary>
+        public MeshData Dish(V3 at, float r, float high, (float u, float v, float w, float h) tile, Func<V3, Rgb> shade, float turn, int n, params (float q, float h)[] shape)
+        {
+            V3 On(int i, int k) { float a = k * 6.28318f / n + turn; return at + new V3(MathF.Cos(a) * shape[i].q * r, shape[i].h * high, MathF.Sin(a) * shape[i].q * r); }
+            void Corner(int i, int k)
+            {
+                float a = k * 6.28318f / n, q = shape[i].q * .5f; int o = Math.Max(0, i - 1), u = Math.Min(shape.Length - 1, i + 1); float fall = (shape[o].h - shape[u].h) * high / MathF.Max(.001f, (shape[u].q - shape[o].q) * r); var p = On(i, k);
+                Put(T(p), Dir(i == 0 ? new V3(0, 1, 0) : new V3(MathF.Cos(a + turn) * fall, 1, MathF.Sin(a + turn) * fall).Normalized()), shade(p), (tile.u + tile.w * (.5f + q * MathF.Cos(a)), tile.v + tile.h * (.5f - q * MathF.Sin(a))));
+            }
+            for (int i = 0; i + 1 < shape.Length; i++) for (int k = 0; k < n; k++) { Corner(i, k); Corner(i + 1, k + 1); Corner(i + 1, k); if (shape[i].q > 0) { Corner(i, k); Corner(i, k + 1); Corner(i + 1, k + 1); } }
             return this;
         }
         /// <summary>Tuch, das im Wind weht: Aufhängung bei u = 0, Länge entlang +X (oder abwärts, wenn hängend). Freie Tücher drehen sich um ihren Mast in den Wind (common.gdshaderinc).</summary>

@@ -3,18 +3,15 @@ render_mode diffuse_lambert, specular_disabled, cull_disabled, alpha_to_coverage
 #include "common.gdshaderinc"
 varying vec3 world;
 varying flat int id;
-varying float shade;
 uniform float decor = 0.0;
 // Wie weit sich der Bewuchs im Wind neigt: Bäume 1, Getreide viel mehr
 uniform float sway = 1.0;
-// Höhe, ab der der Bewuchs ganz im Licht steht: Bäume 1.1, Korn und Gemüse weit darunter
-uniform float crown = 1.1;
 // Frisch angelegtes Feld: Boden, Stangen und Zaun stehen schon, der Bewuchs steckt noch so tief in der Erde
 uniform float sunk = 0.0;
 
 void vertex() {
 	id = int(COLOR.a * 255.0 / 4.0 + 0.25);
-	bool leaf = id >= OAK && id <= HERB || id == LEAF || id == NEEDLE;
+	bool leaf = id >= OAK && id <= HERB || id == CROP;
 	if (id == 0 || leaf || id == GRASS) VERTEX.y -= sunk;
 	if (decor > 0.0) VERTEX *= 1.0 - smoothstep(0.1, 0.45, fog_at(MODEL_MATRIX[3].xyz).g);
 	vec3 base = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -26,16 +23,13 @@ void vertex() {
 		float far = min(length(VERTEX.xz), 1.0) + 0.15 * k, w = 0.6 + 0.4 * g;
 		VERTEX += far * w * vec3(0.012 * sin(TIME * 2.9 + dot(base, vec3(2.1, 1.3, 1.7))), 0.022 * sin(TIME * 2.3 + dot(base, vec3(1.9, 0.7, 2.6))), 0.012 * sin(TIME * 3.4 + dot(base, vec3(1.3, 2.2, 2.0))));
 	}
-	if (id == LEAF) UV *= 0.5;                        // einfache Laubkarten zeigen einen Buchenzweig
-	if (id == NEEDLE) UV = vec2(UV.y * 0.5, 1.0 - UV.x);
-	shade = smoothstep(-0.05, crown, VERTEX.y);
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
 void fragment() {
 	vec3 f = fog_at(world);
 	float seen = f.r * f.r;
-	bool leaf = id >= OAK && id <= HERB || id == LEAF || id == NEEDLE;
+	bool leaf = id >= OAK && id <= HERB || id == CROP;
 	vec3 grain = vec3(1.0), n = FRONT_FACING ? NORMAL : -NORMAL;   // das Licht folgt der Krone, von beiden Seiten gleich
 	float cover = 1.0;
 	if (leaf) {
@@ -49,7 +43,6 @@ void fragment() {
 		grain = t.rgb * t.rgb * 4.0;
 		vec2 s = texture(form, at).rg * 2.0 - 1.0;
 		n = normalize(n + (TANGENT * s.x + BINORMAL * s.y) * 0.55);
-		if (id == LEAF || id == NEEDLE) grain *= 0.58 + 0.46 * shade;
 	} else if (id > 0) {
 		vec3 slope; float gloss;
 		grain = fabric(id, UV, slope, gloss);
