@@ -32,14 +32,14 @@ namespace Grenzmark.Art
             {
                 torso = cut; hem = cut switch { "kittel" or "kittelschurz" => .125f, "robe" or "kleid" => -.06f, "rock" => .085f, "kaftan" => .02f, "wams" => .175f, "kette" => .15f, _ => .185f };
                 int from = B.Pos.Count; B.Wear(Stock(cut), O, Dye(cloth, trim, belt ?? Strapped, extra), false, skirt ? p => p.Y < .345f : (Func<V3, bool>)null);
-                // Lange Gewänder hängen in vier Bahnen am Gürtel; im Sattel folgt der Schoß den Beinen
+                // Lange Gewänder hängen in vier zweigliedrigen Bahnen am Gürtel; im Sattel folgt der Schoß den Beinen
                 if (hem < .11f && M.Rig.Horse < 0 && !Astride) { drape = M.Rig.Count; if (O == M.Rig.Man) { M.Rig.Skirt = drape; M.Rig.Hem = hem; } else { M.Rig.MateSkirt = drape; M.Rig.MateHem = hem; } foreach (var h in Rig.Hinge) M.Rig.Add(h.X, h.Y, h.Z); for (int i = from; i < B.Pos.Count; i++) if (B.Pos[i].Y < .341f) { var w = Hanging(B.Pos[i]); B.Skin[i] = ((byte)w.a, (byte)w.b, w.w); } }
                 B.Lining(from, .45f, p => p.Y < hem + .13f); return this;
             }
             /// <summary>Reiter: vor dem Anziehen gesetzt, weil das Pferd erst danach entsteht.</summary>
             public static bool Astride { set => riding = value; get => riding; } [ThreadStatic] static bool riding;
             /// <summary>Stoffbahnen, an denen eine Stelle unterhalb des Gürtels hängt.</summary>
-            (int a, int b, float w) Hanging(V3 p) { float u = MathF.Atan2(p.X / .088f, (p.Z - .010f) / .064f) * 2 / MathF.PI - .5f; if (u < 0) u += 4; int i = Math.Min(3, (int)u); return (drape + i, drape + (i + 1) % 4, Step(.10f, .90f, u - i)); }
+            (int a, int b, float w) Hanging(V3 p) { float u = MathF.Atan2(p.X / .088f, (p.Z - .010f) / .064f) * 2 / MathF.PI - .5f; if (u < 0) u += 4; int i = Math.Min(3, (int)u), low = drape + (p.Y < Rig.Fold ? 4 : 0); return (low + i, low + (i + 1) % 4, Step(.10f, .90f, u - i)); }
             /// <summary>Brustpanzer, Lamellen oder Lederharnisch über dem Kleid; under schaut durch die Armlöcher.</summary>
             public Folk Armor(string cut, Rgb plate, Rgb trim, Rgb belt, Rgb under) { shell = cut; plated = .23f; B.Wear(Stock(cut), O, Dye(plate, trim, belt, under)); return this; }
             // ---- Beine

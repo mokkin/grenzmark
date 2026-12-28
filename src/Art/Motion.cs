@@ -99,7 +99,7 @@ namespace Grenzmark.Art
         /// <summary>Hüfte steht so viel höher als in der Ruhelage des Netzes, dass die Sohlen den Boden berühren.</summary>
         const float Lift = .08f, Sole = .036f; internal const float Feet = .74f;
         static V3 Slim(V3 p, float fix) { float a = MathF.Abs(p.X), x = a < .155f ? a * .7f : .1085f + (a - .155f) * .95f; return P(Lerp(p.X < 0 ? -x : x, p.X, fix), p.Y, p.Z); }
-        void Man(Rig r, int o, in Xf root, Stance s, in Extra e, float two = 0, float capeBase = 3, float feet = Feet)
+        void Man(Rig r, int o, in Xf root, Stance s, in Extra e, float two = 0, float capeBase = 3, float feet = Feet, float floor = float.NaN)
         {
             if (Dead < 0 && o == r.Man) { alive = s; alive.Hip += e.Hip; alive.HipP += e.HipP; alive.HipY += e.HipY; alive.HipR += e.HipR; alive.ChestP += e.ChestP; alive.ChestY += e.ChestY; alive.ChestR += e.ChestR; alive.HeadP += e.HeadP; alive.HeadY += e.HeadY; if (feet > .9f) { alive.FootR.X /= Feet; alive.FootL.X /= Feet; } lived = true; }
             s.R = Slim(s.R, s.Fix); s.L = Slim(s.L, s.Fix); s.FootR.X *= feet; s.FootL.X *= feet;
@@ -115,7 +115,7 @@ namespace Grenzmark.Art
                 var pole = Lead(Xf.Rot(0, (turn + s.HipY + e.HipY) * .5f).Dir(P(side * .12f, 0, 1)), i == 0 ? s.KR : s.KL); Bend(a, t, (J[l + 1] - J[l]).Length(), (J[l + 2] - J[l + 1]).Length(), pole, out var k, out var f, out var ax); ax *= -1;
                 Skin[l] = Bone(a, k, ax, J[l], J[l + 1], P(1, 0, 0)); Skin[l + 1] = Bone(k, f, ax, J[l + 1], J[l + 2], P(1, 0, 0)); knee[i] = k; ankle[i] = f; var fo = Xf.Rot(toe, turn); fo.O = f; Skin[l + 2] = fo * Xf.Move(J[l + 2] * -1);
             }
-            Drape(r, o, hs, root);
+            Drape(r, o, hs, root, float.IsNaN(floor) ? root.O.Y : floor);
             // Arme: rechts zuerst, bei Zweihandwaffen greift links auf denselben Schaft
             V3 rg = carryAlong.At(s.R) + e.R, rd = carryAlong.Dir(s.RD), lg = carryAlong.At(s.L) + e.L, ld = carryAlong.Dir(s.LD); if (two != 0)
             {
@@ -125,42 +125,77 @@ namespace Grenzmark.Art
             }
             Arm(r, o, 1, cs, rg, rd, V3.Dot(flag, flag) > 0 ? carryAlong.Dir(flag) : default, carryAlong.Dir(s.ER)); Arm(r, o, -1, cs, lg, ld, two != 0 ? default : carryAlong.Dir(s.LU), carryAlong.Dir(s.EL));
             // Umhang: oben liegt er am Rücken, unten hängt er lotrecht und nicht durch Hüfte und Beine; Fahrtwind und Trägheit heben ihn. Winkel gegen die Lotrechte
-            float back = s.HipP + s.ChestP + e.HipP + e.ChestP, seat = s.HipP + e.HipP; var dn = root.Inv().Dir(P(0, -1, 0)); float plumb = Math.Clamp(MathF.Atan2(-dn.Z, -dn.Y) * 57.3f, -60, 60) * S01(.35f, .85f, root.Y.Y), h = MathF.Min(Dt, .05f) / 2, air = go * (3.5f + 15 * run), stir = Sin(Time * (.9f + .7f * go) + Rnd(3)), flap = Sin(Time * (1.3f + .9f * go) + Rnd(4));
-            float low1 = back + capeBase * .7f, low2 = seat + (capeBase > 10 ? capeBase * 1.35f : capeBase); if (!caped) { caped = true; cape = low1 + 1; cape2 = low2 + 1; capeV = capeV2 = 0; } for (int k = 0; k < 2; k++)
+            float back = s.HipP + s.ChestP + e.HipP + e.ChestP, seat = s.HipP + e.HipP; var dn = root.Inv().Dir(P(0, -1, 0)); float erect = S01(.35f, .85f, root.Y.Y), plumb = Math.Clamp(MathF.Atan2(-dn.Z, -dn.Y) * 57.3f, -60, 60) * erect, h = MathF.Min(Dt, .05f) / 2, air = go * (3.5f + 15 * run), stir = Sin(Time * (.9f + .7f * go) + Rnd(3)), flap = Sin(Time * (1.3f + .9f * go) + Rnd(4));
+            float low1 = back + capeBase * .7f - 5 * (1 - erect), low2 = seat + (capeBase > 10 ? capeBase * 1.35f : capeBase) - 14 * (1 - erect); if (!caped) { caped = true; cape = low1 + 1; cape2 = low2 + 1; capeV = capeV2 = 0; } for (int k = 0; k < 2; k++)
             {
                 capeV += ((MathF.Max(low1 + capeBase * .3f, plumb) + .6f * air + (1.2f + 3 * go) * stir - cape) * 90 - capeV * 11) * h; cape += capeV * h; if (cape < low1) { cape = low1; capeV = MathF.Max(0, capeV); }
                 capeV2 += ((MathF.Max(low2, plumb) + 1.25f * air + (1.5f + 6.5f * go) * flap - cape2) * 46 - capeV2 * 5.5f) * h; cape2 += capeV2 * h; if (cape2 < low2) { cape2 = low2; capeV2 = MathF.Max(0, capeV2); }
             }
-            Skin[o + Bones.Cape] = cs * Xf.Rot(cape - back).Around(G(Bones.Cape)); Skin[o + Bones.Cape2] = Skin[o + Bones.Cape] * Xf.Rot(Math.Clamp(cape2 - cape, -75, 60), 0, (2 + 2 * go) * Sin(Time * .9f + Rnd(5))).Around(G(Bones.Cape2)); Skin[o + Bones.Extra] = Skin[o + Bones.HandR];
+            Skin[o + Bones.Cape] = cs * Xf.Rot(cape - back).Around(G(Bones.Cape)); if (!float.IsNaN(floor))
+            {
+                // Beim Sturz breitet sich der Umhang auf dem Boden aus
+                float yy = root.Y.Y, zy = root.Z.Y, a = MathF.Sqrt(yy * yy + zy * zy), c = MathF.Max(0, (root.At(Skin[o + Bones.Cape].At(G(Bones.Cape2))).Y - floor - .02f) / .39f); if (a > .4f && c < a)
+                { float mid = MathF.Atan2(zy, yy) * 57.3f, arc = MathF.Acos(c / a) * 57.3f; if (MathF.Abs(cape2 - mid) < arc) { cape2 = Lerp(cape2, mid + arc < 125 ? mid + arc : mid - arc, 1 - MathF.Exp(-55 * Dt)); capeV2 *= .5f; } }
+            }
+            Skin[o + Bones.Cape2] = Skin[o + Bones.Cape] * Xf.Rot(Math.Clamp(cape2 - cape, -75, 95), 0, (2 + 2 * go) * Sin(Time * .9f + Rnd(5))).Around(G(Bones.Cape2)); Skin[o + Bones.Extra] = Skin[o + Bones.HandR];
             for (int i = o; i < o + Bones.Man; i++) Skin[i] = root * Skin[i];
         }
-        readonly V3[] knee = new V3[2], ankle = new V3[2]; readonly float[] hang = new float[32]; int draped;
+        readonly V3[] knee = new V3[2], ankle = new V3[2]; readonly float[] hang = new float[48]; int draped;
         /// <summary>
-        /// Langes Gewand: Jede der vier Bahnen hängt am Gürtel nach unten, wird von Knien und Schienbeinen gestoßen und schwingt träge nach.
-        /// Gerechnet wird im Raum der Hüfte, so liegt der Stoff in jeder Haltung richtig an.
+        /// Langes Gewand: Jede der vier Bahnen hängt am Gürtel nach unten und knickt auf Kniehöhe. Schenkel, Knie und Schienbeine stoßen sie an, sie schwingt träge nach
+        /// und legt sich auf den Boden, statt hineinzuragen. Gerechnet wird im Raum der Hüfte, so liegt der Stoff in jeder Haltung richtig an.
         /// </summary>
-        void Drape(Rig r, int o, in Xf hips, in Xf root)
+        void Drape(Rig r, int o, in Xf hips, in Xf root, float floor)
         {
-            bool mate = o != r.Man; int q = mate ? r.MateSkirt : r.Skirt; if (q < 0) return; int m = mate ? 16 : 0, flagged = mate ? 2 : 1; float hem = mate ? r.MateHem : r.Hem; bool fresh = (draped & flagged) == 0; draped |= flagged; var inv = hips.Inv(); var down = inv.Dir(root.Inv().Dir(P(0, -1, 0))).Normalized(); float up = S01(.35f, .85f, root.Y.Y);
-            float gp = Math.Clamp(MathF.Atan2(-down.Z, -down.Y) * 57.3f, -42, 42) * up, gr = Math.Clamp(MathF.Atan2(down.X, -down.Y) * 57.3f, -30, 30) * up; float h = MathF.Min(Dt, .05f) / 3; Span<float> push = stackalloc float[8];
+            bool mate = o != r.Man; int q = mate ? r.MateSkirt : r.Skirt; if (q < 0) return; int m = mate ? 24 : 0, flagged = mate ? 2 : 1; float hem = mate ? r.MateHem : r.Hem, below = Rig.Fold - hem; const float Upper = Rig.Belt - Rig.Fold, Deg = 180 / MathF.PI; bool fresh = (draped & flagged) == 0; draped |= flagged;
+            var inv = hips.Inv(); var all = root * hips; float size = all.Y.Length(); var down = P(-all.X.Y, -all.Y.Y, -all.Z.Y) * (1 / size); float up = S01(.35f, .85f, -down.Y), gp = Math.Clamp(MathF.Atan2(-down.Z, -down.Y) * Deg, -110, 110), gr = Math.Clamp(MathF.Atan2(down.X, -down.Y) * Deg, -30, 30) * up, h = MathF.Min(Dt, .05f) / 3, rush = fresh ? 1 : 1 - MathF.Exp(-55 * Dt);
+            // Winkel nach außen, mit dem der Stoff von (w, y) aus gerade noch außen an einer Rundung vorbeikommt, und wie weit es bis dahin ist
+            static float Past(float w, float y, float cw, float cy, float rad, out float reach) { float dx = cw - w, dy = y - cy, d = MathF.Sqrt(dx * dx + dy * dy); if (d <= rad) { reach = 0; return MathF.Atan2(dx, dy) * Deg + 90; } reach = MathF.Sqrt(d * d - rad * rad); return (MathF.Atan2(dx, dy) + MathF.Asin(rad / d)) * Deg; }
+            static float Turned(float a) => a > 180 ? a - 360 : a < -180 ? a + 360 : a;
+            float upright = MathF.Sqrt(down.Y * down.Y + down.Z * down.Z), mid = MathF.Atan2(-down.Z, -down.Y) * Deg; gp *= S01(.15f, .5f, upright);
+            // Kein Stoff unter dem Boden: aus dem verbotenen Bogen heraus zur nächsten Seite, die die Beine frei lassen
+            float Rest(float turn, V3 at, float len, float roll, float sign, float least, float gap)
+            {
+                float c = MathF.Max(0, ((all.At(at).Y - floor) / size - gap - len * MathF.Sin(roll / Deg) * down.X) / (len * MathF.Cos(roll / Deg))); if (upright < .4f || c >= upright) return turn; float arc = MathF.Acos(c / upright) * Deg; if (MathF.Abs(Turned(turn - mid)) >= arc) return turn;
+                float outer = mid + sign * arc, inner = mid - sign * arc; bool far = sign * outer < 135, close = sign * inner >= least - 10; return far && (!close || MathF.Abs(outer - turn) < MathF.Abs(inner - turn)) ? outer : inner;
+            }
+            // Liegt die Figur auf der Seite, legt sich der Stoff seitwärts auf den Boden
+            float Laid(float roll, V3 at, float len, float turn, float side)
+            {
+                float c = MathF.Max(-.3f, ((all.At(at).Y - floor) / size - .010f - MathF.Max(0, side * .05f * down.X)) / len), k = MathF.Cos(turn / Deg) * down.Y + MathF.Sin(turn / Deg) * down.Z, a; if (upright >= .4f) k = MathF.Max(k, -MathF.Max(0, c)); a = MathF.Sqrt(down.X * down.X + k * k); if (c >= a) return roll;
+                float free = MathF.Atan2(-down.X, k) * Deg, arc = MathF.Acos(Math.Clamp(-c / a, -1, 1)) * Deg, off = Turned(roll - free); return MathF.Abs(off) <= arc + .01f ? roll : Math.Clamp(Turned(free + MathF.Sign(off) * arc), -55, 55);
+            }
+            Span<float> push = stackalloc float[8];
             for (int i = 0; i < 4; i++)
             {
-                int near = i < 2 ? 0 : 1; bool front = i == 0 || i == 3; float side = i < 2 ? 1 : -1, lead = 0, wide = 0; for (int l = 0; l < 2; l++)
+                int near = i < 2 ? 0 : 1; bool front = i == 0 || i == 3; float side = i < 2 ? 1 : -1, sign = front ? -1 : 1, from = front ? .060f : .040f, lead = -25, wide = 0; for (int l = 0; l < 2; l++)
                 {
-                    V3 k = inv.At(knee[l]), f = inv.At(ankle[l]); float share = l == near ? 1 : .55f; void Touch(V3 p, float rad, ref float lead, ref float wide) { float dy = MathF.Max(.05f, .345f - p.Y), z = front ? p.Z + rad - .064f : -.060f - p.Z + rad; lead = MathF.Max(lead, MathF.Atan2(z, dy) * 57.3f * share); if (l == near) wide = MathF.Max(wide, MathF.Atan2(side * p.X + rad - .106f, dy) * 57.3f); }
-                    if (k.Y > hem) Touch(k, front ? .050f : .040f, ref lead, ref wide); if (f.Y < hem && k.Y > hem) f = V3.Mix(k, f, (k.Y - hem) / (k.Y - f.Y)); Touch(f, front ? .047f : .024f, ref lead, ref wide);
+                    V3 k = inv.At(knee[l]), f = inv.At(ankle[l]), t = V3.Mix(P(k.X, .31f, 0), k, .5f); for (int n = 0; n < 3; n++)
+                    {
+                        var p = n == 0 ? t : n == 1 ? k : f; float rad = front ? n == 0 ? .052f : n == 1 ? .050f : .047f : n == 0 ? .050f : n == 1 ? .040f : .026f, a = Past(from, Rig.Belt, -sign * p.Z, p.Y, rad, out float reach); if (reach > Upper) a *= a > 0 ? MathF.Max(.45f, 1 - (reach - Upper) * 5) : 1;
+                        if (l == near) lead = MathF.Max(lead, a); else if (a > 0) lead = MathF.Max(lead, a * .55f); if (l == near && n > 0 && reach < Upper + below) wide = MathF.Max(wide, MathF.Atan2(side * p.X + rad - .106f, MathF.Max(.05f, reach)) * Deg);
+                    }
                 }
-                push[i] = front ? MathF.Min(lead * 1.10f, 58) : MathF.Min(lead * .9f, 44); push[i + 4] = MathF.Min(wide, 40);
+                push[i] = MathF.Min(lead, 112); push[i + 4] = MathF.Min(wide, 40);
             }
             for (int i = 0; i < 4; i++)
             {
-                bool front = i == 0 || i == 3; float side = i < 2 ? 1 : -1, stir = up * ((1.1f + 2.6f * go) * Sin(Time * (.55f + .5f * go) + Rnd(3) + .19f * i)), pitch = gp + up * go * (3.5f + 10 * run) + stir, roll = gr + .8f * stir;
-                // Der Stoff ist rundum einer: Was vorn hinausgedrückt wird, fehlt hinten
-                pitch += front ? .22f * push[i == 0 ? 1 : 2] : -.22f * push[i == 1 ? 0 : 3]; int s = m + i * 4; if (fresh) { hang[s] = pitch; hang[s + 2] = roll; hang[s + 1] = hang[s + 3] = 0; }
-                for (int k = 0; k < 3; k++) { hang[s + 1] += (62 * (pitch - hang[s]) - 5.2f * hang[s + 1]) * h; hang[s] += hang[s + 1] * h; hang[s + 3] += (62 * (roll - hang[s + 2]) - 5.2f * hang[s + 3]) * h; hang[s + 2] += hang[s + 3] * h; }
-                float kp = front ? -push[i] : push[i]; if (front ? hang[s] > kp : hang[s] < kp) { float old = hang[s]; hang[s] = Lerp(old, kp, fresh ? 1 : 1 - MathF.Exp(-55 * Dt)); if (Dt > 0) hang[s + 1] = Lerp(hang[s + 1], (hang[s] - old) / Dt, .35f); }
-                float kr = side * push[i + 4]; if (push[i + 4] > 0 && side * hang[s + 2] < push[i + 4]) { hang[s + 2] = Lerp(hang[s + 2], kr, fresh ? 1 : 1 - MathF.Exp(-55 * Dt)); hang[s + 3] *= .6f; }
-                Skin[q + i] = root * hips * Xf.Rot(hang[s], 0, hang[s + 2]).Around(Rig.Hinge[i]);
+                int near = i < 2 ? 0 : 1, s = m + i * 6; bool front = i == 0 || i == 3; float side = i < 2 ? 1 : -1, sign = front ? -1 : 1, phase = Time * (.55f + .5f * go) + Rnd(3) + .19f * i, stir = up * (1.1f + 2.6f * go) * Sin(phase), late = up * (1.6f + 4 * go) * Sin(phase - .12f), air = up * go * (3.5f + 10 * run), roll = gr + .8f * stir, lean = front ? 0 : 4.4f;
+                // Der Stoff ist rundum einer: Was vorn hinausgedrückt wird, fehlt hinten; wer sitzt, sitzt auf seinem Kleid
+                float pull = MathF.Max(0, push[front ? i == 0 ? 1 : 2 : i == 1 ? 0 : 3]), tug = up * (.22f * pull + (front ? 0 : 50 * S01(62, 98, pull))), pitch = gp + air + stir - sign * tug, low = gp + 1.7f * air + late - sign * tug; if (fresh) { hang[s] = pitch; hang[s + 2] = roll; hang[s + 4] = low; hang[s + 1] = hang[s + 3] = hang[s + 5] = 0; }
+                for (int k = 0; k < 3; k++) { hang[s + 1] += (62 * (pitch - hang[s]) - 5.2f * hang[s + 1]) * h; hang[s] += hang[s + 1] * h; hang[s + 3] += (62 * (roll - hang[s + 2]) - 5.2f * hang[s + 3]) * h; hang[s + 2] += hang[s + 3] * h; hang[s + 5] += (70 * (low + .16f * (hang[s] - low) - hang[s + 4]) - 5.6f * hang[s + 5]) * h; hang[s + 4] += hang[s + 5] * h; }
+                void Shove(int n, float to) { float old = hang[n]; hang[n] = Lerp(old, to, rush); if (Dt > 0) hang[n + 1] = Lerp(hang[n + 1], (hang[n] - old) / Dt, .35f); }
+                float least = push[i] - lean; if (sign * hang[s] < least) Shove(s, sign * least);                 float laid = Rest(hang[s], Rig.Hinge[i], Upper, hang[s + 2], sign, least, .018f); if (laid != hang[s]) Shove(s, laid);
+                float kr = push[i + 4]; if (kr > 0 && side * hang[s + 2] < kr) { hang[s + 2] = Lerp(hang[s + 2], side * kr, rush); hang[s + 3] *= .6f; } laid = Laid(hang[s + 2], Rig.Hinge[i], Upper + below * MathF.Abs(down.X), hang[s], side); if (laid != hang[s + 2]) Shove(s + 2, laid);
+                var top = Xf.Rot(hang[s], 0, hang[s + 2]).Around(Rig.Hinge[i]);
+                // Untere Hälfte ab dem Knick: wieder an Knie und Schienbein vorbei, soweit sie reicht
+                float a = (sign * hang[s] + lean) / Deg, cw = (front ? .060f : .040f) + Upper * MathF.Sin(a), cy = Rig.Belt - Upper * MathF.Cos(a), need = -45; for (int l = 0; l < 2; l++)
+                {
+                    V3 k = inv.At(knee[l]), f = inv.At(ankle[l]); float kw = -sign * k.Z, fw = -sign * f.Z, dw = fw - kw, dy = f.Y - k.Y, ow = kw - cw, oy = k.Y - cy, qa = dw * dw + dy * dy, qb = ow * dw + oy * dy, qc = ow * ow + oy * oy - below * below, root2 = qb * qb - qa * qc, share = l == near ? 1 : .55f; float end = root2 <= 0 ? 0 : Math.Clamp((-qb + MathF.Sqrt(root2)) / qa, 0, 1);
+                    float g, reach; if (ow * ow + oy * oy > .0036f) { g = Past(cw, cy, kw, k.Y, front ? .046f : .036f, out reach); if (reach < below) need = MathF.Max(need, g > 0 ? g * share : l == near ? g : -45); } if (end > 0) { g = Past(cw, cy, kw + dw * end, k.Y + dy * end, front ? .044f : .024f, out _); need = MathF.Max(need, g > 0 ? g * share : l == near ? g : -45); }
+                }
+                need = MathF.Min(need, 125); if (sign * hang[s + 4] < need) Shove(s + 4, sign * need); laid = Rest(hang[s + 4], top.At(Rig.Hinge[i + 4]), below, hang[s + 2], sign, need, .008f); if (laid != hang[s + 4]) Shove(s + 4, laid);
+                Skin[q + i] = all * top; Skin[q + 4 + i] = Skin[q + i] * Xf.Rot(hang[s + 4] - hang[s]).Around(Rig.Hinge[i + 4]);
             }
         }
         /// <summary>Vorgegebene Richtung eines Gelenks tritt an die Stelle der Regel, so weit sie reicht.</summary>
@@ -534,7 +569,7 @@ namespace Grenzmark.Art
             Heft(st, out float tip, out float butt); V3 Sink(V3 was, V3 to, V3 hand) { var d = Stance.Slerp(was.Normalized(), to.Normalized(), flat); float h = MathF.Max(0, fall.At(hand).Y - .02f); d.Y = Math.Clamp(d.Y, -h / tip, h / butt); return inv.Dir(d.Normalized()); }
             if (st == Style.Spear || st == Style.Sword || st == Style.Harpoon || st == Style.Throw || st == Style.Lance || st == Style.Mace) { s.LD = inv.Dir(Stance.Slerp(from.LD.Normalized(), sky, flat)); var side = inv.Dir(P(.3f, 0, .95f)); s.LU = V3.Mix(V3.Mix(from.LU, V3.Cross(s.LD, P(0, 1, 0)), into), side - s.LD * V3.Dot(side, s.LD), flat); } else if (st == Style.Bow) { s.LU = default; s.LD = Sink(from.LD, last.Dir(end.LD), s.L); }
             if (st != Style.Bow) s.RD = Sink(from.RD, last.Dir(end.RD), s.R);
-            float g = go; go = 0; Man(r, o, root * fall, s, e, 0, 1); go = g; int x = o + Bones.Extra; var h = Skin[o + (st == Style.Bow ? Bones.HandL : Bones.HandR)];
+            float g = go; go = 0; Man(r, o, root * fall, s, e, 0, 1, floor: 0); go = g; int x = o + Bones.Extra; var h = Skin[o + (st == Style.Bow ? Bones.HandL : Bones.HandR)];
             if (st == Style.Bow || st == Style.Cross) Skin[x] = h * Xf.Id.Scaled(.001f).Around(r.Joint[x]);
             else if (st == Style.Flail) { var m = h; m.O = h.At(Bones.Grip + P(0, 0, .5f)); Skin[x] = m * Xf.Rot(0, 34 * flat, 0) * Xf.Move(r.Joint[x] * -1); }
             else if (st == Style.Harpoon || st == Style.Throw || st == Style.Gun) { var m = h; m.O = h.At(Bones.Grip); Skin[x] = m * Xf.Move(r.Joint[x] * -1); if (st == Style.Gun) Rod(o, m, 0); }
