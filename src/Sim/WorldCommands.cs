@@ -8,7 +8,7 @@ namespace Grenzmark.Sim
         /// <summary>Führt einen Befehl aus. Alles wird geprüft – Befehle können von fremden Rechnern stammen.</summary>
         public void Execute(Command c)
         {
-            if (c.Player >= Players.Length) return;
+            if (c.Type == Cmd.Renew) { Renew(c.Arg); return; } if (c.Player >= Players.Length) return;
             var p = Players[c.Player];
             if (!p.Active || p.Defeated || p.Raider && (c.Type == Cmd.ToAi || c.Type == Cmd.ToHuman)) return;
             int max = Size * One - 1;
@@ -26,10 +26,10 @@ namespace Grenzmark.Sim
                 case Cmd.Build: DoBuild(c, p); return;
                 case Cmd.Tax: if (c.Arg < TaxHalves.Length) p.Tax = c.Arg; return;
                 case Cmd.Ration: if (c.Arg < RationHalves.Length) p.Ration = c.Arg; return;
-                case Cmd.Tribute: if (Setup.Rules > 4) Tribute(p, c.Target, c.Arg, c.X); return;
-                case Cmd.Bell: if (Setup.Rules > 6 && !p.Raider) Toll(p, c.Arg == 1); return;
+                case Cmd.Tribute: if (Rules > 4) Tribute(p, c.Target, c.Arg, c.X); return;
+                case Cmd.Bell: if (Rules > 6 && !p.Raider) Toll(p, c.Arg == 1); return;
                 case Cmd.Summon: if (Setup.Raid && !p.Raider) p.Eager = c.Arg == 1 && !fighting; return;
-                case Cmd.Signal: if (Setup.Rules > 7 && !p.Raider) Point(p, FMath.Clamp(c.X, 0, max), FMath.Clamp(c.Y, 0, max), c.Target); return;
+                case Cmd.Signal: if (Rules > 7 && !p.Raider) Point(p, FMath.Clamp(c.X, 0, max), FMath.Clamp(c.Y, 0, max), c.Target); return;
             }
             // Der Befehl selbst bleibt, wie er kam: Am Verlauf erkennen Rechner, ob sie dasselbe erlebt haben
             int cx = FMath.Clamp(c.X, 0, max), cy = FMath.Clamp(c.Y, 0, max); if (cx != c.X || cy != c.Y) c = new Command { Type = c.Type, Player = c.Player, Ids = c.Ids, X = cx, Y = cy, Target = c.Target, Arg = c.Arg, Append = c.Append };
@@ -38,7 +38,7 @@ namespace Grenzmark.Sim
             if (group.Count == 0) return;
             // Wer einen neuen Auftrag bekommt, kehrt nach der Entwarnung nicht zum alten zurück
             foreach (var e in group) if (e.Fled) { e.Fled = false; e.Job = Order.Idle; e.JobAt = 0; }
-            if (Setup.Rules > 4)
+            if (Rules > 4)
             {
                 if (c.Append && Links(c.Type) && group.Exists(e => e.IsUnit)) { Link(c, group); return; }
                 if (Links(c.Type) && !(c.Type == Cmd.Hold && c.Arg == 0) || c.Type == Cmd.Stop) { var now = new Errand { Type = c.Type, X = c.X, Y = c.Y, Target = c.Target, Arg = c.Arg }; foreach (var e in group) if (e.IsUnit) { Forget(e); e.Stage = now; } }
@@ -57,20 +57,20 @@ namespace Grenzmark.Sim
                 case Cmd.AttackMove:
                     var units = group.FindAll(e => e.IsUnit); bool attack = c.Type == Cmd.AttackMove;
                     if (units.Exists(e => e.IsShip)) { Voyage(units.FindAll(e => e.IsShip), c.X, c.Y, attack); units.RemoveAll(e => e.IsShip); }
-                    Deploy(units, c.X, c.Y, attack, Setup.Rules > 4 && c.Target > 0 ? (c.Target - 1) & 1023 : -1, null);
+                    Deploy(units, c.X, c.Y, attack, Rules > 4 && c.Target > 0 ? (c.Target - 1) & 1023 : -1, null);
                     break;
                 case Cmd.Form:
-                    if (Setup.Rules < 5 || c.Arg > (byte)Ranks.Loose) return; FallIn(group, (Ranks)c.Arg);
+                    if (Rules < 5 || c.Arg > (byte)Ranks.Loose) return; FallIn(group, (Ranks)c.Arg);
                     break;
                 case Cmd.Patrol:
-                    if (Setup.Rules < 5) return; Rounds(group, c.X, c.Y);
+                    if (Rules < 5) return; Rounds(group, c.X, c.Y);
                     break;
                 case Cmd.Hold:
-                    if (Setup.Rules < 3) return;
+                    if (Rules < 3) return;
                     foreach (var e in group) if (e.IsUnit) { if (c.Arg == 0) e.Watch = Watch.None; else Hold(e); }
                     break;
                 case Cmd.Guard:
-                    if (Setup.Rules < 3) return; Patrol(group.FindAll(e => e.IsUnit), c.X, c.Y, c.Arg, p.Team);
+                    if (Rules < 3) return; Patrol(group.FindAll(e => e.IsUnit), c.X, c.Y, c.Arg, p.Team);
                     break;
                 case Cmd.Attack:
                     // Pech in Brand schießen: eigenes wie fremdes, nur mit Brandpfeilen
@@ -90,7 +90,12 @@ namespace Grenzmark.Sim
                     break;
                 case Cmd.Unload:
                     foreach (var e in group) if (e.Relic != 0 || e.Kind == Kind.Abbey) { Yield(e); if (e.IsUnit) SetOrder(e, Order.Idle, 0, e.X, e.Y); }
-                    foreach (var e in group) if (Manned(e.Kind) && e.Crew != null) { if (target != null && target.Inside == e.Id) { if (e.Owner == p.Id || Commands(p.Id, target)) StepOut(e, target); } else { e.Empty = e.Crew.Count > 0; e.EmptyOf = e.Owner == p.Id ? -1 : p.Id; } }
+                    foreach (var e in group) if (Manned(e.Kind) && e.Crew != null)
+                        {
+                            // Arg 3: oben hinaus auf den Wehrgang
+                            bool up = Rules > 8 && c.Arg == 3; if (up && !Aloft(e, c.X, c.Y)) continue;
+                            if (target != null && target.Inside == e.Id) { if (e.Owner == p.Id || Commands(p.Id, target)) { if (up) StepUp(e, target); else StepOut(e, target); } } else { e.Empty = e.Crew.Count > 0; e.Above = up; e.EmptyOf = e.Owner == p.Id ? -1 : p.Id; }
+                        }
                     // Schiffe: Arg 1 = an dieser Küste an Land gehen, 2 = dort im Angriff weiter, 0 = gleich hier
                     var used = new List<(int, int)>(); foreach (var e in group) if (e.IsShip && e.Crew != null && e.Crew.Count > 0) Land(e, c.Arg == 0 ? -1 : c.X, c.Y, c.Arg == 2, used);
                     foreach (var e in group)
@@ -107,7 +112,7 @@ namespace Grenzmark.Sim
                     if (target != null && target.Kind == Kind.Abbey && target.Built && TeamOf(target.Owner) == p.Team) foreach (var e in group) if (e.Relic != 0) SetOrder(e, Order.Enshrine, target.Id, target.X, target.Y);
                     if (Trades(target) && TeamOf(target.Owner) == p.Team) Dispatch(group, target);
                     if (target != null && target.IsUnit && TeamOf(target.Owner) == p.Team)
-                    { foreach (var e in group) if (e.Kind == Kind.Healer && e != target && e.Relic == 0) SetOrder(e, Order.Heal, target.Id, target.X, target.Y); return; }
+                    { foreach (var e in group) if (e.Kind == Kind.Healer && e != target && e.Relic == 0) SetOrder(e, Order.Heal, target.Id, target.X, target.Y); else if (Mends(e, target)) SetOrder(e, Order.Repair, target.Id, target.X, target.Y); return; }
                     if (target == null || !target.IsBuilding || TeamOf(target.Owner) != p.Team) return;
                     if (target.Kind == Kind.Harbor || target.Kind == Kind.Weir)
                     {
@@ -139,7 +144,7 @@ namespace Grenzmark.Sim
                     break;
                 case Cmd.Rally:
                     // Auf eines der ausgewählten Gebäude selbst gezeigt: Sammelpunkt aufheben, Neue bleiben wieder vor der Tür stehen
-                    bool home = Setup.Rules > 1 && group.Contains(target);
+                    bool home = Rules > 1 && group.Contains(target);
                     foreach (var e in group)
                         if (e.IsBuilding && TrainsOf(e.Kind).Length > 0) { e.HasRally = !home; e.RallyX = c.X; e.RallyY = c.Y; e.RallyTarget = target != null && !home ? target.Id : 0; }
                     break;
@@ -197,17 +202,17 @@ namespace Grenzmark.Sim
             // Auf die Mauer: Schützen und Fußvolk verteilen sich auf dem Wehrgang, alle anderen bleiben davor
             if (units.Exists(e => WantUp(e, gx, gy) == 1))
             {
-                var climbers = units.FindAll(e => ClimbOf(e) != Climb.None); units.RemoveAll(e => ClimbOf(e) != Climb.None); var deck = DeckSpots(gx >> 10, gy >> 10, climbers.Count);
+                var climbers = units.FindAll(e => ClimbOf(e) != Climb.None); units.RemoveAll(e => ClimbOf(e) != Climb.None); var deck = DeckSpots(gx >> 10, gy >> 10, climbers.Count, team);
                 for (int i = 0; i < climbers.Count; i++) { var (x, y) = deck[i % deck.Count]; Go(climbers[i], x * One + 512, y * One + 512); }
             }
-            if (Setup.Rules > 4 && give == null && MarchOff(units, gx, gy, attack, face, out int rear, out int front) && units.Count > 0) { gx = FMath.Clamp(gx - (int)((long)rear * FMath.Cos(front) >> 10), 0, Size * One - 1); gy = FMath.Clamp(gy - (int)((long)rear * FMath.Sin(front) >> 10), 0, Size * One - 1); }
+            if (Rules > 4 && give == null && MarchOff(units, gx, gy, attack, face, out int rear, out int front) && units.Count > 0) { gx = FMath.Clamp(gx - (int)((long)rear * FMath.Cos(front) >> 10), 0, Size * One - 1); gy = FMath.Clamp(gy - (int)((long)rear * FMath.Sin(front) >> 10), 0, Size * One - 1); }
             int mx = 0, my = 0; foreach (var e in units) { mx += e.X >> 10; my += e.Y >> 10; }
             var spots = Formation(gx >> 10, gy >> 10, units.Count, team, units.Count == 0 ? -1 : mx / units.Count, units.Count == 0 ? -1 : my / units.Count); var yard = new List<(int, int)>();
             for (int i = 0; i < units.Count; i++)
             {
                 int x = units.Count == 1 ? gx : spots[i].Item1 * One + 512, y = units.Count == 1 ? gy : spots[i].Item2 * One + 512;
                 // Ein Marsch auf ein Gebäude behält sein Ziel, sonst zieht das Gerät um die halbe Burg herum
-                if (Setup.Rules > 1 && Engine(units[i]) && (!attack || Paths.Passable(x >> 10, y >> 10, team))) { var (a, b) = Park(x >> 10, y >> 10, team, yard, units[i].X >> 10, units[i].Y >> 10); if (a != x >> 10 || b != y >> 10) { x = a * One + 512; y = b * One + 512; } }
+                if (Rules > 1 && Engine(units[i]) && (!attack || Paths.Passable(x >> 10, y >> 10, team))) { var (a, b) = Park(x >> 10, y >> 10, team, yard, units[i].X >> 10, units[i].Y >> 10); if (a != x >> 10 || b != y >> 10) { x = a * One + 512; y = b * One + 512; } }
                 Go(units[i], x, y);
             }
         }
@@ -225,7 +230,7 @@ namespace Grenzmark.Sim
             Pay(p.Id, cost);
             if (k == Kind.Drawbridge) { var moat = Get(Occ[c.Y * Size + c.X]); moat.Dead = true; Occ[c.Y * Size + c.X] = 0; }
             var b = AddBuilding(k, p.Id, c.X, c.Y, false, c.Target >= 1 && c.Target <= 4 ? c.Target - 1 : -1); if (k == Kind.Wonder) Raise(Ev.WonderBegun, b.X, b.Y, p.Id, Kind.Wonder, $"{p.Name} beginnt mit dem Bau eines Wunders: {Defs.WonderNames[(int)p.Faction]}.");
-            if (Setup.Rules > 4)
+            if (Rules > 4)
             {
                 // Bezahlt und abgesteckt wird sofort, gebaut der Reihe nach
                 var site = new Errand { Type = Cmd.Assist, Target = b.Id, X = b.X, Y = b.Y, Linked = c.Append, Site = true, Men = builders };
@@ -242,7 +247,7 @@ namespace Grenzmark.Sim
         /// <summary>So viele Plätze rund um ein Feld; nx, ny: wo die Gruppe gerade steht, wenn das für die Seite von Belang ist.</summary>
         List<(int, int)> Formation(int tx, int ty, int count, int team, int nx = -1, int ny = -1)
         {
-            var l = new List<(int, int)>(); if (Setup.Rules > 1 && Muster(tx, ty, count, team, l, nx, ny)) return l;
+            var l = new List<(int, int)>(); if (Rules > 1 && Muster(tx, ty, count, team, l, nx, ny)) return l;
             for (int r = 0; r < 14 && l.Count < count; r++)
                 for (int y = ty - r; y <= ty + r; y++) for (int x = tx - r; x <= tx + r; x++)
                         if ((Math.Abs(x - tx) == r || Math.Abs(y - ty) == r) && l.Count < count && Paths.Passable(x, y, team)) l.Add((x, y));

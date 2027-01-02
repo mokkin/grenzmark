@@ -15,7 +15,7 @@ namespace Grenzmark.Art
         static readonly int[] DX = { 1, -1, 0, 0 }, DY = { 0, 0, 1, -1 };
         public const float WallTop = 1.22f, GateTop = 1.62f, BastionTop = 1.78f, PitDepth = .62f;
         /// <summary>Boden der Plattform auf dem Wachturm.</summary>
-        public const float TowerTop = 1.84f;
+        public const float TowerTop = 2.42f;
         static readonly (float X, float Y, float Z, float W)[] onTower = Round(5, .43f), onFortress =
         {
             (0, 1.84f, 1.49f, 0), (-.47f, 1.84f, 1.47f, -14), (.47f, 1.84f, 1.47f, 14), (1.38f, 1.37f, .05f, 90), (-1.38f, 1.37f, .05f, -90), (0, 1.37f, -1.38f, 180),
@@ -33,7 +33,7 @@ namespace Grenzmark.Art
         public static float Standing(World w, float x, float y)
         {
             int tx = (int)MathF.Floor(x), ty = (int)MathF.Floor(y); if (!w.InMap(tx, ty)) return 0; var b = w.Get(w.Occ[ty * w.Size + tx]); if (b == null) return 0;
-            if (b.Kind != Kind.Stair) return b.Def.Deck ? DeckOf(b.Kind) : 0;
+            if (b.Kind != Kind.Stair) return b.Def.Deck ? DeckOf(b.Kind) : World.Keeps(b.Kind) ? Sill(w, b, x, y) : 0;
             float t = b.Facing == 0 ? x - tx : b.Facing == 1 ? 1 - x + tx : b.Facing == 2 ? y - ty : 1 - y + ty; return Rise(w, b) * MathF.Min(1, MathF.Max(0, t * 1.08f));
         }
         static float Rise(World w, Entity stair) { var b = At(w, stair.TX + DX[stair.Facing], stair.TY + DY[stair.Facing]); return b != null && b.Def.Deck ? DeckOf(b.Kind) : WallTop; }
@@ -56,7 +56,7 @@ namespace Grenzmark.Art
         public static (int form, float yaw) Shape(World w, Entity e)
         {
             int x = e.TX, y = e.TY, f = 0;
-            bool Deck(int a, int b) { var o = At(w, a, b); return o != null && o.IsBuilding && o.Def.Deck; }
+            bool Deck(int a, int b) { var o = At(w, a, b); return o != null && o.IsBuilding && (o.Def.Deck || Joins(w, o.Kind)); }
             bool Stairs(int d) { var o = At(w, x + DX[d], y + DY[d]); return o != null && o.Kind == Kind.Stair && o.Facing == (d ^ 1); }
             bool Pit(int a, int b) { var o = At(w, a, b); return o != null && (o.Kind == Kind.Moat || o.Kind == Kind.Drawbridge); }
             // Ecken in der Reihenfolge ++, -+, +-, --
@@ -74,7 +74,7 @@ namespace Grenzmark.Art
                     }
                 case Kind.Gate:
                     {
-                        bool Side(int d) { var o = At(w, x + DX[d], y + DY[d]); return o != null && o.IsBuilding && (o.Def.Deck || o.Kind == Kind.Palisade || o.Kind == Kind.Tower); }
+                        bool Side(int d) { var o = At(w, x + DX[d], y + DY[d]); return o != null && o.IsBuilding && (o.Def.Deck || o.Kind == Kind.Palisade || World.Keeps(o.Kind)); }
                         // Die Mauer gibt die Richtung vor; steht das Tor frei oder an einer Ecke, entscheidet der Spieler
                         int ns = (Side(2) ? 1 : 0) + (Side(3) ? 1 : 0), ew = (Side(0) ? 1 : 0) + (Side(1) ? 1 : 0); bool turn = ns != ew ? ns > ew : e.Wish == 0 || e.Wish == 1;
                         // Gedreht liegt die rechte Seite des Modells im Süden, die linke im Norden

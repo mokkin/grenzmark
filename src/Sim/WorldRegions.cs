@@ -58,6 +58,8 @@ namespace Grenzmark.Sim
         /// </summary>
         int WayOut(Entity b)
         {
+            // In der Mauer grenzt ein Turm an Hof und Vorfeld: Da zählt nicht, was größer ist, sondern wo die Tür liegt
+            if (Tied(b)) return 0;
             int best = b.HasRally ? RegionAt(b.RallyX >> 10, b.RallyY >> 10) : 0; if (best != 0 && Borders(b.TX, b.TY, b.Size, best)) return best;
             best = 0; for (int y = b.TY - 1; y <= b.TY + b.Size; y++) for (int x = b.TX - 1; x <= b.TX + b.Size; x++) if (InMap(x, y)) { int id = region[y * Size + x]; if (regionSize[id] > regionSize[best]) best = id; }
             return best;

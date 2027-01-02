@@ -26,7 +26,7 @@ namespace Grenzmark.Sim
         {
             var men = group.FindAll(e => Watches(e)); if (men.Count == 0) return; tiles = FMath.Clamp(tiles, GuardMin, GuardMax); int radius = tiles * One; var ships = men.FindAll(e => e.IsShip); men.RemoveAll(e => e.IsShip);
             if (ships.Count > 0) { Voyage(ships, cx, cy, false); foreach (var e in ships) Ward(e, e.DestX, e.DestY); }
-            var deck = men.FindAll(e => WantUp(e, cx, cy) == 1); if (deck.Count > 0) { men.RemoveAll(e => deck.Contains(e)); var up = DeckSpots(cx >> 10, cy >> 10, deck.Count); for (int i = 0; i < deck.Count; i++) { var (x, y) = up[i % up.Count]; Go(deck[i], x, y); } }
+            var deck = men.FindAll(e => WantUp(e, cx, cy) == 1); if (deck.Count > 0) { men.RemoveAll(e => deck.Contains(e)); var up = DeckSpots(cx >> 10, cy >> 10, deck.Count, TeamOf(deck[0].Owner)); for (int i = 0; i < deck.Count; i++) { var (x, y) = up[i % up.Count]; Go(deck[i], x, y); } }
             if (men.Count == 0) return;
             int mx = 0, my = 0; foreach (var e in men) { mx += e.X >> 10; my += e.Y >> 10; }
             // Nicht weiter auseinander, als dass einer dem anderen helfen kann: Wenige bleiben näher an der Mitte
@@ -72,7 +72,7 @@ namespace Grenzmark.Sim
         /// <summary>Geht auf ein Geschütz in der Nähe los, wenn es nicht bewacht wird.</summary>
         void Rouse(Entity e)
         {
-            if (e.Fled) return; bool idle = e.Order == Order.Idle; if (!idle && e.Order != Order.Gather && e.Order != Order.Return && e.Order != Order.Build && e.Order != Order.Work || e.Up || e.Climb > 0 || e.Hp * 3 < e.MaxHp) return;
+            if (e.Fled) return; bool idle = e.Order == Order.Idle; if (!idle && e.Order != Order.Gather && e.Order != Order.Return && e.Order != Order.Build && e.Order != Order.Work && e.Order != Order.Repair || e.Up || e.Climb > 0 || e.Hp * 3 < e.MaxHp) return;
             Entity engine = null; int bd = (idle ? Alarm : Toil) + 1; Around(e.X, e.Y, bd, u => { if ((u.Def.Tags & Tag.Siege) == 0 || u.Up || !Hostile(e.Owner, u.Owner)) return; int d = DistTo(e.X, e.Y, u); if (d < bd && InReach(e, u, d)) { bd = d; engine = u; } }); if (engine == null) return;
             int foes = 0, own = 0; Around(engine.X, engine.Y, 5 * One, u => { bool siege = (u.Def.Tags & Tag.Siege) != 0; if (Hostile(e.Owner, u.Owner)) { if (u.IsMilitary && !siege && u.Kind != Kind.Healer && u.Kind != Kind.Scout) foes++; } else if (TeamOf(u.Owner) == TeamOf(e.Owner) && !siege) own += u.IsMilitary ? 3 : 1; });
             if (own > foes * 3) Defend(e, engine);
@@ -96,7 +96,7 @@ namespace Grenzmark.Sim
             if (there && t.IsBuilding && (o == Order.Gather || o == Order.Work) && Employ(e, t)) return;
             if (o == Order.Gather) { if (there && !t.IsBuilding) StartGather(e, t); else NextNode(e); return; }
             if (o == Order.Return) { GoReturn(e); return; }
-            if (o == Order.Build && there) { SetOrder(e, Order.Build, t.Id, t.X, t.Y); return; }
+            if (o == Order.Build && there || o == Order.Repair && Mends(e, t)) { SetOrder(e, o, t.Id, t.X, t.Y); return; }
             if (FMath.Dist(e.X, e.Y, e.HomeX, e.HomeY) > One) SetOrder(e, Order.Move, 0, e.HomeX, e.HomeY); else SetOrder(e, Order.Idle, 0, e.X, e.Y);
         }
     }

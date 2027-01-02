@@ -87,8 +87,8 @@ static partial class Program
         }
         Console.WriteLine("Spielstände");
         {
-            byte[] Bytes(int rules) { var g = new SaveGame { Setup = Setup(2, 3, MapType.Heide), Slot = 1 }; g.Setup.Rules = rules; g.Turns.Add(new System.Collections.Generic.List<Command> { new Command { Type = Cmd.Build, X = 5, Target = 2 } }); var ms = new MemoryStream(); g.Write(ms); return ms.ToArray(); }
-            var now = Bytes(GameSetup.Latest); var old = Bytes(1); Check(BitConverter.ToInt32(now, 4) == Protocol.Version && BitConverter.ToInt32(old, 4) == Protocol.Oldest, "Ein alter Stand wird auch wieder als alter gespeichert"); var back = SaveGame.Read(new MemoryStream(now)); Check(back.Setup.Rules == GameSetup.Latest && back.Turns[0][0].Target == 2, "Neuer Stand: neue Regeln, Richtung bleibt erhalten");
+            byte[] Bytes(int rules) { var g = new SaveGame { Setup = Setup(2, 3, MapType.Heide), Slot = 1 }; g.Setup.Rules = rules; g.Turns.Add(new System.Collections.Generic.List<Command> { new Command { Type = Cmd.Build, X = 5, Target = 2 } }); var ms = new MemoryStream(); g.Write(ms, rules); return ms.ToArray(); }
+            var now = Bytes(GameSetup.Latest); var old = Bytes(1); Check(BitConverter.ToInt32(now, 4) == Protocol.Version && BitConverter.ToInt32(old, 4) == Protocol.Oldest, "Am Anfang der Datei steht, wie sie aufgebaut ist"); var back = SaveGame.Read(new MemoryStream(now)); Check(back.Setup.Rules == GameSetup.Latest && back.Turns[0][0].Target == 2, "Neuer Stand: neue Regeln, Richtung bleibt erhalten");
             Check(SaveGame.Read(new MemoryStream(old)).Setup.Rules == 1, "Stand aus 0.9: Regeln von damals"); now[4] = 7; bool refused = false; try { SaveGame.Read(new MemoryStream(now)); } catch (InvalidDataException) { refused = true; } Check(refused, "Noch ältere werden abgelehnt");
         }
         Console.WriteLine("Computergegner");

@@ -19,14 +19,18 @@ namespace Grenzmark.Sim
         int run;
         long[] heap = new long[1024];
         int count;
-        static readonly int[] DX = { 1, -1, 0, 0, 1, 1, -1, -1 }, DY = { 0, 0, 1, -1, 1, -1, 1, -1 };
+        internal static readonly int[] DX = { 1, -1, 0, 0, 1, 1, -1, -1 }, DY = { 0, 0, 1, -1, 1, -1, 1, -1 };
 
         /// <summary>Felder je Ebene.</summary>
         public int Area => n * n;
-        const int LadderCost = 170, RopeCost = 200, RampCost = 40, LadderWait = 19, RopeWait = 10, RampWait = 5;
+        const int LadderCost = 170, RopeCost = 200, RampCost = 40, LadderWait = 19, RopeWait = 10, RampWait = 5, SpiralCost = 30;
+        /// <summary>Ab hier Türme und Festen: je Team neun Werte, die acht Richtungen, in denen unten die Tür liegt, und einer für ein Feld ohne Tür.</summary>
+        const int Keep = 10, Sides = 9;
+        /// <summary>Wert für ein Feld im Turm dieses Teams; door: Richtung zum Feld vor der Tür, −1 = keine.</summary>
+        internal static byte KeepOf(int team, int door) => (byte)(Keep + Sides * team + (door < 0 ? Sides - 1 : door));
 
         /// <summary>
-        /// deck: 0 nichts, 1 Wehrgang, 2..5 Treppe, die nach +x, −x, +y, −y ansteigt.
+        /// deck: 0 nichts, 1 Wehrgang, 2..5 Treppe, die nach +x, −x, +y, −y ansteigt, ab 10 das Innere eines Turms oder einer Feste, siehe KeepOf.
         /// ramp: 0 nichts, sonst steht hier ein angelegter Belagerungsturm: 1 + Richtung zur Mauer + 4 · Team.
         /// queue: wie viele am Aufgang auf diesem Bodenfeld anstehen. Je mehr, desto eher lohnt eine Leiter daneben.
         /// </summary>
@@ -34,6 +38,13 @@ namespace Grenzmark.Sim
         { n = size; this.block = block; this.deck = deck; this.ramp = ramp; this.queue = queue; int m = n * n * 2; g = new int[m]; parent = new int[m]; stamp = new int[m]; closed = new int[m]; }
 
         public int Deck(int x, int y) => x < 0 || y < 0 || x >= n || y >= n ? 0 : deck[y * n + x];
+        /// <summary>Liegt dieses Feld im Inneren eines Turms oder einer Feste, durch die der Wehrgang führt?</summary>
+        public bool Indoors(int x, int y) => Deck(x, y) >= Keep;
+        /// <summary>Steht dieses Feld dem Team oben offen? Mauern und Treppen jedem, der hinaufgelangt, Türme und Festen nur den eigenen Leuten.</summary>
+        public bool Treads(int x, int y, int team) { int k = Deck(x, y); return k > 0 && (k < Keep || (k - Keep) / Sides == team); }
+        /// <summary>Richtung zum Feld vor der Tür, −1 = keine.</summary>
+        static int DoorOf(int k) { int d = k < Keep ? -1 : (k - Keep) % Sides; return d == Sides - 1 ? -1 : d; }
+        static int Back(int d) => d < 4 ? d ^ 1 : d ^ 3;
 
         /// <summary>Führt von diesem Bodenfeld ein Belagerungsturm des Teams in Richtung d auf die Mauer?</summary>
         public bool Ramp(int x, int y, int d, int team) => team >= 0 && x >= 0 && y >= 0 && x < n && y < n && ramp[y * n + x] == 1 + d + 4 * team;
@@ -57,13 +68,13 @@ namespace Grenzmark.Sim
 
         /// <summary>
         /// Weg zum Rechteck (reach = erlaubter Feldabstand). Unerreichbar: Weg zum nächstgelegenen Feld, complete=false.
-        /// up: beginnt auf dem Wehrgang; goalUp: 1 Ziel liegt oben, 0 unten, -1 gleichgültig.
+        /// up: beginnt auf dem Wehrgang; goalUp: 1 Ziel liegt oben, 0 unten, -1 gleichgültig, 2 ein Turm: unten genügt es, davor zu stehen, oben geht es hinein.
         /// </summary>
         /// <param name="shy">Sperriges Gerät: hält ein Feld Abstand zu Mauern, Häusern und Bäumen, wo das ohne großen Umweg geht.</param>
         public List<int> Find(int sx, int sy, int x0, int y0, int x1, int y1, int reach, int team, out bool complete, Climb climb = Climb.None, bool up = false, int goalUp = -1, bool shy = false)
         {
             run++; count = 0; int area = n * n;
-            int Rest(int x, int y, int level) => H(x, y, x0, y0, x1, y1, reach) + (goalUp >= 0 && level != goalUp ? 12 : 0);
+            int Rest(int x, int y, int level) => goalUp == 2 ? H(x, y, x0, y0, x1, y1, level == 1 ? 0 : reach) : H(x, y, x0, y0, x1, y1, reach) + (goalUp >= 0 && level != goalUp ? 12 : 0);
             int start = sy * n + sx + (up ? area : 0), best = start, bestH = Rest(sx, sy, up ? 1 : 0), end = -1;
             g[start] = 0; parent[start] = -1; stamp[start] = run;
             Push(((long)bestH << 32) | (uint)start);
@@ -84,11 +95,19 @@ namespace Grenzmark.Sim
                     stamp[t] = run; g[t] = ng; parent[t] = cur;
                     Push(((long)(ng + Rest(x, y, l)) << 32) | (uint)t);
                 }
+                int here = Deck(cx, cy);
+                if (level == 0 && here >= Keep)
+                {
+                    // Steht gerade unten im Turm: hinaus durch die Tür oder die Treppe hinauf
+                    int s = DoorOf(here); if (s >= 0 && Passable(cx + DX[s], cy + DY[s], team)) Go(cx + DX[s], cy + DY[s], 0, 10); if (climb != Climb.None && Treads(cx, cy, team)) Go(cx, cy, 1, SpiralCost);
+                    continue;
+                }
                 if (level == 0)
                 {
                     for (int d = 0; d < 8; d++)
                     {
                         int x = cx + DX[d], y = cy + DY[d];
+                        if (climb != Climb.None && Deck(x, y) is int keep && keep >= Keep) { if (DoorOf(keep) == Back(d) && Treads(x, y, team)) Go(x, y, 1, SpiralCost); continue; }
                         if (d < 4 && climb != Climb.None)
                         {
                             int k = Deck(x, y);
@@ -100,7 +119,13 @@ namespace Grenzmark.Sim
                     }
                     continue;
                 }
-                int here = Deck(cx, cy);
+                if (here >= Keep)
+                {
+                    // Im Turm: oben zu jeder Seite auf den Wehrgang und in den nächsten Turm, hinunter nur durch die Tür
+                    for (int d = 0; d < 4; d++) { int x = cx + DX[d], y = cy + DY[d], k = Deck(x, y); if (k == 1 || k >= Keep && Treads(x, y, team)) Go(x, y, 1, 10); }
+                    int s = DoorOf(here); if (s >= 0 && climb != Climb.None && Passable(cx + DX[s], cy + DY[s], team)) Go(cx + DX[s], cy + DY[s], 0, SpiralCost);
+                    continue;
+                }
                 if (here >= 2)
                 {
                     int s = here - 2; if (Deck(cx + DX[s], cy + DY[s]) == 1) Go(cx + DX[s], cy + DY[s], 1, 14);
@@ -111,6 +136,7 @@ namespace Grenzmark.Sim
                 {
                     int x = cx + DX[d], y = cy + DY[d], k = Deck(x, y);
                     if (k == 1 && (d < 4 || Deck(cx, y) == 1 && Deck(x, cy) == 1)) Go(x, y, 1, d > 3 ? 14 : 10);
+                    else if (d < 4 && k >= Keep) { if (Treads(x, y, team)) Go(x, y, 1, 10); }
                     else if (d < 4 && k == 2 + (d ^ 1)) Go(x, y, 1, 14);
                     else if (d < 4 && k == 0 && climb != Climb.None && Passable(x, y, team))
                     {

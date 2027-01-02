@@ -7,7 +7,7 @@ namespace Grenzmark.Sim
     sealed partial class Ai
     {
         /// <summary>Ab der mittleren Stufe zieht das Heer in Reih und Glied.</summary>
-        bool Drilled => w.Setup.Rules > 4 && S.Learns;
+        bool Drilled => w.Rules > 4 && S.Learns;
         /// <summary>Schickt diese Leute im Angriffsmarsch los, wenn es sich lohnt, als geschlossene Truppe. close: So viele Felder vor dem Ziel gilt keine Ordnung mehr.</summary>
         void March(List<Entity> troop, int x, int y, int close = 14)
         {

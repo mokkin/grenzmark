@@ -14,10 +14,11 @@ namespace Grenzmark.Sim
         /// <summary>Gebäude, die sich bemannen lassen.</summary>
         public static bool Manned(Kind k) => k == Kind.Tower || k == Kind.Fortress || k == Kind.Hall;
         /// <summary>In den Turm passt nur Fußvolk, in die Feste auch, wer reitet; Geschütze bleiben draußen.</summary>
-        static bool Garrisons(Entity e, Entity b) => b.Built && e.IsUnit && !e.IsShip && e.Order != Order.Leave && (e.Def.Tags & (Tag.Siege | (b.Kind == Kind.Fortress ? 0 : Tag.Mounted))) == 0;
+        static bool Garrisons(Entity e, Entity b) => b.Built && Suits(e, b);
+        static bool Suits(Entity e, Entity b) => e.IsUnit && !e.IsShip && e.Order != Order.Leave && (e.Def.Tags & (Tag.Siege | (b.Kind == Kind.Fortress ? 0 : Tag.Mounted))) == 0;
 
         /// <summary>Türme, Festen und Hallen stehen auch den Verbündeten offen.</summary>
-        public bool Shares(Entity b, int player) => Setup.Rules > 6 && Manned(b.Kind) && b.Owner >= 0 && player >= 0 && b.Owner != player && TeamOf(b.Owner) == TeamOf(player);
+        public bool Shares(Entity b, int player) => Rules > 6 && Manned(b.Kind) && b.Owner >= 0 && player >= 0 && b.Owner != player && TeamOf(b.Owner) == TeamOf(player);
         /// <summary>Hat dieser Spieler Leute in dem Turm oder der Feste eines Verbündeten?</summary>
         public bool Lodged(int player, Entity b) => Shares(b, player) && b.Crew != null && b.Crew.Exists(c => Commands(player, c));
 
@@ -28,11 +29,11 @@ namespace Grenzmark.Sim
             var more = Buildings.FindAll(b => b != into && Manned(b.Kind) && !b.Dead && b.Owner == into.Owner && FMath.Dist(b.X, b.Y, into.X, into.Y) < 14 * One); more.Sort((a, b) => { int d = DistTo(into.X, into.Y, a).CompareTo(DistTo(into.X, into.Y, b)); return d != 0 ? d : a.Id.CompareTo(b.Id); }); more.Insert(0, into);
             foreach (var b in more)
             {
-                int room = b.Crew == null ? 0 : Room(b); if (room <= 0) continue; foreach (var u in Units) if (u.Order == Order.Board && u.Target == b.Id && !men.Contains(u)) room--;
-                for (int i = 0; i < men.Count && room > 0; i++) { var e = men[i]; if (!Boards(e, b)) continue; men.RemoveAt(i--); room--; b.Empty = false; if (e.Order != Order.Board || e.Target != b.Id) SetOrder(e, Order.Board, b.Id, b.X, b.Y); }
+                int room = b.Crew == null ? 0 : Room(b); if (room <= 0) continue; bool site = !b.Built; if (site && b != into) continue; foreach (var u in Units) if (u.Order == Order.Board && u.Target == b.Id && !men.Contains(u)) room--;
+                for (int i = 0; i < men.Count && room > 0; i++) { var e = men[i]; if (!Boards(e, b) && !(site && Awaits(e, b))) continue; men.RemoveAt(i--); room--; b.Empty = false; if (e.Order != Order.Board || e.Target != b.Id) SetOrder(e, Order.Board, b.Id, b.X, b.Y); }
             }
             // Wer keinen Platz findet, wartet vor der Tür
-            men.RemoveAll(e => !Boards(e, into)); if (men.Count == 0) return; Doorstep(into, out int rx, out int ry); int team = TeamOf(into.Owner); if (!FindFree(into.TX, into.TY, into.Size, rx, ry, team, out int fx, out int fy)) return;
+            men.RemoveAll(e => !Boards(e, into) && !Awaits(e, into)); if (men.Count == 0) return; Doorstep(into, out int rx, out int ry); int team = TeamOf(into.Owner); if (!FindFree(into.TX, into.TY, into.Size, rx, ry, team, out int fx, out int fy)) return;
             var spots = Formation(fx, fy, men.Count, team, men[0].X >> 10, men[0].Y >> 10); for (int i = 0; i < men.Count; i++) SetOrder(men[i], Order.Move, 0, spots[i].Item1 * One + 512, spots[i].Item2 * One + 512);
         }
         /// <summary>Schuss, Erholung und Auszug der Besatzung, einmal je Tick.</summary>
@@ -48,14 +49,14 @@ namespace Grenzmark.Sim
                 var t = NearestEnemyUnit(b.X, b.Y, b.Owner, RangeOf(c) + far, c.Def.MinRange); c.Target = t == null ? 0 : t.Id; if (t == null) continue;
                 c.NextAttack = Tick + CooldownOf(c); c.LastAttackTick = Tick; Strike(c, t, DistTo(b.X, b.Y, t));
             }
-            if (b.Empty && Tick >= b.Gang) { b.Gang = Tick + 6; var next = b.Crew.Find(c => b.EmptyOf < 0 || Commands(b.EmptyOf, c)); if (next == null || !StepOut(b, next)) b.Empty = false; }
-            if (Setup.Rules > 6) Dismiss(b);
+            if (b.Empty && Tick >= b.Gang) { b.Gang = Tick + 6; var next = b.Crew.Find(c => (b.EmptyOf < 0 || Commands(b.EmptyOf, c)) && !(b.Above && ClimbOf(c) == Climb.None)); if (next == null || !(b.Above ? StepUp(b, next) : StepOut(b, next))) b.Empty = b.Above = false; }
+            if (Rules > 6) Dismiss(b);
         }
         /// <summary>Einer tritt vor die Tür und macht dem Nächsten Platz. false, wenn draußen alles versperrt ist.</summary>
         bool StepOut(Entity b, Entity u)
         {
             Doorstep(b, out int rx, out int ry); int team = TeamOf(b.Owner); if (!FindFree(b.TX, b.TY, b.Size, rx, ry, team, out int fx, out int fy, WayOut(b)) && !FindFree(b.TX, b.TY, b.Size, rx, ry, team, out fx, out fy)) return false;
-            b.Crew.Remove(u); Leave(u, fx * One + 512, fy * One + 512, false); var spots = Formation(fx + SX[b.Facing], fy + SY[b.Facing], b.Crew.Count + 1, team); var (x, y) = spots[b.Crew.Count]; SetOrder(u, Order.Move, 0, x * One + 512, y * One + 512); return true;
+            b.Crew.Remove(u); Leave(u, fx * One + 512, fy * One + 512, false); Outward(b, out int dx, out int dy); var spots = Formation(fx + dx, fy + dy, b.Crew.Count + 1, team); var (x, y) = spots[b.Crew.Count]; SetOrder(u, Order.Move, 0, x * One + 512, y * One + 512); return true;
         }
     }
 }

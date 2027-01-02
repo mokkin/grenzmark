@@ -65,7 +65,7 @@ namespace Grenzmark.Game
             else if (sel[0].IsUnit)
             {
                 if (sel.Exists(e => e.Kind == Kind.FishingBoat)) foreach (var k in Defs.Afloat) Build(k);
-                if (W.Setup.Rules > 6 && sel.TrueForAll(e => e.Kind == Kind.Healer)) cards.Add(new Card { Label = "Be-\nkehren", Info = "Auf einen Gegner einreden, bis er die Seite wechselt; ein Rechtsklick auf ihn tut dasselbe. Mehrere zusammen sind schneller, teure Krieger brauchen länger. Danach sind alle Beteiligten eine Weile in Andacht. Geräte, Schiffe, Gebäude, Heilkundige und Anführer hören nicht zu.", Do = m.BeginAttack });
+                if (W.Rules > 6 && sel.TrueForAll(e => e.Kind == Kind.Healer)) cards.Add(new Card { Label = "Be-\nkehren", Info = "Auf einen Gegner einreden, bis er die Seite wechselt; ein Rechtsklick auf ihn tut dasselbe. Mehrere zusammen sind schneller, teure Krieger brauchen länger. Danach sind alle Beteiligten eine Weile in Andacht. Geräte, Schiffe, Gebäude, Heilkundige und Anführer hören nicht zu.", Do = m.BeginAttack });
                 if (sel.Exists(e => e.Def.Attack > 0 || e.Crew != null)) cards.Add(new Card { Label = "Angriffs-\nmarsch", Info = "Zum Ziel ziehen und unterwegs jeden Feind bekämpfen." + (sel.Exists(e => e.IsShip && e.Crew != null) ? " Schiffe mit Kriegern an Bord landen an der Küste, und die Mannschaft greift an." : ""), Do = m.BeginAttack });
                 cards.Add(new Card { Label = "Halt", Info = "Stehen bleiben.", Do = () => m.Issue(Cmd.Stop) }); Keeping(sel);
                 if (sel.Exists(e => e.IsShip && e.Crew != null))
@@ -78,14 +78,14 @@ namespace Grenzmark.Game
                     cards.Add(new Card { Label = "Be-\nmannen", Info = "Fußvolk aus der Nähe einsteigen lassen: drei Schützen für die Plattform, sonst Nahkämpfer. Einzelne schickst du mit Rechtsklick auf den Turm hinein.", Enabled = sel.Exists(e => e.Crew != null && World.Room(e) > 0), Do = m.ManTowers });
                     cards.Add(new Card { Label = "Aus-\nsteigen", Info = "Alle verlassen den Turm. Liegt er an der Mauer an, stürmen auch die Schützen hinaus.", Enabled = sel.Exists(e => e.Crew != null && e.Crew.Count > 0), Do = () => m.Issue(Cmd.Unload, who: e => e.Kind == Kind.SiegeTower) });
                 }
-                if (W.Setup.Rules > 2 && sel.Exists(World.Watches))
+                if (W.Rules > 2 && sel.Exists(World.Watches))
                 {
                     // Zweite Reihe, für alle Truppen an derselben Stelle
                     while (cards.Count < 5) cards.Add(null); bool all = sel.TrueForAll(e => !World.Watches(e) || e.Watch == Watch.Hold);
                     cards.Add(new Card { Label = "Stellung\nhalten", Sign = Watch.Hold, On = all, Info = "Stehen bleiben und nur bekämpfen, was in Reichweite kommt; niemand setzt einem Feind nach. Ein Marschbefehl verlegt die Stellung." + (all ? " Noch einmal drücken hebt den Befehl auf." : ""), Do = () => { m.Issue(Cmd.Hold, arg: (byte)(all ? 0 : 1), append: !all && In.Shift, who: World.Watches); Sound.I.Play(Sfx.Order, .5f); } });
                     cards.Add(new Card { Label = "Gebiets-\nwache", Sign = Watch.Guard, On = sel.TrueForAll(e => !World.Watches(e) || e.Watch == Watch.Guard), Info = $"Ein Gebiet zuweisen: Klick setzt die Mitte, Ziehen bestimmt den Umkreis ({World.GuardMin} bis {World.GuardMax} Felder). Die Truppe verteilt sich darin, bekämpft jeden Feind, der es betritt, und kehrt danach auf ihre Plätze zurück.", Do = m.BeginGuard });
                 }
-                Drill(sel);
+                Drill(sel); Garrison(sel);
             }
             else if (sel[0].Kind == Kind.Tunnel) cards.Add(new Card { Label = "Auf-\ngeben", Info = "Den Stollen aufgeben. Die Mineure kommen wieder heraus.", Do = () => m.Issue(Cmd.Delete) });
             else if (sel[0].Built)
@@ -112,12 +112,7 @@ namespace Grenzmark.Game
                     if (d.Requires != Tech.None && !p.Has(d.Requires)) continue;
                     cards.Add(new Card { Label = d.Name, Tech = t, Cost = d.Cost, HasCost = true, Enabled = W.TechAvailable(m.Me, t), Info = d.Info + (p.Era < d.Era ? "\nBenötigt Epoche: " + Defs.EraNames[d.Era] : ""), Do = () => m.Research(tt) });
                 }
-                if (b.Kind == Kind.Market) Aid(b); Keeping(sel); if (World.Manned(b.Kind) && b.Crew != null)
-                {
-                    bool Post(Entity e) => World.Manned(e.Kind) && e.Crew != null; while (cards.Count < 5) cards.Add(null);
-                    cards.Add(new Card { Label = "Be-\nsetzen", Info = "Freie Schützen aus der Nähe hineinrufen. Sie schießen von oben mit und sind geschützt, solange das Bauwerk steht. Andere schickst du mit Rechtsklick hinein: Siedler und Nahkämpfer reichen Pfeile zu, Verletzte erholen sich.", Enabled = sel.Exists(e => Post(e) && World.Room(e) > 0), Do = m.ManPosts });
-                    cards.Add(new Card { Label = "Alle\nheraus", Info = "Die ganze Besatzung verlässt das Bauwerk. Ein Klick auf ein einzelnes Bild rechts daneben holt nur diesen heraus.", Enabled = sel.Exists(e => Post(e) && e.Crew.Count > 0), Do = () => { m.Issue(Cmd.Unload, who: Post); Sound.I.Play(Sfx.Order, .5f); } });
-                }
+                if (b.Kind == Kind.Market) Aid(b); Keeping(sel); if (World.Manned(b.Kind) && b.Crew != null) Posting(b, sel);
             }
         }
         /// <summary>Karte für ein Gebäude, das die Auswahl errichten kann.</summary>
@@ -146,7 +141,7 @@ namespace Grenzmark.Game
             Ui.Panel(Bottom);
             BuildCards(); string tip = CardGrid(); Info(); Minimap(); Points();
             if (tip != null) { float h = Ui.Height(tip, Ui.Text, 340) + 18; var r = new Rect(8, Bottom.y - h - 6, 360, h); Ui.Panel(r); Ui.Label(new Rect(r.x + 10, r.y + 8, 340, h), tip, Ui.Text); }
-            Chat();
+            Chat(); Prompting();
             if (m.Marking) Banner("Was willst du deinen Verbündeten zeigen? Rechtsklick bricht ab");
             else if (!m.Solo && m.Client.Adrift) Banner(Stranded); else if (!m.Solo && !m.Standing && m.Client.CatchingUp) Banner("Dein Spiel holt auf …"); else if (!m.Solo && !m.Standing && m.Client.WaitingFor != "") Banner("Warte auf " + m.Client.WaitingFor + " …");
             else if (m.Client.Paused && !held) Banner("Pause (P)");
@@ -309,7 +304,7 @@ namespace Grenzmark.Game
                 // Die Markthalle hat viel zu sagen: Dort steht der Vorrat gleich hinter der Besatzung, sonst lägen die Bilder über der letzten Zeile
                 bool hall = s.Kind == Kind.Hall && s.Crew != null && s.Owner == m.Me; if (World.Manned(s.Kind) && s.Crew != null && s.Owner == m.Me && !hall) t += Tip(s.Crew.Count == 0 ? "   Rechtsklick mit Schützen auf das Bauwerk besetzt es." : "   Klick auf ein Bild holt ihn heraus.");
                 if (s.Kind == Kind.Ferry && s.Owner == m.Me) t += Tip(s.Crew.Count == 0 ? "   Rechtsklick mit Einheiten auf den Kahn bringt sie an Bord." : "   Rechtsklick auf Land setzt sie dort ab.");
-                if (s.IsShip && s.Owner == m.Me && s.Hp < s.MaxHp) t += "\nWird am Hafen für Holz ausgebessert.";
+                if (s.IsShip && s.Owner == m.Me && s.Hp < s.MaxHp) t += "\nWird am Hafen für Holz ausgebessert."; if (W.Rules > 8 && World.Mendable(s) && s.Owner == m.Me && s.Hp < s.MaxHp) t += "\nSiedler bessern es mit Rechtsklick aus, neben einem Werkhof geschieht es von selbst.";
                 if (W.Lit(s)) t += World.Manned(s.Kind) && s.Crew != null ? "   Verschießt Brandpfeile." : "\nVerschießt Brandpfeile (Feuerkorb in der Nähe).";
                 if (s.Kind == Kind.Pitch && s.Burn > 0) t += "\nBrennt!";
                 if (!s.Built) t += $"\nIm Bau: {100 * s.Progress / s.Def.BuildTicks} %"; else if (s.IsBuilding && s.Owner == m.Me) t += hall ? Trade(s).Replace("\n", "   ") : Trade(s);

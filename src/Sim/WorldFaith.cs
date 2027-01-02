@@ -14,7 +14,7 @@ namespace Grenzmark.Sim
         public int VoiceOf(int player) => Voice + (Players[player].Has(Tech.Fervor) ? Farther : 0);
         public int DevotionOf(int player) => Players[player].Faction == Faction.Byzantiner ? Devotion * 5 / 8 : Devotion;
         /// <summary>Hört diese Einheit überhaupt zu? Burgherr und Heerführer, Heilkundige, Geschütze, Schiffe und Gebäude nicht.</summary>
-        public bool Listens(Entity t) => Setup.Rules > 6 && t != null && t.IsUnit && !t.IsShip && !t.Dead && t.Inside == 0 && t.Owner >= 0 && t.Order != Order.Leave && t.Kind != Kind.Lord && t.Kind != Kind.Healer && ((t.Def.Tags & Tag.Siege) == 0 || t.Kind == Kind.Sapper);
+        public bool Listens(Entity t) => Rules > 6 && t != null && t.IsUnit && !t.IsShip && !t.Dead && t.Inside == 0 && t.Owner >= 0 && t.Order != Order.Leave && t.Kind != Kind.Lord && t.Kind != Kind.Healer && ((t.Def.Tags & Tag.Siege) == 0 || t.Kind == Kind.Sapper);
         /// <summary>So viele Ticks muss ein Einzelner ohne Inbrunst auf ihn einreden: Teure Krieger sind schwerer zu überzeugen, mit Standhaftigkeit alle.</summary>
         public int DoubtOf(Entity t) { int d = 70 + Worth(t.Kind) * 11 / 20; return Players[t.Owner].Has(Tech.Resolve) ? d * 8 / 5 : d; }
         /// <summary>Wie weit ist er überzeugt, in Hundertstel Ticks? Verhallt so schnell, wie es kam.</summary>
@@ -50,7 +50,7 @@ namespace Grenzmark.Sim
         /// <summary>Sucht sich in Rufweite jemanden zum Bekehren, möglichst einen, auf den noch niemand einredet.</summary>
         bool Exhort(Entity e)
         {
-            if (Setup.Rules < 7 || Tick < e.Devout || e.Relic != 0) return false; int reach = VoiceOf(e.Owner), far = e.Watch == Watch.Hold || OnWatch(e) ? reach : reach + 2 * One, r = (far >> 12) + 1, cx = e.X >> 12, cy = e.Y >> 12; Entity best = null; int bs = int.MinValue;
+            if (Rules < 7 || Tick < e.Devout || e.Relic != 0) return false; int reach = VoiceOf(e.Owner), far = e.Watch == Watch.Hold || OnWatch(e) ? reach : reach + 2 * One, r = (far >> 12) + 1, cx = e.X >> 12, cy = e.Y >> 12; Entity best = null; int bs = int.MinValue;
             for (int gy = Math.Max(0, cy - r); gy <= Math.Min(cellN - 1, cy + r); gy++) for (int gx = Math.Max(0, cx - r); gx <= Math.Min(cellN - 1, cx + r); gx++)
                     foreach (var u in cells[gy * cellN + gx])
                     {

@@ -212,7 +212,7 @@ namespace Grenzmark.Sim
         bool StepSquad(Squad s)
         {
             // Wer auf die Leiter steigt, geht ab da für sich, sonst holte ihn die Truppe außen wieder herunter
-            s.Men.RemoveAll(e => { if (Marching(e, s) && !(Setup.Rules > 6 && (e.Up || e.Climb > 0))) return false; if (e.Squad == s) e.Squad = null; return true; });
+            s.Men.RemoveAll(e => { if (Marching(e, s) && !(Rules > 6 && (e.Up || e.Climb > 0))) return false; if (e.Squad == s) e.Squad = null; return true; });
             int fights = 0, late = 0, there = 0, pace = s.Drag; long gap = 0; bool joined = false;
             foreach (var e in s.Men)
             {

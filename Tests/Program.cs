@@ -50,6 +50,8 @@ static partial class Program
         if (only == "" || only == "belagerung") SiegeTests();
         if (only == "" || only == "wache") GuardTests();
         if (only == "" || only == "posten") PostTests();
+        if (only == "" || only == "turmgang") KeepTests();
+        if (only == "" || only == "ausbessern") RepairTests();
         if (only == "" || only == "kiposten") PostAiTests();
         if (only == "" || only == "glanz") GloryTests();
         if (only == "" || only == "burgkarten") KeepMapTests();

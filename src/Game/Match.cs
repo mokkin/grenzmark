@@ -104,7 +104,7 @@ namespace Grenzmark.Game
                     case Ev.Shot: if (seen) { if (e.Kind == Kind.Cannon || e.Kind == Kind.ThunderCog) { Hear(Sfx.Cannon, vol); View.Muzzle(e.X, e.Y); } else if (e.Kind == Kind.Janissary) { Hear(Sfx.Musket, vol * .8f); View.Volley(e.X, e.Y); } else Hear(e.Kind == Kind.Axeman ? Sfx.Hurl : Sfx.Bow, vol * .6f); } break;
                     case Ev.Death: if (seen) Hear(e.Kind == Kind.Sheep ? Sfx.Bleat : e.Kind == Kind.Boar ? Sfx.Grunt : Sfx.Death, vol * .7f); break;
                     case Ev.Collapse: if (seen) Hear(Sfx.Collapse, vol); break;
-                    case Ev.Chop: if (seen) Hear(e.Kind == Kind.StoneRock || e.Kind == Kind.SilverRock ? Sfx.Dig : e.Kind == Kind.Harbor ? Sfx.Mallet : Sfx.Chop, vol * .35f); if (seen && Rig.Distance < 30) View.Chips(x, z, e.Kind); break;
+                    case Ev.Chop: if (seen) Hear(e.Kind == Kind.StoneRock || e.Kind == Kind.SilverRock ? Sfx.Dig : e.Kind == Kind.Harbor || e.Kind == Kind.Workshop ? Sfx.Mallet : Sfx.Chop, vol * .35f); if (seen && Rig.Distance < 30) View.Chips(x, z, e.Kind); break;
                     case Ev.Built: if (mine) { Sound.I.Play(Sfx.Built, .7f); if (!Defs.Get(e.Kind).Line && e.Kind != Kind.Wonder) Note(Defs.Get(e.Kind).Name + " fertiggestellt.", Colors.White); } break;
                     case Ev.Trained: if (mine) Sound.I.Play(Sfx.Ready, .5f); break;
                     case Ev.Researched: if (mine) { Sound.I.Play(Sfx.Research, .9f); Note(e.Text, new Color(.7f, 1, .8f)); } break;
@@ -174,7 +174,7 @@ namespace Grenzmark.Game
             Rig.Tick(dt, !typing && !modal, !over && !modal);
             if (!typing) Keys(modal);
             if (!modal) if (Marking) Pointing(over); else if (Watching) WatchMouse(over); else Mouse(over);
-            Ghost(over || modal); Foreshow(); View.Planned = GuardMode && !modal && (Warding || !over) ? new Vector3(wardAt.X, wardAt.Y, Warding ? WardSize : World.GuardUsual) : null;
+            Ghost(over || modal); Foreshow(); Foretell(over || modal || Watching || Marking); Shortage(); View.Planned = GuardMode && !modal && (Warding || !over) ? new Vector3(wardAt.X, wardAt.Y, Warding ? WardSize : World.GuardUsual) : null;
             ulong began = Time.GetTicksUsec(); View.Focus = Rig.Focus; View.Distance = Rig.Distance; View.Tick(dt, Client.Alpha, Selection); Coast(dt); Sound.I.Nature(dt, Rig.Distance, shore, shoreSide); App.ViewMs += (Time.GetTicksUsec() - began) / 1000.0;
         }
 
@@ -272,7 +272,7 @@ namespace Grenzmark.Game
 
         // ------------------------------------------------------------ Maus
         /// <summary>Was liegt unter dem Zeiger? Einheiten nach Bildschirmabstand, Gebäude über die Sichtlinie.</summary>
-        Entity Pick(Vector2 m)
+        Entity Pick(Vector2 m, Predicate<Entity> who = null)
         {
             if (Hud.SignAt(m) is Entity place) return place;
             Entity best = null; float bd = 1e9f, reach = Mathf.Max(18, App.Size.Y * .9f / Rig.Distance);
@@ -285,7 +285,7 @@ namespace Grenzmark.Game
                     float c = u.Course * Mathf.Tau / 1024; var half = new Vector3(Mathf.Cos(c), 0, -Mathf.Sin(c)) * (u.Def.Length * Util.F * .42f); var mid = View.PosOf(u, Client.Alpha) + Vector3.Up * .3f;
                     if (Rig.Project(mid + half, out var bow) && Rig.Project(mid - half, out var stern)) { var keel = stern - bow; d = (bow + keel * Util.Clamp01((m - bow).Dot(keel) / Mathf.Max(1, keel.LengthSquared())) - m).Length() * .8f; }
                 }
-                if (d < reach && d < bd) { bd = d; best = u; }
+                if (d < reach && d < bd && (who == null || who(u))) { bd = d; best = u; }
             }
             foreach (var a in W.Animals)
             {
@@ -306,10 +306,13 @@ namespace Grenzmark.Game
                 if (!W.InMap(x, z)) continue;
                 var e = W.Get(W.Occ[z * W.Size + x]);
                 if (e != null && ModelCache.Height(e, W) * .85f >= h && View.Vision.Explored(x, z) && View.Shown(e) && Slender(e, p, h)) return e;
+                // Die Plattform des Wachturms ragt über sein Feld hinaus
+                if (h > 1.7f) for (int i = 0; i < 8; i++) { int nx = x + AX[i], nz = z + AY[i]; var o = W.InMap(nx, nz) ? W.Get(W.Occ[nz * W.Size + nx]) : null; if (o != null && o.Kind == Kind.Tower && ModelCache.Height(o, W) * .85f >= h && (p - new Vector2(nx + .5f, nz + .5f)).Length() < .64f && View.Shown(o)) return o; }
             }
             return null;
         }
 
+        static readonly int[] AX = { 1, -1, 0, 0, 1, 1, -1, -1 }, AY = { 0, 0, 1, -1, 1, -1, 1, -1 };
         /// <summary>Ein Wunder läuft nach oben schmal zu: Wer neben den Türmen in den Himmel klickt, meint etwas anderes.</summary>
         bool Slender(Entity e, Vector2 p, float h)
         {
@@ -331,7 +334,7 @@ namespace Grenzmark.Game
                 if (Placing != Kind.None) StartPlace(m);
                 else if (AttackMode || PatrolMode)
                 {
-                    var t = Pick(m); if (!Aim(m, t, out var g)) return; if (AttackMode && Aligns(t)) { Align(g, m, t, true, MouseButton.Left); Aligned(m); } else Strike(g, t); return;
+                    var t = Target(m); if (!Aim(m, t, out var g)) return; if (AttackMode && Aligns(t)) { Align(g, m, t, true, MouseButton.Left); Aligned(m); } else Strike(g, t); return;
                 }
                 else { Dragging = true; DragStart = m; }
             }
@@ -341,7 +344,7 @@ namespace Grenzmark.Game
             if (In.Down(MouseButton.Right) && !over)
             {
                 if (Choosing) { Drop(); return; }
-                var hit = Pick(m); if (!Aim(m, hit, out var g)) return; if (Aligns(hit)) { Align(g, m, hit, false, MouseButton.Right); Aligned(m); } else Context(g, hit);
+                var hit = Target(m); if (!Aim(m, hit, out var g)) return; if (Aligns(hit)) { Align(g, m, hit, false, MouseButton.Right); Aligned(m); } else Context(g, hit);
             }
         }
         static int Fix(float v) => Mathf.RoundToInt(v * Defs.One);
@@ -354,11 +357,11 @@ namespace Grenzmark.Game
             // Wer hier zupacken kann: Fische und Reusen sind Sache der Kähne, Uferfische holen auch Siedler, am Hafen haben alle zu tun
             Predicate<Entity> hand = e => t.Kind == Kind.Shoal || t.Kind == Kind.Weir ? e.Kind == Kind.FishingBoat : e.Kind == Kind.Settler || e.Kind == Kind.FishingBoat && t.Kind == Kind.ShoreFish || e.IsShip && t.Kind == Kind.Harbor, rest = e => e.IsUnit && !hand(e);
             // In den eigenen Turm oder Stollen, an Bord des eigenen Schiffs, in Türme, Festen und Hallen der Verbündeten
-            if (t != null && (t.Owner == Me || W.Shares(t, Me)) && t.Def.Crew > 0 && Selection.Exists(e => W.Boards(e, t)))
+            if (t != null && (t.Owner == Me || W.Shares(t, Me)) && t.Def.Crew > 0 && Selection.Exists(e => Enters(e, t)))
             {
-                // An einem beschädigten Turm bessern Siedler erst aus; wer etwas trägt, liefert es an der Halle nur ab
-                bool posts = World.Manned(t.Kind); bool Mends(Entity e) => posts && e.Kind == Kind.Settler && (t.Hp < t.MaxHp || t.Kind == Kind.Hall && t.Owner == Me && e.CarryAmount > 0); if (posts) Crowded(t, Selection.FindAll(e => W.Boards(e, t) && !Mends(e)).Count);
-                else if (World.Room(t) <= 0) Note(t.Kind == Kind.Tunnel ? "Im Stollen ist kein Platz mehr." : t.IsShip ? "An Bord ist kein Platz mehr." : "Der Turm ist voll besetzt.", Hint); Bid(Cmd.Board, t.Id, who: e => W.Boards(e, t) && !Mends(e)); Bid(Cmd.Assist, t.Id, who: Mends); Bid(Cmd.Move, 0, Fix(g.X), Fix(g.Y), who: e => e.IsUnit && e != t && !W.Boards(e, t));
+                // Siedler bauen oder bessern erst aus; alle anderen warten an einer Baustelle davor
+                if (World.Manned(t.Kind)) Crowded(t, Selection.FindAll(e => Enters(e, t)).Count);
+                else if (World.Room(t) <= 0) Note(t.Kind == Kind.Tunnel ? "Im Stollen ist kein Platz mehr." : t.IsShip ? "An Bord ist kein Platz mehr." : "Der Turm ist voll besetzt.", Hint); Bid(Cmd.Board, t.Id, who: e => Enters(e, t)); Bid(Cmd.Assist, t.Id, who: e => Hammers(e, t)); Bid(Cmd.Move, 0, Fix(g.X), Fix(g.Y), who: e => e.IsUnit && e != t && !Enters(e, t) && !Hammers(e, t));
                 View.Ping(g, false); Sound.I.Play(Sfx.Order, .45f); return;
             }
             bool hostile = t != null && W.Hostile(Me, t.Owner) && t.Kind != Kind.Marker && t.Kind != Kind.Trap && t.Kind != Kind.Pitch;
@@ -376,7 +379,10 @@ namespace Grenzmark.Game
                 else if (t != null && t.Yields != Res.None && t.Owner < 0) { if (t.Kind == Kind.Shoal && !Selection.Exists(hand)) Note("So weit draußen fischt nur ein Fischerkahn.", Hint); Bid(Cmd.Gather, t.Id, who: hand); }
                 else if (t != null && t.IsBuilding && t.Built && (t.Def.Tilled || t.Def.Crafts) && t.Owner == Me && t.Hp >= t.MaxHp) { if ((t.Def.Crafts || t.Kind == Kind.Weir) && Taken(t)) Note("Hier arbeitet schon jemand.", Hint); Bid(Cmd.Gather, t.Id, who: hand); }
                 else if (t != null && t.IsBuilding && t.Owner >= 0 && !W.Hostile(Me, t.Owner) && (!t.Built || t.Hp < t.MaxHp || !t.Def.Deck && !t.Def.Work && t.Kind != Kind.Drawbridge && t.Kind != Kind.Stair)) Bid(Cmd.Assist, t.Id, who: hand);
-                else if (t != null && t.IsUnit && W.TeamOf(t.Owner) == P.Team && Selection.Exists(e => e.Kind == Kind.Healer)) { Bid(Cmd.Assist, t.Id, who: e => e.Kind == Kind.Healer); rest = e => e.IsUnit && e.Kind != Kind.Healer; }
+                else if (t != null && t.IsUnit && W.TeamOf(t.Owner) == P.Team && Selection.Exists(e => e.Kind == Kind.Healer || W.Mends(e, t)))
+                {
+                    if (W.Lacking(t, Me) is int r && r >= 0 && Selection.Exists(e => W.Mends(e, t))) Note($"Zum Ausbessern fehlt {Defs.ResNames[r]}.", Hint); Bid(Cmd.Assist, t.Id, who: e => e.Kind == Kind.Healer || W.Mends(e, t)); rest = e => e.IsUnit && e != t && e.Kind != Kind.Healer && !W.Mends(e, t);
+                }
                 else work = false;
                 if (work) Bid(Cmd.Move, 0, Fix(g.X), Fix(g.Y), who: rest); else { Bid(Cmd.Move, 0, Fix(g.X), Fix(g.Y), who: e => e.IsUnit); Stranded(W.IsleAt(Mathf.FloorToInt(g.X), Mathf.FloorToInt(g.Y))); }
             }
@@ -386,7 +392,7 @@ namespace Grenzmark.Game
         /// <summary>Setzt den Sammelpunkt aller ausgewählten Gebäude, die jemanden ausbilden. Auf eines davon selbst geklickt, wird er aufgehoben.</summary>
         void Muster(Vector2 g, Entity t)
         {
-            var from = Selection.FindAll(e => e.Owner == Me && W.TrainsOf(e.Kind).Length > 0); if (from.Count == 0) return; bool Makes(Entity e) => from.Contains(e);
+            var from = Selection.FindAll(e => e.Owner == Me && W.TrainsOf(e.Kind).Length > 0); if (from.Count == 0) { if (t != null) Sally(t, g); return; } bool Makes(Entity e) => from.Contains(e);
             if (from.Contains(t)) { if (from.Exists(e => e.HasRally)) Note(from.Count == 1 ? "Sammelpunkt aufgehoben: Neue warten vor der Tür." : "Sammelpunkte aufgehoben: Neue warten vor der Tür.", Hint); Issue(Cmd.Rally, t.Id, t.X, t.Y, who: Makes); Sound.I.Play(Sfx.Click); return; }
             // Durch Wände geht niemand: Bei einem Haus trifft man sich vor dessen Tür
             if (t != null && !W.Hostile(Me, t.Owner) && WorldView.Solid(t)) g = View.Threshold(t, from[0].Kind == Kind.Harbor);
@@ -413,24 +419,6 @@ namespace Grenzmark.Game
             if (tower != null && t.Def.Deck && !W.DockSpot(tower, t, out _, out _, out _)) Note("Hier kommt der Turm nicht an die Mauer. Gräben davor müssen erst zugeschüttet werden.", Hint);
             if (miner != null && World.Undermines(t.Kind) && !W.MineSpot(miner, t, out _, out _)) Note("Hier lässt sich kein Stollen graben: Wasser davor oder kein freier Platz. Die Mineure greifen zur Hacke.", Hint);
         }
-        /// <summary>Sagt, wenn nicht alle hineinpassen. Wer übrig bleibt, geht in weitere eigene Türme daneben.</summary>
-        void Crowded(Entity t, int men)
-        {
-            int room = 0; foreach (var b in W.Buildings) if (World.Manned(b.Kind) && b.Owner == t.Owner && b.Built && b.Crew != null && (b == t || FMath.Dist(b.X, b.Y, t.X, t.Y) < 14 * Defs.One)) room += World.Room(b);
-            if (men > room) Note(room <= 0 ? t.Kind == Kind.Tower ? "Der Wachturm ist voll besetzt." : t.Kind == Kind.Hall ? "Die Markthalle ist voll." : "Die Feste ist voll besetzt." : $"Platz ist nur für {room}, die Übrigen bleiben draußen.", Hint);
-        }
-        /// <summary>Ruft Schützen ohne Auftrag aus der Nähe in die ausgewählten Wachtürme und Festen. Wer auf der Mauer oder in einem Gebiet Wache steht, bleibt dort.</summary>
-        public void ManPosts()
-        {
-            var called = new HashSet<int>(); foreach (var t in Selection.FindAll(e => e.Owner == Me && World.Manned(e.Kind) && e.Crew != null))
-            {
-                int room = World.Room(t); foreach (var u in W.Units) if (u.Order == Order.Board && u.Target == t.Id) room--;
-                var men = W.Units.FindAll(u => u.Def.Pierce && W.Boards(u, t) && !u.Up && u.Watch == Watch.None && u.Order != Order.Board && (u.Order != Order.Attack || u.Auto) && !called.Contains(u.Id) && FMath.Dist(u.X, u.Y, t.X, t.Y) < 16 * Defs.One); men.Sort((a, b) => FMath.Dist(a.X, a.Y, t.X, t.Y).CompareTo(FMath.Dist(b.X, b.Y, t.X, t.Y)));
-                if (men.Count > room) men.RemoveRange(Mathf.Max(0, room), men.Count - Mathf.Max(0, room)); if (men.Count == 0) continue; foreach (var u in men) called.Add(u.Id); Client.Issue(new Command { Type = Cmd.Board, Ids = men.ConvertAll(u => u.Id).ToArray(), Target = t.Id });
-            }
-            if (called.Count == 0) Denied("Keine freien Schützen in der Nähe oder kein Platz mehr."); else Sound.I.Play(Sfx.Order, .5f);
-        }
-
         // ------------------------------------------------------------ Gebiet bewachen
         public bool Warding; public int WardSize = World.GuardUsual; Vector2 wardAt, wardFrom;
         public void BeginGuard() { Drop(); GuardMode = true; WardSize = World.GuardUsual; Sound.I.Play(Sfx.Click); }

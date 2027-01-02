@@ -27,7 +27,11 @@ namespace Grenzmark.Sim
             return wish >= 0 ? wish : South;
         }
         /// <summary>Punkt ein Stück vor der Schauseite: Ihm am nächsten treten Neue ins Freie, und dort laufen Schiffe vom Stapel.</summary>
-        public void Doorstep(Entity b, out int x, out int y) { x = b.X + SX[b.Facing] * 4 * One; y = b.Y + SY[b.Facing] * 4 * One; }
+        public void Doorstep(Entity b, out int x, out int y)
+        {
+            if (b.Door == -1) { x = b.HomeX; y = b.HomeY; return; } if (b.Door >= 0) { x = b.X + DX[b.Door] * 4 * One; y = b.Y + DY[b.Door] * 4 * One; return; }
+            x = b.X + SX[b.Facing] * 4 * One; y = b.Y + SY[b.Facing] * 4 * One;
+        }
         /// <summary>Schauseite eines Gebäudes, das von hier aus zu einem Punkt hin blicken soll.</summary>
         internal static int Toward(int x, int y, int px, int py) => Math.Abs(px - x) > Math.Abs(py - y) ? px > x ? 0 : 1 : py > y ? 2 : 3;
     }

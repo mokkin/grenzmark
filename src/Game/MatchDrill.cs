@@ -43,7 +43,7 @@ namespace Grenzmark.Game
         List<(Entity Who, int X, int Y)> berths = new List<(Entity, int, int)>(); int berthFront = -1; float berthAt;
         public bool Aligning => aligning && front >= 0;
         /// <summary>Beginnt hier ein Marsch in Formation, bei dem sich die Blickrichtung wählen lässt?</summary>
-        bool Aligns(Entity t) => W.Setup.Rules > 4 && Rankers > 1 && Form != Ranks.None && (t == null || t.Owner < 0 && t.Yields != Res.None && !Selection.Exists(e => e.Kind == Kind.Settler));
+        bool Aligns(Entity t) => W.Rules > 4 && Rankers > 1 && Form != Ranks.None && (t == null || t.Owner < 0 && t.Yields != Res.None && !Selection.Exists(e => e.Kind == Kind.Settler));
         void Align(Vector2 at, Vector2 m, Entity t, bool attack, MouseButton with) { aligning = true; charge = attack; grip = with; alignAt = at; alignFrom = m; alignOn = t; front = berthFront = -1; berths.Clear(); }
         /// <summary>true: Die Maus ist mit dem Ausrichten beschäftigt.</summary>
         bool Aligned(Vector2 m)

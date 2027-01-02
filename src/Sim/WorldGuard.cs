@@ -8,9 +8,9 @@ namespace Grenzmark.Sim
     {
         bool Ours(Entity e, int tile) { var b = Get(Occ[tile]); return b != null && TeamOf(b.Owner) == TeamOf(e.Owner); }
         /// <summary>Steht auf Wehrgang oder Treppe der eigenen Burg. Von dort geht es nur auf Befehl hinab, und ans Seil nur, wenn keine Treppe hinführt.</summary>
-        bool OnWatch(Entity e) => Setup.Rules > 1 && e.Up && e.Inside == 0 && Ours(e, (e.Y >> 10) * Size + (e.X >> 10));
+        bool OnWatch(Entity e) => Rules > 1 && e.Up && e.Inside == 0 && Ours(e, (e.Y >> 10) * Size + (e.X >> 10));
         /// <summary>Hat seinen Posten auf der eigenen Mauer: dorthin kehrt er zurück, wenn nichts mehr zu tun ist.</summary>
-        bool Posted(Entity e) { if (Setup.Rules < 2 || !e.IsUnit || ClimbOf(e) == Climb.None) return false; int t = (e.HomeY >> 10) * Size + (e.HomeX >> 10); return Deck[t] == 1 && Ours(e, t); }
+        bool Posted(Entity e) { if (Rules < 2 || !e.IsUnit || ClimbOf(e) == Climb.None) return false; int t = (e.HomeY >> 10) * Size + (e.HomeX >> 10); return Deck[t] == 1 && Ours(e, t); }
         static bool Rests(Entity u) => u.Path == null || u.PathPos >= u.Path.Count;
         /// <summary>Reichweite eines Schützen, der gerade oben steht, von einem anderen Feld des Wehrgangs aus.</summary>
         int RangeAt(Entity e, int tile) { var b = Get(Occ[tile]); return RangeOf(e) - HeightBonus(e) + (b != null && b.Kind == Kind.Bastion ? 2560 : 1536); }
@@ -28,17 +28,17 @@ namespace Grenzmark.Sim
         }
         void Perch(Entity e, Entity t)
         {
-            int cx = e.X >> 10, cy = e.Y >> 10, k = Paths.Deck(cx, cy); if (k >= 2) { cx += SX[k - 2]; cy += SY[k - 2]; }
+            int cx = e.X >> 10, cy = e.Y >> 10, k = Paths.Deck(cx, cy), team = TeamOf(e.Owner); if (k >= 2 && !Paths.Indoors(cx, cy)) { cx += SX[k - 2]; cy += SY[k - 2]; }
             var taken = new HashSet<int>(); foreach (var u in Units) if (u != e && u.Up && !u.Dead) taken.Add(Rests(u) || u.Order != Order.Attack || !u.Def.Pierce ? (u.Y >> 10) * Size + (u.X >> 10) : u.SpotY * Size + u.SpotX);
             bool Fits(int tile) => DistTo(tile % Size * One + 512, tile / Size * One + 512, t) <= RangeAt(e, tile) - 200;
             int now = e.SpotY * Size + e.SpotX; if (e.Path != null && Deck[now] == 1 && !taken.Contains(now) && Fits(now)) return;
             int start = cy * Size + cx, best = start, bd = int.MaxValue, full = -1; var l = new List<int> { start }; var seen = new HashSet<int> { start };
             for (int i = 0; i < l.Count && i < 700; i++)
             {
-                int at = l[i], x = at % Size, y = at / Size, d = DistTo(x * One + 512, y * One + 512, t); bool free = !taken.Contains(at);
-                if (Fits(at)) { if (free) { e.SpotX = x; e.SpotY = y; return; } if (full < 0) full = at; }
+                int at = l[i], x = at % Size, y = at / Size, d = DistTo(x * One + 512, y * One + 512, t); bool keep = Paths.Indoors(x, y), free = !keep && !taken.Contains(at);
+                if (!keep && Fits(at)) { if (free) { e.SpotX = x; e.SpotY = y; return; } if (full < 0) full = at; }
                 if (free && d < bd) { bd = d; best = at; }
-                for (int s = 0; s < 4; s++) { int nx = x + SX[s], ny = y + SY[s]; if (Paths.Deck(nx, ny) == 1 && seen.Add(ny * Size + nx)) l.Add(ny * Size + nx); }
+                for (int s = 0; s < 4; s++) { int nx = x + SX[s], ny = y + SY[s]; if ((Paths.Deck(nx, ny) == 1 || Paths.Indoors(nx, ny) && Paths.Treads(nx, ny, team)) && seen.Add(ny * Size + nx)) l.Add(ny * Size + nx); }
             }
             int to = full >= 0 ? full : best; e.SpotX = to % Size; e.SpotY = to / Size;
         }

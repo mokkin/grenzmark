@@ -6,7 +6,7 @@ namespace Grenzmark.Sim
     /// <summary>Computergegner: Kloster und Reliquien, Handel mit Verbündeten, eigene und fremde Wunder. Erst ab den Regeln 4.</summary>
     sealed partial class Ai
     {
-        bool Modern => w.Setup.Rules > 3;
+        bool Modern => w.Rules > 3;
         /// <summary>Heilkundige, die gerade eine Reliquie holen oder tragen, und Handelskarren: Beide gehen das Heer nichts an.</summary>
         readonly List<Entity> bearers = new List<Entity>(), carts = new List<Entity>();
         /// <summary>Was fallen muss, damit nicht ein anderer die Partie gewinnt; was selbst zu hüten ist.</summary>
@@ -64,7 +64,7 @@ namespace Grenzmark.Sim
         {
             var abbey = First(Kind.Abbey); if (abbey == null || abbey.Queue.Count > 0) return; int free = Unclaimed(); if (army.Count < (free > 0 ? 5 : 10)) return;
             int c = bearers.Count; foreach (var u in army) if (u.Kind == Kind.Healer) c++; if (c < 2 + Math.Min(2, free) && Spare(w.CostOf(P.Id, Kind.Healer))) Do(Cmd.Train, abbey, 0, 0, 0, (byte)Kind.Healer);
-            if (!S.Learns || army.Count <= 9) return; Research(abbey, Tech.Herbs); if (w.RelicsOf(P.Id) > 1) Research(abbey, Tech.Pilgrims); if (w.Setup.Rules > 6 && P.Era > 2 && c > 1 && army.Count > 14) { Research(abbey, Tech.Fervor); if (S.Clever) Research(abbey, Tech.Resolve); }
+            if (!S.Learns || army.Count <= 9) return; Research(abbey, Tech.Herbs); if (w.RelicsOf(P.Id) > 1) Research(abbey, Tech.Pilgrims); if (w.Rules > 6 && P.Era > 2 && c > 1 && army.Count > 14) { Research(abbey, Tech.Fervor); if (S.Clever) Research(abbey, Tech.Resolve); }
         }
 
         // ---------------------------------------------------- Handel

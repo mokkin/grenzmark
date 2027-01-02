@@ -46,9 +46,9 @@ namespace Grenzmark.Sim
 
         void StepBoard(Entity e)
         {
-            var b = Get(e.Target); if (b != null && Room(b) <= 0) { b = Vacant(e, 10 * One); if (b != null) { e.Target = b.Id; e.Path = null; } }
+            var b = Get(e.Target); if (Awaits(e, b)) { StepIn(e, b); return; } if (b != null && Room(b) <= 0) { b = Vacant(e, 10 * One); if (b != null) { e.Target = b.Id; e.Path = null; } }
             if (b == null || !Boards(e, b)) { SetOrder(e, Order.Idle, 0, e.X, e.Y); return; }
-            if (b.IsShip) { StepEmbark(e, b); return; }
+            if (b.IsShip) { StepEmbark(e, b); return; } if (Rules > 8 && Manned(b.Kind)) { StepIn(e, b); return; }
             if (e.Up || e.Climb > 0 || DistTo(e.X, e.Y, b) > (b.IsUnit ? 420 : TouchRange)) { if (Approach(e, b) && !e.PathComplete && ++e.Fails > 60) SetOrder(e, Order.Idle, 0, e.X, e.Y); return; }
             Enter(e, b);
         }
@@ -124,7 +124,7 @@ namespace Grenzmark.Sim
         {
             sx = sy = 0; wall = null; if (target == null || target.Dead || !target.Built || !target.Def.Deck || !Hostile(tower.Owner, target.Owner)) return false;
             int team = TeamOf(tower.Owner), from = RegionAt(tower.X >> 10, tower.Y >> 10), tries = 0;
-            foreach (var (wx, wy) in DeckSpots(target.TX, target.TY, 14))
+            foreach (var (wx, wy) in DeckSpots(target.TX, target.TY, 14, TeamOf(target.Owner)))
             {
                 var b = Get(Occ[wy * Size + wx]); if (b == null || b.Dead || !Hostile(tower.Owner, b.Owner)) continue;
                 var sides = new List<(int, int)>();
@@ -139,7 +139,7 @@ namespace Grenzmark.Sim
             }
             return false;
         }
-        bool Taken(int x, int y, Entity self) { foreach (var u in Units) if (u != self && !u.Dead && u.Kind == Kind.SiegeTower && (u.Order == Order.Dock && u.SpotX == x && u.SpotY == y || u.RampAt == y * Size + x)) return true; return Setup.Rules > 1 && Rammed(x, y); }
+        bool Taken(int x, int y, Entity self) { foreach (var u in Units) if (u != self && !u.Dead && u.Kind == Kind.SiegeTower && (u.Order == Order.Dock && u.SpotX == x && u.SpotY == y || u.RampAt == y * Size + x)) return true; return Rules > 1 && Rammed(x, y); }
 
         /// <summary>Schickt den Turm an diese Mauer. auto: im Angriffsmarsch, die Insassen ziehen danach zum Ziel des Marsches weiter.</summary>
         bool Dock(Entity e, Entity target, bool auto)
@@ -169,7 +169,7 @@ namespace Grenzmark.Sim
             var u = e.Crew.Find(c => !c.Def.Pierce && c.Kind != Kind.Healer) ?? (e.Empty || e.Crew.FindAll(c => c.Def.Pierce).Count > Platform ? e.Crew.FindLast(c => c.Def.Pierce) : null) ?? e.Crew.Find(c => !c.Def.Pierce); if (u == null) return;
             e.NextAttack = Tick + ExitTicks; e.Crew.Remove(u); Leave(u, e.X, e.Y, true); Cross(u, e);
             if (e.ResumeAttackMove) { SetOrder(u, Order.AttackMove, 0, e.DestX, e.DestY); return; }
-            var spots = DeckSpots(e.SpotX + SX[side], e.SpotY + SY[side], 12); var (tx, ty) = spots[(1 + Tick / ExitTicks) % spots.Count]; SetOrder(u, Order.AttackMove, 0, tx * One + 512, ty * One + 512);
+            var spots = DeckSpots(e.SpotX + SX[side], e.SpotY + SY[side], 12, TeamOf(e.Owner)); var (tx, ty) = spots[(1 + Tick / ExitTicks) % spots.Count]; SetOrder(u, Order.AttackMove, 0, tx * One + 512, ty * One + 512);
         }
         /// <summary>Alle hinaus, hinten herunter und rund um den Turm verteilt.</summary>
         void StepUnload(Entity e)

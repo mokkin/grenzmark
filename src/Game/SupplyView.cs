@@ -24,7 +24,7 @@ namespace Grenzmark.Game
         /// <summary>Was ein Siedler oder Heilkundiger auf dem Rücken trägt; -1 = nichts.</summary>
         static int Pack(Entity e) => e.Relic != 0 ? 11 : e.Kind != Kind.Settler ? -1 : Travels(e) ? 9 : e.Order == Order.Work && e.Working ? -1 : e.CarryAmount >= 4 && e.Carry != Res.None ? (int)e.Carry : -1;
         /// <summary>
-        /// Für die Simulation arbeitet der Handwerker auf dem Feld vor dem Haus; zu sehen ist er an Ofen oder Kessel, der Müller geht durch die Tür.
+        /// Für die Simulation arbeitet der Handwerker auf dem Feld vor dem Haus; zu sehen ist er an Ofen oder Kessel, der Müller geht durch die Tür. Wer ein Gerät ausbessert, steht an dessen Seite.
         /// Setzt den Versatz dorthin und zurück und liefert die gewünschte Drehung.
         /// </summary>
         float AtBench(Visual v, float want, bool moving, float dt)
@@ -35,9 +35,20 @@ namespace Grenzmark.Game
                 var spot = house.Go.Transform * Util.V(at); var off = new Vector2(spot.X - e.X * Util.F, -spot.Z - e.Y * Util.F);
                 if (off.LengthSquared() < 3.2f) { goal = off; turn = house.Yaw + yaw; inside = door; v.Floor = spot.Y; }
             }
+            if (e.Order == Order.Repair && e.Working && !moving && W.Get(e.Target) is Entity gear && visuals.TryGetValue(gear.Id, out var wagon)) (goal, turn) = AtGear(v, wagon);
             var way = goal - v.Nook; float left = way.Length(), pace = 1.15f * dt; v.Shuffle = left > .004f; v.Nook = left <= pace ? goal : v.Nook + way * (pace / left);
             float far = v.Nook.Length(); v.Step = Mathf.MoveToward(v.Step, goal != Vector2.Zero && left < .35f ? 1 : 0, dt * 4); if (far < .001f) v.Step = 0; v.Within = inside && left < .02f;
             return v.Shuffle && !moving && left > .05f ? Mathf.RadToDeg(Mathf.Atan2(way.X, way.Y)) : turn;
+        }
+
+        /// <summary>Halbe Breite und Länge eines Geräts samt Platz zum Ausholen.</summary>
+        static Vector2 Girth(Kind k) => k == Kind.SiegeTower ? new Vector2(.86f, .46f) : k == Kind.Ram ? new Vector2(.74f, .62f) : k == Kind.Catapult ? new Vector2(.72f, .44f) : new Vector2(.66f, .34f);
+        /// <summary>Platz an der Flanke des Geräts, auf der Seite, von der er kam; mehrere verteilen sich der Länge nach.</summary>
+        (Vector2, float) AtGear(Visual v, Visual wagon)
+        {
+            var e = v.E; var pose = wagon.Pose.Orthonormalized(); var back = pose.AffineInverse(); float Flank(Entity u) => (back * new Vector3(u.X * Util.F, pose.Origin.Y, -u.Y * Util.F)).X; float side = Flank(e) < 0 ? -1 : 1; int rank = 0, count = 0;
+            foreach (var u in W.Units) if (u.Order == Order.Repair && u.Target == e.Target && u.Working && (Flank(u) < 0 ? -1 : 1) == side) { count++; if (u.Id < e.Id) rank++; }
+            var g = Girth(wagon.E.Kind); float gap = count < 2 ? 0 : Mathf.Min(.58f, 2 * (g.Y + .12f) / (count - 1)); var at = pose * new Vector3(side * g.X, 0, (rank - (count - 1) * .5f) * gap); v.Floor = Mathf.Max(Land.Height(at.X, -at.Z), Terrain.Wade); return (new Vector2(at.X - e.X * Util.F, -at.Z - e.Y * Util.F), wagon.Yaw + (side > 0 ? 270 : 90));
         }
 
         // ------------------------------------------------------------ Schenke

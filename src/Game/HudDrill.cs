@@ -23,7 +23,7 @@ namespace Grenzmark.Game
         };
         void Drill(List<Entity> sel)
         {
-            if (W.Setup.Rules < 5) return;
+            if (W.Rules < 5) return;
             if (sel.Exists(World.Roams)) Put(7, new Card { Label = "Patrou-\nille", On = sel.TrueForAll(e => !World.Roams(e) || World.Patrols(e)), Art = (r, c) => Ui.Swirl(new Vector2(r.xMax - 14, r.y + 13), 8, true, c), Info = "Patrouille: zwischen hier und einem Punkt hin und her ziehen und jeden Feind bekämpfen, der sich zeigt. Mit gehaltener Umschalttaste nimmt die Runde weitere Punkte auf.", Do = m.BeginPatrol });
             if (m.Rankers < 2) return; var now = m.Form;
             for (int i = 0; i < ranks.Length; i++)
@@ -55,7 +55,7 @@ namespace Grenzmark.Game
         bool Allied { get { foreach (var q in W.Players) if (q.Id != m.Me && q.Active && q.Team == m.P.Team) return true; return false; } }
         void Aid(Entity market)
         {
-            if (W.Setup.Rules < 5 || !Allied) return;
+            if (W.Rules < 5 || !Allied) return;
             Put(14, new Card { Label = "Hilfe\nschicken", On = ShowAid, Info = $"Rohstoffe an Verbündete schicken. {W.AidLoss(m.Me)} % gehen unterwegs verloren.", Do = () => { ShowAid = !ShowAid; Sound.I.Play(Sfx.Click); } });
         }
         void AidPanel()

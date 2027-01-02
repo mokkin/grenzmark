@@ -137,7 +137,7 @@ namespace Grenzmark.Game
         Rect BellBox => m.P.Alarm ? new Rect(Ui.W - 212, 42, 206, 28) : new Rect(Ui.W - 40, 42, 34, 28);
         void BellButton()
         {
-            if (W.Setup.Rules < 7 || m.P.Defeated) return; bool on = m.P.Alarm; var r = BellBox; if (Ui.SlotBtn(r, on: on)) m.Toll(); Ui.Bell(new Vector2(r.x + 17, r.y + 14.5f), 9, on ? Mathf.Sin(App.Now * 8.5f) : Ui.Hover(r) ? .35f * Mathf.Sin(App.Now * 7) : 0, on ? new Color(1, .9f, .55f) : new Color(.86f, .74f, .46f));
+            if (W.Rules < 7 || m.P.Defeated) return; bool on = m.P.Alarm; var r = BellBox; if (Ui.SlotBtn(r, on: on)) m.Toll(); Ui.Bell(new Vector2(r.x + 17, r.y + 14.5f), 9, on ? Mathf.Sin(App.Now * 8.5f) : Ui.Hover(r) ? .35f * Mathf.Sin(App.Now * 7) : 0, on ? new Color(1, .9f, .55f) : new Color(.86f, .74f, .46f));
             if (on) Ui.Label(new Rect(r.x + 36, r.y, r.width - 40, r.height), "Entwarnung geben", Ui.Entry, Colors.White); int all = 0, safe = 0; if (on) foreach (var u in W.Units) if (u.Owner == m.Me && u.Kind == Kind.Settler) all++; if (on) foreach (var b in W.Buildings) if (b.Crew != null) foreach (var c in b.Crew) if (c.Owner == m.Me && c.Kind == Kind.Settler) { all++; safe++; }
             Explain(r, on ? $"Die Sturmglocke hat geläutet: {safe} von {all} Siedlern sind in Deckung\nEin Klick oder O schickt alle zurück an die Arbeit, die sie liegen ließen." : "Sturmglocke läuten (O)\nAlle Siedler lassen die Arbeit liegen und flüchten in Markthalle, Türme und Festen. Ein zweiter Klick schickt sie zurück."); if (Ui.Hover(r)) noteY = r.yMax + 5;
         }
@@ -147,7 +147,7 @@ namespace Grenzmark.Game
         string Creed(Entity s)
         {
             string t = ""; if (s.Kind == Kind.Lord) t += W.Players[s.Owner].Raider ? "\nFührt den Großangriff. Fällt er, fliehen seine Leute." : W.TeamOf(s.Owner) == m.P.Team ? "\nFällt er, ist die Burg verloren. In Feste, Turm und Halle ist er sicher, solange sie stehen." : "";
-            int sway = s.IsUnit ? W.SwayPercent(s) : 0; if (sway > 0) t += $"\nWird bekehrt: {sway} %"; if (s.Kind != Kind.Healer || s.Owner != m.Me || W.Setup.Rules < 7 || s.Relic != 0) return t; int rest = s.Devout - W.Tick;
+            int sway = s.IsUnit ? W.SwayPercent(s) : 0; if (sway > 0) t += $"\nWird bekehrt: {sway} %"; if (s.Kind != Kind.Healer || s.Owner != m.Me || W.Rules < 7 || s.Relic != 0) return t; int rest = s.Devout - W.Tick;
             return t + (rest > 0 ? $"\nIn Andacht: bekehrt erst in {(rest + 19) / 20} Sekunden wieder." : s.Order == Order.Convert ? "\nRedet auf einen Gegner ein." : Tip("\nRechtsklick auf Gegner bekehrt sie, auf Verletzte heilt sie."));
         }
 

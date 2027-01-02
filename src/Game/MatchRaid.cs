@@ -24,7 +24,7 @@ namespace Grenzmark.Game
         /// <summary>Läutet die Sturmglocke oder gibt Entwarnung.</summary>
         public void Toll()
         {
-            if (W.Setup.Rules < 7 || P.Defeated || Watching) return; bool on = !P.Alarm; if (on && !W.Buildings.Exists(b => b.Built && b.Crew != null && World.Manned(b.Kind) && (b.Owner == Me || W.Shares(b, Me)))) { Denied("Es gibt kein Bauwerk, in dem jemand Schutz fände."); return; }
+            if (W.Rules < 7 || P.Defeated || Watching) return; bool on = !P.Alarm; if (on && !W.Buildings.Exists(b => b.Built && b.Crew != null && World.Manned(b.Kind) && (b.Owner == Me || W.Shares(b, Me)))) { Denied("Es gibt kein Bauwerk, in dem jemand Schutz fände."); return; }
             Client.Issue(new Command { Type = Cmd.Bell, Arg = (byte)(on ? 1 : 0) });
         }
         /// <summary>Wählt den Burgherrn oder das Haus, in dem er sitzt, und springt hin.</summary>
@@ -38,7 +38,7 @@ namespace Grenzmark.Game
         /// <summary>Sagt, warum ein Heilkundiger hier nichts ausrichtet. true: Außer ihnen ist niemand angesprochen.</summary>
         bool Preach(Entity t)
         {
-            var priests = Selection.FindAll(e => e.Kind == Kind.Healer && W.Commands(Me, e)); if (priests.Count == 0 || W.Setup.Rules < 7) return false; bool alone = priests.Count == Selection.Count;
+            var priests = Selection.FindAll(e => e.Kind == Kind.Healer && W.Commands(Me, e)); if (priests.Count == 0 || W.Rules < 7) return false; bool alone = priests.Count == Selection.Count;
             if (!W.Listens(t)) { if (alone) Note(t.IsBuilding ? "Mauern lassen sich nicht bekehren. Heilkundige reden nur auf Leute ein." : t.Kind == Kind.Lord ? "Ein Heerführer lässt sich nicht bekehren." : t.Kind == Kind.Healer ? "Heilkundige lassen sich nicht bekehren." : "Geräte und Schiffe lassen sich nicht bekehren.", Hint); return alone; }
             int wait = int.MaxValue; foreach (var e in priests) wait = Math.Min(wait, (e.Devout - W.Tick + 19) / 20); if (wait > 0) Note(priests.Count == 1 ? $"Der Heilkundige ist noch {wait} Sekunden in Andacht. Dann fängt er an." : $"Die Heilkundigen sind in Andacht. In {wait} Sekunden fängt der erste an.", Hint); return alone;
         }

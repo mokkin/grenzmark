@@ -299,12 +299,15 @@ namespace Grenzmark.Net
         public bool Recorded, Solo; public DateTime Began; public readonly List<(int Tick, int Slot, string Text)> Lines = new List<(int, int, string)>(); public int Winner = -1, Kept; public Triumph How;
         /// <summary>Spielzeit in Sekunden.</summary>
         public int Seconds => Turns.Count * Protocol.TicksPerTurn / Defs.TicksPerSecond;
+        /// <summary>Stand der Regeln am Ende des Verlaufs: Wer eine alte Partie einmal fortgesetzt hat, spielte ab da nach neueren.</summary>
+        public int Rules { get { int n = Setup.Rules; foreach (var t in Turns) foreach (var c in t) if (c.Type == Cmd.Renew && c.Arg > n) n = c.Arg; return n; } }
         /// <summary>Führt diesen Platz am Ende des Verlaufs ein Mensch?</summary>
         public bool Human(int slot) { bool h = Setup.Slots[slot].Type == SlotType.Human; foreach (var t in Turns) foreach (var c in t) if (c.Player == slot && (c.Type == Cmd.ToAi || c.Type == Cmd.ToHuman)) h = c.Type == Cmd.ToHuman; return h; }
-        public void Write(Stream s)
+        /// <param name="layout">Aufbau der Datei: der heutige; nur Prüfungen schreiben Dateien, wie sie ältere Fassungen hinterließen.</param>
+        public void Write(Stream s, int layout = GameSetup.Latest)
         {
             var w = new BinaryWriter(s);
-            w.Write(Magic); w.Write(Protocol.Oldest + Setup.Rules - 1); w.Write((byte)Slot); Setup.Write(w, Setup.Rules); w.Write(Turns.Count);
+            w.Write(Magic); w.Write(Protocol.Oldest + layout - 1); w.Write((byte)Slot); Setup.Write(w, layout); w.Write(Turns.Count);
             foreach (var t in Turns) Command.WriteList(w, t);
             if (Net) { w.Write((byte)1); foreach (uint m in Marks) w.Write(m); }
             w.Flush();

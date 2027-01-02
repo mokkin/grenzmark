@@ -26,7 +26,7 @@ namespace Grenzmark.Sim
             int t = (y >> 10) * Size + (x >> 10); if (Deck[t] != 1 || ClimbOf(e) == Climb.None) return 0;
             var b = Get(Occ[t]); return b != null && b.Kind == Kind.Gate ? e.Up ? 1 : 0 : 1;
         }
-        bool Free(Entity e, int tx, int ty) => e.Up ? Paths.Deck(tx, ty) != 0 : Ways(e).Passable(tx, ty, TeamOf(e.Owner));
+        bool Free(Entity e, int tx, int ty) => e.Up ? Paths.Treads(tx, ty, TeamOf(e.Owner)) : Ways(e).Passable(tx, ty, TeamOf(e.Owner));
 
         /// <summary>Anstieg der Treppe: zur Mauer hin, vom freien Feld weg; bei mehreren Mauern auf Wunsch zu einer bestimmten. -1, wenn keine Mauer anliegt.</summary>
         public int StairFacing(int player, int tx, int ty, int wish = -1)
@@ -45,7 +45,7 @@ namespace Grenzmark.Sim
         /// <summary>Schritt zwischen den Ebenen: über die Treppe laufend, durch den Belagerungsturm, sonst an der Sturmleiter oder am Seil. true, sobald er getan ist.</summary>
         bool ChangeLevel(Entity e, int wx, int wy, bool up)
         {
-            int tx = wx * One + 512, ty = wy * One + 512, cx = e.X >> 10, cy = e.Y >> 10;
+            int tx = wx * One + 512, ty = wy * One + 512, cx = e.X >> 10, cy = e.Y >> 10; if (Paths.Indoors(up ? wx : cx, up ? wy : cy)) return Spiral(e, tx, ty, up);
             if (Paths.Deck(up ? wx : cx, up ? wy : cy) >= 2)
             {
                 Glide(e, tx, ty, SpeedOf(e) * 7 / 10);
@@ -111,7 +111,7 @@ namespace Grenzmark.Sim
         /// <summary>Das Bauwerk unter den Füßen ist fort: Wer darauf stand, stürzt ab.</summary>
         void Fallen(Entity b)
         {
-            if (!b.Def.Deck && b.Kind != Kind.Stair) return;
+            if (!b.Def.Deck && b.Kind != Kind.Stair && !(Rules > 8 && Keeps(b.Kind))) return;
             foreach (var u in Units)
             {
                 int x = u.X >> 10, y = u.Y >> 10; if (!u.Up || u.Dead || x < b.TX || y < b.TY || x >= b.TX + b.Size || y >= b.TY + b.Size) continue;
@@ -191,14 +191,14 @@ namespace Grenzmark.Sim
         }
 
         bool Portal(int x, int y) { var b = Get(Occ[y * Size + x]); return b != null && b.Kind == Kind.Gate; }
-        /// <summary>Freie Plätze auf dem Wehrgang rund um ein Mauerstück, der Mauer folgend.</summary>
-        List<(int, int)> DeckSpots(int tx, int ty, int count)
+        /// <summary>Freie Plätze auf dem Wehrgang rund um ein Mauerstück, der Mauer folgend, auch durch die Türme dieses Teams hindurch.</summary>
+        List<(int, int)> DeckSpots(int tx, int ty, int count, int team)
         {
             var l = new List<(int, int)> { (tx, ty) }; var seen = new HashSet<int> { ty * Size + tx }; int gates = 0;
             for (int i = 0; i < l.Count && l.Count - gates < count; i++)
-                for (int d = 0; d < 4; d++) { int x = l[i].Item1 + SX[d], y = l[i].Item2 + SY[d]; if (Paths.Deck(x, y) == 1 && seen.Add(y * Size + x)) { l.Add((x, y)); if (Setup.Rules > 1 && Portal(x, y)) gates++; } }
-            // Auf Toren wartet niemand: Wer dorthin soll, bliebe unten in der Durchfahrt stehen
-            if (gates > 0 && gates < l.Count) l.RemoveAll(s => Portal(s.Item1, s.Item2)); return l;
+                for (int d = 0; d < 4; d++) { int x = l[i].Item1 + SX[d], y = l[i].Item2 + SY[d]; bool keep = Paths.Indoors(x, y); if ((keep ? Paths.Treads(x, y, team) : Paths.Deck(x, y) == 1) && seen.Add(y * Size + x)) { l.Add((x, y)); if (keep || Rules > 1 && Portal(x, y)) gates++; } }
+            // Auf Toren wartet niemand: Wer dorthin soll, bliebe unten in der Durchfahrt stehen. Auch im Turm nicht, der ist nur Durchgang
+            if (gates > 0 && gates < l.Count) l.RemoveAll(s => Portal(s.Item1, s.Item2) || Paths.Indoors(s.Item1, s.Item2)); return l;
         }
     }
 }

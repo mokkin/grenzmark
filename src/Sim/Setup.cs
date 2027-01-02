@@ -33,10 +33,10 @@ namespace Grenzmark.Sim
         public MapType Map;
         public int PointLimit = 1000;      // 0 = nur Eroberung
         /// <summary>
-        /// Stand der Spielregeln: 1 = Fassung 0.9, 2 = 0.9.1 (Gebäude lassen sich drehen, Wachen bleiben oben), 3 = 0.9.2 (Besatzung in Türmen und Festen, wehrhafte Siedler, Stellung halten, Gebiet bewachen), 4 = 0.10 (Reliquien, Handelskarren, Wunder), 5 = 0.11 (Formationen, angestellte Befehle, Patrouille, Hilfslieferungen), 6 = 0.12 (Franken, Wikinger, Osmanen), 7 = 0.14 (Überfallmodus, Bekehren, Sturmglocke), 8 = 0.15 (Computer folgen den Zeichen ihrer Mitstreiter). Neue Partien spielen alle nach dem neuesten;
-        /// nur ein älterer Spielstand setzt ihn herab, damit er sich beim Laden genauso wiederholt, wie er gespielt wurde.
+        /// Stand der Spielregeln: 1 = Fassung 0.9, 2 = 0.9.1 (Gebäude lassen sich drehen, Wachen bleiben oben), 3 = 0.9.2 (Besatzung in Türmen und Festen, wehrhafte Siedler, Stellung halten, Gebiet bewachen), 4 = 0.10 (Reliquien, Handelskarren, Wunder), 5 = 0.11 (Formationen, angestellte Befehle, Patrouille, Hilfslieferungen), 6 = 0.12 (Franken, Wikinger, Osmanen), 7 = 0.14 (Überfallmodus, Bekehren, Sturmglocke), 8 = 0.15 (Computer folgen den Zeichen ihrer Mitstreiter), 9 = 0.17 (Wehrgang durch Türme und Festen, Siedler bessern Belagerungsgerät aus). Neue Partien spielen alle nach dem neuesten;
+        /// nur ein älterer Spielstand setzt ihn herab, damit er sich beim Laden genauso wiederholt, wie er gespielt wurde. Geht er danach weiter, gelten ab dort die neuen, siehe World.Renew.
         /// </summary>
-        public const int Latest = 8; public int Rules = Latest;
+        public const int Latest = 9; public int Rules = Latest;
         /// <summary>Wunder und der Besitz aller Reliquien entscheiden die Partie, wenn sie lange genug währen. Voreingestellt aus: Dann zählt nur die Eroberung.</summary>
         public bool Glory;
         /// <summary>Überfallmodus: So viele Angriffswellen sind zu überstehen, 0 = freies Spiel, <see cref="Endless"/> = bis der Burgherr fällt. Fury: Stärke der Angreifer, 0 leicht bis 3 meisterlich.</summary>
@@ -68,22 +68,22 @@ namespace Grenzmark.Sim
         public bool Maritime => Map >= MapType.Binnenmeer;
         public Slot[] Slots = { new Slot(), new Slot(), new Slot(), new Slot(), new Slot(), new Slot(), new Slot(), new Slot() };
 
-        /// <param name="rules">Stand der Regeln, nach denen der Spielstand entstand: Ältere haben nur, was es damals schon gab.</param>
+        /// <param name="rules">Aufbau der Daten: Ältere Fassungen kannten nur, was es damals schon gab. Seit 9 steht der Stand der Regeln, mit dem die Partie begann, selbst darin.</param>
         public void Write(BinaryWriter w, int rules = Latest)
         {
-            w.Write(Seed); w.Write((byte)Map); w.Write(PointLimit); if (rules > 3) w.Write(Glory); if (rules > 6) { w.Write(Waves); w.Write(Fury); }
+            w.Write(Seed); w.Write((byte)Map); w.Write(PointLimit); if (rules > 3) w.Write(Glory); if (rules > 6) { w.Write(Waves); w.Write(Fury); } if (rules > 8) w.Write((byte)Rules);
             foreach (var s in Slots) s.Write(w);
         }
         public static GameSetup Read(BinaryReader r, int rules = Latest)
         {
             var g = new GameSetup { Seed = r.ReadUInt32(), Map = (MapType)r.ReadByte(), PointLimit = r.ReadInt32() };
-            if (rules > 3) g.Glory = r.ReadBoolean(); if (rules > 6) { g.Waves = r.ReadByte(); g.Fury = r.ReadByte(); }
-            if (g.Map > MapType.Inseln || g.PointLimit < 0 || g.Fury >= Furies) throw new InvalidDataException("Ungültige Spieleinstellungen");
+            if (rules > 3) g.Glory = r.ReadBoolean(); if (rules > 6) { g.Waves = r.ReadByte(); g.Fury = r.ReadByte(); } g.Rules = rules > 8 ? r.ReadByte() : rules;
+            if (g.Map > MapType.Inseln || g.PointLimit < 0 || g.Fury >= Furies || g.Rules < 1 || g.Rules > Latest) throw new InvalidDataException("Ungültige Spieleinstellungen");
             for (int i = 0; i < MaxPlayers; i++) g.Slots[i] = Slot.Read(r);
             return g;
         }
         /// <summary>Liest die Startdaten einer Partie: Darin steht jedes Volk fest, und im Überfallmodus bleibt Platz für die Angreifer.</summary>
-        public static GameSetup Begun(BinaryReader r, int rules = Latest) { var g = Read(r, rules); if (!g.Settled || g.Raid && g.ActiveCount > MaxDefenders) throw new InvalidDataException("Ungültige Spieleinstellungen"); g.Rules = rules; g.Unite(); return g; }
+        public static GameSetup Begun(BinaryReader r, int rules = Latest) { var g = Read(r, rules); if (!g.Settled || g.Raid && g.ActiveCount > MaxDefenders) throw new InvalidDataException("Ungültige Spieleinstellungen"); g.Unite(); return g; }
         public int ActiveCount { get { int n = 0; foreach (var s in Slots) if (s.Type >= SlotType.Human) n++; return n; } }
     }
 
@@ -101,7 +101,9 @@ namespace Grenzmark.Sim
         /// <summary>Sturmglocke: Arg 1 = läuten, 0 = Entwarnung, ohne Ids. Überfallmodus: Arg 1 = die nächste Welle darf kommen, 0 = doch nicht, ohne Ids.</summary>
         Bell, Summon,
         /// <summary>Zeichen auf der Karte für die eigene Seite: X, Y = wohin, Target = worauf gezeigt wurde oder 0, ohne Ids. Siehe World.Point.</summary>
-        Signal
+        Signal,
+        /// <summary>Ab hier gelten die Regeln von Stand Arg, ohne Ids. Kommt vom Gastgeber, wenn eine Partie aus einer älteren Fassung weitergeht, siehe World.Renew.</summary>
+        Renew
     }
 
     public sealed class Command
@@ -124,7 +126,7 @@ namespace Grenzmark.Sim
         {
             var c = new Command { Type = (Cmd)r.ReadByte(), Player = r.ReadByte() };
             int n = r.ReadUInt16();
-            if (c.Type > Cmd.Signal || n > 400) throw new InvalidDataException("Ungültiger Befehl");
+            if (c.Type > Cmd.Renew || n > 400) throw new InvalidDataException("Ungültiger Befehl");
             c.Ids = new int[n];
             for (int i = 0; i < n; i++) c.Ids[i] = r.ReadInt32();
             c.X = r.ReadInt32(); c.Y = r.ReadInt32(); c.Target = r.ReadInt32(); c.Arg = r.ReadByte(); c.Append = r.ReadBoolean();

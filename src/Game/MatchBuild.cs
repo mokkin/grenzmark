@@ -9,7 +9,7 @@ namespace Grenzmark.Game
     /// <summary>Bauplatz: Platz suchen, Gebäude drehen, Linien ziehen und das Ganze als Vorschau zeigen.</summary>
     sealed partial class Match
     {
-        readonly List<Node3D> ghosts = new List<Node3D>(); readonly List<int> ghostForm = new List<int>(); static ArrayMesh tile;
+        readonly List<Node3D> ghosts = new List<Node3D>(); readonly List<long> ghostForm = new List<long>(); static ArrayMesh tile;
         ShaderMaterial ghostOk, ghostBad; Kind ghostKind; MeshInstance3D pointer; StandardMaterial3D pointOk, pointBad;
         Vector2I wallFrom; bool wallDrag;
         /// <summary>Schauseite für Häuser; sie gilt auch für die nächsten. bend ist der Wunsch bei Bauten, die sich sonst nach Mauer, Graben oder Ufer richten, -1 = keiner.</summary>
@@ -17,7 +17,7 @@ namespace Grenzmark.Game
         /// <summary>Platz, auf dem die Maustaste gehalten wird: Ziehen dreht, Loslassen baut.</summary>
         Vector2I held; bool holding;
         /// <summary>Vorschau dieses Bilds: Platz, Schauseite, wie viele Seiten hier möglich sind, und der Winkel, in den sie gerade schwenkt.</summary>
-        Vector2I spot; bool known; int shown = World.South, choices; float veer = 180;
+        Vector2I spot; bool known, joined; int shown = World.South, choices; float veer = 180;
         /// <summary>Seite, zu der die Vorschau gerade blickt.</summary>
         public int Side => shown;
         /// <summary>Zahl der Felder, die gerade für eine Baulinie gezogen werden.</summary>
@@ -43,10 +43,16 @@ namespace Grenzmark.Game
 
         // ------------------------------------------------------------ Drehen
         /// <summary>Was sich der Spieler für dieses Gebäude wünscht, -1 = es richtet sich selbst aus.</summary>
-        int Wish(Kind k) => !World.Turns(k) || World.Fitted(k) || k == Kind.Weir ? bend : turn;
+        int Wish(Kind k) => !World.Turns(k) || World.Fitted(k) || World.Keeps(k) || k == Kind.Weir ? bend : turn;
+        /// <summary>Turm oder Feste auf diesem Platz, mit der Tür zum Hof, falls eine Mauer anschließt.</summary>
+        Entity Draft(Kind k, Vector2I t, int wish)
+        {
+            var d = Defs.Get(k); var b = new Entity { Kind = k, Def = d, Owner = Me, TX = t.X, TY = t.Y, X = t.X * Defs.One + d.Size * Defs.One / 2, Y = t.Y * Defs.One + d.Size * Defs.One / 2, Facing = wish >= 0 ? wish : World.South, Wish = wish, Door = -2 }; if (W.Rules > 8) b.Door = W.DoorOf(b); return b;
+        }
         /// <summary>So stünde das Gebäude auf diesem Platz: Bauform, Drehung in Grad und Schauseite.</summary>
         (int form, float yaw, int side) Stance(Kind k, Vector2I t, int wish)
         {
+            if (World.Keeps(k)) { var b = Draft(k, t, wish); return (0, Models.Front(W, b), b.Door == -2 ? b.Facing : b.Door is >= 0 and < 4 ? b.Door : shown); }
             int side = W.FaceOf(Me, k, t.X, t.Y, wish); if (side < 0) side = shown; if (!Models.Fits(k)) return (0, WorldView.Sides[side], side);
             var (form, yaw) = Models.Shape(W, new Entity { Kind = k, Def = Defs.Get(k), Owner = Me, TX = t.X, TY = t.Y, Facing = side, Wish = wish });
             return (form, yaw, k == Kind.Cauldron ? form >> 10 : k == Kind.Gate || k == Kind.Drawbridge ? Array.IndexOf(WorldView.Sides, yaw) : side);
@@ -54,7 +60,7 @@ namespace Grenzmark.Game
         /// <summary>Wendet die Schauseite hierhin, falls das an diesem Platz geht.</summary>
         bool Face(int side)
         {
-            if (!World.Fitted(Placing)) { if (Placing == Kind.Weir) bend = side; else turn = side; return true; }
+            if (!World.Fitted(Placing) && !World.Keeps(Placing)) { if (Placing == Kind.Weir) bend = side; else turn = side; return true; }
             if (!known || Stance(Placing, spot, side).side != side) return false; bend = side; return true;
         }
         /// <summary>Dreht im Uhrzeigersinn (oder zurück) zur nächsten Seite, die hier möglich ist.</summary>
@@ -78,6 +84,7 @@ namespace Grenzmark.Game
             get
             {
                 if (Placing == Kind.None || !World.Turns(Placing) || !known) return null; string name = Defs.Get(Placing).Name + ": ";
+                if (joined) return name + (choices > 1 ? "Der Wehrgang führt hindurch. R legt die Tür auf die andere Seite" : "Der Wehrgang führt hindurch, die Tür liegt zum Hof");
                 if (choices > 1) return name + (Placing == Kind.Stair ? "R lehnt sie an die andere Mauer" : Placing == Kind.Harbor ? "R wählt die andere Seite zum Wasser" : Placing == Kind.Drawbridge ? "R lässt sie zur anderen Seite aufschlagen" : Placing == Kind.Cauldron ? "R hängt ihn zur anderen Seite" : holding ? "loslassen baut, die Vorderseite folgt dem Zeiger" : "R dreht, oder Maustaste halten und ziehen");
                 return Placing == Kind.Gate ? name + "richtet sich nach der Mauer" : Placing == Kind.Stair ? name + "lehnt sich an die Mauer" : Placing == Kind.Harbor ? name + "dreht sich zum Wasser" : null;
             }
@@ -97,7 +104,7 @@ namespace Grenzmark.Game
         {
             if (Placing == Kind.None) return; if (!Allowed(Placing, t)) { Refuse(); return; }
             if (!W.CanPay(Me, W.CostOf(Me, Placing))) { Denied("Nicht genug Rohstoffe."); Placing = Kind.None; return; }
-            var maker = Builder(Placing); Issue(Cmd.Build, World.Turns(Placing) ? Stance(Placing, t, Wish(Placing)).side + 1 : 0, t.X, t.Y, (byte)Placing, Shift, e => e.Kind == maker);
+            var maker = Builder(Placing); Issue(Cmd.Build, World.Turns(Placing) ? (World.Keeps(Placing) ? bend : Stance(Placing, t, Wish(Placing)).side) + 1 : 0, t.X, t.Y, (byte)Placing, Shift, e => e.Kind == maker);
             Sound.I.Play(Sfx.Order, .5f); if (Placing == Kind.Weir) bend = World.Clockwise(bend);
             if (!Shift) Placing = Kind.None;
         }
@@ -129,29 +136,31 @@ namespace Grenzmark.Game
             if (Placing != ghostKind) { foreach (var g in ghosts) g.QueueFree(); ghosts.Clear(); ghostForm.Clear(); ghostKind = Placing; known = false; }
             var spots = new List<Vector2I>(); var def = Placing == Kind.None ? null : Defs.Get(Placing); bool was = known;
             if (holding) spots.Add(held); else if (def != null && !hide && Tile(In.Mouse, Placing, out var t)) { if (wallDrag) spots = Line(wallFrom, t); else spots.Add(t); }
-            known = spots.Count == 1 && !def.Line; if (known) spot = spots[0];
+            known = spots.Count == 1 && !def.Line; if (known) spot = spots[0]; joined = false;
             Planning = spots.Count; Models.Planned.Clear(); if (def != null && def.Line) foreach (var p in spots) Models.Planned[(p.X, p.Y)] = new Entity { Kind = Placing, Def = def, Owner = Me, TX = p.X, TY = p.Y };
             while (ghosts.Count < spots.Count) { var g = new Node3D(); AddChild(g); ghosts.Add(g); ghostForm.Add(-1); }
             for (int i = 0; i < ghosts.Count; i++)
             {
                 ghosts[i].Visible = i < spots.Count; if (i >= spots.Count) continue;
-                float h = def.Size * .5f; ghosts[i].Position = Util.At(spots[i].X + h, .06f, spots[i].Y + h); var (form, yaw, side) = Stance(Placing, spots[i], Wish(Placing));
+                float h = def.Size * .5f; ghosts[i].Position = Util.At(spots[i].X + h, .06f, spots[i].Y + h); var (shape, yaw, side) = Stance(Placing, spots[i], Wish(Placing)); long form = shape, ties = 0; if (World.Keeps(Placing)) { var b = Draft(Placing, spots[i], bend); joined = known && b.Door > -2; form = ties = Models.Ties(W, b); }
                 // Die Vorschau schwenkt herum, statt zu springen
                 if (known) { shown = side; veer = was ? Mathf.RadToDeg(Mathf.LerpAngle(Mathf.DegToRad(veer), Mathf.DegToRad(yaw), 1 - Mathf.Exp(-20 * (float)GetProcessDeltaTime()))) : yaw; yaw = veer; }
-                ghosts[i].Rotation = Util.Yaw(yaw);
+                ghosts[i].Rotation = Util.Yaw(yaw); if (ties == ghostForm[i] && ties != 0) ghosts[i].GetNode<Node3D>("Joint").Rotation = -ghosts[i].Rotation;
                 if (form != ghostForm[i])
                 {
                     ghostForm[i] = form; foreach (var c in ghosts[i].GetChildren()) c.Free();
                     // Ein Graben läge unter dem Boden: stattdessen das Feld markieren
-                    if (Placing == Kind.Moat) ghosts[i].AddChild(new MeshInstance3D { Mesh = tile ??= Util.ToMesh(new MeshData().Box(.94f, .05f, .94f, new Rgb(1, 1, 1))) }); else ModelCache.Spawn(ModelCache.Get(Placing, Me, P.Faction, form), ghosts[i], ghostOk, false);
+                    if (Placing == Kind.Moat) ghosts[i].AddChild(new MeshInstance3D { Mesh = tile ??= Util.ToMesh(new MeshData().Box(.94f, .05f, .94f, new Rgb(1, 1, 1))) }); else ModelCache.Spawn(ModelCache.Get(Placing, Me, P.Faction, shape), ghosts[i], ghostOk, false);
+                    if (ties != 0) { var bond = new Node3D { Name = "Joint", Rotation = -ghosts[i].Rotation }; ghosts[i].AddChild(bond); ModelCache.Spawn(ModelCache.Joint(Placing, P.Faction, ties), bond, ghostOk, false); }
                 }
                 var mat = Allowed(Placing, spots[i]) ? ghostOk : ghostBad;
-                foreach (var c in ghosts[i].GetChildren()) ((MeshInstance3D)c).MaterialOverride = mat;
+                Paint(ghosts[i], mat);
             }
             Models.Planned.Clear();
-            choices = 0; if (known && World.Turns(Placing)) for (int d = 0; d < 4; d++) if (!World.Fitted(Placing) || Stance(Placing, spot, d).side == d) choices++;
+            choices = 0; if (known && World.Turns(Placing)) for (int d = 0; d < 4; d++) if (!World.Fitted(Placing) && !World.Keeps(Placing) || Stance(Placing, spot, d).side == d) choices++;
             Front(def);
         }
+        static void Paint(Node n, Material m) { foreach (var c in n.GetChildren()) if (c is MeshInstance3D g) g.MaterialOverride = m; else Paint(c, m); }
         /// <summary>Pfeil vor der Vorschau: Hier ist vorn, hier kommen Leute heraus.</summary>
         void Front(Def def)
         {

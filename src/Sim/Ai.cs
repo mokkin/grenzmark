@@ -25,7 +25,7 @@ namespace Grenzmark.Sim
             workers.Clear(); army.Clear(); mine.Clear(); boats.Clear(); ferries.Clear(); fleet.Clear(); away.Clear(); bearers.Clear(); carts.Clear(); aboard = 0; isle = w.IsleAt(P.StartX, P.StartY);
             // Wer in einem Turm oder Stollen steckt, zählt zum Heer, nimmt aber keine Befehle an
             foreach (var u in w.Units) if (u.Owner == P.Id && !u.Dead) { if (u.Kind == Kind.Settler) { if (u.Order != Order.Leave) workers.Add(u); } else if (u.IsShip) Afloat(u); else if (u.Kind != Kind.Scout && u.Kind != Kind.Lord && !Aloof(u)) { if (Naval && w.IsleOf(u) != isle) { away.Add(u); continue; } army.Add(u); if (u.Crew != null) army.AddRange(u.Crew); } }
-            indoors = 0; bool late = w.Setup.Rules > 6;
+            indoors = 0; bool late = w.Rules > 6;
             foreach (var b in w.Buildings) if (b.Owner == P.Id && !b.Dead) { mine.Add(b); if (b.Crew != null) if (!late) army.AddRange(b.Crew); else foreach (var c in b.Crew) if (c.Kind == Kind.Settler) indoors += c.Owner == P.Id ? 1 : 0; else if (c.Owner == P.Id && c.Kind != Kind.Lord) army.Add(c); }
             if (P.Alarm) w.Execute(new Command { Type = Cmd.Bell, Player = (byte)P.Id, Ids = new int[0] });      // Hier hat vorher ein Mensch geläutet; der Computer bringt seine Leute selbst in Sicherheit
             if (Raid) { Omens(); Heed(); Defend(); return; }
@@ -56,7 +56,7 @@ namespace Grenzmark.Sim
             {
                 if (u.Dead || !u.IsMilitary || u.IsShip || u.Kind == Kind.Scout || !w.Hostile(P.Id, u.Owner)) continue; tally[u.Owner] += u.Def.Pop + (u.Crew == null ? 0 : u.Crew.Count); foes = Math.Max(foes, tally[u.Owner]);
                 // Vor Geschützen ohne Geleit läuft niemand davon, die nehmen sich die Siedler vor
-                if (hall != null && FMath.Dist(u.X, u.Y, hall.X, hall.Y) < 26 * One && (w.Setup.Rules < 3 || (u.Def.Tags & Tag.Siege) == 0)) raiders.Add(u);
+                if (hall != null && FMath.Dist(u.X, u.Y, hall.X, hall.Y) < 26 * One && (w.Rules < 3 || (u.Def.Tags & Tag.Siege) == 0)) raiders.Add(u);
             }
             if (raiders.Count == 0 || hall == null) return;
             foreach (var u in workers)
@@ -167,6 +167,7 @@ namespace Grenzmark.Sim
                 foreach (var u in workers) if (u.Order == Order.Build && u.Target == b.Id) { manned = true; break; }
                 if (!manned) { var u = Builder(b.X, b.Y); if (u != null) Do(Cmd.Assist, u, b.Id); }
             }
+            Patchwork(hall);
             if (S.Clever && P.Era == 1 && n >= 14) Research(hall, Tech.Era2);
             // Der Epochenwechsel wartet nicht, bis alles andere gebaut ist
             if (Modern && P.Era == 2 && S.Era >= 3 && n >= 16 && army.Count >= 6 && !danger) Research(hall, Tech.Era3);
@@ -269,12 +270,22 @@ namespace Grenzmark.Sim
         void Research(Entity b, Tech t)
         { if (t != Tech.Era2 && t != Tech.Era3 && t != Tech.Era4 && t != Tech.Powder && !Spare(Defs.Get(t).Cost)) return; if (b != null && b.Queue != null && b.Queue.Count < 3 && w.TechAvailable(P.Id, t)) Do(Cmd.Research, b, 0, 0, 0, (byte)t); }
 
+        /// <summary>Beschädigtes Gerät, das zu Hause steht, lässt er herrichten.</summary>
+        void Patchwork(Entity hall)
+        {
+            if (w.Rules < 9 || !S.Clever || hall == null || danger) return; int on = 0; foreach (var u in workers) if (u.Order == Order.Repair) on++;
+            foreach (var t in army)
+            {
+                if (on > 1) return; if (!World.Mendable(t) || t.Hp * 5 > t.MaxHp * 4 || t.Inside != 0 || t.Order == Order.Attack || FMath.Dist(t.X, t.Y, hall.X, hall.Y) > 22 * One || w.Lacking(t, P.Id) >= 0 || workers.Exists(u => u.Order == Order.Repair && u.Target == t.Id)) continue;
+                var h = Builder(t.X, t.Y); if (h == null) return; Do(Cmd.Assist, h, t.Id); on++;
+            }
+        }
         Entity Builder(int x, int y)
         {
             Entity best = null; int bd = int.MaxValue;
             foreach (var u in workers)
             {
-                if (u.Order == Order.Build || Bound(u)) continue;
+                if (u.Order == Order.Build || u.Order == Order.Repair || Bound(u)) continue;
                 int d = FMath.Dist(u.X, u.Y, x, y) + (u.CarryAmount > 0 ? 3 * One : 0);
                 if (d < bd) { bd = d; best = u; }
             }
@@ -298,7 +309,7 @@ namespace Grenzmark.Sim
             return false;
         }
         /// <summary>Gewünschte Schauseite für den Baubefehl: Häuser wenden sich der Markthalle zu.</summary>
-        int Front(int x, int y, int s) => w.Setup.Rules < 2 ? 0 : 1 + World.Toward(2 * x + s, 2 * y + s, 2 * P.StartX + 1, 2 * P.StartY + 1);
+        int Front(int x, int y, int s) => w.Rules < 2 ? 0 : 1 + World.Toward(2 * x + s, 2 * y + s, 2 * P.StartX + 1, 2 * P.StartY + 1);
         /// <summary>Rundherum ein freies Feld lassen, damit die Siedlung begehbar bleibt.</summary>
         bool Clearance(int tx, int ty, int s)
         {
@@ -427,7 +438,7 @@ namespace Grenzmark.Sim
         /// <summary>Schützen in der Nähe beziehen die Wachtürme und die Feste, wenn der Feind darauf zukommt.</summary>
         void ManTowers(Entity threat)
         {
-            if (!S.Learns || w.Setup.Rules < 3) return;
+            if (!S.Learns || w.Rules < 3) return;
             foreach (var b in mine)
             {
                 if (!World.Manned(b.Kind) || b.Kind == Kind.Hall || !b.Built || b.Crew == null || FMath.Dist(b.X, b.Y, threat.X, threat.Y) > 16 * One) continue;

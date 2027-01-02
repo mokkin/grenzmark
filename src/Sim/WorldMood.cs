@@ -27,7 +27,7 @@ namespace Grenzmark.Sim
         public int SettlersOf(int player)
         {
             int n = 0; foreach (var u in Units) if (u.Owner == player && u.Kind == Kind.Settler && !u.Dead && u.Order != Order.Leave) n++;
-            if (Setup.Rules > 6) foreach (var b in Buildings) if (b.Crew != null) foreach (var c in b.Crew) if (c.Owner == player && c.Kind == Kind.Settler) n++; return n;      // auch wer drinnen Schutz sucht
+            if (Rules > 6) foreach (var b in Buildings) if (b.Crew != null) foreach (var c in b.Crew) if (c.Owner == player && c.Kind == Kind.Settler) n++; return n;      // auch wer drinnen Schutz sucht
         }
         /// <summary>So viele Leute finden in den Schenken Platz.</summary>
         public int GuestsOf(int player) { int n = 0; foreach (var b in Buildings) if (b.Owner == player && b.Built && !b.Dead) n += b.Def.Guests; return Math.Min(n, Players[player].Pop); }

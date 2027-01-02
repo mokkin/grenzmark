@@ -49,10 +49,10 @@ namespace Grenzmark.Game
         /// <summary>Die Maus sucht gerade die Stelle für ein Zeichen.</summary>
         public bool Marking; float markedAt = -9;
         /// <summary>Gibt es jemanden, dem ein Zeichen gelten könnte?</summary>
-        public bool Allied => !Watching && W.Setup.Rules > 7 && Array.Exists(W.Players, p => p.Active && p.Id != Me && p.Team == P.Team && !p.Raider && !p.Defeated);
+        public bool Allied => !Watching && W.Rules > 7 && Array.Exists(W.Players, p => p.Active && p.Id != Me && p.Team == P.Team && !p.Raider && !p.Defeated);
         public void BeginMark()
         {
-            if (Watching || W.Over) return; if (P.Defeated) { Denied("Wer ausgeschieden ist, gibt keine Zeichen mehr."); return; } if (W.Setup.Rules < 8) { Denied("In dieser älteren Partie gibt es noch keine Zeichen."); return; }
+            if (Watching || W.Over) return; if (P.Defeated) { Denied("Wer ausgeschieden ist, gibt keine Zeichen mehr."); return; } if (W.Rules < 8) { Denied("In dieser älteren Partie gibt es noch keine Zeichen."); return; }
             if (!Allied) { Denied("Du hast keine Verbündeten, denen du etwas zeigen könntest."); return; } Drop(); Marking = true; Sound.I.Play(Sfx.Click);
         }
         void Pointing(bool over)

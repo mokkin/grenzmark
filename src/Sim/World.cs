@@ -11,6 +11,8 @@ namespace Grenzmark.Sim
     {
         const int One = Defs.One;
         public readonly GameSetup Setup;
+        /// <summary>Stand der Regeln, nach denen gerade gespielt wird, siehe GameSetup.Rules. Setzt man eine ältere Partie fort, steigt er auf den heutigen, siehe <see cref="Renew"/>.</summary>
+        public int Rules { get; private set; }
         public readonly int Size;
         public readonly Ground[] Ground;
         public readonly byte[] Block, Deck;
@@ -34,7 +36,7 @@ namespace Grenzmark.Sim
 
         public World(GameSetup setup)
         {
-            Setup = setup; setup.Unite();
+            Setup = setup; setup.Unite(); Rules = setup.Rules;
             Size = setup.Raid ? MapGen.CastleSize(setup.ActiveCount) : (setup.ActiveCount <= 2 ? 72 : setup.ActiveCount <= 4 ? 92 : 120) + (setup.Map == MapType.Freiland ? 16 : setup.Maritime ? 28 : 0);
             Ground = new Ground[Size * Size]; Block = new byte[Size * Size]; Deck = new byte[Size * Size]; Ramp = new byte[Size * Size]; queue = new byte[Size * Size]; free = new int[Size * Size]; Occ = new int[Size * Size];
             Paths = new Pathfinder(Size, Block, Deck, Ramp, queue); Sea = new byte[Size * Size]; Seaways = new Pathfinder(Size, Sea, new byte[Size * Size], new byte[Size * Size], new byte[Size * Size]);
@@ -54,7 +56,7 @@ namespace Grenzmark.Sim
                 ais[i] = new Ai(this, Players[i]);
             }
             if (setup.Raid) Foes();
-            MapGen.Generate(this, rng); Survey(); if (setup.Raid) MapGen.Hoard(this); else { MapGen.Stock(this); if (setup.Rules > 3) MapGen.Hallow(this); } Recount();
+            MapGen.Generate(this, rng); Survey(); if (setup.Raid) MapGen.Hoard(this); else { MapGen.Stock(this); if (Rules > 3) MapGen.Hallow(this); } Recount();
         }
 
         // ------------------------------------------------------------ Zugriff
@@ -170,7 +172,7 @@ namespace Grenzmark.Sim
         public bool TechAvailable(int player, Tech t)
         {
             var p = Players[player]; var d = Defs.Get(t);
-            if (p.Has(t) || Setup.Rules < 4 && t >= Tech.Caravan || Setup.Rules < 7 && t >= Tech.Fervor || p.Era < d.Era || d.Requires != Tech.None && !p.Has(d.Requires)) return false;
+            if (p.Has(t) || Rules < 4 && t >= Tech.Caravan || Rules < 7 && t >= Tech.Fervor || p.Era < d.Era || d.Requires != Tech.None && !p.Has(d.Requires)) return false;
             foreach (var b in Buildings)
                 if (b.Owner == player && b.Queue != null) foreach (var q in b.Queue) if (q.Tech == t) return false;
             return true;
@@ -199,7 +201,7 @@ namespace Grenzmark.Sim
         {
             var d = Defs.Get(k);
             var e = new Entity { Id = id != 0 ? id : nextId++, Kind = k, Def = d, Owner = owner, X = x, Y = y, PX = x, PY = y, DestX = x, DestY = y, HomeX = x, HomeY = y };
-            e.Hp = e.MaxHp = MaxHpOf(owner, d); if (d.Crew > 0 && (Setup.Rules > (k == Kind.Hall ? 6 : 2) || !Manned(k))) e.Crew = new List<Entity>();
+            e.Hp = e.MaxHp = MaxHpOf(owner, d); if (d.Crew > 0 && (Rules > (k == Kind.Hall ? 6 : 2) || !Manned(k))) e.Crew = new List<Entity>();
             byId[e.Id] = e;
             return e;
         }
@@ -233,8 +235,8 @@ namespace Grenzmark.Sim
         void SetBlock(Entity b)
         {
             byte v = b.Def.Tilled || b.Kind == Kind.Trap || b.Kind == Kind.Pitch || b.Kind == Kind.Moat && !b.Built ? (byte)0 : (b.Kind == Kind.Gate || b.Kind == Kind.Drawbridge) && b.Built ? (byte)(10 + TeamOf(b.Owner)) : (byte)1;
-            byte up = !b.Built ? (byte)0 : b.Def.Deck ? (byte)1 : b.Kind == Kind.Stair ? (byte)(2 + b.Facing) : (byte)0;
-            for (int y = b.TY; y < b.TY + b.Size; y++) for (int x = b.TX; x < b.TX + b.Size; x++) { Block[y * Size + x] = Ground[y * Size + x] == Sim.Ground.Water ? (byte)1 : v; Deck[y * Size + x] = up; }
+            byte up = !b.Built ? (byte)0 : b.Def.Deck ? (byte)1 : b.Kind == Kind.Stair ? (byte)(2 + b.Facing) : (byte)0; bool keep = Rules > 8 && b.Built && Keeps(b.Kind);
+            for (int y = b.TY; y < b.TY + b.Size; y++) for (int x = b.TX; x < b.TX + b.Size; x++) { Block[y * Size + x] = Ground[y * Size + x] == Sim.Ground.Water ? (byte)1 : v; Deck[y * Size + x] = keep ? Inner(b, x, y) : up; }
         }
         internal void PlaceStart(int p, int tx, int ty)
         {
@@ -278,7 +280,7 @@ namespace Grenzmark.Sim
         {
             if (e.Dead) return;
             e.Dead = true; e.Hp = 0; bool ruin = e.Kind == Kind.Wonder && e.Built;
-            if (e.IsBuilding) { Clear(e); if (e.Def.Deck || Rampart(e.Kind)) gaps++; Fallen(e); if (Setup.Raid && e.Built && Bulwark(e.Kind) && by >= 0 && Players[by].Raider) Breaches.Add((e.TX, e.TY, e.Kind, e.Wish)); }
+            if (e.IsBuilding) { Clear(e); if (e.Def.Deck || Rampart(e.Kind) || Tied(e)) gaps++; Fallen(e); if (Setup.Raid && e.Built && Bulwark(e.Kind) && by >= 0 && Players[by].Raider) Breaches.Add((e.TX, e.TY, e.Kind, e.Wish)); }
             if (e.Crew != null) { CloseRamp(e); if (e.Crew.Count > 0) wrecked.Add((e, by)); }
             if (e.Owner >= 0)
             {
@@ -302,7 +304,7 @@ namespace Grenzmark.Sim
             foreach (var u in Units) { u.PX = u.X; u.PY = u.Y; u.Moving = false; u.Working = false; cells[(u.Y >> 12) * cellN + (u.X >> 12)].Add(u); }
             foreach (var a in ais) if (a.P.IsAi && !a.P.Defeated && !a.P.Raider) a.Think();
             if (Setup.Raid) StepRaid();
-            if (Setup.Rules > 4) StepSquads();
+            if (Rules > 4) StepSquads();
             // Reihum beginnen, damit bei vielen Wegsuchen niemand dauerhaft leer ausgeht
             searches = 0;
             int count = Units.Count, first = count == 0 ? 0 : Tick * 7 % count;
@@ -317,7 +319,7 @@ namespace Grenzmark.Sim
             for (int i = 0; i < Buildings.Count; i++) if (!Buildings[i].Dead) StepBuilding(Buildings[i]);
             StepProjectiles();
             if (Tick % 20 == 0) StepMarkers();
-            if (Setup.Rules > 3) StepGlory();
+            if (Rules > 3) StepGlory();
             if (Tick % 20 == 10) StepMood();
             Cleanup();
             Recount();
@@ -430,29 +432,29 @@ namespace Grenzmark.Sim
         {
             uint h = 2166136261;
             void M(int v) { h = (h ^ (uint)v) * 16777619; h ^= h >> 13; }
-            M(Tick); M((int)rng.State); M(nextId);
+            M(Tick); M((int)rng.State); M(nextId); if (Rules > 8) M(Rules);
             foreach (var p in Players) { foreach (int s in p.Stock) M(s); M(p.Era); M(p.Pop); M(p.Defeated ? 1 : 0); M(p.IsAi ? 1 : 0); M(p.Mood); M(p.Tax * 4 + p.Ration); M(p.Fed); M(p.Loaf); M(p.Merry); M(p.Grief); M(p.Drift); M(p.Appetite); M(p.Thirst); M(p.Purse); M(p.Crumbs); }
             void Crew(Entity e) { if (e.Crew != null) foreach (var c in e.Crew) { M(c.Id); M(c.Hp); M(c.NextAttack); } }
             foreach (var e in Units) { M(e.Id); M(e.X); M(e.Y); M(e.Hp); M((int)e.Order); M(e.Target); M(e.CarryAmount); M((int)e.Carry); M(e.WorkAcc); M(e.Up ? 1000 : e.Climb); M(e.Bridge); if (e.IsShip) { M(e.Course); M(e.Pace); } Crew(e); if (e.Watch != Watch.None) { M((int)e.Watch); M(e.PostX); M(e.PostY); M(e.WardX); M(e.WardY); M(e.WardR); } if (e.Duty != Order.Idle) M((int)e.Duty * 100000 + e.DutyAt % 100000); if (e.Relic != 0) M(e.Relic); if (e.Home != 0) { M(e.Home); M(e.Partner); } }
-            foreach (var e in Buildings) { M(e.Id); M(e.Hp); M(e.Progress); M(e.Burn); M(e.WorkAcc); M(e.Amount); M(e.FieldWorker); M(e.Queue == null ? 0 : e.Queue.Count); Crew(e); if (Setup.Rules > 1) { M(e.Facing); if (e.HasRally) { M(e.RallyX); M(e.RallyY); M(e.RallyTarget); } } if (e.Term != 0) M(e.Term); }
+            foreach (var e in Buildings) { M(e.Id); M(e.Hp); M(e.Progress); M(e.Burn); M(e.WorkAcc); M(e.Amount); M(e.FieldWorker); M(e.Queue == null ? 0 : e.Queue.Count); Crew(e); if (e.Door > -2) M(e.Door * 2 + (e.Above ? 1 : 0)); if (Rules > 1) { M(e.Facing); if (e.HasRally) { M(e.RallyX); M(e.RallyY); M(e.RallyTarget); } } if (e.Term != 0) M(e.Term); }
             foreach (var e in Nodes) M(e.Id * 1000 + e.Amount);
             foreach (var e in Animals) { M(e.Id); M(e.X); M(e.Y); M(e.Hp); M(e.Amount); M(e.Target); }
             foreach (var e in Markers) { M(e.Owner); M(e.Capture); }
             foreach (int t in TeamPoints) M(t);
-            if (Setup.Rules > 3) { foreach (var r in Relics) { M(r.X); M(r.Y); M(r.Inside); } M(RelicTeam); M(RelicTerm); }
-            if (Setup.Rules > 4)
+            if (Rules > 3) { foreach (var r in Relics) { M(r.X); M(r.Y); M(r.Inside); } M(RelicTeam); M(RelicTerm); }
+            if (Rules > 4)
             {
                 foreach (var e in Units) { if (e.Ranks != Ranks.None) M((int)e.Ranks * 10000 + e.Front); if (e.Plan != null) { M(e.Plan.Count * 1000 + e.Waited); foreach (var n in e.Plan) { M((int)n.Type); M(n.X); M(n.Y); M(n.Target); } } }
                 foreach (var s in Squads) { M(s.X); M(s.Y); M(s.Face); M(s.Men.Count); }
             }
             M(Projectiles.Count);
-            if (Setup.Rules > 6)
+            if (Rules > 6)
             {
                 foreach (var p in Players) M((p.Alarm ? 1 : 0) + (p.Eager ? 2 : 0));
                 foreach (var e in Units) { M(e.Owner); if (e.Devout > Tick) M(e.Devout); if (e.Sway != 0) M(e.Sway * 16 + e.SwayBy); if (e.Fled) M((int)e.Job * 100000 + e.JobAt % 100000); }
                 if (Setup.Raid) { M(Wave); M(WaveAt); M(Survived); M(LordId); M((int)dice.State); foreach (var t in Threats) M(t.Spot * 1000 + t.Count); foreach (var b in Bands) M(b.Id * 10000 + (int)b.Phase * 1000 + b.Men.Count); }
             }
-            if (Setup.Rules > 7) { M(beacons); foreach (var p in Players) M(p.Pointed); }
+            if (Rules > 7) { M(beacons); foreach (var p in Players) M(p.Pointed); }
             return h;
         }
     }

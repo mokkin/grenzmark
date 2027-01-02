@@ -27,14 +27,14 @@ namespace Grenzmark.Sim
         static readonly Tech[][] early = Early();
         static Tech[][] Early() { var l = new Tech[256][]; foreach (var d in Defs.All) l[(int)d.Kind] = Array.FindAll(d.Techs, t => t < Tech.Caravan); return l; }
         /// <summary>Was dieses Gebäude ausbildet und erforscht. Seit es Klöster gibt, kommen Heilkundige und Kräuterkunde von dort statt aus der Markthalle.</summary>
-        public Kind[] TrainsOf(Kind k) => Setup.Rules > 3 ? k == Kind.Hall ? onlySettlers : Defs.Get(k).Trains : k == Kind.Market ? nobody : Defs.Get(k).Trains;
-        public Tech[] TechsOf(Kind k) => Setup.Rules > 3 ? k == Kind.Hall ? onlyEras : k == Kind.Abbey && Setup.Rules < 7 ? oldRites : Defs.Get(k).Techs : early[(int)k];
+        public Kind[] TrainsOf(Kind k) => Rules > 3 ? k == Kind.Hall ? onlySettlers : Defs.Get(k).Trains : k == Kind.Market ? nobody : Defs.Get(k).Trains;
+        public Tech[] TechsOf(Kind k) => Rules > 3 ? k == Kind.Hall ? onlyEras : k == Kind.Abbey && Rules < 7 ? oldRites : Defs.Get(k).Techs : early[(int)k];
         /// <summary>Kann ein Spieler mit diesem Gebäude noch einmal auf die Beine kommen?</summary>
         bool Musters(Entity b) => b.Kind != Kind.Market && b.Kind != Kind.Abbey && TrainsOf(b.Kind).Length > 0;
         /// <summary>Gibt es dieses Gebäude in dieser Partie überhaupt?</summary>
-        public bool Offers(Kind k) => k != Kind.Abbey && k != Kind.Wonder || Setup.Rules > 3 && (k != Kind.Wonder || Setup.Glory);
+        public bool Offers(Kind k) => k != Kind.Abbey && k != Kind.Wonder || Rules > 3 && (k != Kind.Wonder || Setup.Glory);
         /// <summary>Wunder des Spielers, fertig oder im Bau; jeder baut höchstens eins zur gleichen Zeit.</summary>
-        public Entity WonderOf(int player) { if (Setup.Rules > 3) foreach (var b in Buildings) if (b.Kind == Kind.Wonder && b.Owner == player && !b.Dead) return b; return null; }
+        public Entity WonderOf(int player) { if (Rules > 3) foreach (var b in Buildings) if (b.Kind == Kind.Wonder && b.Owner == player && !b.Dead) return b; return null; }
 
         // ------------------------------------------------------------ Reliquien
         internal Entity AddRelic(int tx, int ty) { var r = NewEntity(Kind.Relic, -1, tx * One + 512, ty * One + 512); r.TX = tx; r.TY = ty; Relics.Add(r); return r; }
@@ -44,7 +44,7 @@ namespace Grenzmark.Sim
         /// <summary>So viele Reliquien ruhen in den Klöstern dieses Spielers.</summary>
         public int RelicsOf(int player) { int n = 0; foreach (var r in Relics) if (r.Inside != 0 && Get(r.Inside) is Entity b && b.IsBuilding && b.Owner == player) n++; return n; }
         /// <summary>Wirkung von Reliquien und Wunder auf die Stimmung.</summary>
-        int FaithOf(int player) { if (Setup.Rules < 4) return 0; var w = WonderOf(player); return Math.Min(RelicMoodMax, RelicMood * RelicsOf(player)) + (w != null && w.Built ? WonderMood : 0); }
+        int FaithOf(int player) { if (Rules < 4) return 0; var w = WonderOf(player); return Math.Min(RelicMoodMax, RelicMood * RelicsOf(player)) + (w != null && w.Built ? WonderMood : 0); }
         /// <summary>Spenden der Pilger je Sekunde, in 120steln Silber.</summary>
         int AlmsOf(Player p) => Relics.Count == 0 ? 0 : RelicsOf(p.Id) * RelicSilver * 2 * (p.Has(Tech.Pilgrims) ? 150 : 100) / 100;
 

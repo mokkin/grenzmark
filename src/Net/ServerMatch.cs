@@ -49,6 +49,8 @@ namespace Grenzmark.Net
         {
             running = true; started = Clone(save.Setup); if (lan) delay = 3; for (int i = 0; i < human.Length; i++) { human[i] = started.Slots[i].Type == SlotType.Human; marks[i] = owners[i] = save.Marks[i]; farewell[i] = 1; }
             foreach (var t in save.Turns) Add(t); home = save.Slot;
+            // Eine Partie aus einer älteren Fassung bekommt ab hier alles, was seither dazukam
+            if (save.Rules < GameSetup.Latest) Add(new List<Command> { new Command { Type = Cmd.Renew, Player = (byte)Math.Max(0, save.Slot), Arg = GameSetup.Latest } });
         }
         /// <summary>Platz des Gastgebers; in einem Spielstand der, von dem er stammt.</summary>
         int home = -1;

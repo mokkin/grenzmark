@@ -12,7 +12,9 @@ namespace Grenzmark.Sim
         /// <summary>Heilkundige: eine Reliquie holen, sie ins Kloster bringen. Handelskarren: zwischen zwei Handelsplätzen pendeln.</summary>
         Fetch, Enshrine, Haul,
         /// <summary>Heilkundige: auf einen Gegner einreden, bis er die Seite wechselt.</summary>
-        Convert
+        Convert,
+        /// <summary>Siedler: Belagerungsgerät ausbessern.</summary>
+        Repair
     }
 
     public sealed class QueueItem { public Kind Kind; public Tech Tech; public int Left, Total; public Cost Paid; }
@@ -61,6 +63,10 @@ namespace Grenzmark.Sim
         public int Bridge, RampAt = -1; public bool Empty;
         /// <summary>Wachturm und Feste: nur die Leute dieses Spielers ziehen aus, -1 = alle.</summary>
         public int EmptyOf = -1;
+        /// <summary>Wachturm und Feste: Die Besatzung zieht oben hinaus auf den Wehrgang bei SpotX, SpotY statt unten vor die Tür.</summary>
+        public bool Above;
+        /// <summary>Wachturm und Feste in der Mauer: in welcher Richtung unten die Tür liegt (0 bis 3 gerade wie bei Facing, 4 bis 7 übereck), −1 = zum Hof hin ist kein Platz, −2 = steht frei, und die Tür liegt an der Schauseite. Siehe World.Hang.</summary>
+        public int Door = -2;
         /// <summary>Stand der Durchlässe beim letzten Anlauf, siehe World.gaps.</summary>
         public int Seen;
         /// <summary>Schiff: wohin der Bug zeigt (0 = +x, 256 = +y, 1024 = rundum) und wie viel Fahrt es gerade macht, in Festkomma je Tick.</summary>

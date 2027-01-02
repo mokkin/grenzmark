@@ -14,7 +14,7 @@ namespace Grenzmark.Sim
         /// <summary>Hat ihm ein Verbündeter etwas gezeigt?</summary>
         void Heed()
         {
-            if (w.Setup.Rules < 8) return; Beacon last = null; foreach (var b in w.Beacons) if (b.Id > heard) { heard = b.Id; if (b.By != P.Id && w.TeamOf(b.By) == P.Team && w.Tick - b.At <= World.BeaconLife) last = b; }
+            if (w.Rules < 8) return; Beacon last = null; foreach (var b in w.Beacons) if (b.Id > heard) { heard = b.Id; if (b.By != P.Id && w.TeamOf(b.By) == P.Team && w.Tick - b.At <= World.BeaconLife) last = b; }
             if (last != null) w.Answer(P, last, Raid ? Brace(last) : Reply(last)); if (call != null && w.Tick >= until) call = null; if (call == null) { dare = 0; return; }
             if (Raid || call.What != Plea.Strike) return;
             // Bis das Ziel gefallen ist, gilt es wie ein gegnerisches Wunder: Alles andere wartet
@@ -57,7 +57,7 @@ namespace Grenzmark.Sim
         /// <summary>Freie Partie: Ist der Angriff auf die eigene Siedlung zu stark, ruft er die Menschen seiner Seite.</summary>
         void Plead(Entity threat)
         {
-            if (w.Setup.Rules < 8 || pleaded != 0 && w.Tick - pleaded < 4800 || !Array.Exists(w.Players, p => p.Active && !p.IsAi && !p.Defeated && p.Team == P.Team)) return; int us = 0, them = 0; foreach (var u in army) us += Power(u);
+            if (w.Rules < 8 || pleaded != 0 && w.Tick - pleaded < 4800 || !Array.Exists(w.Players, p => p.Active && !p.IsAi && !p.Defeated && p.Team == P.Team)) return; int us = 0, them = 0; foreach (var u in army) us += Power(u);
             foreach (var u in w.Units) if (!u.Dead && u.IsMilitary && u.Owner != P.Id && FMath.Dist(u.X, u.Y, threat.X, threat.Y) < 14 * One) if (w.Hostile(P.Id, u.Owner)) them += Power(u); else if (w.TeamOf(u.Owner) == P.Team) us += Power(u);
             if (them < 700 || them * 4 < us * 5) return; Entity at = null; int bd = int.MaxValue; foreach (var b in mine) { if (Ringwork(b.Kind) || b.Def.Tilled) continue; int d = w.DistTo(threat.X, threat.Y, b); if (d < bd) { bd = d; at = b; } } if (at == null) return; pleaded = w.Tick; w.Plead(P, at);
         }

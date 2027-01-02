@@ -104,7 +104,8 @@ namespace Grenzmark.Game
             var m = Models.Build(k, Models.Dyeable, Faction.Boehmen, v); var near = new Weld(m.Parts[0].Mesh, true); m.Parts[0].Mesh = null;
             MeshData.Coarse = true; var far = new Weld(Models.Build(k, Models.Dyeable, Faction.Boehmen, v).Parts[0].Mesh, true); MeshData.Coarse = false; return (m, near, far);
         }
-        static (Model, Weld[]) Draft(Kind k, int owner, Faction f, int v) { var m = Models.Build(k, owner, f, v); var w = new Weld[m.Parts.Count]; for (int i = 0; i < w.Length; i++) { foreach (var (at, wide, high) in m.Parts[i].Mesh.Fires) m.Flames.Add((at + m.Parts[i].Pivot, wide, high)); w[i] = new Weld(m.Parts[i].Mesh); m.Parts[i].Mesh = null; } return (m, w); }
+        static (Model, Weld[]) Draft(Kind k, int owner, Faction f, int v) => Cut(Models.Build(k, owner, f, v));
+        static (Model, Weld[]) Cut(Model m) { var w = new Weld[m.Parts.Count]; for (int i = 0; i < w.Length; i++) { foreach (var (at, wide, high) in m.Parts[i].Mesh.Fires) m.Flames.Add((at + m.Parts[i].Pivot, wide, high)); w[i] = new Weld(m.Parts[i].Mesh); m.Parts[i].Mesh = null; } return (m, w); }
         static readonly Dictionary<int, System.Threading.Tasks.Task<(Model, Weld[])>> drafts = new Dictionary<int, System.Threading.Tasks.Task<(Model, Weld[])>>();
         static int Key(Kind k, int owner, Faction f, int v) => (int)k | (owner + 1) << 8 | (int)f << 12 | v << 16;
         public static bool Has(Kind k, int owner, Faction f, int v = 0) => cache.ContainsKey(Key(k, owner, f, v));
@@ -113,6 +114,9 @@ namespace Grenzmark.Game
         {
             int key = Key(k, owner, f, v); if (cache.ContainsKey(key)) return true; if (!drafts.TryGetValue(key, out var t)) drafts[key] = t = System.Threading.Tasks.Task.Run(() => Draft(k, owner, f, v)); return t.IsCompleted;
         }
+        static readonly Dictionary<(Kind, Faction, long), Baked> joints = new Dictionary<(Kind, Faction, long), Baked>();
+        /// <summary>Übergang von einem Wachturm oder einer Feste zu den Mauern ringsum, siehe <see cref="Models.Ties"/>.</summary>
+        public static Baked Joint(Kind k, Faction f, long ties) { if (joints.TryGetValue((k, f, ties), out var b)) return b; var (m, cut) = Cut(Models.Joint(k, ties, f)); return joints[(k, f, ties)] = new Baked { Source = m, Kind = k, Owner = -1, Meshes = System.Array.ConvertAll(cut, w => w.Mesh()) }; }
         /// <summary>Vergisst ein Gebäude wieder; wer es noch zeigt, behält es.</summary>
         public static void Drop(Kind k, int owner, Faction f) { int key = Key(k, owner, f, 0); cache.Remove(key); drafts.Remove(key); }
         /// <summary>Welche Spieler Angreifer sind: Ihr Anführer sieht aus wie ein Heerführer, jeder andere wie der Burgherr seines Volkes.</summary>
@@ -145,7 +149,7 @@ namespace Grenzmark.Game
             }
             return t;
         }
-        public static void Clear() { cache.Clear(); drafts.Clear(); }
+        public static void Clear() { cache.Clear(); drafts.Clear(); joints.Clear(); }
     }
 
     /// <summary>Symbolbilder der Befehlsleiste: jedes Modell wird einmal in eine eigene kleine Ansicht gezeichnet.</summary>
