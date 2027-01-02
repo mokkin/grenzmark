@@ -12,6 +12,8 @@ namespace Grenzmark.Art
         public V3 Hip, FootR, FootL, R, L, RD, LD, LU; public float HipP, HipY, HipR, ChestP, ChestY, ChestR, HeadP, HeadY, HeadR, ToeR, ToeL, TurnR, TurnL;
         /// <summary>1 = Hände fassen feste Punkte (Geräte), 0 = Lage folgt der Körperbreite.</summary>
         public float Fix;
+        /// <summary>1 = die rechte Hand greift hinter den Rücken (Köcher, Gürtel).</summary>
+        public float Loose;
         /// <summary>Neigung des ganzen Körpers beim Fallen.</summary>
         public float Tilt;
         /// <summary>Wohin Knie und Ellbogen zeigen; null = nach der Regel.</summary>
@@ -31,7 +33,7 @@ namespace Grenzmark.Art
             if (t <= 0) return a; if (t >= 1) return b; Stance s;
             s.Hip = V3.Mix(a.Hip, b.Hip, t); s.FootR = V3.Mix(a.FootR, b.FootR, t); s.FootL = V3.Mix(a.FootL, b.FootL, t); s.R = Core + Slerp(a.R - Core, b.R - Core, t); s.L = Core + Slerp(a.L - Core, b.L - Core, t); s.RD = Slerp(a.RD, b.RD, t); s.LD = Slerp(a.LD, b.LD, t); s.LU = V3.Mix(a.LU, b.LU, t);
             s.HipP = F(a.HipP, b.HipP, t); s.HipY = F(a.HipY, b.HipY, t); s.HipR = F(a.HipR, b.HipR, t); s.ChestP = F(a.ChestP, b.ChestP, t); s.ChestY = F(a.ChestY, b.ChestY, t); s.ChestR = F(a.ChestR, b.ChestR, t); s.HeadP = F(a.HeadP, b.HeadP, t); s.HeadY = F(a.HeadY, b.HeadY, t); s.HeadR = F(a.HeadR, b.HeadR, t);
-            s.ToeR = F(a.ToeR, b.ToeR, t); s.ToeL = F(a.ToeL, b.ToeL, t); s.TurnR = F(a.TurnR, b.TurnR, t); s.TurnL = F(a.TurnL, b.TurnL, t); s.Fix = F(a.Fix, b.Fix, t); s.KR = V3.Mix(a.KR, b.KR, t); s.KL = V3.Mix(a.KL, b.KL, t); s.ER = V3.Mix(a.ER, b.ER, t); s.EL = V3.Mix(a.EL, b.EL, t); s.Tilt = F(a.Tilt, b.Tilt, t); return s;
+            s.ToeR = F(a.ToeR, b.ToeR, t); s.ToeL = F(a.ToeL, b.ToeL, t); s.TurnR = F(a.TurnR, b.TurnR, t); s.TurnL = F(a.TurnL, b.TurnL, t); s.Fix = F(a.Fix, b.Fix, t); s.Loose = F(a.Loose, b.Loose, t); s.KR = V3.Mix(a.KR, b.KR, t); s.KL = V3.Mix(a.KL, b.KL, t); s.ER = V3.Mix(a.ER, b.ER, t); s.EL = V3.Mix(a.EL, b.EL, t); s.Tilt = F(a.Tilt, b.Tilt, t); return s;
         }
     }
     /// <summary>Zusatzbewegung aus Schritt, Atem und Treffern; nimmt Hände und Waffe mit.</summary>
@@ -69,7 +71,7 @@ namespace Grenzmark.Art
         public readonly Xf[] Skin = new Xf[Rig.Most]; public bool HideTool;
         // ---- eigener Zustand
         float go, run, ready, goV, runV, readyV, cock, hips, phase, pull, lie, graze, cape, capeV, cape2, capeV2, wheel, lastSince = 99, carry, climb, landed = 99; int blow; bool begun, caped; V3 tip, tipOld, flag; readonly Walker[] crew = { new Walker(), new Walker() };
-        sealed class Walker { public V3 Pos; public float Yaw, Go, Phase, Speed = .8f; public bool Set; public void Tread(float way, float dt) { if (dt > 0 && way > 0) Speed += (Math.Clamp(way / dt, .3f, 1.1f) - Speed) * (1 - MathF.Exp(-8 * dt)); Phase += way / StrideOf(0, Speed); } }
+        sealed class Walker { public V3 Pos; public float Yaw, Go, Phase, Speed = .8f, Fade; public bool Set, Held; public Stance Aim, From, Shown; public void Tread(float way, float dt) { if (dt > 0 && way > 0) Speed += (Math.Clamp(way / dt, .3f, 1.1f) - Speed) * (1 - MathF.Exp(-8 * dt)); Phase += way / StrideOf(0, Speed); } }
 
         // ------------------------------------------------------------ Rechenhilfen
         static V3 P(float x, float y, float z) => new V3(x, y, z);
@@ -116,14 +118,9 @@ namespace Grenzmark.Art
                 Skin[l] = Bone(a, k, ax, J[l], J[l + 1], P(1, 0, 0)); Skin[l + 1] = Bone(k, f, ax, J[l + 1], J[l + 2], P(1, 0, 0)); groin[i] = a; knee[i] = k; ankle[i] = f; var fo = Xf.Rot(toe, turn); fo.O = f; Skin[l + 2] = fo * Xf.Move(J[l + 2] * -1);
             }
             Drape(r, o, hs, root, float.IsNaN(floor) ? root.O.Y : floor);
-            // Arme: rechts zuerst, bei Zweihandwaffen greift links auf denselben Schaft
-            V3 rg = carryAlong.At(s.R) + e.R, rd = carryAlong.Dir(s.RD), lg = carryAlong.At(s.L) + e.L, ld = carryAlong.Dir(s.LD); if (two != 0)
-            {
-                // Der Schaft bleibt, wo beide Arme hinreichen; die linke Hand gleitet an ihm entlang
-                var ax = rd.Normalized(); var sr = cs.At(G(Bones.ArmR)); V3 Near(V3 p) { var d = p - sr; float l = d.Length(); return l > .325f ? sr + d * (.325f / l) : p; } rg = Near(rg); var from = cs.At(G(Bones.ArmL)) - rg; float along = V3.Dot(from, ax), off = (from - ax * along).Length(), reach = (G(Bones.ForeL) - G(Bones.ArmL)).Length() + (G(Bones.HandL) - G(Bones.ForeL)).Length() + .012f; if (off > reach) { rg = Near(rg + (from - ax * along) * ((off - reach + .004f) / off)); from = cs.At(G(Bones.ArmL)) - rg; along = V3.Dot(from, ax); off = MathF.Min(reach - .004f, (from - ax * along).Length()); } float room = off < reach ? MathF.Sqrt(reach * reach - off * off) : 0;
-                two = Math.Clamp(two, along - room, along + room); lg = rg + ax * two; ld = rd;
-            }
-            Arm(r, o, 1, cs, rg, rd, V3.Dot(flag, flag) > 0 ? carryAlong.Dir(flag) : default, carryAlong.Dir(s.ER)); Arm(r, o, -1, cs, lg, ld, two != 0 ? default : carryAlong.Dir(s.LU), carryAlong.Dir(s.EL));
+            // Arme: Jede Hand bleibt, wo ein Mensch hinreicht; bei Zweihandwaffen greift links auf denselben Schaft
+            V3 rg = carryAlong.At(s.R) + e.R, rd = carryAlong.Dir(s.RD), lg, ld; if (two != 0) { Grasp(cs, ref rg, ref rd, two, out lg); ld = rd; } else { var inv = cs.Inv(); rg = cs.At(Within(inv.At(rg), 1, s.Loose)); lg = cs.At(Within(inv.At(carryAlong.At(s.L) + e.L), -1)); ld = carryAlong.Dir(s.LD); }
+            Arm(r, o, 1, cs, rg, rd, V3.Dot(flag, flag) > 0 ? carryAlong.Dir(flag) : default, carryAlong.Dir(s.ER)); var strap = two != 0 ? default : carryAlong.Dir(s.LU); Arm(r, o, -1, cs, lg, ld, strap, carryAlong.Dir(s.EL), V3.Dot(strap, strap) > .01f);
             // Umhang: oben liegt er am Rücken, unten hängt er lotrecht und nicht durch Hüfte und Beine; Fahrtwind und Trägheit heben ihn. Winkel gegen die Lotrechte
             float back = s.HipP + s.ChestP + e.HipP + e.ChestP, seat = s.HipP + e.HipP; var dn = root.Inv().Dir(P(0, -1, 0)); float erect = S01(.35f, .85f, root.Y.Y), plumb = Math.Clamp(MathF.Atan2(-dn.Z, -dn.Y) * 57.3f, -60, 60) * erect, h = MathF.Min(Dt, .05f) / 2, air = go * (3.5f + 15 * run), stir = Sin(Time * (.9f + .7f * go) + Rnd(3)), flap = Sin(Time * (1.3f + .9f * go) + Rnd(4));
             float low1 = back + capeBase * .7f - 5 * (1 - erect), low2 = seat + (capeBase > 10 ? capeBase * 1.35f : capeBase) - 14 * (1 - erect); if (!caped) { caped = true; cape = low1 + 1; cape2 = low2 + 1; capeV = capeV2 = 0; } for (int k = 0; k < 2; k++)
@@ -138,7 +135,7 @@ namespace Grenzmark.Art
                 { float mid = MathF.Atan2(zy, yy) * 57.3f, arc = MathF.Acos(c / a) * 57.3f; if (MathF.Abs(cape2 - mid) < arc) { cape2 = Lerp(cape2, mid + arc < 125 ? mid + arc : mid - arc, 1 - MathF.Exp(-55 * Dt)); capeV2 *= .5f; } }
             }
             Skin[o + Bones.Cape2] = Skin[o + Bones.Cape] * Xf.Rot(Math.Clamp(cape2 - cape, -75, 95), 0, (2 + 2 * go) * Sin(Time * .9f + Rnd(5))).Around(G(Bones.Cape2)); Skin[o + Bones.Extra] = Skin[o + Bones.HandR];
-            for (int i = o; i < o + Bones.Man; i++) Skin[i] = root * Skin[i];
+            for (int i = o; i < o + Bones.Man; i++) Skin[i] = root * Skin[i]; int fist = o == r.Man ? r.Fist : r.MateFist; if (fist >= 0) for (int i = fist; i < fist + 2; i++) Skin[i] = root * Skin[i];
             if (!float.IsNaN(floor)) { int c = o + Bones.Cape; var up = Sag(Skin[c], G(Bones.Cape), G(Bones.Cape2), root, -1, 0, floor, false); Skin[c] = up * Skin[c]; Skin[c + 1] = up * Skin[c + 1]; Skin[c + 1] = Sag(Skin[c + 1], G(Bones.Cape2), r.Train, root, -1, 0, floor, false) * Skin[c + 1]; }
         }
         readonly V3[] knee = new V3[2], ankle = new V3[2]; readonly float[] hang = new float[48]; int draped;
@@ -215,17 +212,6 @@ namespace Grenzmark.Art
         }
         /// <summary>Vorgegebene Richtung eines Gelenks tritt an die Stelle der Regel, so weit sie reicht.</summary>
         static V3 Lead(V3 rule, V3 way) { float l = way.Length(); return l < .01f ? rule : V3.Mix(rule.Normalized(), way * (1 / l), MathF.Min(1, l)); }
-        void Arm(Rig r, int o, int side, in Xf chest, V3 grip, V3 dir, V3 up, V3 elbow = default)
-        {
-            var J = r.Joint; int a = o + (side > 0 ? Bones.ArmR : Bones.ArmL); V3 g = P(Bones.Grip.X * side, Bones.Grip.Y, Bones.Grip.Z), sh = chest.At(J[a]); float l1 = (J[a + 1] - J[a]).Length(), l2 = (J[a + 2] - J[a + 1]).Length();
-            // Reicht der Arm nicht, kommt die Schulter ein Stück mit
-            var far = grip - sh; float over = far.Length() - (l1 + l2 + .026f); if (over > 0) sh += far.Normalized() * MathF.Min(over, .045f);
-            float high = S01(-.02f, .2f, grip.Y - sh.Y); var pole = chest.Dir(P(side * Lerp(.42f, 1f, high), Lerp(-.62f, -.1f, high), Lerp(-.8f, .35f, high))); pole = Lead(pole, elbow); dir = dir.Normalized(); bool free = V3.Dot(up, up) < .01f; V3 wrist = grip, el = grip, en = grip, ax = P(1, 0, 0); var h = Xf.Id;
-            for (int k = 0; k < 3; k++) { Bend(sh, wrist, l1, l2, pole, out el, out en, out ax); h = Xf.Look(dir, free ? (el - en).Normalized() + P(0, .22f, 0) + (side > 0 ? lay : default) : up); wrist = grip + h.Dir(J[a + 2] - g); }
-            Bend(sh, wrist, l1, l2, pole, out el, out en, out ax); h.O = en + h.Dir(g - J[a + 2]); Skin[a + 2] = h * Xf.Move(g * -1);
-            // Drehung der Hand verteilt sich auf den Unterarm
-            Skin[a] = Bone(sh, el, ax, J[a], J[a + 1], P(1, 0, 0)); var tw = V3.Mix(ax, V3.Dot(h.X, ax) < 0 ? h.X * -1 : h.X, .5f); Skin[a + 1] = Bone(el, en, tw, J[a + 1], J[a + 2], P(1, 0, 0));
-        }
 
         // ------------------------------------------------------------ Gehen und Laufen
         static Take slow, brisk, jog; static Take Slow => slow ??= Take.Get("gehen"); static Take Brisk => brisk ??= Take.Get("eilen"); static Take Jog => jog ??= Take.Get("traben");
@@ -239,13 +225,13 @@ namespace Grenzmark.Art
         static float StrideOf(float run, float speed) { Gaits(run, speed, out _, out _, out _, out float way); return way; }
         /// <summary>Kehrt um, was <see cref="Slim"/> mit der Handlage tut.</summary>
         static V3 Broad(V3 p) { float a = MathF.Abs(p.X), x = a < .1085f ? a / .7f : .155f + (a - .1085f) / .95f; p.X = p.X < 0 ? -x : x; return p; }
-        /// <summary>Gehen und Laufen nach Aufnahmen: w = wie weit im Gang, arms = wie frei die Arme schwingen (1 = leere Hände).</summary>
-        static void Gait(ref Stance s, ref Extra e, float ph, float w, float run, float speed, float arms)
+        /// <summary>Gehen und Laufen nach Aufnahmen: w = wie weit im Gang, arms = wie frei die Arme schwingen (1 = leere Hände), laden = wie viel davon die rechte Hand mitmacht (ein geschultertes Werkzeug hält sie ruhig vor der Schulter).</summary>
+        static void Gait(ref Stance s, ref Extra e, float ph, float w, float run, float speed, float arms, float laden = 1)
         {
             if (w < .01f) return; Gaits(run, speed, out var a, out var b, out float mix, out float way); var t = Take.At(a, b, ph, mix); float k = way / Lerp(a.Way, b.Way, mix), low = MathF.Max(0, k - 1) * .09f;
             s.FootR = V3.Mix(s.FootR, P(t.FootR.X, t.FootR.Y, t.FootR.Z * k), w); s.FootL = V3.Mix(s.FootL, P(t.FootL.X, t.FootL.Y, t.FootL.Z * k), w); s.ToeR = Lerp(s.ToeR, t.ToeR, w); s.ToeL = Lerp(s.ToeL, t.ToeL, w); s.TurnR = Lerp(s.TurnR, t.TurnR, w); s.TurnL = Lerp(s.TurnL, t.TurnL, w); s.KR = V3.Mix(s.KR, t.KR, w); s.KL = V3.Mix(s.KL, t.KL, w);
             e.Hip += (t.Hip - P(0, low, 0)) * w; e.HipP += t.HipP * w; e.HipY += t.HipY * w; e.HipR += t.HipR * w; e.ChestP += t.ChestP * w; e.ChestY += t.ChestY * w * (.55f + .45f * arms); e.ChestR += t.ChestR * w; e.HeadP += t.HeadP * w; e.HeadY += t.HeadY * w;
-            float free = S01(.8f, 1, arms) * w, swing = arms * w * (1 - free); V3 mr = V3.Mix(a.R, b.R, mix), ml = V3.Mix(a.L, b.L, mix); s.R += (t.R - mr) * swing; s.L += (t.L - ml) * swing;
+            float free = S01(.8f, 1, arms) * w, swing = arms * w * (1 - free); V3 mr = V3.Mix(a.R, b.R, mix), ml = V3.Mix(a.L, b.L, mix); s.R += (t.R - mr) * (swing * laden); s.L += (t.L - ml) * swing;
             if (free > 0) { s.R = V3.Mix(s.R, Broad(t.R), free); s.L = V3.Mix(s.L, Broad(t.L), free); s.RD = Stance.Slerp(s.RD, t.RD, free); s.LD = Stance.Slerp(s.LD, t.LD, free); s.ER = V3.Mix(s.ER, t.ER, free); s.EL = V3.Mix(s.EL, t.EL, free); }
         }
 
@@ -307,7 +293,7 @@ namespace Grenzmark.Art
                 case Style.Noble: NoblePoses(out idle, out march, out guard, out two); arms = .1f; break;
                 case Style.Gun: arms = .3f; GunPoses(Seed, out idle, out march, out guard); break;
                 default:
-                    idle.R = P(.23f, .42f, .1f); idle.RD = P(.05f, -.92f, .38f); idle.L = P(-.19f, .37f, .06f); march.R = P(.17f, .56f, .1f); march.RD = P(.06f, .62f, -.78f); arms = .75f; guard = Fight(.03f, 18, 12, P(.2f, .6f, .06f), P(-.1f, .8f, .55f)); break;
+                    idle.R = P(.23f, .42f, .1f); idle.RD = P(.05f, -.92f, .38f); idle.L = P(-.19f, .37f, .06f); march.R = P(.165f, .55f, .125f); march.RD = P(.06f, .62f, -.78f); arms = .75f; guard = Fight(.03f, 18, 12, P(.2f, .6f, .06f), P(-.1f, .8f, .55f)); break;
             }
             if (shield) { Guarded(ref idle, si, P(-.6f, 0, .8f)); Guarded(ref march, P(-.2f, .46f, .12f), P(-.42f, .02f, .9f)); Guarded(ref guard, sg, P(-.12f, .06f, 1)); if (!own) return; Guarded(ref back, sg + P(.02f, .03f, .02f), P(-.05f, .1f, 1)); Guarded(ref hit, P(-.2f, .5f, .08f), P(-.6f, .05f, .8f)); Guarded(ref after, P(-.17f, .5f, .12f), P(-.45f, .05f, .9f)); }
         }
@@ -322,7 +308,7 @@ namespace Grenzmark.Art
         }
         static Take[] stabs, cuts; static Take[] Set(ref Take[] set, params string[] names) => set ??= Array.ConvertAll(names, Take.Get);
         static Take[] Stabs => Set(ref stabs, "stoss1", "stoss2", "stoss3"); static Take[] Cuts => Set(ref cuts, "hieb1", "hieb4", "hieb3", "hieb2");
-        static Take[] maul, two2, hurl, tool; static Take[] Mauls => Set(ref maul, "schlag1", "schlag2"); static Take[] Greats => Set(ref two2, "schlag3", "schlag2", "schlag4"); static Take[] Hurls => Set(ref hurl, "wurf1", "wurf2", "speerwurf"); static Take[] Tools => Set(ref tool, "hieb4", "hieb1");
+        static Take[] maul, two2, hurl, tool; static Take[] Mauls => maul ??= MaulSet(); static Take[] Greats => two2 ??= GreatSet(); static Take[] Hurls => Set(ref hurl, "wurf1", "wurf2", "speerwurf"); static Take[] Tools => Set(ref tool, "hieb4", "hieb1");
         /// <summary>Oberkörper einer Haltung.</summary>
         static Xf Torso(in Stance s) => Xf.Move(P(0, Lift, 0) + s.Hip) * Xf.Rot(s.HipP, s.HipY, s.HipR).Around(P(0, .33f, 0)) * Xf.Rot(s.ChestP, s.ChestY, s.ChestR).Around(P(0, .4f, 0));
         /// <summary>Fuß wechselt den Platz mit einem kleinen Schritt, statt zu gleiten.</summary>
@@ -369,13 +355,13 @@ namespace Grenzmark.Art
         {
             if (Dead >= 0) { FallOver(r, r.Man, Xf.Id, Dead, (Seed ^ Seed >> 3) & 3, StyleOf(Kind)); return; }
             if (Sit > 0) { float k = S01(0, 1, Sit); var calm = new Extra(); Breathe(ref calm, 1 - .6f * k); Man(r, r.Man, Xf.Id, Stance.Mix(Served(), Drinking(), k), calm, 0, 3, Lerp(.74f, 1, k)); Finish(r, Xf.Id); return; }
-            if (Kind == Kind.Settler) flag = Working && (Job == Models.Job.Peel || Job == Models.Job.Scythe) ? P(0, 1, 0) : default;     // Blatt und Sense bleiben waagerecht
+            flag = default;
             Ease(ref climb, Climbing ? 1 : 0, 11); phase += Moved / (Climbing ? .38f : StrideOf(run, Speed)); var e = new Extra(); Breathe(ref e, 1 - climb);
             // Jeder hält sich anders; der Aufprall des Hiebs geht durch den ganzen Körper
             e.ChestP += 4 * Rnd(16) - 1; e.HipY += 3 * (Rnd(17) - .5f); if (Combat && Since < .8f && StyleOf(Kind) != Style.Bow && StyleOf(Kind) != Style.Gun) { float q = MathF.Exp(-7 * Since), w = MathF.Sin(Since * 26); e.Hip += P(0, -.012f * q * MathF.Abs(w), .008f * q * w); e.ChestP += 3.5f * q * w; e.HeadP += 5 * q * MathF.Sin(Since * 26 - .8f); } var s = Armed(r, false, ref e, out float two, out float arms); if (Kind == Kind.Settler) s = Busy(s, ref two); if (Loaded) { e.ChestP += 9 + 7 * go; e.HeadP -= 7; s.L = V3.Mix(s.L, P(-.1f, .6f, .12f), .85f); s.LD = Stance.Slerp(s.LD, P(.3f, .8f, .4f), .85f); }
             if (climb > .01f) { s = Stance.Mix(s, Rungs(StyleOf(Kind)), climb); if (climb > .4f) two = 0; }
             if (Kind == Kind.Berserker) Frenzy(ref s, ref e); else if (Kind == Kind.Janissary) { barrel = s.LU; s.LU = default; slip = Lerp(Lerp(-.3f, .07f, go), 0, ready); slip = Lerp(slip, .07f, climb); if (climb > .5f) barrel = P(0, -.67f, -.74f); }
-            AtRest(ref s, ref e, (1 - go) * (1 - ready) * (1 - climb) * (1 - toil)); Gait(ref s, ref e, phase, go * (1 - climb), run, Speed, arms); Man(r, r.Man, Xf.Id, s, e, two, 3, Lerp(.74f, 1, climb)); Finish(r, Xf.Id);
+            AtRest(ref s, ref e, (1 - go) * (1 - ready) * (1 - climb) * (1 - toil)); Gait(ref s, ref e, phase, go * (1 - climb), run, Speed, arms, StyleOf(Kind) == Style.Tool ? 1 - .88f * S01(.1f, .5f, -s.RD.Z) : 1); Man(r, r.Man, Xf.Id, s, e, two, 3, Lerp(.74f, 1, climb)); Finish(r, Xf.Id);
         }
         /// <summary>Hand über Hand: Die Linke greift nach oben und zieht, die Füße treten abwechselnd eine Sprosse höher, die Waffe bleibt an der Seite. Wer einen Schild trägt, hält ihn über den Kopf.</summary>
         Stance Rungs(Style st)
@@ -396,9 +382,11 @@ namespace Grenzmark.Art
         /// <summary>Arbeit beginnt und endet mit einem Übergang: Hände und Füße gehen in Ruhe an ihren Platz.</summary>
         Stance Busy(in Stance s, ref float two)
         {
-            if (Working) { float grip = two; toiled = Labour(s, ref grip); toiledTwo = grip; if (grip != 0) { toiled.L = toiled.R + toiled.RD.Normalized() * grip; toiled.LD = toiled.RD; toiled.LU = default; } } Ease(ref toil, Working ? 1 : 0, Working ? 9 : 7); if (toil < .02f) return s; if (toil > .985f) { two = toiledTwo; return toiled; }
+            if (Working) { float grip = two; toiled = Labour(s, ref grip); toiledTwo = grip; if (grip != 0) { toiled.L = toiled.R + toiled.RD.Normalized() * grip; toiled.LD = toiled.RD; toiled.LU = default; } } Ease(ref toil, Working ? 1 : 0, Working ? 9 : 7); if (toil < .02f) return s; flag = (V3.Dot(edge, edge) < .5f ? edge * 2 : V3.Cross(toiled.RD.Normalized(), edge)) * MathF.Min(1, toil * 1.02f); if (toil > .985f) { two = toiledTwo; return toiled; }
             float k = S01(0, 1, toil); var m = Stance.Mix(s, toiled, k); m.FootR = Tread(s.FootR, toiled.FootR, S01(0, .6f, k)); m.FootL = Tread(s.FootL, toiled.FootL, S01(.4f, 1, k)); two = 0; return m;
         }
+        /// <summary>Achse, um die das Werkzeug gerade schwingt; halb so lang = gleich seine Oberseite; null = es liegt, wie die Hand es hält.</summary>
+        V3 edge;
         Stance toiled; float toil, toiledTwo; static Take ease; static Take AtEase => ease ??= Take.Get("ruhe");
         /// <summary>
         /// Stehen: Das Gewicht ruht auf einem Bein, das andere steht locker; dann und wann wechselt das Standbein mit einem kleinen Schritt.
@@ -458,10 +446,10 @@ namespace Grenzmark.Art
             float t = Since > 20 ? .58f : Since / Cool; bool drawn = Combat && t > .6f; if (Since < .1f) pull = 0; else Ease(ref pull, drawn ? S01(.6f, .92f, t) : 0, 22); if (Since > 20) t = 1;
             float low = S01(.1f, .27f, t) * (1 - S01(.54f, .76f, t)) * (seated ? .55f : 1), fetch = S01(.1f, .22f, t) * (1 - S01(.29f, .42f, t)), nock = S01(.36f, .48f, t) * (1 - S01(.58f, .72f, t)), loose = MathF.Exp(-6 * MathF.Min(Since, 9)) * S01(0, .05f, Since), sway = pull * .5f;
             s.L += P(.035f, -.135f, -.085f) * low + P(-.012f, -.028f, .02f) * loose + P(.0025f * Sin(Time * .9f + Rnd(2)), .0035f * Sin(Time * .63f + Rnd(3)), 0) * sway; s.LD = P(aim.LD.X + .42f * low, aim.LD.Y, aim.LD.Z + .16f * low + .55f * loose);
-            V3 rest = s.L + P(-.045f * low, .012f, -.124f), full = P(held.L.X + .05f, held.L.Y + .035f, .055f), after = P(.115f, .72f, -.065f), quiver = P(.08f, .85f, -.135f);
+            V3 rest = s.L + P(-.045f * low, .012f, -.124f), full = P(held.L.X + .05f, held.L.Y + .035f, .055f), after = P(.115f, .72f, -.065f), quiver = P(.085f, .818f, -.125f);
             var at = V3.Mix(rest, full, pull); if (t < .1f) at = V3.Mix(full, after, S01(0, .1f, t)); else if (t < .34f) at = V3.Mix(after, quiver, S01(.1f, .3f, t)); else if (t < .56f) at = V3.Mix(quiver, rest, S01(.34f, .54f, t)) + P(.03f, .05f, .03f) * (4 * S01(.34f, .54f, t) * (1 - S01(.34f, .54f, t)));
             s.R = at; if (t < .56f && t > .1f) s.RD = Stance.Slerp(P(0, 1, 0), P(.1f, .8f, .5f), S01(.1f, .16f, t) * (1 - S01(.5f, .56f, t))); s.ChestP = -2 - 3.5f * pull + 7 * nock - 3 * fetch + 3 * loose; s.ChestY += -13 * fetch - 9 * nock + 5 * pull; s.ChestR = -3 * fetch + 2 * pull; s.HeadY = 4 + 6 * nock - 8 * fetch; s.HeadP = -2 + 17 * nock + 4 * fetch;
-            if (!seated) { s.Hip = P(.004f * pull, -.006f - .012f * nock, .016f * pull - .012f * fetch); s.HipP = 2 * nock; } return s;
+            if (!seated) { s.Hip = P(.004f * pull, -.006f - .012f * nock, .016f * pull - .012f * fetch); s.HipP = 2 * nock; } s.Loose = .32f * fetch; return s;
         }
         Stance Crank(in Stance aim, ref float two)
         {
@@ -500,12 +488,12 @@ namespace Grenzmark.Art
         static float Heave(float b) => b < .14f ? 0 : b < .68f ? S01(.14f, .68f, b) : b < .82f ? 1 : 1 - Ramp(.82f, 1, b) * Ramp(.82f, 1, b);
         float beatWas; int hew;
         /// <summary>Arbeit nach Aufnahmen: Jeder Takt ist einer von mehreren, leicht verschiedenen Hieben.</summary>
-        Stance Toil(Take t, out float two) { if (Beat < beatWas - .5f) hew++; beatWas = Beat; int many = Math.Max(1, (int)t.Way); var s = t.At(((hew + Seed) % many + Beat) / many); two = V3.Dot(s.L - s.R, s.RD.Normalized()); return s; }
-        static Take fell, quarry, till; static Take Fell => fell ??= Take.Get("axt"); static Take Quarry => quarry ??= Take.Get("spitzhacke"); static Take Till => till ??= Take.Get("hauen");
+        Stance Toil(Take t, out float two) { if (Beat < beatWas - .5f) hew++; beatWas = Beat; int many = Math.Max(1, (int)t.Way); var s = t.At(((hew + Seed) % many + Beat) / many); two = V3.Dot(s.L - s.R, s.RD.Normalized()); edge = t.Side; return s; }
+        static Take fell, quarry, till; static Take Fell => fell ??= Felling; static Take Quarry => quarry ??= Mining; static Take Till => till ??= Hoeing;
         Stance Labour(in Stance s, ref float two)
         {
             if (Job == Models.Job.Axe) return Toil(Fell, out two); if (Job == Models.Job.Pick) return Toil(Quarry, out two); if (Job == Models.Job.Hoe) return Toil(Till, out two);
-            float up = Heave(Beat), jar = Beat < .14f ? MathF.Sin(Beat / .14f * 6.28f) * (1 - Beat / .14f) : 0; Stance a, b; var f = Fight(.03f, 16, 0, P(.1f, .5f, .2f), P(0, 0, 1));
+            edge = default; float up = Heave(Beat), jar = Beat < .14f ? MathF.Sin(Beat / .14f * 6.28f) * (1 - Beat / .14f) : 0; Stance a, b; var f = Fight(.03f, 16, 0, P(.1f, .5f, .2f), P(0, 0, 1));
             switch (Job)
             {
                 case Models.Job.Hammer: two = 0; a = Lunge(f, .016f, .034f, 13, -12, P(.07f, .62f, .27f), P(-.1f, -.02f + .1f * jar, 1)); b = Coil(f, .016f, -4, 25, P(.2f, .82f, .05f), P(.1f, .8f, -.58f)); a.HipP = 4; b.HipY = 24; b.HeadR = 4; a.L = b.L = P(-.09f, .55f, .27f); a.LD = b.LD = P(.7f, .2f, .6f); a.HeadP = b.HeadP = 5; break;
@@ -517,27 +505,17 @@ namespace Grenzmark.Art
                     {
                         two = 0; float k = Sin(Beat * 2); a = Stand(); a.Hip = P(0, -.19f, -.03f); a.FootR = P(.085f, .062f, -.21f); a.ToeR = 58; a.FootL = P(-.09f, Sole, .1f); a.HipP = 12; a.ChestP = 24; a.HeadP = 16; a.R = P(.07f + .03f * k, .24f, .27f + .05f * k); a.RD = P(-.45f, -.42f, .8f); a.L = P(-.1f, .2f, .27f); a.LD = P(.5f, 0, .8f); a.ChestY = 6 * k; return a;
                     }
-                case Models.Job.Scythe: // weiter Bogen von rechts nach links, dann zurückholen
-                    {
-                        float t = Frac(Time * .6f + Rnd(18)), k = S01(0, .42f, t) * (1 - S01(.52f, 1, t)), back = S01(.45f, .6f, t) * (1 - S01(.88f, 1, t)), w = Lerp(58, -56, k) * MathF.PI / 180, sw = MathF.Sin(w), cw = MathF.Cos(w); two = -.2f; a = Stand(); a.FootR = P(.13f, Sole, -.06f); a.FootL = P(-.12f, Sole, .1f); a.TurnR = 26; a.TurnL = -10;
-                        a.Hip = P(.025f * sw, -.045f, .01f); a.HipY = 12 * sw; a.ChestP = 20; a.ChestY = 30 * sw; a.HeadP = 10; a.HeadY = -10 * sw; a.R = P(.07f + .14f * sw, .44f + .05f * back, .17f + .06f * cw); a.RD = P(.74f * sw, -.62f + .14f * back, .74f * cw); return a;
-                    }
-                case Models.Job.Peel: // Schieber in den Ofen, kurz halten, herausziehen
-                    {
-                        float t = Frac(Time * .4f + Rnd(18)), k = S01(.08f, .32f, t) * (1 - S01(.5f, .76f, t)), tip = S01(.3f, .38f, t) * (1 - S01(.42f, .52f, t)); two = .21f; a = Stand(); a.FootR = P(.1f, Sole, -.13f); a.FootL = P(-.08f, Sole, .1f); a.TurnR = 34; a.ToeR = 20 * k; a.FootR.Y += .02f * k;
-                        a.Hip = P(0, -.02f - .012f * k, -.03f + .09f * k); a.HipY = 14; a.ChestP = 7 + 15 * k; a.ChestY = 26 - 34 * k; a.HeadP = 6; a.HeadY = -18 + 20 * k; a.R = P(.13f - .03f * k, .47f + .02f * tip, -.06f + .24f * k); a.RD = P(-.08f, -.2f - .06f * tip, 1); return a;
-                    }
+                case Models.Job.Scythe: two = -.20f; edge = P(0, .5f, 0); return Mow(Frac(Time * .6f + Rnd(18)));
+                case Models.Job.Peel: two = .21f; edge = P(0, .5f, 0); return Bake(Frac(Time * .4f + Rnd(18)));
                 case Models.Job.Rod: // warten, anschlagen, den Fisch abnehmen, neu auswerfen
                     {
-                        float k = Beat, hold = S01(0, .03f, k) * (1 - S01(.2f, .235f, k)), swing = S01(.2f, .25f, k) * (1 - S01(.265f, .295f, k)), take = S01(.05f, .09f, k) * (1 - S01(.17f, .2f, k)), nod = k > .3f ? Sin(Time * .31f + Rnd(18)) : 0, tug = k > .93f ? Sin(k * 46) * S01(.93f, .96f, k) : 0; two = Lerp(-.19f, 0, take); if (take > .5f) two = 0;
-                        a = Stand(); a.FootR = P(.1f, Sole, -.1f); a.FootL = P(-.09f, Sole, .1f); a.TurnR = 34; a.TurnL = -8; a.Hip = P(0, -.014f, -.02f * hold); a.HipY = 10; a.ChestP = 6 - 10 * hold - 5 * swing + 1.5f * nod; a.ChestY = 8; a.HeadP = 8 + 5 * nod - 6 * hold; a.HeadY = -6 + 16 * nod * (1 - hold);
-                        a.R = P(.1f, .46f, .2f); a.RD = P(-.02f, .3f + .025f * nod - .06f * tug, 1); a.L = P(-.09f, .4f, .16f); a.LD = P(.6f, .3f, .7f); b = a; b.R = P(.13f, .62f, .13f); b.RD = P(-.02f, 1.05f, .62f); var c = a; c.R = P(.15f, .72f, -.02f); c.RD = P(.05f, .8f, -.75f);
-                        if (take > 0) { b.L = V3.Mix(b.L, P(-.04f, .6f, .33f), take); b.LD = P(.3f, .8f, .5f); b.HeadP = 2; } a = Stance.Mix(a, b, hold); return Stance.Mix(a, c, swing);
+                        float k = Beat, hold = S01(0, .035f, k) * (1 - S01(.195f, .235f, k)), swing = S01(.195f, .25f, k) * (1 - S01(.262f, .30f, k)), take = S01(.05f, .10f, k) * (1 - S01(.155f, .195f, k)), nod = k > .3f ? Sin(Time * .31f + Rnd(18)) : 0, tug = k > .93f ? Sin(k * 46) * S01(.93f, .96f, k) : 0; two = -.16f;
+                        a = Tread(.075f, -.085f, 34, -.065f, .085f, -8); a.Hip = P(0, -.016f, -.018f * hold); a.HipY = 8; a.ChestP = 6 - 9 * hold - 4 * swing + 1.5f * nod; a.ChestY = 8 + 10 * swing; a.HeadP = 8 + 5 * nod - 6 * hold; a.HeadY = -6 + 16 * nod * (1 - hold);
+                        // Unten hält die Linke, oben führt die Rechte
+                        V3 low = V3.Mix(V3.Mix(P(-.055f, .405f, .125f), P(-.050f, .430f, .140f), hold), P(.055f, .560f, .165f), swing), way = Stance.Slerp(Stance.Slerp(P(.04f, .30f + .025f * nod - .06f * tug, 1), P(.06f, 1.05f, .62f), hold), P(.05f, .86f, -.62f), swing); Hold(ref a, low, Torso(a).At(low) + way, two);
+                        if (take > 0) { two = 0; a.L = V3.Mix(a.L, Torso(a).At(P(-.045f, .565f, .275f)), take); a.LD = Stance.Slerp(a.LD, P(.3f, .8f, .5f), take); a.HeadP = Lerp(a.HeadP, 4, take); } return a;
                     }
-                default: // Paddel: im Kessel rühren
-                    {
-                        float c = Cos(Time * .42f + Rnd(18)), q = Sin(Time * .42f + Rnd(18)); two = -.17f; a = Stand(); a.FootR = P(.1f, Sole, -.07f); a.FootL = P(-.09f, Sole, .07f); a.TurnR = 24; a.Hip = P(.02f * c, -.015f, .02f + .014f * q); a.ChestP = 15 + 4 * q; a.ChestY = 9 * c; a.HeadP = 13; a.R = P(.05f + .075f * c, .6f, .27f + .05f * q); a.RD = P(-.2f * c, -1, .22f - .16f * q); return a;
-                    }
+                default: two = -.17f; return Stir(Time * .42f + Rnd(18));
             }
             a.HeadP = 8; b.HeadP = 4; return Stance.Mix(a, b, up);
         }

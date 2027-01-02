@@ -92,6 +92,7 @@ namespace Grenzmark.Game
                 case "drehen": await Start(cx); await Turning(); break;
                 case "wache": await Start(cx); await Watchmen(); break;
                 case "posten": case "gebiet": await Start(cx); await Posts(Part == "gebiet"); break;
+                case "anschluss": await Start(cx); await Links(); break;
                 case "formation": case "kette": await Start(cx); await Drilling(); break;
                 case "hilfe": await Allies(); await Drilling(); break;
                 case "voelker": await Folks(); break;
@@ -121,7 +122,7 @@ namespace Grenzmark.Game
         /// <summary>Aufgeben, „Weiter zusehen“ anklicken: Die Partie muss sichtbar weiterlaufen.</summary>
         async Task Aftermath()
         {
-            var s = new GameSetup { Seed = 5, Map = MapType.Heide, PointLimit = 0 }; for (int i = 0; i < GameSetup.MaxPlayers; i++) s.Slots[i] = new Slot { Type = SlotType.Closed, Team = (byte)i }; s.Slots[0] = new Slot { Type = SlotType.Human }; s.Slots[1] = new Slot { Type = SlotType.Ai, Name = "Computer 2", Team = 1 };
+            var s = new GameSetup { Seed = 5, Map = MapType.Heide, PointLimit = 0, Glory = true }; for (int i = 0; i < GameSetup.MaxPlayers; i++) s.Slots[i] = new Slot { Type = SlotType.Closed, Team = (byte)i }; s.Slots[0] = new Slot { Type = SlotType.Human }; s.Slots[1] = new Slot { Type = SlotType.Ai, Name = "Computer 2", Team = 1 };
             App.I.StartSolo(s); Check(await Until(() => App.I.Match != null, 20), "Partie gegen einen Computergegner gestartet"); var m = App.I.Match; var w = m.W; await Frames(10); await Until(() => w.Tick > 100, 20);
             // Rückfrage: aus dem Menü, mit Nein, mit Esc, beim Aufgeben
             float mx = Ui.W / 2, my = Ui.H / 2; Vector2 Row(int i) => new Vector2(mx, my - 190 + 62 + 20 + 50 * i); async Task Hit(Vector2 p) { await Gui(p.X, p.Y); await Frames(3); }

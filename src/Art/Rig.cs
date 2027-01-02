@@ -40,6 +40,8 @@ namespace Grenzmark.Art
         public readonly List<V3> Joint = new List<V3>();
         /// <summary>Erster Knochen je Körper, -1 = nicht vorhanden.</summary>
         public int Man = -1, Mate = -1, Horse = -1, Engine = -1, Beast = -1, Cart = -1;
+        /// <summary>Fäuste (rechts, links) eines Menschen: Sie folgen dem Handgelenk, HandR und HandL dagegen dem, was die Hand hält. -1 = keine.</summary>
+        public int Fist = -1, MateFist = -1;
         /// <summary>Stoffbahnen eines langen Gewandes: erst vier am Gürtel (vorn rechts, hinten rechts, hinten links, vorn links), dann die vier, die auf Kniehöhe daran hängen; -1 = der Schoß folgt den Beinen. Hem = Höhe des Saums, Fold = Höhe des Knicks.</summary>
         public int Skirt = -1, MateSkirt = -1; public float Hem, MateHem; public const float Belt = .345f, Fold = .135f; public static readonly V3[] Hinge = { new V3(.055f, Belt, .060f), new V3(.055f, Belt, -.040f), new V3(-.055f, Belt, -.040f), new V3(-.055f, Belt, .060f), new V3(.055f, Fold, .060f), new V3(.055f, Fold, -.056f), new V3(-.055f, Fold, -.056f), new V3(-.055f, Fold, .060f) };
         /// <summary>Schrittlänge der Vierbeiner, Fußabstand des Reiters, Radhalbmesser der Geräte.</summary>

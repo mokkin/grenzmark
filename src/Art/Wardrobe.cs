@@ -58,7 +58,18 @@ namespace Grenzmark.Art
             }
             // ---- Arme
             /// <summary>Ärmel samt Hand; glove = Handschuh statt bloßer Haut.</summary>
-            public Folk Sleeves(string cut, Rgb cloth, Rgb? trim = null, Rgb? glove = null) { int from = B.Pos.Count; Pair(cut, Dye(cloth, trim)); sleeves.Add((from, B.Pos.Count)); if (cut == "krempel" || cut == "aermelweit" || cut == "kettenarm") Pair("unterarm", Dye(glove ?? Skin), cut == "krempel" ? p => p.Y < .396f : cut == "kettenarm" ? p => p.Y < .322f : p => p.Y < .305f); Fists(glove ?? Skin); return this; }
+            public Folk Sleeves(string cut, Rgb cloth, Rgb? trim = null, Rgb? glove = null) { int from = B.Pos.Count; Pair(cut, Dye(cloth, trim)); Plug(from); sleeves.Add((from, B.Pos.Count)); if (cut == "krempel" || cut == "aermelweit" || cut == "kettenarm") Pair("unterarm", Dye(glove ?? Skin), cut == "krempel" ? p => p.Y < .396f : cut == "kettenarm" ? p => p.Y < .322f : p => p.Y < .305f); Fists(glove ?? Skin); return this; }
+            /// <summary>Verschließt die Ärmel zum Hals hin, sonst schaut man durch einen weiten Ausschnitt in ein dunkles Loch.</summary>
+            void Plug(int from)
+            {
+                if (MeshData.Coarse) return; static (int, int, int) At(V3 p) => ((int)MathF.Round(p.X * 9000), (int)MathF.Round(p.Y * 9000), (int)MathF.Round(p.Z * 9000)); var open = new Dictionary<((int, int, int), (int, int, int)), (int a, int b)>(); int to = B.Pos.Count;
+                for (int i = from; i < to; i++) { int j = i % 3 == 2 ? i - 2 : i + 1; var a = At(B.Pos[i]); var b = At(B.Pos[j]); if (a.Equals(b)) continue; if (!open.Remove((b, a))) open[(a, b)] = (i, j); }
+                foreach (int s in new[] { -1, 1 })
+                {
+                    V3 mid = default; int n = 0; foreach (var (a, _) in open.Values) { var p = B.Pos[a]; if (p.X * s > 0 && p.X * s < .080f && p.Y > .520f) { mid += p; n++; } } if (n < 3) continue; mid *= 1f / n;
+                    foreach (var (a, b) in open.Values) { var p = B.Pos[a]; if (p.X * s <= 0 || p.X * s >= .080f || p.Y <= .520f) continue; var d = P(-s, .25f, 0).Normalized(); void Corner(V3 q, int i) => B.Set(q, d, B.Col[i], B.Uv[i], B.Skin[i].a, B.Skin[i].b, B.Skin[i].w); Corner(B.Pos[b], b); Corner(B.Pos[a], a); Corner(mid, a); }
+                }
+            }
             /// <summary>Kürzerer oder weiterer Ärmel über dem ersten, um grow vom Arm abgehoben.</summary>
             public Folk Over(string cut, Rgb cloth, Rgb? trim = null, float grow = .004f)
             { Func<V3, V3> Off(float s) => p => { float t = Math.Clamp((.553f - p.Y) / .275f, 0, 1); V3 c = P(s * Lerp(.094f, .113f, t), p.Y, 0), d = p - c; return p + d.Normalized() * (grow * Step(.60f, .56f, p.Y)); }; int from = B.Pos.Count; B.Wear(Stock(cut), O, Dye(cloth, trim), false, null, Off(-1)); B.Wear(Stock(cut), O, Dye(cloth, trim), true, null, Off(1)); sleeves.Add((from, B.Pos.Count)); return this; }
@@ -103,7 +114,7 @@ namespace Grenzmark.Art
             public Folk Head(int face, string hair = "", string beard = "", int hue = 0)
             {
                 if (faceless) return this; var c = Tresses[hue % Tresses.Length]; bool cap = rim < 1; bool covered = hooded || hair != "";
-                B.Wear(Stock("kopf" + face), O, _ => Skin, false, p => hooded ? p.Z > .012f && (MathF.Abs(p.X) < .0405f || p.Z > .040f) && p.Y < (cap ? Rim(p) + .014f : .712f) || p.Y < .590f : cap ? p.Y < Rim(p) + .012f : !covered || p.Y < .684f || p.Y < .716f && p.Z > .044f);
+                B.Wear(Stock("kopf" + face), O, _ => Skin, false, p => hooded ? p.Z > .012f && (MathF.Abs(p.X) < .0405f || p.Z > .040f) && p.Y < (cap ? Rim(p) + .014f : .712f) || p.Y < .636f : cap ? p.Y < Rim(p) + .012f : !covered || p.Y < .684f || p.Y < .716f && p.Z > .044f);
                 if (hair != "" && !hooded) B.Wear(Stock(hair), O, z => z == 1 ? Skin : c, false, p => p.Y < Rim(p) + .004f); if (beard != "") B.Wear(Stock(beard), O, _ => c); return this;
             }
             /// <summary>Teile in den alten Maßen des Kopfes (Kronen, Büsche, Fellköpfe), auf den Schädel gepasst.</summary>

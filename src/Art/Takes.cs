@@ -16,6 +16,8 @@ namespace Grenzmark.Art
         public readonly bool Ring;
         /// <summary>Dauer in Sekunden. Gangarten: Weg eines Doppelschritts in Feldern und Anteil, den ein Fuß am Boden steht. Arbeit: Zahl der Takte. Hiebe: Sekunden bis zum Treffer. Fallen: Richtung in Grad.</summary>
         public readonly float Long, Way, Duty; readonly float[] key; readonly int count;
+        /// <summary>Gesetzte Hiebe: Achse, um die das Werkzeug schwingt; danach richtet sich die Schneide.</summary>
+        public V3 Side;
         /// <summary>Mittlere Haltung der ganzen Reihe.</summary>
         public readonly Stance Rest; public V3 R => Rest.R; public V3 L => Rest.L;
 
@@ -24,6 +26,19 @@ namespace Grenzmark.Art
             count = r.ReadInt32(); Ring = r.ReadByte() != 0; Long = r.ReadSingle(); Way = r.ReadSingle(); Duty = r.ReadSingle(); key = new float[count * Wide];
             for (int i = 0; i < key.Length; i++) { int c = i % Wide; key[i] = r.ReadInt16() / (c >= 3 && c < 12 || c >= 18 && c < 22 || c == 46 ? 80f : 16000f); }
             Span<float> mean = stackalloc float[Wide]; mean.Clear(); for (int i = 0; i < key.Length; i++) mean[i % Wide] += key[i] / count; Rest = Read(mean);
+        }
+
+        Take(int n, bool ring, float length, float way, float duty, Func<float, Stance> at)
+        {
+            count = n; Ring = ring; Long = length; Way = way; Duty = duty; key = new float[n * Wide]; Span<float> mean = stackalloc float[Wide]; mean.Clear();
+            for (int i = 0; i < n; i++) { Write(at(ring ? i / (float)n : i / (float)(n - 1)), key.AsSpan(i * Wide, Wide)); for (int c = 0; c < Wide; c++) mean[c] += key[i * Wide + c] / n; } Rest = Read(mean);
+        }
+        /// <summary>Reihe aus gesetzten statt aufgenommenen Haltungen; at liefert die Haltung zur Zeit 0 bis 1.</summary>
+        public static Take Make(int n, bool ring, float length, float way, float duty, Func<float, Stance> at) => new Take(n, ring, length, way, duty, at);
+        static void Write(in Stance s, Span<float> v)
+        {
+            static void T(Span<float> v, int i, V3 p) { v[i] = p.X; v[i + 1] = p.Y; v[i + 2] = p.Z; } T(v, 0, s.Hip); v[3] = s.HipP; v[4] = s.HipY; v[5] = s.HipR; v[6] = s.ChestP; v[7] = s.ChestY; v[8] = s.ChestR; v[9] = s.HeadP; v[10] = s.HeadY; v[11] = s.HeadR;
+            T(v, 12, new V3(s.FootR.X * Act.Feet, s.FootR.Y, s.FootR.Z)); T(v, 15, new V3(s.FootL.X * Act.Feet, s.FootL.Y, s.FootL.Z)); v[18] = s.ToeR; v[19] = s.ToeL; v[20] = s.TurnR; v[21] = s.TurnL; T(v, 22, s.KR); T(v, 25, s.KL); T(v, 28, s.R); T(v, 31, s.L); T(v, 34, s.RD); T(v, 37, s.LD); T(v, 40, s.ER); T(v, 43, s.EL); v[46] = s.Tilt;
         }
 
         /// <summary>Haltung zur Zeit t: 0 bis 1 über die ganze Reihe.</summary>

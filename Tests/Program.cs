@@ -11,7 +11,7 @@ static partial class Program
 
     public static GameSetup Setup(int players, uint seed, MapType map, byte level = 3)
     {
-        var s = new GameSetup { Seed = seed, Map = map }; if (int.TryParse(Environment.GetEnvironmentVariable("REGELN"), out int rules)) s.Rules = rules; // zum Vergleich mit früheren Fassungen
+        var s = new GameSetup { Seed = seed, Map = map, Glory = true }; if (int.TryParse(Environment.GetEnvironmentVariable("REGELN"), out int rules)) s.Rules = rules; // zum Vergleich mit früheren Fassungen
         for (int i = 0; i < players; i++) s.Slots[i] = new Slot { Type = SlotType.Ai, Name = "KI " + (i + 1), Faction = (Faction)((i + seed) % 6), Team = (byte)i, AiLevel = level };
         return s;
     }
@@ -42,6 +42,7 @@ static partial class Program
         if (only == "" || only == "schiffe") ShipTests();
         if (only == "" || only == "tiere") AnimalTests();
         if (only == "" || only == "figuren") FigureTests();
+        if (only == "" || only == "haltung") PostureTests();
         if (only == "" || only == "bauten") BuildingTests();
         if (only == "" || only == "toene") ToneTests(args.Length > 1 ? args[1] : null);
         if (only == "" || only == "musik") SongTests();

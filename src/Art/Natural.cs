@@ -56,7 +56,13 @@ namespace Grenzmark.Art
                 b.Pos[i] = p; var n = b.Nor[i]; b.Nor[i] = P(n.X / ka.X, n.Y / ka.Y, n.Z / ka.Z).Normalized();
             }
         }
-        static void Natural(Model m) { var b = m.Parts[0].Mesh; if (m.Rig.Man >= 0) Natural(b, m.Rig.Man); if (m.Rig.Mate >= 0) Natural(b, m.Rig.Mate); }
+        static void Natural(Model m) { var b = m.Parts[0].Mesh; if (m.Rig.Man >= 0) { Natural(b, m.Rig.Man); m.Rig.Fist = Fists(m.Rig, b, m.Rig.Man); } if (m.Rig.Mate >= 0) { Natural(b, m.Rig.Mate); m.Rig.MateFist = Fists(m.Rig, b, m.Rig.Mate); } }
+        /// <summary>Trennt die Fäuste von dem, was sie halten: Haut, Handschuh und Stulpe hängen an eigenen Knochen.</summary>
+        static int Fists(Rig r, MeshData b, int o)
+        {
+            int f = r.Count; r.Joint.Add(r.Joint[o + Bones.HandR]); r.Joint.Add(r.Joint[o + Bones.HandL]); int Of(int bone) => bone == o + Bones.HandR ? f : bone == o + Bones.HandL ? f + 1 : bone;
+            for (int i = 0; i < b.Pos.Count; i++) if (b.Uv[i].Fit) { var (sa, sb, w) = b.Skin[i]; b.Skin[i] = ((byte)Of(sa), (byte)Of(sb), w); } return f;
+        }
         /// <summary>Größe im Spiel: Menschen sind für den Überblick etwas größer als im Maßstab der Häuser.</summary>
         public static float Size(Kind k) => k == Kind.Lord ? 1.25f : k.Beast() || k == Kind.TradeCart || k >= Kind.FishingBoat && k <= Kind.Dromon || k == Kind.Drekkar ? 1 : k == Kind.Scout || k == Kind.Rider || k == Kind.HorseArcher || k == Kind.Cataphract || k == Kind.Lancer ? 1.08f : k == Kind.Catapult || k == Kind.Ram || k == Kind.BoltThrower || k == Kind.Cannon || k == Kind.SiegeTower ? Tall : 1.15f;
     }

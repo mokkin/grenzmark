@@ -177,9 +177,15 @@ namespace Grenzmark.Art
             var w = crew[i]; if (!w.Set) { w.Set = true; w.Pos = to; w.Yaw = yaw; w.Phase = Rnd(50 + i); } var d = to - w.Pos; float len = d.Length(), step = MathF.Min(len, speed * Dt); bool walk = len > .02f; if (walk) { w.Pos += d * (step / len); if (len > .12f) yaw = MathF.Atan2(d.X, d.Z) * 180 / MathF.PI; }
             float turn = yaw - w.Yaw; turn -= 360 * MathF.Round(turn / 360); w.Yaw += turn * (1 - MathF.Exp(-11 * Dt)); float moved = step; if (Moving) moved = MathF.Max(moved, Moved); w.Tread(moved, Dt); w.Go += ((walk && len > .03f || Moving ? 1 : 0) - w.Go) * (1 - MathF.Exp(-10 * Dt)); return Xf.Move(w.Pos) * Xf.Rot(0, w.Yaw);
         }
+        /// <summary>Springt die Haltung, weil der Mann etwas Neues anpackt, gleitet er in einem Augenblick hinüber, statt zu zucken.</summary>
+        void Settle(Walker w, ref Stance s, ref float two)
+        {
+            if (two != 0 && w.Fade > 0) s.L = s.R + s.RD.Normalized() * two; if (w.Held && ((s.R - w.Aim.R).Length() + (s.L - w.Aim.L).Length() > .1f || MathF.Abs(s.ChestP - w.Aim.ChestP) > 9)) { w.From = w.Shown; w.Fade = 1; if (two != 0) s.L = s.R + s.RD.Normalized() * two; }
+            w.Aim = s; w.Held = true; if (w.Fade > 0) { w.Fade = MathF.Max(0, w.Fade - Dt / .24f); s = Stance.Mix(s, w.From, S01(0, 1, w.Fade)); if (w.Fade > 0) two = 0; } w.Shown = s;
+        }
         void Crewman(Rig r, int i, in Xf at, Stance s, float two = 0)
         {
-            var w = crew[i]; var e = new Extra(); float b = Sin(Time * .3f + Rnd(60 + i)); e.ChestP = 1.2f * b - 10 * Hurt * Hurt; e.HeadY = 14 * MathF.Tanh(2 * Sin(Time * .07f + Rnd(62 + i))) * (1 - w.Go); Gait(ref s, ref e, w.Phase, w.Go, 0, w.Speed, two != 0 ? .1f : .8f * w.Go); int o = i == 0 ? r.Man : r.Mate; float g = go; go = 0; Man(r, o, at, s, e, two); go = g;
+            var w = crew[i]; Settle(w, ref s, ref two); var e = new Extra(); float b = Sin(Time * .3f + Rnd(60 + i)); e.ChestP = 1.2f * b - 10 * Hurt * Hurt; e.HeadY = 14 * MathF.Tanh(2 * Sin(Time * .07f + Rnd(62 + i))) * (1 - w.Go); Gait(ref s, ref e, w.Phase, w.Go, 0, w.Speed, two != 0 ? .1f : .8f * w.Go); int o = i == 0 ? r.Man : r.Mate; float g = go; go = 0; Man(r, o, at, s, e, two); go = g;
         }
         /// <summary>Beide Hände an Punkten des Geräts.</summary>
         static Stance Reach(in Xf at, V3 r, V3 l, V3 axis, float lean, float down = 0) { var inv = at.Inv(); var s = Stand(); s.Fix = 1; s.R = inv.At(r); s.L = inv.At(l); s.RD = s.LD = inv.Dir(axis); s.ChestP = lean; s.HeadP = lean * .3f; s.Hip = P(0, -down, 0); s.FootL.Z += .07f; s.FootR.Z -= .07f; return s; }
