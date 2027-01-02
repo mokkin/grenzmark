@@ -298,8 +298,8 @@ namespace Grenzmark.Game
         }
         async Task Start(float cx)
         {
-            // Eine Partie mit Siegpunkten; sonst gilt die Vorgabe. SAAT=n nimmt immer dieselbe Karte
-            await Gui(cx, 253); if (OS.GetEnvironment("SAAT") is { Length: > 0 } seed) App.I.Planned.Seed = uint.Parse(seed); await Gui(cx - 430 + 355, 195 + 572 - 40); if (Part == "partie") { await Press("nur Eroberung"); await Press("600 Punkte"); } await Gui(cx + 430 - 130, 195 + 572 - 40);
+            // Eine Partie mit Siegpunkten; sonst gilt die Vorgabe. SAAT=n nimmt immer dieselbe Karte, „bau“ tut das von selbst: Sonst kann ein Computer nebenan auf den Bauplatz pflügen
+            await Gui(cx, 253); if (OS.GetEnvironment("SAAT") is { Length: > 0 } seed) App.I.Planned.Seed = uint.Parse(seed); else if (Part == "bau") App.I.Planned.Seed = 5; await Gui(cx - 430 + 355, 195 + 572 - 40); if (Part == "partie") { await Press("nur Eroberung"); await Press("600 Punkte"); } await Gui(cx + 430 - 130, 195 + 572 - 40);
             Check(await Until(() => App.I.Match != null, 20) && App.I.Match.W.Setup.PointLimit == (Part == "partie" ? 1000 : 0), "Einzelspiel mit sieben Computergegnern gestartet");
         }
         async Task Play(float cx)

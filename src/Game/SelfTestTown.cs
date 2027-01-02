@@ -14,7 +14,7 @@ namespace Grenzmark.Game
         async Task Sites()
         {
             var m = App.I.Match; var w = m.W; m.View.Vision.RevealAll = true; m.Client.Paused = true; Sky.Fixed = Sky.Noon; w.Players[m.Me].Era = 3; var (ox, oy) = Cleared(w, 26); App.Clean = true; m.Selection.Clear(); m.Log.Clear();
-            var stages = new[] { 0, .2f, .45f, .7f, .93f }; int bad = 0; void B(Kind k, int x, int y, float done) { if (!w.CanPlace(m.Me, k, ox + x, oy + y)) { bad++; return; } var b = w.AddBuilding(k, m.Me, ox + x, oy + y, done >= 1); if (done < 1) b.Progress = (int)(b.Def.BuildTicks * done); }
+            var stages = new[] { 0, .2f, .45f, .7f, .93f }; int bad = 0; void B(Kind k, int x, int y, float done) { if (!w.CanPlace(m.Me, k, ox + x, oy + y)) { bad++; GD.Print($"  Info: {k} passt nicht auf {x}|{y}"); return; } var b = w.AddBuilding(k, m.Me, ox + x, oy + y, done >= 1); if (done < 1) b.Progress = (int)(b.Def.BuildTicks * done); }
             var rows = new[] { (Kind.Hut, 2), (Kind.Smithy, 5), (Kind.Barracks, 9), (Kind.Hall, 13), (Kind.Tower, 17), (Kind.Fortress, 20) }; foreach (var (k, y) in rows) for (int i = 0; i < stages.Length; i++) B(k, 1 + i * 5, y, stages[i]);
             async Task Look(string name, float x, float y, float zoom, float yaw = 0) { m.Rig.JumpTo(ox + x, oy + y); m.Rig.Zoom(zoom); m.Rig.Yaw = yaw; await Frames(12); await Shot(name); }
             async Task Let(int ticks) { m.Client.Paused = false; int t0 = w.Tick; await Until(() => w.Tick > t0 + ticks, 20); m.Client.Paused = true; } await Let(2); // Der Nebel lichtet sich erst mit dem nächsten Takt
