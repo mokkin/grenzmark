@@ -133,6 +133,41 @@ namespace Grenzmark.Sim
             b.Crew.Remove(u); Leave(u, ix * One + 512, iy * One + 512, true); var spots = DeckSpots(b.SpotX, b.SpotY, b.Crew.Count + 1, TeamOf(u.Owner)); var (x, y) = spots[b.Crew.Count % spots.Count]; SetOrder(u, Order.Move, 0, x * One + 512, y * One + 512); return true;
         }
 
+        // ------------------------------------------------------------ In die Mauer gesetzt
+        /// <summary>Was sich in eine Mauer setzen lässt, die schon steht.</summary>
+        public static bool Inserts(Kind k) => Keeps(k) || k == Kind.Gate || k == Kind.Bastion || k == Kind.Cauldron;
+        /// <summary>
+        /// Darf der Bau hier an die Stelle eigener Mauern und Palisaden treten? Sie gehen in ihm auf; bis er fertig ist, trägt die alte Mauer weiter den Wehrgang.
+        /// Eine Mauer ersetzt auch Palisaden. Wo eine Treppe anlehnt, geht es nur, wenn sie danach noch irgendwohin führt, also nicht mit Turm oder Feste.
+        /// </summary>
+        public bool Recasts(int player, Kind k, int tx, int ty)
+        {
+            if (Rules < 9 || !Inserts(k) && k != Kind.Wall) return false; int s = Defs.Get(k).Size, old = 0; if (Hallowed(tx, ty, s)) return false;
+            for (int y = ty; y < ty + s; y++) for (int x = tx; x < tx + s; x++)
+                {
+                    if (!InMap(x, y) || Ground[y * Size + x] == Sim.Ground.Water) return false; int id = Occ[y * Size + x]; if (id == 0) continue;
+                    var o = Get(id); if (o == null || o.Owner != player || o.Kind != Kind.Palisade && (o.Kind != Kind.Wall || k == Kind.Wall) || Keeps(k) && Leans(x, y)) return false; old++;
+                }
+            return old > 0;
+        }
+        /// <summary>Führt eine Treppe auf dieses Feld hinauf?</summary>
+        public bool Leans(int tx, int ty) { for (int d = 0; d < 4; d++) { int x = tx - SX[d], y = ty - SY[d]; if (InMap(x, y) && Get(Occ[y * Size + x]) is Entity o && o.Kind == Kind.Stair && o.Facing == d) return true; } return false; }
+        /// <summary>Nimmt die alten Mauerstücke vom Platz, den Wehrgang aber noch nicht. Liefert, wie viel sie noch aushielten: So fest steht der Neubau von Anfang an.</summary>
+        int Absorb(Kind k, int tx, int ty)
+        {
+            int s = Defs.Get(k).Size, firm = int.MaxValue; if (Rules < 9 || k != Kind.Wall && !Inserts(k)) return 0;
+            for (int y = ty; y < ty + s; y++) for (int x = tx; x < tx + s; x++) if (Get(Occ[y * Size + x]) is Entity o) { if (!o.Built) Refund(o); firm = Math.Min(firm, o.Hp); o.Dead = true; Occ[y * Size + x] = 0; }
+            return firm == int.MaxValue ? 0 : firm;
+        }
+        /// <summary>Was für den unfertigen Rest eines Gebäudes schon bezahlt war, kommt zurück.</summary>
+        void Refund(Entity b) => Pay(b.Owner, CostOf(b.Owner, b.Kind).Percent(100 - 100 * b.Progress / Math.Max(1, b.Def.BuildTicks)), 1);
+        /// <summary>Ein Neubau in der Mauer wird aufgegeben, bevor er fertig ist: Die Mauer darunter steht noch. false, wenn da keine war.</summary>
+        bool Restore(Entity b)
+        {
+            if (Rules < 9 || b.Built || !b.IsBuilding) return false; var old = new List<(int, int)>(); for (int y = b.TY; y < b.TY + b.Size; y++) for (int x = b.TX; x < b.TX + b.Size; x++) if (Deck[y * Size + x] == 1) old.Add((x, y)); if (old.Count == 0) return false;
+            b.Dead = true; Clear(b); foreach (var (x, y) in old) { var w = AddBuilding(Kind.Wall, b.Owner, x, y, true); w.Hp = Math.Min(w.MaxHp, b.Hp); } return true;
+        }
+
         /// <summary>Führt zu diesem Stück Mauer irgendwo eine Treppe, ein Turm oder ein angelegter Belagerungsturm hinauf?</summary>
         public bool Ascends(int tx, int ty, int team)
         {

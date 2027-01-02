@@ -123,7 +123,7 @@ namespace Grenzmark.Game
         public static readonly bool[] Raiding = new bool[GameSetup.MaxPlayers];
         public static Baked Get(Kind k, int owner, Faction f, int variant)
         {
-            bool moves = Moves(k); int var = k == Kind.Lord ? variant == Models.Warlord || owner >= 0 && Raiding[owner] ? Models.Warlord : (int)f : k.Scenery() ? variant % 9 : moves ? variant % Models.Looks(k) : Models.Fits(k) ? variant : k == Kind.Relic ? variant % 6 : k == Kind.Hut || k == Kind.Mill || k.Structure() && Defs.Get(k).Tilled ? variant % 3 : 0; if (k == Kind.Relic || k == Kind.Wall || k == Kind.Palisade || k == Kind.Stair || k == Kind.Moat || k == Kind.Trap || k == Kind.Pitch || k == Kind.Brazier) { owner = -1; f = 0; } if (moves) { f = 0; if (k >= Kind.Sheep) owner = -1; }
+            bool moves = Moves(k); int var = k == Kind.Lord ? variant == Models.Warlord || owner >= 0 && Raiding[owner] ? Models.Warlord : (int)f : k.Scenery() ? variant % 9 : moves ? variant % Models.Looks(k) : Models.Fits(k) ? variant : k == Kind.Relic ? variant % 6 : k == Kind.Tower ? variant & 1 : k == Kind.Hut || k == Kind.Mill || k.Structure() && Defs.Get(k).Tilled ? variant % 3 : 0; if (k == Kind.Relic || k == Kind.Wall || k == Kind.Palisade || k == Kind.Stair || k == Kind.Moat || k == Kind.Trap || k == Kind.Pitch || k == Kind.Brazier) { owner = -1; f = 0; } if (moves) { f = 0; if (k >= Kind.Sheep) owner = -1; }
             int key = (int)k | (owner + 1) << 8 | (int)f << 12 | var << 16; if (cache.TryGetValue(key, out var b)) return b;
             if (moves)
             {

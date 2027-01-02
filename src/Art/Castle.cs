@@ -32,7 +32,7 @@ namespace Grenzmark.Art
         /// <summary>Höhe über dem Boden, auf der jemand an dieser Stelle steht (Wehrgang oder Treppe).</summary>
         public static float Standing(World w, float x, float y)
         {
-            int tx = (int)MathF.Floor(x), ty = (int)MathF.Floor(y); if (!w.InMap(tx, ty)) return 0; var b = w.Get(w.Occ[ty * w.Size + tx]); if (b == null) return 0;
+            int tx = (int)MathF.Floor(x), ty = (int)MathF.Floor(y); if (!w.InMap(tx, ty)) return 0; var b = w.Get(w.Occ[ty * w.Size + tx]); if (b == null) return 0; if (!b.Built) return w.Paths.Deck(tx, ty) == 1 ? WallTop : 0;     // der Neubau in der Mauer: noch trägt sie
             if (b.Kind != Kind.Stair) return b.Def.Deck ? DeckOf(b.Kind) : World.Keeps(b.Kind) ? Sill(w, b, x, y) : 0;
             float t = b.Facing == 0 ? x - tx : b.Facing == 1 ? 1 - x + tx : b.Facing == 2 ? y - ty : 1 - y + ty; return Rise(w, b) * MathF.Min(1, MathF.Max(0, t * 1.08f));
         }

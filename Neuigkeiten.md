@@ -2,6 +2,32 @@
 
 Die Pakete zu jeder Version liegen unter [Releases](https://github.com/mokkin/grenzmark/releases).
 
+## 0.17.0
+
+Türme und Festen gehören jetzt zur Mauer, beschädigtes Gerät lässt sich ausbessern, und Arme und Hände bewegen sich richtig.
+
+**Türme und Festen bemannen** (im Spiel erklärt unter F1 → *Wachen* und *Burgbau*)
+
+- **Besetzen:** Leute auswählen, Rechtsklick auf Wachturm oder Feste. Der Zeiger sagt vorher, was geschieht, zum Beispiel *Besetzen 2/5* oder *Voll besetzt*. Ist eine Truppe ausgewählt, tut es auch der Knopf *Turm besetzen* (K).
+- **Anschluss an die Mauer:** Der Wehrgang führt sichtbar durch Türme und Festen hindurch, mit einer Tür zu jeder Seite. Drinnen liegt eine Treppe, sie sind also zugleich Aufgang. Unten öffnet sich eine einzige Tür, und zwar zum Hof; beim Bauen legt R sie auf die andere Seite. Fremden bleiben sie verschlossen.
+- **Auf die Mauer:** Der Knopf (J) schickt die Besatzung oben auf den Wehrgang, ein Rechtsklick auf ein Mauerstück genau dorthin. Zurück geht es ebenso, ohne den Boden zu berühren.
+- **In die Mauer setzen:** Turm, Tor, Bastion, Pechkessel und Feste passen auf eine Mauer, die schon steht: einfach auf das Mauerstück zeigen. Bis der Neubau fertig ist, bleibt es stehen und begehbar. Mauern ersetzen ebenso Palisaden.
+
+**Ausbessern** (F1 → *Belagerung*)
+
+- Siedler auswählen, Rechtsklick auf das beschädigte Geschütz, den Rammbock oder den Belagerungsturm. Sie hämmern, bis es heil ist, und nehmen sich dann das nächste in der Nähe vor. Der Zeiger nennt vorher den Preis: je nach Schaden Holz und Silber, höchstens die Hälfte des Kaufpreises.
+- Steht ein Gerät neben dem eigenen Werkhof, geschieht es von selbst. Auch der Computer bessert sein Gerät aus.
+
+**Figuren**
+
+- Arme und Hände bleiben, wo sie hingehören, nichts steckt mehr hinter oder im eigenen Körper. Hacken, Fällen, Mähen, Backen, Angeln und die Hiebe mit Zweihandwaffen sind neu gesetzt: beide Hände am Stiel, die Schneide voran. Wer Werkzeug schultert, trägt es beim Gehen ruhig.
+
+**Voreinstellung**
+
+- Der Sieg durch Wunder und Reliquien ist bei neuen Partien ausgeschaltet und lässt sich vor dem Start einschalten.
+
+Spielstände und Aufzeichnungen aus älteren Fassungen laufen weiter; eine fortgesetzte Partie übernimmt die neuen Regeln. Für das Netzspiel brauchen alle 0.17.0.
+
 ## 0.16.1
 
 Drei Stellen nachgebessert, die neben der neuen Landschaft noch alt aussahen:

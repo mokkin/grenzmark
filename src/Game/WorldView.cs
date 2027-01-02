@@ -200,7 +200,7 @@ namespace Grenzmark.Game
             if (!Mathf.IsEqualApprox(v.Go.Position.Y, y)) v.Go.Position = v.Go.Position with { Y = y };
             if (v.Site == null) return;
             if (e.Built) { for (int i = 0; i < v.Parts.Length; i++) { v.Parts[i].MaterialOverride = Coat(e.Kind); v.Parts[i].Visible = v.Model.Source.Parts[i].Motion != Motion.Stage; } v.Site = v.Poles = null; v.Fill = null; if (v.Go.GetNodeOrNull<Node3D>(Blazes.Name) is Node3D glim) glim.Visible = true; return; }
-            float reach = e.Def.Tilled ? v.Model.Source.Height * .95f * (1 - done) : y + Mathf.Lerp(.07f, v.Model.Source.Height + .05f, done); if (Mathf.IsEqualApprox(reach, v.Reach)) return; v.Reach = reach;
+            float reach = e.Def.Tilled ? v.Model.Source.Height * .95f * (1 - done) : y + Mathf.Lerp(e.Size == 1 && Walled(e, e.TX, e.TY) ? .95f : .07f, v.Model.Source.Height + .05f, done); if (Mathf.IsEqualApprox(reach, v.Reach)) return; v.Reach = reach;
             if (e.Def.Tilled) { v.Site.SetShaderParameter("sunk", reach); return; }
             v.Site.SetShaderParameter("reach", reach); v.Poles.SetShaderParameter("reach", reach + .4f); if (v.Fill != null) v.Fill.Position = Vector3.Up * Mathf.Min(reach - y, v.Model.Source.Height - .5f);
         }
@@ -208,7 +208,7 @@ namespace Grenzmark.Game
         {
             var e = v.E; if (e.Kind == Kind.Trap) v.Seen = Shown(e); else if (!v.Seen && (W.TeamOf(e.Owner) == W.TeamOf(Me) || Vision.Visible(e))) v.Seen = true;
             if (v.Go.Visible != v.Seen) v.Go.Visible = v.Seen;
-            Raise(v);
+            Raise(v); if (!e.Built && v.Seen && World.Inserts(e.Kind) && InView(v.Go.Position)) Beneath(e);
             if (World.Keeps(e.Kind)) Attach(v, false); if (Models.Fits(e.Kind)) Castle(v, dt); else if (e.Built && v.Seen && v.Parts.Length > 1 && Distance < 40 && InView(v.Go.Position)) Turn(v, dt);
             if (v.Scaffold != null) { v.Scaffold.Visible = v.Seen; if (e.Built) { v.Scaffold.QueueFree(); v.Scaffold = null; } }
             bool see = e.Built && v.Seen && Shown(e) && (Vision.RevealAll || Vision.Visible(e)); var src = v.Model.Source;
@@ -255,15 +255,27 @@ namespace Grenzmark.Game
         void Attach(Visual v, bool now)
         {
             var e = v.E; if (!now && (!v.Seen || (frame + e.Id) % 12 != 0)) return; float yaw = Models.Front(W, e); long ties = e.Built ? Models.Ties(W, e) : 0; if (yaw == v.Yaw && ties == v.Ties) return;
-            v.Yaw = yaw; v.Go.Rotation = Util.Yaw(yaw); v.Joint?.QueueFree(); v.Joint = null; v.Ties = ties; if (ties == 0) return;
+            v.Yaw = yaw; v.Go.Rotation = Util.Yaw(yaw); v.Joint?.QueueFree(); v.Joint = null; v.Ties = ties; int form = e.Kind == Kind.Tower && ties != 0 ? 1 : 0; if (form != v.Form) { v.Form = form; v.Model = ModelCache.Get(e.Kind, e.Owner, W.Players[e.Owner].Faction, form); Reshape(v); } if (ties == 0) return;
             v.Joint = new Node3D { Rotation = -v.Go.Rotation, Position = Vector3.Up * (Base - v.Go.Position.Y) }; v.Go.AddChild(v.Joint); ModelCache.Spawn(ModelCache.Joint(e.Kind, W.Players[e.Owner].Faction, ties), v.Joint, lit);
+        }
+        /// <summary>Mauerstücke, an deren Stelle die Bauvorschau gerade steht.</summary>
+        public readonly HashSet<int> Veiled = new HashSet<int>(); readonly Entity stump = new Entity { Kind = Kind.Wall, Def = Defs.Get(Kind.Wall) };
+        /// <summary>Steht unter diesem Neubau hier noch die alte Mauer?</summary>
+        bool Walled(Entity site, int x, int y) => W.Rules > 8 && !site.Built && W.Paths.Deck(x, y) == 1;
+        /// <summary>Zeichnet die Mauerstücke, in die der Neubau gesetzt wird. Sie stehen, bis er fertig ist.</summary>
+        void Beneath(Entity site)
+        {
+            for (int y = site.TY; y < site.TY + site.Size; y++) for (int x = site.TX; x < site.TX + site.Size; x++)
+                {
+                    if (!Walled(site, x, y)) continue; stump.TX = x; stump.TY = y; stump.Id = site.Id + x + y; var (form, yaw) = Models.Shape(W, stump); Put(ModelCache.Get(Kind.Wall, site.Owner, W.Players[site.Owner].Faction, form).Meshes[0], new Transform3D(Basis.FromEuler(Util.Yaw(yaw)), Util.At(x + .5f, Base, y + .5f)));
+                }
         }
         void Castle(Visual v, float dt)
         {
             var e = v.E; if (!v.Seen) return;
             if ((frame + e.Id) % 12 == 0) { var (form, yaw) = Models.Shape(W, e); if (form != v.Form || yaw != v.Yaw) { v.Form = form; v.Yaw = yaw; v.Model = ModelCache.Get(e.Kind, e.Owner, W.Players[e.Owner].Faction, form); Reshape(v); } }
             // Gleiche fertige Stücke werden gebündelt gezeichnet
-            bool single = v.Parts.Length == 1, pack = single && e.Built; if (pack == v.Wide && single) { v.Wide = !pack; v.Parts[0].Visible = v.Wide; } if (pack && InView(v.Go.Position)) Put(v.Model.Meshes[0], v.Go.Transform);
+            bool single = v.Parts.Length == 1, pack = single && e.Built; if (pack == v.Wide && single) { v.Wide = !pack; v.Parts[0].Visible = v.Wide; } if (pack && !Veiled.Contains(e.Id) && InView(v.Go.Position)) Put(v.Model.Meshes[0], v.Go.Transform);
             if (e.Kind == Kind.Tunnel) { float k = Util.Clamp01(e.WorkAcc / (100f * World.MineStart)); v.Go.Scale = new Vector3(.7f + .3f * k, .12f + .88f * k, .7f + .3f * k); return; }     // wird erst ausgehoben
             if (e.Kind == Kind.Moat || e.Kind == Kind.Pitch)
             {

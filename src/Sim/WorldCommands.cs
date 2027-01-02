@@ -135,8 +135,8 @@ namespace Grenzmark.Sim
                 case Cmd.Delete:
                     foreach (var e in group)
                     {
-                        if (e.Kind == Kind.Lord) continue; if (e.IsBuilding && !e.Built) Pay(p.Id, CostOf(p.Id, e.Kind).Percent(100 - 100 * e.Progress / Math.Max(1, e.Def.BuildTicks)), 1);
-                        Kill(e, -1);
+                        if (e.Kind == Kind.Lord) continue; if (e.IsBuilding && !e.Built) Refund(e);
+                        if (!Restore(e)) Kill(e, -1);
                     }
                     break;
                 case Cmd.Ignite:
@@ -220,7 +220,7 @@ namespace Grenzmark.Sim
         void DoBuild(Command c, Player p)
         {
             var k = (Kind)c.Arg; bool afloat = Array.IndexOf(Defs.Afloat, k) >= 0;
-            if (!afloat && Array.IndexOf(Defs.Buildable, k) < 0 && Array.IndexOf(Defs.Supply, k) < 0 && Array.IndexOf(Defs.Castle, k) < 0 || Defs.Get(k).Era > p.Era || !CanPlace(p.Id, k, c.X, c.Y)) return;
+            if (!afloat && Array.IndexOf(Defs.Buildable, k) < 0 && Array.IndexOf(Defs.Supply, k) < 0 && Array.IndexOf(Defs.Castle, k) < 0 || Defs.Get(k).Era > p.Era || !CanPlace(p.Id, k, c.X, c.Y) && !Recasts(p.Id, k, c.X, c.Y)) return;
             if (k == Kind.Wonder && WonderOf(p.Id) != null) return;
             var cost = CostOf(p.Id, k);
             if (!CanPay(p.Id, cost)) return;
@@ -229,7 +229,7 @@ namespace Grenzmark.Sim
             if (builders.Count == 0) return; foreach (var e in builders) e.Fled = false;
             Pay(p.Id, cost);
             if (k == Kind.Drawbridge) { var moat = Get(Occ[c.Y * Size + c.X]); moat.Dead = true; Occ[c.Y * Size + c.X] = 0; }
-            var b = AddBuilding(k, p.Id, c.X, c.Y, false, c.Target >= 1 && c.Target <= 4 ? c.Target - 1 : -1); if (k == Kind.Wonder) Raise(Ev.WonderBegun, b.X, b.Y, p.Id, Kind.Wonder, $"{p.Name} beginnt mit dem Bau eines Wunders: {Defs.WonderNames[(int)p.Faction]}.");
+            int firm = Absorb(k, c.X, c.Y); var b = AddBuilding(k, p.Id, c.X, c.Y, false, c.Target >= 1 && c.Target <= 4 ? c.Target - 1 : -1); b.Hp = Math.Max(b.Hp, Math.Min(b.MaxHp, firm)); if (k == Kind.Wonder) Raise(Ev.WonderBegun, b.X, b.Y, p.Id, Kind.Wonder, $"{p.Name} beginnt mit dem Bau eines Wunders: {Defs.WonderNames[(int)p.Faction]}.");
             if (Rules > 4)
             {
                 // Bezahlt und abgesteckt wird sofort, gebaut der Reihe nach

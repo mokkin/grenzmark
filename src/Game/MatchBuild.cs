@@ -27,6 +27,12 @@ namespace Grenzmark.Game
         {
             t = default; if (!Rig.Ground(m, out var g)) return false;
             float o = (Defs.Get(k).Size - 1) * .5f; t = new Vector2I(Mathf.FloorToInt(g.X - o), Mathf.FloorToInt(g.Y - o));
+            // Zeigt der Spieler mit Turm, Tor oder Bastion auf ein Stück seiner Mauer, soll es dort hinein, nicht auf das Feld dahinter
+            if (World.Inserts(k) && Defs.Get(k).Size < 3 && Pick(m, e => e.IsBuilding && e.Owner == Me && e.Kind is Kind.Wall or Kind.Palisade) is { Kind: Kind.Wall or Kind.Palisade } wall)
+            {
+                int n = Defs.Get(k).Size; var snug = t; float nearest = 1e9f; for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) { var c = new Vector2I(wall.TX - x, wall.TY - y); float d = (new Vector2(c.X, c.Y) - new Vector2(t.X, t.Y)).LengthSquared() + (Allowed(k, c) ? 0 : 1000); if (d < nearest) { nearest = d; snug = c; } }
+                t = snug; return true;
+            }
             // Hafen und Reuse suchen sich den nächsten Platz, der passt: Die Uferlinie genau zu treffen wäre Glückssache
             int far = k == Kind.Harbor ? 4 : k == Kind.Weir ? 2 : 0; if (far == 0 || Allowed(k, t)) return true;
             var near = t; float best = 1e9f; for (int y = -far; y <= far; y++) for (int x = -far; x <= far; x++) { var c = new Vector2I(t.X + x, t.Y + y); float d = new Vector2(c.X + o - g.X, c.Y + o - g.Y).LengthSquared(); if (d < best && Allowed(k, c)) { best = d; near = c; } }
@@ -34,11 +40,14 @@ namespace Grenzmark.Game
         }
         /// <summary>Wer dieses Gebäude errichtet: Reusen setzt der Fischerkahn, alles andere der Siedler.</summary>
         static Kind Builder(Kind k) => Array.IndexOf(Defs.Afloat, k) >= 0 ? Kind.FishingBoat : Kind.Settler;
+        /// <summary>Tritt der Bau hier an die Stelle eigener Mauern oder Palisaden?</summary>
+        bool Recasts(Kind k, Vector2I t) => !W.CanPlace(Me, k, t.X, t.Y) && W.Recasts(Me, k, t.X, t.Y);
+        bool Propped(Vector2I t) { int s = Defs.Get(Placing).Size; for (int y = 0; y < s; y++) for (int x = 0; x < s; x++) if (W.InMap(t.X + x, t.Y + y) && W.Get(W.Occ[(t.Y + y) * W.Size + t.X + x]) is { Kind: Kind.Wall } && W.Leans(t.X + x, t.Y + y)) return true; return false; }
         bool Allowed(Kind k, Vector2I t)
         {
             int s = Defs.Get(k).Size;
             for (int y = 0; y < s; y++) for (int x = 0; x < s; x++) if (!View.Vision.Explored(t.X + x, t.Y + y)) return false;
-            return W.CanPlace(Me, k, t.X, t.Y);
+            return W.CanPlace(Me, k, t.X, t.Y) || W.Recasts(Me, k, t.X, t.Y);
         }
 
         // ------------------------------------------------------------ Drehen
@@ -83,8 +92,8 @@ namespace Grenzmark.Game
         {
             get
             {
-                if (Placing == Kind.None || !World.Turns(Placing) || !known) return null; string name = Defs.Get(Placing).Name + ": ";
-                if (joined) return name + (choices > 1 ? "Der Wehrgang führt hindurch. R legt die Tür auf die andere Seite" : "Der Wehrgang führt hindurch, die Tür liegt zum Hof");
+                if (Placing == Kind.None || !known) return null; string name = Defs.Get(Placing).Name + ": "; bool old = Recasts(Placing, spot); if (old) name += W.Paths.Deck(spot.X, spot.Y) == 1 || Defs.Get(Placing).Size > 1 ? "ersetzt die Mauer darunter" : "ersetzt, was hier steht"; if (!World.Turns(Placing)) return old ? name : null;
+                if (joined) return name + (old ? ". " : "") + (choices > 1 ? "Der Wehrgang führt hindurch. R legt die Tür auf die andere Seite" : "Der Wehrgang führt hindurch, die Tür liegt zum Hof"); if (old && Placing != Kind.Cauldron) return name; if (old) name += ". ";
                 if (choices > 1) return name + (Placing == Kind.Stair ? "R lehnt sie an die andere Mauer" : Placing == Kind.Harbor ? "R wählt die andere Seite zum Wasser" : Placing == Kind.Drawbridge ? "R lässt sie zur anderen Seite aufschlagen" : Placing == Kind.Cauldron ? "R hängt ihn zur anderen Seite" : holding ? "loslassen baut, die Vorderseite folgt dem Zeiger" : "R dreht, oder Maustaste halten und ziehen");
                 return Placing == Kind.Gate ? name + "richtet sich nach der Mauer" : Placing == Kind.Stair ? name + "lehnt sich an die Mauer" : Placing == Kind.Harbor ? name + "dreht sich zum Wasser" : null;
             }
@@ -95,14 +104,14 @@ namespace Grenzmark.Game
         {
             if (!Tile(m, Placing, out var t)) return;
             if (Defs.Get(Placing).Line) { wallFrom = t; wallDrag = true; return; }
-            if (!Allowed(Placing, t)) { Refuse(); return; }
+            if (!Allowed(Placing, t)) { Refuse(t); return; }
             held = spot = t; holding = known = true;
         }
-        void Refuse() => Denied(Placing == Kind.Stair ? "Die Treppe muss direkt an einer Mauer, einem Tor oder einer Bastion stehen." : Placing == Kind.Drawbridge ? "Die Zugbrücke braucht ein fertiges Stück deines Grabens." : Placing == Kind.Harbor ? "Der Hafen braucht ein freies Ufer mit offenem Wasser davor." : Placing == Kind.Weir ? "Die Reuse braucht offenes Wasser mit etwas Platz ringsum." : "Hier kann nicht gebaut werden.");
+        void Refuse(Vector2I t) => Denied(World.Keeps(Placing) && Propped(t) ? $"Hier führt eine Treppe auf die Mauer. {Defs.Get(Placing).Name} daneben setzen oder die Treppe vorher abreißen." : Placing == Kind.Stair ? "Die Treppe muss direkt an einer Mauer, einem Tor oder einer Bastion stehen." : Placing == Kind.Drawbridge ? "Die Zugbrücke braucht ein fertiges Stück deines Grabens." : Placing == Kind.Harbor ? "Der Hafen braucht ein freies Ufer mit offenem Wasser davor." : Placing == Kind.Weir ? "Die Reuse braucht offenes Wasser mit etwas Platz ringsum." : "Hier kann nicht gebaut werden.");
         /// <summary>Maustaste losgelassen: So, wie die Vorschau dasteht, wird gebaut.</summary>
         void Settle(Vector2I t)
         {
-            if (Placing == Kind.None) return; if (!Allowed(Placing, t)) { Refuse(); return; }
+            if (Placing == Kind.None) return; if (!Allowed(Placing, t)) { Refuse(t); return; }
             if (!W.CanPay(Me, W.CostOf(Me, Placing))) { Denied("Nicht genug Rohstoffe."); Placing = Kind.None; return; }
             var maker = Builder(Placing); Issue(Cmd.Build, World.Turns(Placing) ? (World.Keeps(Placing) ? bend : Stance(Placing, t, Wish(Placing)).side) + 1 : 0, t.X, t.Y, (byte)Placing, Shift, e => e.Kind == maker);
             Sound.I.Play(Sfx.Order, .5f); if (Placing == Kind.Weir) bend = World.Clockwise(bend);
@@ -137,12 +146,13 @@ namespace Grenzmark.Game
             var spots = new List<Vector2I>(); var def = Placing == Kind.None ? null : Defs.Get(Placing); bool was = known;
             if (holding) spots.Add(held); else if (def != null && !hide && Tile(In.Mouse, Placing, out var t)) { if (wallDrag) spots = Line(wallFrom, t); else spots.Add(t); }
             known = spots.Count == 1 && !def.Line; if (known) spot = spots[0]; joined = false;
+            View.Veiled.Clear(); if (def != null) foreach (var p in spots) if (Recasts(Placing, p) && Allowed(Placing, p)) for (int y = 0; y < def.Size; y++) for (int x = 0; x < def.Size; x++) View.Veiled.Add(W.Occ[(p.Y + y) * W.Size + p.X + x]);
             Planning = spots.Count; Models.Planned.Clear(); if (def != null && def.Line) foreach (var p in spots) Models.Planned[(p.X, p.Y)] = new Entity { Kind = Placing, Def = def, Owner = Me, TX = p.X, TY = p.Y };
             while (ghosts.Count < spots.Count) { var g = new Node3D(); AddChild(g); ghosts.Add(g); ghostForm.Add(-1); }
             for (int i = 0; i < ghosts.Count; i++)
             {
                 ghosts[i].Visible = i < spots.Count; if (i >= spots.Count) continue;
-                float h = def.Size * .5f; ghosts[i].Position = Util.At(spots[i].X + h, .06f, spots[i].Y + h); var (shape, yaw, side) = Stance(Placing, spots[i], Wish(Placing)); long form = shape, ties = 0; if (World.Keeps(Placing)) { var b = Draft(Placing, spots[i], bend); joined = known && b.Door > -2; form = ties = Models.Ties(W, b); }
+                float h = def.Size * .5f; ghosts[i].Position = Util.At(spots[i].X + h, .06f, spots[i].Y + h); var (shape, yaw, side) = Stance(Placing, spots[i], Wish(Placing)); long form = shape, ties = 0; if (World.Keeps(Placing)) { var b = Draft(Placing, spots[i], bend); joined = known && b.Door > -2; form = ties = Models.Ties(W, b); if (Placing == Kind.Tower && ties != 0) shape = 1; }
                 // Die Vorschau schwenkt herum, statt zu springen
                 if (known) { shown = side; veer = was ? Mathf.RadToDeg(Mathf.LerpAngle(Mathf.DegToRad(veer), Mathf.DegToRad(yaw), 1 - Mathf.Exp(-20 * (float)GetProcessDeltaTime()))) : yaw; yaw = veer; }
                 ghosts[i].Rotation = Util.Yaw(yaw); if (ties == ghostForm[i] && ties != 0) ghosts[i].GetNode<Node3D>("Joint").Rotation = -ghosts[i].Rotation;

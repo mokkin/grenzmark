@@ -65,16 +65,38 @@ static partial class Program
         // Alles vom Hof verbaut: keine Tür, aber von der Mauer aus geht es
         Fresh(); north = B(Kind.Tower, 18, 26); B(Kind.Hut, 17, 24); Ring(); B(Kind.Stair, 13, 25); for (int x = 16; x <= 20; x++) if (On(x, 25) == null) B(Kind.Palisade, x, 25); Step(40); bows = Row(Kind.Archer, 2, 14, 18); Order(bows, Cmd.Board, target: north.Id); Check(Step(900, () => north.Crew.Count == 2) && north.Door < 0, $"steht ein Haus vor der Tür, geht es über Treppe und Wehrgang hinein (Tür {north.Door}, {Where(bows)})");
 
+        // ---------------------------------------------------------------- Türme, Tore und Bastionen in eine Mauer setzen, die schon steht
+        void Place(IEnumerable<Entity> who, Kind k, int x, int y, int face = 0) => w.Execute(new Command { Type = Cmd.Build, Player = (byte)who.First().Owner, Ids = who.Select(e => e.Id).ToArray(), X = ox + x, Y = oy + y, Arg = (byte)k, Target = face }); bool Can(Kind k, int x, int y, int player = 0) => w.Recasts(player, k, ox + x, oy + y);
+        Fresh(); Ring(); B(Kind.Stair, 13, 25); var hands = Row(Kind.Settler, 4, 17, 23); var watch = new[] { U(Kind.Archer, 17, 26, 0, true), U(Kind.Archer, 18, 26, 0, true), U(Kind.Archer, 19, 26, 0, true) }; var thieves = Enumerable.Range(0, 4).Select(i => U(Kind.Swordsman, 16 + i, 29, 1)).ToArray(); Step(3); int stone = w.Players[0].Stock[2], full = w.CostOf(0, Kind.Tower)[2];
+        Check(!w.CanPlace(0, Kind.Tower, ox + 18, oy + 26) && Can(Kind.Tower, 18, 26) && Can(Kind.Gate, 18, 26) && Can(Kind.Cauldron, 18, 26) && Can(Kind.Bastion, 18, 25) && Can(Kind.Bastion, 25, 25) && Can(Kind.Fortress, 16, 25), "Turm, Tor, Kessel, Bastion und Feste passen auf die eigene Mauer");
+        Check(!Can(Kind.Hut, 17, 25) && !Can(Kind.Wall, 18, 26) && !Can(Kind.Stair, 18, 26) && !Can(Kind.Tower, 18, 20) && !Can(Kind.Tower, 18, 26, 1) && !Can(Kind.Tower, 17, 15), "ein Haus nicht, eine zweite Mauer nicht, und fremde Mauern bleiben fremd"); Check(!Can(Kind.Tower, 13, 26) && Can(Kind.Gate, 13, 26) && Can(Kind.Bastion, 13, 26), "wo eine Treppe anlehnt, geht ein Tor, aber kein Turm");
+        Place(hands, Kind.Tower, 18, 26); var fresh = On(18, 26); Check(fresh != null && fresh.Kind == Kind.Tower && !fresh.Built && fresh.Hp == fresh.MaxHp && w.Players[0].Stock[2] == stone - full && w.Paths.Deck(ox + 18, oy + 26) == 1, $"der Neubau ist so fest wie die Mauer, in der er steht ({fresh?.Hp})"); Step(5); Check(w.Buildings.Count(b => b.TX == ox + 18 && b.TY == oy + 26) == 1, "das alte Mauerstück ist fort");
+        Order(hands, Cmd.Stop); Order(thieves, Cmd.Move, 18, 20); Step(700); Check(!fresh.Dead && !fresh.Built && thieves.All(t => t.Dead || !t.Up && !Within(t)), $"an der Baustelle kommt niemand durch ({Where(thieves)})"); foreach (var t in thieves) if (!t.Dead) w.Kill(t, 0); Step(20); Go(watch[1], Cmd.Move, 18, 26); Step(200, () => watch[1].X >> 10 == ox + 18 && watch[1].Order == Grenzmark.Sim.Order.Idle); Order(hands, Cmd.Assist, target: fresh.Id);
+        down = false; Go(watch[0], Cmd.Move, 23, 26); Check(Step(300, () => { down |= watch.Any(b => !b.Up); return watch[0].X >> 10 == ox + 23; }) && !down && !fresh.Built && watch[1].X >> 10 == ox + 18, $"solange gebaut wird, trägt die Mauer den Wehrgang weiter ({Where(watch)})");
+        Check(Step(3000, () => { down |= watch.Any(b => b.Inside == 0 && !b.Up); return fresh.Built; }) && Step(40) && !down && fresh.Door == 3 && w.Paths.Indoors(ox + 18, oy + 26) && fresh.Crew.Contains(watch[1]) && watch.All(b => b.Hp == b.MaxHp), $"fertig: Tür zum Hof, und wer dort oben stand, ist nun die Besatzung ({Where(watch)})");
+        // Aufgegeben: Die Mauer darunter steht noch, das Geld kommt zurück
+        Fresh(); Ring(); hands = Row(Kind.Settler, 2, 17, 20); guard = U(Kind.Archer, 18, 26, 0, true); Step(3); stone = w.Players[0].Stock[2]; Place(hands, Kind.Tower, 18, 26); Step(2); Go(On(18, 26), Cmd.Delete); Check(On(18, 26) is { Kind: Kind.Wall, Built: true } && w.Players[0].Stock[2] == stone && guard.Up && guard.Hp == guard.MaxHp, "aufgegeben, bevor er fertig ist: Die Mauer steht noch, und niemand stürzt");
+        // Vom Gegner eingerissen, solange er wächst: wie bei jeder Mauer
+        Step(3); Place(hands, Kind.Tower, 18, 26); Step(2); hp = guard.Hp; w.Kill(On(18, 26), 1); Step(1); Check(On(18, 26) == null && !guard.Up && guard.Hp == hp - 25 && w.Paths.Deck(ox + 18, oy + 26) == 0, "reißt ihn der Gegner ein, ist dort eine Lücke");
+        // Tor und Bastion: Oben geht es weiter, und durchs Tor hinaus
+        Fresh(); Ring(); hands = Row(Kind.Settler, 6, 21, 23); guard = U(Kind.Archer, 20, 26, 0, true); var edge = U(Kind.Archer, 26, 26, 0, true); Step(3); Place(hands, Kind.Gate, 20, 26); Step(1500, () => On(20, 26).Built); Place(hands, Kind.Bastion, 25, 25); Step(3000, () => On(26, 26).Built); Step(40); Check(On(20, 26) is { Kind: Kind.Gate, Built: true } && On(25, 25) is { Kind: Kind.Bastion, Built: true } && On(26, 26) == On(25, 25) && guard.Up && edge.Up && guard.Inside == 0, $"Tor und Eckbastion in der Mauer, alle stehen noch oben ({Where(new[] { guard, edge })})"); down = false; Order(new[] { guard, edge }, Cmd.Move, 26, 20); Check(Step(600, () => { down |= !guard.Up || !edge.Up; return guard.Order == Grenzmark.Sim.Order.Idle && edge.Order == Grenzmark.Sim.Order.Idle; }) && !down && guard.X >> 10 == ox + 26, $"oben führt der Weg darüber hinweg ({Where(new[] { guard, edge })})"); Go(hands[0], Cmd.Move, 20, 30); Check(Step(600, () => (hands[0].Y >> 10) - oy == 30), "und unten durch das Tor hinaus");
+        // Eine Feste quer über die Mauer
+        Fresh(); Ring(); hands = Row(Kind.Settler, 8, 17, 21); watch = new[] { U(Kind.Archer, 16, 26, 0, true), U(Kind.Archer, 18, 26, 0, true), U(Kind.Archer, 21, 26, 0, true) }; Step(3); Place(hands, Kind.Fortress, 16, 25); keep = On(17, 25); Check(keep.Kind == Kind.Fortress && w.Paths.Deck(ox + 17, oy + 26) == 1 && w.Paths.Deck(ox + 17, oy + 25) == 0, "eine Feste quer über die Mauer"); Check(Step(6000, () => keep.Built) && Step(60) && keep.Crew.Count == 2 && keep.Door == 3 && watch[2].Up, $"fertig mit Tür zum Hof, zwei gehören zur Besatzung (Tür {keep.Door}, {Where(watch)})");
+        // Halbfertige Mauer und Palisade: Der Rest kommt zurück, Stein ersetzt Holz
+        Fresh(); hands = Row(Kind.Settler, 2, 17, 20); var half = w.AddBuilding(Kind.Wall, 0, ox + 18, oy + 26, false); for (int x = 20; x < 24; x++) B(Kind.Palisade, x, 26); Step(2); stone = w.Players[0].Stock[2]; Check(Can(Kind.Gate, 18, 26) && Can(Kind.Wall, 21, 26) && Can(Kind.Gate, 22, 26) && Can(Kind.Bastion, 22, 26), "auch in Palisaden und halbfertige Mauern"); Place(hands, Kind.Gate, 18, 26); Check(half.Dead && w.Players[0].Stock[2] == stone - w.CostOf(0, Kind.Gate)[2] + w.CostOf(0, Kind.Wall)[2] && On(18, 26).Hp == On(18, 26).MaxHp / 10 && w.Paths.Deck(ox + 18, oy + 26) == 0, $"was an der Mauer noch fehlte, wird erstattet ({stone - w.Players[0].Stock[2]} Stein)");
+        for (int x = 20; x < 24; x++) Place(hands, Kind.Wall, x, 26); Check(Enumerable.Range(20, 4).All(x => On(x, 26).Kind == Kind.Wall), "eine Steinmauer ersetzt die Palisade"); Go(On(21, 26), Cmd.Delete); Check(On(21, 26) == null, "aufgegeben bleibt dort nichts stehen");
+        Fresh(8); Ring(); hands = Row(Kind.Settler, 2, 17, 20); Place(hands, Kind.Tower, 18, 26); Check(!Can(Kind.Tower, 18, 26) && On(18, 26).Kind == Kind.Wall, "nach den alten Regeln nicht");
+
         // ---------------------------------------------------------------- Gewimmel: Befehle kreuz und quer, niemand bleibt stecken
-        int stuck = 0, lost = 0, orders = 0, odd = 0; string first = "";
+        int stuck = 0, lost = 0, orders = 0, odd = 0, built = 0, undone = 0; string first = "";
         for (int seed = 1; seed <= 4; seed++)
         {
-            Fresh(); north = B(Kind.Tower, 18, 26); west = B(Kind.Tower, 10, 18); corner = B(Kind.Tower, 26, 26); var pair = B(Kind.Tower, 19, 26); keep = B(Kind.Fortress, 16, 9); Ring(); B(Kind.Stair, 25, 17); var d = new Random(seed); var all = Row(Kind.Archer, 16, 13, 12).Concat(Row(Kind.Spearman, 8, 20, 17)).ToArray(); var since = new Dictionary<int, (int X, int Y, int T)>(); var houses = new[] { north, west, corner, pair, keep };
+            Fresh(); north = B(Kind.Tower, 18, 26); west = B(Kind.Tower, 10, 18); corner = B(Kind.Tower, 26, 26); var pair = B(Kind.Tower, 19, 26); keep = B(Kind.Fortress, 16, 9); Ring(); B(Kind.Stair, 25, 17); var d = new Random(seed); var all = Row(Kind.Archer, 16, 13, 12).Concat(Row(Kind.Spearman, 8, 20, 17)).ToArray(); hands = Row(Kind.Settler, 6, 14, 22); var since = new Dictionary<int, (int X, int Y, int T)>(); var houses = new[] { north, west, corner, pair, keep };
             for (int t = 0; t < 6000; t++)
             {
                 if (t % 25 == 0 && t < 5000)
                 {
-                    orders++; var some = all.Where(e => d.Next(3) == 0).ToArray(); if (some.Length > 0) switch (d.Next(6))
+                    orders++; var some = all.Where(e => d.Next(3) == 0).ToArray(); if (some.Length > 0) switch (d.Next(8))
                         {
                             case 0: Order(some, Cmd.Board, target: houses[d.Next(5)].Id); break;
                             case 1: Order(some, Cmd.Move, 11 + d.Next(15), 11 + d.Next(15)); break;
@@ -82,6 +104,8 @@ static partial class Program
                             case 3: Order(some, Cmd.Stop); break;
                             case 4: Go(houses[d.Next(5)], Cmd.Unload, 10 + d.Next(17), d.Next(2) == 0 ? 10 : 26, arg: d.Next(2) == 0 ? 3 : 0); break;
                             case 5: Order(some, Cmd.Hold, arg: d.Next(2)); break;
+                            case 6: { int i = 10 + d.Next(17); var (x, y) = d.Next(4) switch { 0 => (i, 10), 1 => (i, 26), 2 => (10, i), _ => (26, i) }; var k = new[] { Kind.Tower, Kind.Bastion, Kind.Cauldron, Kind.Tower }[d.Next(4)]; if (Can(k, x, y) && (k != Kind.Bastion || !w.Buildings.Exists(b => !b.Dead && b.Kind == Kind.Bastion))) { Place(hands, k, x, y); built++; } break; }
+                            case 7: { var open = w.Buildings.Find(b => !b.Dead && !b.Built); if (open != null && d.Next(3) == 0) { Go(open, Cmd.Delete); undone++; } break; }
                         }
                 }
                 w.Step(null); w.Events.Clear();
@@ -95,7 +119,7 @@ static partial class Program
             }
             Check(all.All(e => e.Dead || e.Inside != 0 || e.Order == Grenzmark.Sim.Order.Idle), $"Lauf {seed}: am Ende sind alle zur Ruhe gekommen ({string.Join(" ", all.Where(e => e.Inside == 0 && e.Order != Grenzmark.Sim.Order.Idle).Select(e => e.Kind + " " + e.Order + " " + Where(new[] { e })))})");
         }
-        Check(stuck == 0 && lost == 0 && odd == 0, $"{orders} Befehle kreuz und quer: {stuck} steckten fest, {lost} standen draußen, {odd} in der Wand {first}");
+        Check(stuck == 0 && lost == 0 && odd == 0, $"{orders} Befehle kreuz und quer, {built} Neubauten in der Mauer, {undone} aufgegeben: {stuck} steckten fest, {lost} standen draußen, {odd} in der Wand {first}");
 
         // ---------------------------------------------------------------- Alte Partien steigen auf die neuen Regeln um
         Fresh(8); north = B(Kind.Tower, 18, 26); Ring(); bows = Row(Kind.Archer, 3, 16, 18); Check(!w.Paths.Indoors(ox + 18, oy + 26) && north.Door == -2, "nach den alten Regeln ist der Turm kein Durchgang"); w.Execute(new Command { Type = Cmd.Renew, Player = 0, Arg = GameSetup.Latest }); Step(25); Order(bows, Cmd.Move, 14, 26); Check(w.Rules == GameSetup.Latest && w.Setup.Rules == 8 && Step(900, () => bows.All(b => b.Up && b.Order == Grenzmark.Sim.Order.Idle)), $"nach dem Umstieg schon ({Where(bows)})");

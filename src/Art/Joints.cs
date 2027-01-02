@@ -26,7 +26,10 @@ namespace Grenzmark.Art
         /// <summary>Wohin Wachturm und Feste schauen: mit der Tür zum Hof; ohne Mauer daneben, wohin der Spieler sie gestellt hat.</summary>
         public static float Front(World w, Entity e)
         {
-            if (e.Door >= 0 && Joins(w, e.Kind)) return MathF.Atan2(Pathfinder.DX[e.Door], Pathfinder.DY[e.Door]) * Deg; return FaceYaw[e.Facing];
+            if (e.Door >= 0 && Joins(w, e.Kind)) return MathF.Atan2(Pathfinder.DX[e.Door], Pathfinder.DY[e.Door]) * Deg;
+            // Ohne Tür unten hängt das Wappentuch wenigstens an einer freien Seite, nicht vor einer der Türen zum Wehrgang
+            if (e.Door == -1 && e.Kind == Kind.Tower && Joins(w, e.Kind)) for (int i = 0; i < 4; i++) { int d = (e.Facing + i) % 4; if (Tie(w, e.TX + Pathfinder.DX[d], e.TY + Pathfinder.DY[d]) == 0) return FaceYaw[d]; }
+            return FaceYaw[e.Facing];
         }
         /// <summary>Höhe des Fußbodens im Turm: an jeder Seite so hoch wie der Wehrgang davor.</summary>
         static float Sill(World w, Entity b, float x, float y)
@@ -56,7 +59,9 @@ namespace Grenzmark.Art
                 int door = (int)(ties >> 8 & 15) - 1, seed = (int)(ties >> 12 & 3); bool Open(float a, float half) { for (int d = 0; d < 4; d++) if (At(d, 0, 1) != 0 && MathF.Abs(Around(a - MathF.Atan2(DY[d], DX[d]))) < half) return true; return false; }
                 Plinth(b, Open, seed);
                 for (int d = 0; d < 4; d++) { int q = At(d, 0, 1); if (q == 0) { if (d != door) CrossSlit(b, d, 0, .46f, Socket + .01f, d * 13 + seed); continue; } Stub(b, d, 0, .28f, .5f, TieTop(q), true, true, seed + d * 5); Archway(b, s, d, 0, TieTop(q), .385f + skin, MathF.Min(.72f, TowerTop - .16f - TieTop(q)), seed + d); }
-                if (door >= 0) Postern(b, m, s, MathF.Atan2(Pathfinder.DY[door], Pathfinder.DX[door]), door > 3);
+                // Scharten schräg zu den Mauern; in der Ecke hängt zum Hof hin das Wappentuch
+                float gate = door >= 0 ? MathF.Atan2(Pathfinder.DY[door], Pathfinder.DX[door]) : 9; for (int i = 0; i < 4; i++) { float a = (i + .5f) * MathF.PI / 2; if (door < 4 || MathF.Abs(Around(a - gate)) > .5f) Loop(b, s, a, .376f, 1.52f, .30f, i * 9 + 60); }
+                if (door >= 0) Postern(b, m, s, gate, door > 3);
             }
             else for (int d = 0; d < 4; d++) for (int i = 0; i < 4; i++)
                     {
@@ -92,13 +97,29 @@ namespace Grenzmark.Art
                 for (int j = 0; j < deep; j++) { L(q * .475f, top, from + (j + .5f) * w).Block(.15f, .15f, w * .985f, Rock * (.90f + .14f * MeshData.Hash(seed + q, j + 40)), seed + j + q * 3, .05f); if (w < .25f) continue; L(q * .48f, top + .13f, from + (j + .5f) * w).Block(.17f, .24f, w * .62f, Rock * 1.04f, seed + j + q, .05f); L(q * .48f, top + .355f, from + (j + .5f) * w).Block(.21f, .05f, w * .72f, Rock * 1.12f, seed + j + q + 50, .05f); }
             }
         }
-        /// <summary>Türöffnung zum Wehrgang: dunkler Durchgang zwischen Gewändesteinen unter einem Rundbogen.</summary>
+        /// <summary>Türöffnung zum Wehrgang: Durchgang, der sich nach hinten im Dunkeln verliert, zwischen Gewändesteinen unter einem Rundbogen, daneben der aufgestoßene Türflügel.</summary>
         static void Archway(MeshData b, Style s, int d, float along, float y, float face, float high, int seed)
         {
-            MeshData L(float a, float up, float o) { var p = Turn(d, along + a, y + up, face + o); return b.At(p.X, p.Y, p.Z, FaceYaw[d]); } var c = Trim(s); const float Half = .15f; float spring = high - Half; L(0, 0, -.045f).Box(Half * 2, spring + .02f, .09f, Dark); for (int i = 0; i < 5; i++) { float t = (i + .5f) / 5, r = MathF.Sqrt(1 - t * t); L(0, spring + t * Half - .016f, -.045f).Box(Half * 2 * r, Half / 5 + .004f, .09f, Dark); }
-            int n = Math.Max(2, (int)MathF.Round(spring / .17f)); foreach (int q in new[] { -1, 1 }) for (int i = 0; i < n; i++) L(q * (Half + .035f + .012f * (i % 2)), i * spring / n, -.005f).Block(.085f + .025f * (i % 2), spring / n * .97f, .13f, c * (.94f + .12f * MeshData.Hash(seed + q, i)), seed + i + q * 7, .05f);
-            for (int i = 0; i < 7; i++) { float t = MathF.PI * (i + .5f) / 7; var p = Turn(d, along + MathF.Cos(t) * (Half + .04f), y + spring + MathF.Sin(t) * (Half + .04f) - .045f, face - .005f); b.At(p.X, p.Y, p.Z, FaceYaw[d]).Block(.088f, .088f, .135f, c * (i == 3 ? 1.14f : 1 + .08f * MeshData.Hash(seed, i + 9)), seed + i + 20, .05f); }
-            L(0, -.012f, .05f).Block(.38f, .035f, .14f, Rock * 1.06f, seed + 3, .05f);
+            V3 T(float a, float up, float o) => Turn(d, along + a, y + up, face + o); MeshData L(float a, float up, float o) { var p = T(a, up, o); return b.At(p.X, p.Y, p.Z, FaceYaw[d]); } var c = Trim(s); const float Half = .15f; float spring = high - Half;
+            // Unten fällt noch Tageslicht auf die Schwelle, darüber wird es schwarz
+            {
+                const int Steps = 6; var rim = new System.Collections.Generic.List<V3> { new V3(Half, 0, 0), new V3(Half, .14f, 0) }; for (int i = 0; i <= Steps; i++) { float t = MathF.PI * i / Steps; rim.Add(new V3(MathF.Cos(t) * Half, spring + MathF.Sin(t) * Half, 0)); } rim.Add(new V3(-Half, .14f, 0)); rim.Add(new V3(-Half, 0, 0));
+                Rgb Shade(float up) => Dark * (.16f + .95f * MathF.Max(0, 1 - up / .30f)); var mid = T(0, .26f, 0); var n = Turn(d, 0, 0, 1); b.At(0, 0, 0);
+                for (int i = 0; i < rim.Count; i++) { var p = rim[i]; var q = rim[(i + 1) % rim.Count]; V3 P0 = T(p.X, p.Y, 0), P1 = T(q.X, q.Y, 0); if (V3.Dot(V3.Cross(P0 - mid, P1 - mid), n) > 0) b.Raw(mid, P0, P1, n, Shade(.26f), Shade(p.Y), Shade(q.Y)); else b.Raw(mid, P1, P0, n, Shade(.26f), Shade(q.Y), Shade(p.Y)); }
+            }
+            int rows = Math.Max(2, (int)MathF.Round(spring / .17f)); foreach (int q in new[] { -1, 1 }) for (int i = 0; i < rows; i++) L(q * (Half + .035f + .012f * (i % 2)), i * spring / rows, -.015f).Block(.085f + .025f * (i % 2), spring / rows * .97f, .17f, c * (.94f + .12f * MeshData.Hash(seed + q, i)), seed + i + q * 7, .05f);
+            for (int i = 0; i < 7; i++) { float t = MathF.PI * (i + .5f) / 7; L(MathF.Cos(t) * (Half + .04f), spring + MathF.Sin(t) * (Half + .04f) - .045f, -.015f).Block(.088f, .088f, .175f, c * (i == 3 ? 1.14f : 1 + .08f * MeshData.Hash(seed, i + 9)), seed + i + 20, .05f); }
+            L(0, -.012f, .06f).Block(.38f, .035f, .16f, Rock * 1.06f, seed + 3, .05f);
+            // Der Flügel lehnt neben der Öffnung an der Wand
+            int side = seed % 2 == 0 ? 1 : -1; var hinge = new V3(side * (Half + .035f), .012f, .082f); const float Wide = .215f, Swing = .36f; V3 Out(float u, float up, float o) => T(hinge.X + side * (MathF.Cos(Swing) * u - MathF.Sin(Swing) * o), hinge.Y + up, hinge.Z + MathF.Sin(Swing) * u + MathF.Cos(Swing) * o); V3 dir = Out(1, 0, 0) - Out(0, 0, 0); float yaw = MathF.Atan2(-dir.Z, dir.X) * Deg, tall = spring + .05f;
+            MeshData F(float u, float up, float o) { var p = Out(u, up, o); return b.At(p.X, p.Y, p.Z, yaw); } var plank = s.Manner == Manner.Stave ? s.Timber * 1.5f : Wood * .92f; for (int i = 0; i < 3; i++) F((i + .5f) * Wide / 3, 0, 0).Box(Wide / 3 * .95f, tall - .018f * (i % 2), .024f, plank * (.90f + .2f * MeshData.Hash(seed + 31, i))); foreach (float v in new[] { .18f, .78f }) F(Wide * .47f, tall * v, 0).Box(Wide * .92f, .030f, .036f, Iron * .55f); F(Wide * .82f, tall * .47f, .018f).Blob(.016f, .016f, .014f, Iron * .8f, 1, 0, 6); b.At(0, 0, 0);
+        }
+        /// <summary>Schießscharte in einem runden Turm, in Stein oder bei den Wikingern in Holz gefasst. a = Richtung, r = Halbmesser der Wand.</summary>
+        static void Loop(MeshData b, Style s, float a, float r, float y, float h, int seed)
+        {
+            r += s.Manner == Manner.Stave ? .030f : s.Manner == Manner.Frankish ? .016f : s.Manner == Manner.Ottoman ? .008f : 0; float yaw = 90 - a * Deg, c = MathF.Cos(a), q = MathF.Sin(a); MeshData L(float side, float up, float o) => b.At(c * (r + o) - q * side, y + up, q * (r + o) + c * side, yaw); var t = Trim(s);
+            L(0, 0, -.005f).Box(.044f, h, .03f, Dark * .3f); foreach (int j in new[] { -1, 1 }) for (int i = 0; i < 3; i++) L(j * (.050f + .006f * ((i + j + 1) % 2)), i * h / 3, -.004f).Block(.056f + .012f * ((i + j + 1) % 2), h / 3 * .97f, .058f, t * (.95f + .12f * MeshData.Hash(seed + j, i)), seed + i + j * 5, .05f);
+            L(0, h, -.002f).Block(.175f, .055f, .064f, t * 1.05f, seed + 11, .05f); L(0, -.045f, .002f).Block(.19f, .045f, .072f, t * .98f, seed + 13, .05f); b.At(0, 0, 0);
         }
         /// <summary>Vorbau an der Ringmauer der Feste, in dem der Wehrgang endet.</summary>
         static void Porch(MeshData b, Style s, int d, float along, float y, float face, int seed)

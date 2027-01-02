@@ -236,7 +236,7 @@ namespace Grenzmark.Sim
         {
             byte v = b.Def.Tilled || b.Kind == Kind.Trap || b.Kind == Kind.Pitch || b.Kind == Kind.Moat && !b.Built ? (byte)0 : (b.Kind == Kind.Gate || b.Kind == Kind.Drawbridge) && b.Built ? (byte)(10 + TeamOf(b.Owner)) : (byte)1;
             byte up = !b.Built ? (byte)0 : b.Def.Deck ? (byte)1 : b.Kind == Kind.Stair ? (byte)(2 + b.Facing) : (byte)0; bool keep = Rules > 8 && b.Built && Keeps(b.Kind);
-            for (int y = b.TY; y < b.TY + b.Size; y++) for (int x = b.TX; x < b.TX + b.Size; x++) { Block[y * Size + x] = Ground[y * Size + x] == Sim.Ground.Water ? (byte)1 : v; Deck[y * Size + x] = keep ? Inner(b, x, y) : up; }
+            for (int y = b.TY; y < b.TY + b.Size; y++) for (int x = b.TX; x < b.TX + b.Size; x++) { Block[y * Size + x] = Ground[y * Size + x] == Sim.Ground.Water ? (byte)1 : v; int i = y * Size + x; Deck[i] = keep ? Inner(b, x, y) : !b.Built && Deck[i] == 1 ? (byte)1 : up; }
         }
         internal void PlaceStart(int p, int tx, int ty)
         {
@@ -266,7 +266,7 @@ namespace Grenzmark.Sim
 
         public bool CanPlace(int player, Kind k, int tx, int ty)
         {
-            int s = Defs.Get(k).Size; if (!Offers(k)) return false; foreach (var r in Relics) if (r.Inside == 0 && r.TX >= tx && r.TY >= ty && r.TX < tx + s && r.TY < ty + s) return false;
+            int s = Defs.Get(k).Size; if (!Offers(k) || Hallowed(tx, ty, s)) return false;
             if (k == Kind.Drawbridge) { var m = InMap(tx, ty) ? Get(Occ[ty * Size + tx]) : null; return m != null && m.Kind == Kind.Moat && m.Built && m.Owner == player; }
             if (k == Kind.Stair && StairFacing(player, tx, ty) < 0) return false;
             if (Wharf(k)) return k == Kind.Harbor ? Quay(tx, ty, out _) : Stakes(tx, ty);
@@ -275,12 +275,14 @@ namespace Grenzmark.Sim
             return true;
         }
 
+        /// <summary>Liegt auf diesem Platz eine Reliquie?</summary>
+        bool Hallowed(int tx, int ty, int s) { foreach (var r in Relics) if (r.Inside == 0 && r.TX >= tx && r.TY >= ty && r.TX < tx + s && r.TY < ty + s) return true; return false; }
         void Clear(Entity e) { for (int y = e.TY; y < e.TY + e.Size; y++) for (int x = e.TX; x < e.TX + e.Size; x++) { Occ[y * Size + x] = 0; Block[y * Size + x] = Ground[y * Size + x] == Sim.Ground.Water ? (byte)1 : (byte)0; Deck[y * Size + x] = 0; } if (Wharf(e.Kind)) MarkSea(); }
         internal void Kill(Entity e, int by)
         {
             if (e.Dead) return;
             e.Dead = true; e.Hp = 0; bool ruin = e.Kind == Kind.Wonder && e.Built;
-            if (e.IsBuilding) { Clear(e); if (e.Def.Deck || Rampart(e.Kind) || Tied(e)) gaps++; Fallen(e); if (Setup.Raid && e.Built && Bulwark(e.Kind) && by >= 0 && Players[by].Raider) Breaches.Add((e.TX, e.TY, e.Kind, e.Wish)); }
+            if (e.IsBuilding) { Clear(e); if (e.Def.Deck || Rampart(e.Kind) || Rules > 8 && Keeps(e.Kind)) gaps++; Fallen(e); if (Setup.Raid && e.Built && Bulwark(e.Kind) && by >= 0 && Players[by].Raider) Breaches.Add((e.TX, e.TY, e.Kind, e.Wish)); }
             if (e.Crew != null) { CloseRamp(e); if (e.Crew.Count > 0) wrecked.Add((e, by)); }
             if (e.Owner >= 0)
             {
