@@ -37,8 +37,8 @@ namespace Grenzmark.Sim
         /// nur ein älterer Spielstand setzt ihn herab, damit er sich beim Laden genauso wiederholt, wie er gespielt wurde.
         /// </summary>
         public const int Latest = 8; public int Rules = Latest;
-        /// <summary>Wunder und der Besitz aller Reliquien entscheiden die Partie, wenn sie lange genug währen.</summary>
-        public bool Glory = true;
+        /// <summary>Wunder und der Besitz aller Reliquien entscheiden die Partie, wenn sie lange genug währen. Voreingestellt aus: Dann zählt nur die Eroberung.</summary>
+        public bool Glory;
         /// <summary>Überfallmodus: So viele Angriffswellen sind zu überstehen, 0 = freies Spiel, <see cref="Endless"/> = bis der Burgherr fällt. Fury: Stärke der Angreifer, 0 leicht bis 3 meisterlich.</summary>
         public byte Waves, Fury = 1; public const byte Endless = 255, Furies = 4;
         /// <summary>Alle halten gemeinsam eine Burg gegen Angriffswellen, siehe World.StepRaid. Höchstens so viele Verteidiger; die Plätze der Angreifer kommen dazu.</summary>

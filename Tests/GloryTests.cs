@@ -11,7 +11,7 @@ static partial class Program
     /// <summary>Reliquien und Kloster, Handelskarren, Wunder. Freies Feld von 40 mal 40; Spieler 0 und 2 sind verbündet, 1 ist der Gegner, alle von Hand geführt.</summary>
     static void GloryTests()
     {
-        Console.WriteLine("Reliquien, Handelskarren, Wunder"); const int F = 1024; World w = null; int ox = 0, oy = 0; var seen = new List<SimEvent>();
+        Check(!new GameSetup().Glory, "Wunder und Reliquien sind bei einer neuen Partie aus"); Console.WriteLine("Reliquien, Handelskarren, Wunder"); const int F = 1024; World w = null; int ox = 0, oy = 0; var seen = new List<SimEvent>();
         void Fresh(bool glory = true, int rules = GameSetup.Latest)
         {
             var s = Setup(3, 5, MapType.Freiland); s.PointLimit = 0; s.Rules = rules; s.Glory = glory; foreach (var p in s.Slots) if (p.Type == SlotType.Ai) p.Type = SlotType.Human; s.Slots[2].Team = 0; s.Slots[0].Faction = s.Slots[2].Faction = Faction.Sachsen; w = new World(s); seen.Clear();
