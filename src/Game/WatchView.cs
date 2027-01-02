@@ -51,26 +51,47 @@ namespace Grenzmark.Game
         readonly Dictionary<int, int[]> watches = new Dictionary<int, int[]>();
         /// <summary>Oben zu sehen sind Schützen zu Fuß; wer Pfeile reicht oder zu Pferd kam, bleibt drinnen.</summary>
         static bool OnTop(Entity e) => e.Def.Pierce && (e.Def.Tags & Tag.Mounted) == 0;
-        int Watchplace(Entity b, Entity e)
+        int Watchplace(Visual v, Visual host)
         {
-            int n = Models.Lookouts(b.Kind).Length; if (!watches.TryGetValue(b.Id, out var l)) watches[b.Id] = l = new int[n]; int free = -1;
-            for (int i = 0; i < n; i++) { if (l[i] == e.Id) return i; if (l[i] != 0 && !b.Crew.Exists(c => c.Id == l[i])) l[i] = 0; if (l[i] == 0 && free < 0) free = i; }
-            if (free >= 0) l[free] = e.Id; return free;
+            var b = host.E; var e = v.E; int n = Models.Lookouts(b.Kind).Length, mine = -1, free = -1; if (!watches.TryGetValue(b.Id, out var l)) watches[b.Id] = l = new int[n];
+            for (int i = 0; i < n; i++)
+            {
+                // Wo inzwischen eine Mauer anschließt, räumt er den Platz und kommt an einem anderen wieder heraus
+                if (b.Kind == Kind.Fortress && Models.Blocked(host.Ties, host.Yaw, i)) { if (l[i] == e.Id) v.Open = .001f; l[i] = 0; continue; }
+                if (l[i] == e.Id) mine = i; else if (l[i] != 0 && !b.Crew.Exists(c => c.Id == l[i])) l[i] = 0; if (l[i] == 0 && free < 0) free = i;
+            }
+            if (mine < 0 && free >= 0) l[mine = free] = e.Id; return mine;
         }
-        /// <summary>Geht hinein, steigt drinnen hinauf und tritt oben an die Brüstung.</summary>
+        static Art.V3[] Way(Visual host, int post, out bool hatch, out int exit) => Models.Ascent(host.E.Kind, post, out hatch, out exit, host.E.Kind == Kind.Fortress && Models.Detour(host.Ties, host.Yaw, post));
+        /// <summary>Wartet am selben Ausgang noch jemand, der weiter hinten steht? Der geht vor, sonst müsste er sich nachher vorbeidrängen.</summary>
+        bool Yields(Visual host, int post, int exit) { var l = watches[host.E.Id]; for (int i = 0; i < post; i++) if (l[i] != 0 && visuals.TryGetValue(l[i], out var o) && o.Open > 0 && o.Open < 1 && !o.Shown) { Way(host, i, out _, out int other); if (other == exit) return true; } return false; }
+        /// <summary>Geht hinein, steigt drinnen hinauf, kommt oben heraus und tritt an die Brüstung.</summary>
         void InKeep(Visual v, Visual host, float alpha, float dt)
         {
-            var e = v.E; var b = host.E; var at = new Transform3D(host.Go.Basis.Orthonormalized(), host.Go.Position); const float Hatch = .55f; float half = b.Kind == Kind.Tower ? .34f : b.Size * .5f - .35f;
+            var e = v.E; var b = host.E; var at = new Transform3D(host.Go.Basis.Orthonormalized(), host.Go.Position); float half = b.Kind == Kind.Tower ? .34f : b.Size * .5f - .35f;
             if (v.Open == 0)
             {
                 // Zur Wand; wer drinnen ist, verschwindet
                 var way = host.Go.Position - v.At; way.Y = 0; float far = Mathf.Max(Mathf.Abs(way.X), Mathf.Abs(way.Z)); if (b.Kind == Kind.Tower) far = way.Length(); if (far <= half + .02f || v.Wait > 1.6f) { v.Open = .001f; v.Wait = 0; return; }
                 v.Wait += dt; v.At += way.Normalized() * (dt * 1.5f); v.At.Y = Mathf.Max(Land.Height(v.At.X, -v.At.Z), Terrain.Wade); v.Lift = 0; v.Yaw = Mathf.RadToDeg(Mathf.LerpAngle(Mathf.DegToRad(v.Yaw), Mathf.Atan2(way.X, -way.Z), 1 - Mathf.Exp(-10 * dt))); Place(v, v.At, alpha, dt, false, true); return;
             }
-            int post = OnTop(e) ? Watchplace(b, e) : -1; if (post < 0) { v.Open = 1; v.Last = host.Go.Position + Vector3.Up * 1.2f; v.Hp = e.Hp; return; }
-            var p = Models.Lookouts(b.Kind)[post]; var stand = Local(at, p.X, p.Y, p.Z); bool rises = v.Open < 1; if (rises) { v.Open = Mathf.Min(1, v.Open + dt / 1.5f); if (v.Open < Hatch) { v.Last = stand + Vector3.Down * .75f; v.Yaw = host.Yaw + p.W; return; } stand += Vector3.Down * (.75f * (1 - Ease((v.Open - Hatch) / (1 - Hatch)))); }
-            var t = e.Target != 0 ? W.Get(e.Target) : null; bool foe = t != null && !t.Dead; float sway = Mathf.Sin(now * .23f + e.Id * 1.7f), yaw = foe ? Bearing(t.X * Util.F - stand.X, t.Y * Util.F + stand.Z) : host.Yaw + p.W + 34 * Mathf.Clamp(sway * 2.2f, -1, 1);
-            v.Lift = stand.Y; v.Yaw = Mathf.RadToDeg(Mathf.LerpAngle(Mathf.DegToRad(v.Yaw), Mathf.DegToRad(yaw), 1 - Mathf.Exp(-(foe ? 10 : 2.2f) * dt))); Place(v, stand, alpha, dt, rises, false);
+            int post = OnTop(e) ? Watchplace(v, host) : -1; if (post < 0) { v.Open = .001f; v.Last = host.Go.Position + Vector3.Up * 1.2f; v.Hp = e.Hp; return; }
+            var p = Models.Lookouts(b.Kind)[post]; var stand = Local(at, p.X, p.Y, p.Z); bool rises = v.Open < 1, rung = false; float want = host.Yaw + p.W;
+            if (rises)
+            {
+                // Eine Weile drinnen auf der Treppe, dann durch die Luke herauf oder aus dem Eckturm, einer nach dem anderen, und hinüber an den Platz
+                const float Stairs = .7f, Pace = 1.05f; var way = Way(host, post, out bool hatch, out int exit); float climb = hatch ? .65f : 0, all = Stairs + climb; for (int i = 1; i < way.Length; i++) all += (way[i] - way[i - 1]).Length() / Pace;
+                float t = v.Open * all; host.Exits ??= new float[8]; bool steps = t < Stairs && t + dt >= Stairs, waits = steps && (now < host.Exits[exit] || Yields(host, post, exit)); if (steps && !waits) host.Exits[exit] = now + climb + .35f; if (!waits) v.Open = Mathf.Min(1, v.Open + dt / all);
+                t = v.Open * all - Stairs; int leg = 1; float Leg() => (way[leg] - way[leg - 1]).Length(); float gone = Mathf.Max(0, t - climb) * Pace; while (leg < way.Length - 1 && gone > Leg()) { gone -= Leg(); leg++; } var ahead = way[leg] - way[leg - 1]; want = host.Yaw + Mathf.RadToDeg(Mathf.Atan2(ahead.X, ahead.Z));
+                if (t <= 0) { v.Last = Local(at, way[0].X, way[0].Y - .72f, way[0].Z); v.Yaw = want; return; } var on = way[leg - 1] + ahead * Mathf.Min(1, gone / Mathf.Max(.001f, Leg())); rung = t < climb; if (rung) on.Y -= .72f * (1 - t / climb); if (v.Open < 1) stand = Local(at, on.X, on.Y, on.Z); else want = host.Yaw + p.W;
+            }
+            var foe = !rises && e.Target != 0 ? W.Get(e.Target) : null; bool aims = foe != null && !foe.Dead; float sway = Mathf.Sin(now * .23f + e.Id * 1.7f); if (aims) want = Bearing(foe.X * Util.F - stand.X, foe.Y * Util.F + stand.Z); else if (!rises) want += 34 * Mathf.Clamp(sway * 2.2f, -1, 1);
+            v.Lift = stand.Y; v.Yaw = Mathf.RadToDeg(Mathf.LerpAngle(Mathf.DegToRad(v.Yaw), Mathf.DegToRad(want), 1 - Mathf.Exp(-(aims || rises ? 10 : 2.2f) * dt))); Place(v, stand, alpha, dt, rung, rises);
+        }
+        /// <summary>Ist jemand von der Besatzung gerade zu sehen? Liefert die Stelle im Maß des Bauwerks: rechts, Höhe, vorn. Für den Probelauf.</summary>
+        public bool Seen(Entity e, out Vector3 at)
+        {
+            at = default; if (!visuals.TryGetValue(e.Id, out var v) || !v.Shown || !visuals.TryGetValue(e.Inside, out var host) || host.Go == null) return false; at = new Transform3D(host.Go.Basis.Orthonormalized(), host.Go.Position).AffineInverse() * v.Last; at.Z = -at.Z; return true;
         }
         /// <summary>Woher ein Schuss aus einem bemannten Bauwerk kommt: vom Bogen dessen, der ihn abgegeben hat.</summary>
         bool FromKeep(Projectile p, out Vector3 at)

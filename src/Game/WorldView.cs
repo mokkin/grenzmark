@@ -23,8 +23,8 @@ namespace Grenzmark.Game
             public int Form = -1; public float Open, Lift; public bool Wide = true, Covered; public long Ties;
             /// <summary>Bewegte Gebäudeteile: wie emsig gearbeitet wird und wie weit das Getriebe gelaufen ist.</summary>
             public float Busy, Beat;
-            /// <summary>Belagerung: in welchem Turm oder Stollen jemand steckt, sein Ort beim Einsteigen, abklingender Versatz beim Aussteigen; Rung = steigt gerade an Leiter oder Seil.</summary>
-            public int Host; public float Wait; public Vector3 At; public Vector2 Shift; public bool Rung, Clung;
+            /// <summary>Belagerung: in welchem Turm oder Stollen jemand steckt, sein Ort beim Einsteigen, abklingender Versatz beim Aussteigen; Exits = ab wann aus der Luke oder den Ecktürmen der Nächste treten darf; Rung = steigt gerade an Leiter oder Seil.</summary>
+            public int Host; public float Wait; public float[] Exits; public Vector3 At; public Vector2 Shift; public bool Rung, Clung;
             /// <summary>Werkstatt: Versatz vom Feld davor an den Arbeitsplatz, dessen Bodenhöhe und wie weit sie schon gilt; Shuffle = geht gerade hin oder zurück, Within = ist im Haus.</summary>
             public Vector2 Nook; public float Floor, Step; public bool Shuffle, Within; public Guest[] Party;
             /// <summary>

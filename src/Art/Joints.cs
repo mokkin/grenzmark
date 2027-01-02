@@ -98,7 +98,7 @@ namespace Grenzmark.Art
             }
         }
         /// <summary>Türöffnung zum Wehrgang: Durchgang, der sich nach hinten im Dunkeln verliert, zwischen Gewändesteinen unter einem Rundbogen, daneben der aufgestoßene Türflügel.</summary>
-        static void Archway(MeshData b, Style s, int d, float along, float y, float face, float high, int seed)
+        static void Archway(MeshData b, Style s, int d, float along, float y, float face, float high, int seed, bool leaf = true)
         {
             V3 T(float a, float up, float o) => Turn(d, along + a, y + up, face + o); MeshData L(float a, float up, float o) { var p = T(a, up, o); return b.At(p.X, p.Y, p.Z, FaceYaw[d]); } var c = Trim(s); const float Half = .15f; float spring = high - Half;
             // Unten fällt noch Tageslicht auf die Schwelle, darüber wird es schwarz
@@ -110,6 +110,7 @@ namespace Grenzmark.Art
             int rows = Math.Max(2, (int)MathF.Round(spring / .17f)); foreach (int q in new[] { -1, 1 }) for (int i = 0; i < rows; i++) L(q * (Half + .035f + .012f * (i % 2)), i * spring / rows, -.015f).Block(.085f + .025f * (i % 2), spring / rows * .97f, .17f, c * (.94f + .12f * MeshData.Hash(seed + q, i)), seed + i + q * 7, .05f);
             for (int i = 0; i < 7; i++) { float t = MathF.PI * (i + .5f) / 7; L(MathF.Cos(t) * (Half + .04f), spring + MathF.Sin(t) * (Half + .04f) - .045f, -.015f).Block(.088f, .088f, .175f, c * (i == 3 ? 1.14f : 1 + .08f * MeshData.Hash(seed, i + 9)), seed + i + 20, .05f); }
             L(0, -.012f, .06f).Block(.38f, .035f, .16f, Rock * 1.06f, seed + 3, .05f);
+            b.At(0, 0, 0); if (!leaf) return;
             // Der Flügel lehnt neben der Öffnung an der Wand
             int side = seed % 2 == 0 ? 1 : -1; var hinge = new V3(side * (Half + .035f), .012f, .082f); const float Wide = .215f, Swing = .36f; V3 Out(float u, float up, float o) => T(hinge.X + side * (MathF.Cos(Swing) * u - MathF.Sin(Swing) * o), hinge.Y + up, hinge.Z + MathF.Sin(Swing) * u + MathF.Cos(Swing) * o); V3 dir = Out(1, 0, 0) - Out(0, 0, 0); float yaw = MathF.Atan2(-dir.Z, dir.X) * Deg, tall = spring + .05f;
             MeshData F(float u, float up, float o) { var p = Out(u, up, o); return b.At(p.X, p.Y, p.Z, yaw); } var plank = s.Manner == Manner.Stave ? s.Timber * 1.5f : Wood * .92f; for (int i = 0; i < 3; i++) F((i + .5f) * Wide / 3, 0, 0).Box(Wide / 3 * .95f, tall - .018f * (i % 2), .024f, plank * (.90f + .2f * MeshData.Hash(seed + 31, i))); foreach (float v in new[] { .18f, .78f }) F(Wide * .47f, tall * v, 0).Box(Wide * .92f, .030f, .036f, Iron * .55f); F(Wide * .82f, tall * .47f, .018f).Blob(.016f, .016f, .014f, Iron * .8f, 1, 0, 6); b.At(0, 0, 0);

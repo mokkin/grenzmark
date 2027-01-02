@@ -51,6 +51,7 @@ static partial class Program
         if (only == "" || only == "wache") GuardTests();
         if (only == "" || only == "posten") PostTests();
         if (only == "" || only == "turmgang") KeepTests();
+        if (only == "" || only == "ausguck") LookoutTests();
         if (only == "" || only == "ausbessern") RepairTests();
         if (only == "" || only == "kiposten") PostAiTests();
         if (only == "" || only == "glanz") GloryTests();
