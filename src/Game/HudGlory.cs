@@ -85,6 +85,11 @@ namespace Grenzmark.Game
         void Lodgers(Entity b)
         {
             if (!W.Lodged(m.Me, b)) return; while (cards.Count < 6) cards.Add(null); cards.Add(new Card { Label = "Alle\nheraus", Info = "Deine Leute verlassen das Bauwerk deines Verbündeten. Ein Klick auf ein einzelnes Bild rechts daneben holt nur diesen heraus.", Do = () => { m.Vacate(b); Sound.I.Play(Art.Sfx.Order, .5f); } });
+            if (W.Rules > 8 && World.Keeps(b.Kind)) cards.Add(new Card
+            {
+                Label = "Auf die\nMauer", Enabled = W.Sallies(b) && b.Crew.Exists(c => W.Commands(m.Me, c) && W.ClimbOf(c) != Climb.None), Do = () => { m.Vacate(b, 0, true); Sound.I.Play(Art.Sfx.Order, .5f); },
+                Info = W.Sallies(b) ? "Deine Leute treten oben hinaus und verteilen sich auf dem Wehrgang. Zurück geht es mit Rechtsklick auf das Bauwerk, auch von der Mauer aus." : "An dieses Bauwerk schließt keine Mauer an."
+            });
         }
         /// <summary>Befehle für Träger und Kloster.</summary>
         void Keeping(List<Entity> sel)

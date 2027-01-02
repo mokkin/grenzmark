@@ -33,7 +33,7 @@ namespace Grenzmark.Game
             var l = W.Lord; if (l == null || l.Dead) return; var e = l.Inside != 0 ? W.Get(l.Inside) ?? l : l; Selection.Clear(); Selection.Add(e); Rig.JumpTo(e.X * Util.F, e.Y * Util.F); Sound.I.Play(Sfx.Click);
         }
         /// <summary>Holt die Insassen aus diesem Bauwerk, alle eigenen oder nur diesen einen; auch aus dem eines Verbündeten.</summary>
-        public void Vacate(Entity b, int who = 0) => Client.Issue(new Command { Type = Cmd.Unload, Ids = new[] { b.Id }, Target = who });
+        public void Vacate(Entity b, int who = 0, bool up = false) => Client.Issue(up ? new Command { Type = Cmd.Unload, Ids = new[] { b.Id }, Target = who, Arg = 3, X = b.X, Y = b.Y } : new Command { Type = Cmd.Unload, Ids = new[] { b.Id }, Target = who });
 
         /// <summary>Sagt, warum ein Heilkundiger hier nichts ausrichtet. true: Außer ihnen ist niemand angesprochen.</summary>
         bool Preach(Entity t)
